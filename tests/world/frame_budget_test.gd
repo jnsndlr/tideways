@@ -48,6 +48,10 @@ func _yardstick() -> float:
 
 func _process(_delta: float) -> bool:
 	frame += 1
+	if frame == WARM_FRAMES and main.get("built") != true:
+		push_error("The opening failed to start before the CPU budget measurement.")
+		quit(1)
+		return true
 	if frame <= WARM_FRAMES:
 		t_last = Time.get_ticks_usec()
 		return false
