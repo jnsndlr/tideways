@@ -45,7 +45,7 @@ const HOLD_THROTTLE := 0.1
 # swung _lie about her landing end (radians about +Y).
 const LAND_RUN := 40.0  # metres out she starts coming in askew
 const GUIDE_CONTACT_RUN := 150.0  # contact range from the apron (metres)
-const WALL_GIVE := 0.20  # riding this far into a wing wall presses its face right in
+const WALL_GIVE := 0.35  # riding this far into a wing wall presses its face right in (as a dolphin fender)
 const STRAIGHTEN := 0.6  # per second, straightening against the apron once alongside
 # She lies over as far as it takes to reach the dolphins (a narrow hull in a wide
 # slip, further); this only keeps a freak fit from spinning her round.
@@ -61,6 +61,7 @@ const BOTCH_CHANCE := 0.35  # of a rough landing, times how unsure her captain i
 const STRIKE_DAMAGE := Vector2(0.01, 0.05)  # condition lost striking lightly .. hard
 const BOUNCE_BACK := 0.7  # of the overshoot she rebounds the other way
 const BOUNCE_EASE := deg_to_rad(3.0)  # per second, the rebound dying away
+const WALL_KICK := deg_to_rad(0.5)  # rebound riding a wing wall hard in
 const YAW_PAD := 120.0
 # Lanes: two boats on one route pass each other mid-crossing, each keeping to her
 # own starboard lane off the line joining the docks (see lane_offset_on).
@@ -261,6 +262,7 @@ var _landing_side := 0.0             # which way (her x) her landing end comes i
 var _landing_askew := 0.0            # how far askew (radians)
 var _bounce := 0.0                   # rebound off a dolphin, added to _askew (radians)
 var _struck := false                 # already hit a dolphin this landing
+var _kicked := false                 # already kicked off a wing wall this landing
 var _runs := {}                   # "route id|at_a" -> _corridor_runs() for that direction
 # Flexible slip ends (stage 5): each route has its own slip at either end, but a boat
 # coming in whose slip is taken takes another free working slip there that fits her,
@@ -1553,6 +1555,7 @@ func _come_in(rem: float) -> void:
 		_landing_side = 0.0
 		_askew = 0.0
 		_struck = false
+		_kicked = false
 		return
 	if rem <= LAND_RUN:
 		if _landing_side == 0.0:
@@ -1564,6 +1567,7 @@ func _come_in(rem: float) -> void:
 		_landing_side = 0.0
 		_askew = 0.0
 		_struck = false
+		_kicked = false
 	_press_walls(g)
 	_press(g)
 
@@ -1602,6 +1606,14 @@ func _choose_landing(g: SlipGuides) -> void:
 ## reaches past a fender's give she strikes it, taking damage and bouncing back
 ## past straight; her landing askew is cut back so she never goes through one.
 func _fend_off(g: SlipGuides, ramp: float) -> void:
+	# Riding a wing wall hard in, she kicks back off it a touch.
+	if not _kicked and _landing_askew != 0.0:
+		for pen in _wall_pens(g, _pose()):
+			if pen > WALL_GIVE * 0.8:
+				_kicked = true
+				_bounce -= signf(_landing_askew) * WALL_KICK
+				_askew = _landing_askew * ramp + _bounce
+				break
 	var over := _dolphin_overrun(g)
 	if over <= 0.0:
 		return
@@ -1763,8 +1775,27 @@ func _lie_target(g: SlipGuides) -> float:
 		if absf(turn) < absf(best):
 			best = turn
 	if best == INF:
-		return side * sea * SHORT_LIE
-	return clampf(best, -MAX_LIE, MAX_LIE)
+		best = side * sea * SHORT_LIE
+	best = clampf(best, -MAX_LIE, MAX_LIE)
+	# A small hull in a big slip, clear of the wing walls lying straight, would have
+	# to go well through a wall to reach a dolphin: she lies against the wall
+	# instead. A bigger hull swings on to the dolphin, leaning on the walls as well.
+	if _max_wall_pen(g, 0.0) < 0.0 and _max_wall_pen(g, best) > WALL_GIVE * 3.0:
+		for i in 24:
+			if _max_wall_pen(g, best) <= WALL_GIVE:
+				break
+			best *= 0.85
+	return best
+
+
+## How far her hull, swung `lie` about her landing end, reaches into the furthest wing wall.
+func _max_wall_pen(g: SlipGuides, lie: float) -> float:
+	var pivot := Vector3(0, 0, -fc.half_length if _minus else fc.half_length)
+	var turn := Basis(Vector3.UP, lie)
+	var most := -INF
+	for pen in _wall_pens(g, _straight_xf() * Transform3D(turn, pivot - turn * pivot)):
+		most = maxf(most, pen)
+	return most
 
 
 ## Presses in each fender as far as her posed hull reaches into it.
