@@ -1931,10 +1931,12 @@ func _layout_towns() -> void:
 			# Leave the booth canopy on a level approach; start the graded road at
 			# the inland edge of the ticket plaza, or at the junction on short roads.
 			var distance := (e - isl.town_center).dot(nd)
-			var flat_length := minf(distance, absf(Layout.TICKET_U - Layout.LOT_BACK) * 2.0)
 			# The square sits just inland of the ticket plaza; the front street runs
 			# both ways from it along the shore, and the main street climbs inland.
-			var square_d := minf(distance, flat_length + SQUARE_INSET)
+			var square_d := minf(distance, absf(Layout.TICKET_U - Layout.LOT_BACK) * 2.0 + SQUARE_INSET)
+			# Run straight and level to the square so the ticket lanes' fan narrows
+			# along a straight road (the booth flat reaches TICKET_FAN_LENGTH inland).
+			var flat_length := square_d
 			isl.road_main_a = PackedVector3Array()
 			for step in ceili(flat_length / ROAD_STEP):
 				isl.road_main_a.append(e - nd * (step * ROAD_STEP))
