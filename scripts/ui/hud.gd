@@ -1678,6 +1678,9 @@ func _draw_minimap() -> void:
 		if small and not v.wants_to_move() and v != selected_vessel:
 			continue
 		var at := _to_minimap(v.global_position)
+		# Ships entering or leaving the map sail beyond its edge.
+		if not Rect2(Vector2.ZERO, o.size).has_point(at):
+			continue
 		var vc := ACCENT if v == selected_vessel else (Color(0.85, 0.9, 0.95, 0.8) if small else Color(0.95, 0.6, 0.35))
 		var r := 1.5 if small else (2.2 if v.spec and v.spec.half_length < 36.0 else 3.0)
 		o.draw_circle(at, r, vc)
