@@ -2645,7 +2645,9 @@ func _tick_free(delta: float) -> void:
 	pos.y = sin(_bob_time * 1.3) * 0.21
 	global_transform = Transform3D(Basis(Vector3.UP, _free_yaw), pos)
 	_burn(was.distance_to(pos))
-	_thrust = move_toward(_thrust, 1.0 if speed > 0.5 else 0.0, delta * 0.8)
+	# Reverse thrust (bow wash) only while braking in to her target, as on a run.
+	var braking := speed > 0.5 and dist < FerryVoyage.DOCKING_ZONE and dist > 1.5
+	_thrust = move_toward(_thrust, 1.0 if braking else 0.0, delta * 0.8)
 	if dist < 6.0 and not _free_join.is_empty():
 		_rejoin_route()
 

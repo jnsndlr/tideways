@@ -3679,8 +3679,11 @@ func _marina_cliff_stair(m: MapData.Marina, kit: Node3D) -> void:
 	# Deck in from the top of the run until it meets the clifftop, starting
 	# level with the last ramp's far edge so the turn has no missing corner.
 	var b := Vector3(p.x + dir * DockKit.MAIN_WIDTH * 0.5, p.y, p.z + DockKit.MAIN_WIDTH * 0.5)
+	# Once over the clifftop, a deck is landing enough: `top` can be a rise well
+	# back from the edge, and chasing it would carry the deck over the road.
 	for i in 6:
-		if terrain.height_v(xf * Vector3(b.x, 0, b.z)) >= p.y - 0.6:
+		var g := terrain.height_v(xf * Vector3(b.x, 0, b.z))
+		if g >= p.y - 0.6 or (i >= 1 and g > DockKit.HIGH + 1.5):
 			break
 		b = kit.add_deck(DockKit.Width.MAIN, b, Vector2(0, -1), DockKit.Support.PILES)
 	_add_mesh(mb.commit(), map.islands[m.island].name + " MarinaStair")
