@@ -66,7 +66,8 @@ var berths := {}            # marina id -> Array of the MarinaBoat holding each 
 var corridors := {}         # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
 var _shared := {}           # route id -> true if two or more boats sail it (each keeps to her own lane)
-var _lock := {}             # harbour -> the vessel manoeuvring there
+var _lock := {}             # harbour -> the vessels manoeuvring there (see try_lock)
+var _open_at_start := {}    # marina id -> {berth: true} for the berths left free when the map opens
 var _clearance := MarineClearance.new()
 var _queue := {}            # harbour -> the vessels waiting to go in, in the order they got there
 var _wait_spots := {}       # harbour -> where boats wait to go in (see wait_spot)
@@ -379,9 +380,10 @@ func _spawn_sailboats() -> void:
 		var t: String = yacht_names[i]
 		yacht_names[i] = yacht_names[j]
 		yacht_names[j] = t
+	_pick_open_berths()
 	for m in sim.map.marinas:
 		for b in Layout.MARINA_BERTHS:
-			if rng.randf() > 0.6:
+			if _open_at_start[m.id].has(b):
 				continue
 			# About a third of the boats kept at the marinas are motor yachts.
 			if rng.randf() < 0.35:
@@ -414,6 +416,26 @@ func _spawn_sailboats() -> void:
 
 
 
+## A quarter of every marina's berths and slips lie free when the map opens, so
+## there is room to come in.
+const OPEN_AT_START := 0.25
+
+func _pick_open_berths() -> void:
+	for m in sim.map.marinas:
+		var all: Array[int] = []
+		for b in Layout.MARINA_BERTHS + m.slips.size():
+			all.append(b)
+		for i in range(all.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var t := all[i]
+			all[i] = all[j]
+			all[j] = t
+		var open := {}
+		for i in ceili(all.size() * OPEN_AT_START):
+			open[all[i]] = true
+		_open_at_start[m.id] = open
+
+
 func _spawn_slip_boats(names: Array, yacht_names: Array) -> void:
 	var sail_types := VesselTypes.sailboats().filter(
 		func(t: VesselSpec) -> bool: return t.id != "cruiser"
@@ -422,6 +444,8 @@ func _spawn_slip_boats(names: Array, yacht_names: Array) -> void:
 		for i in m.slips.size():
 			var slip: Dictionary = m.slips[i]
 			var b := Layout.MARINA_BERTHS + i
+			if _open_at_start[m.id].has(b):
+				continue
 			var first := rng.randf_range(30.0, 1440.0 * 2.0)
 			var boat: MarinaBoat
 			if slip.sail:
@@ -483,20 +507,52 @@ func release_berth(m: MapData.Marina, b: int, boat: MarinaBoat) -> void:
 		berths[m.id][b] = null
 
 
-## One boat at a time backs out of, or noses into, a harbour's berths: they turn
-## across each other's lanes there. Boats waiting their turn to come in (see
-## queue_for) go in the order they got there, before any boat leaving.
+## Boats back out of, or nose into, a harbour's berths one at a time where they
+## would turn across each other's lanes: at a marina, a few may at once if their
+## berths lie well apart and none is near another (the hull check still keeps
+## them clear as they pass). Boats waiting their turn to come in (see queue_for)
+## go in the order they got there, before any boat leaving.
+const SHARE_MAX := 3
+const SHARE_BERTHS_APART := 30.0
+const SHARE_BOATS_APART := 40.0
+
 func try_lock(h: MapData.Harbour, who: Vessel) -> bool:
-	var holder := lock_holder(h)
-	if holder != null and holder != who:
+	var holders := _holders(h)
+	if who in holders:
+		return true
+	if not holders.is_empty() and not _can_share(h, who, holders):
 		return false
 	var q: Array = _queue.get(h, [])
-	while not q.is_empty() and not is_instance_valid(q[0]):
+	# (One that has since gone elsewhere, or berthed, no longer holds its place.)
+	while not q.is_empty() and (not is_instance_valid(q[0]) or not (q[0] as Vessel).queued_at(h)):
 		q.pop_front()
 	if not q.is_empty() and q[0] != who:
 		return false
 	q.erase(who)
-	_lock[h] = who
+	holders.append(who)
+	_lock[h] = holders
+	return true
+
+
+## Those manoeuvring at `h` now.
+func _holders(h: MapData.Harbour) -> Array:
+	var out: Array = _lock.get(h, []).filter(func(v: Variant) -> bool: return is_instance_valid(v))
+	_lock[h] = out
+	return out
+
+
+func _can_share(h: MapData.Harbour, who: Vessel, holders: Array) -> bool:
+	if not (h is MapData.Marina) or holders.size() >= SHARE_MAX:
+		return false
+	var mine := who.lock_point(h)
+	if mine == Vector2.INF:
+		return false
+	for o: Vessel in holders:
+		var theirs := o.lock_point(h)
+		if theirs == Vector2.INF or theirs.distance_to(mine) < SHARE_BERTHS_APART:
+			return false
+		if o.pos2().distance_to(who.pos2()) < SHARE_BOATS_APART:
+			return false
 	return true
 
 
@@ -515,13 +571,13 @@ func leave_queue(h: MapData.Harbour, who: Vessel) -> void:
 
 
 func lock_holder(h: MapData.Harbour) -> Vessel:
-	var who: Variant = _lock.get(h)
-	return who if is_instance_valid(who) else null
+	var holders := _holders(h)
+	return holders[0] if not holders.is_empty() else null
 
 
 func unlock(h: MapData.Harbour, who: Vessel) -> void:
-	if h != null and _lock.get(h) == who:
-		_lock.erase(h)
+	if h != null and _lock.has(h):
+		_lock[h].erase(who)
 
 
 # --- Fishing boats ------------------------------------------------------------------
@@ -814,8 +870,16 @@ func wait_spot(h: MapData.Harbour, b: int) -> Vector2:
 			best = Vector2(p3.x, p3.z)
 		_wait_spots[h] = best
 	var spot: Vector2 = _wait_spots[h]
+	# Spread a little for each berth: a block five wide off the approach, a few
+	# rows deep. (Spread across every berth, a big marina's waiters lay hundreds
+	# of metres either side of it, round headlands and a long way to come in.)
 	var lat := Vector2(h.lateral().x, h.lateral().z)
-	return spot + lat * (b - (h.berths() - 1) * 0.5) * h.wait_spacing()
+	var out := Vector2(h.dir.x, h.dir.z)
+	var n := mini(h.berths(), 5)
+	var col := b % n
+	var row := (b / n) % 3
+	var p := spot + lat * (col - (n - 1) * 0.5) * h.wait_spacing() + out * row * h.wait_spacing()
+	return p if nav.open_at(p, false) else spot
 
 
 ## True if `p` is within `r` of a harbour: a marina's T-head, a wharf's face, or a

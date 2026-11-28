@@ -124,6 +124,22 @@ static func paired(a: Vessel, b: Vessel) -> bool:
 	return a.consort == b or b.consort == a
 
 
+## Where at `h` it is going to or from, so others may manoeuvre there at the
+## same time well clear of it (MarineTraffic.try_lock); INF to have it alone.
+func lock_point(_h: MapData.Harbour) -> Vector2:
+	return Vector2.INF
+
+
+## Whether it is still waiting its turn at `h` (see MarineTraffic.try_lock).
+func queued_at(_h: MapData.Harbour) -> bool:
+	return true
+
+
+## Whether it may pass close by `o` (its hull check ignores it): see MarinaBoat.
+func slips_past(_o: Vessel) -> bool:
+	return false
+
+
 func road() -> Road:
 	return Road.SHIP
 

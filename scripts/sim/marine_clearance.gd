@@ -129,7 +129,7 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 			_movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		)
 		for o: Vessel in others:
-			if o == v or Vessel.paired(v, o):
+			if o == v or Vessel.paired(v, o) or v.slips_past(o):
 				continue
 			var thr := v.hull_radius + o.hull_radius + MARGIN
 			var reach := mine.box.grow(thr)

@@ -12,6 +12,7 @@ extends Vessel
 ## a tug escorting it through.
 
 const STUCK_REPLAN := 10.0
+const HELD_REPLAN := 30.0
 const BOARD_SPEED := 7.8       # with the pilot boat alongside
 const INSIDE := 210.0           # the boarding and landing grounds lie this far inside the map
 const SLOW_FOR := 120.0        # (s) it eases down for the pilot boat at most this long before it is alongside
@@ -78,9 +79,11 @@ func _place() -> void:
 ## Each pose along the new way is checked like any other, so it only swings
 ## onto it if that is clear.
 func _check_stuck(delta: float) -> void:
-	if speed < 0.15 and clear < 3.0 and blocked_by_hull and is_instance_valid(blocker) \
-			and (blocker.waits_for(self) or not blocker.wants_to_move()):
-		_stuck += delta
+	# (One that wants to get going but can't work its way out from under the bow
+	# holds it as surely, only less obviously: it plans round that too, later.)
+	if speed < 0.15 and clear < 3.0 and blocked_by_hull and is_instance_valid(blocker):
+		var waiting := blocker.waits_for(self) or not blocker.wants_to_move()
+		_stuck += delta * (1.0 if waiting else STUCK_REPLAN / HELD_REPLAN)
 	else:
 		_stuck = 0.0
 	if _stuck < STUCK_REPLAN:

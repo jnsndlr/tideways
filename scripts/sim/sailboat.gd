@@ -42,6 +42,8 @@ var _tack_time := 0.0
 var _leg_max := 60.0
 var sheet_angle := NAN         # signed radians to port; unset until the first trim
 var _heel := 0.0
+var _hemmed := 0.0             # how long it has lain stopped against another hull under sail
+var _motor_for := 0.0          # (s) left motoring clear of one, sails down
 
 
 func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: int, first_dwell: float) -> void:
@@ -227,6 +229,7 @@ func _navigate(delta: float) -> void:
 	if state == State.WAITING and traffic.try_lock(dest, self):
 		_begin_berthing()
 		return
+	_motor_clear(delta, final)
 	helm.update(delta)
 	_sync_tack(delta)
 	var want_yaw := helm.want_yaw
@@ -241,6 +244,27 @@ func _navigate(delta: float) -> void:
 	_make_way(delta, want_yaw, target, spec.motor_turn if motoring else spec.turn)
 	position.y = sin(_bob * 1.6) * 0.15
 	_pose(delta)
+
+
+## Stopped hard up against another hull (under a ship's bow, say), the sails
+## can't get it out on every heading: it starts the engine and motors clear for
+## a while, then hoists sail again.
+const HEMMED_AFTER := 3.0
+const MOTOR_CLEAR := 30.0
+
+func _motor_clear(delta: float, final: bool) -> void:
+	if state == State.SAILING and not motoring and blocked_by_hull and speed < 0.3:
+		_hemmed += delta
+	else:
+		_hemmed = 0.0
+	if _hemmed > HEMMED_AFTER:
+		_hemmed = 0.0
+		_motor_for = MOTOR_CLEAR
+		_set_sails(false)
+	if _motor_for > 0.0:
+		_motor_for -= delta
+		if _motor_for <= 0.0 and state == State.SAILING and not (final and helm.distance_left() < DOUSE_R):
+			_set_sails(true)
 
 
 func _begin_berthing() -> void:
