@@ -3567,7 +3567,7 @@ func _marina_furniture(
 			if j % 2 == 0:
 				_marina_prop(kit, MARINA_PEDESTAL, Vector3(x, DockKit.LOW, u), yaw)
 				glows.glow(
-					mb.xform * Vector3(x, DockKit.LOW + 1.1, u),
+					Vector3(x, DockKit.LOW + 1.1, u),  # glows.xform already places it
 					GlowBuilder.LED,
 					0.12,
 					1.2,
