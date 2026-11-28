@@ -747,7 +747,7 @@ func _ring(color: Color) -> MeshInstance3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.no_depth_test = true
+	# Depth-tested so hulls, dolphins and piers hide it; drawn after the water so the sea never does.
 	mat.render_priority = 10
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -772,7 +772,7 @@ func _update_order_rings() -> void:
 		return
 	var r := f.fc.half_length + 6.0
 	_select_ring.global_transform = Transform3D(
-		Basis().scaled(Vector3(r, 2.0, r)), Vector3(f.global_position.x, 0.6, f.global_position.z)
+		Basis().scaled(Vector3(r, 2.0, r)), Vector3(f.global_position.x, 0.4, f.global_position.z)
 	)
 	var mouse := get_viewport().get_mouse_position()
 	var pick := _dock_under(mouse)
