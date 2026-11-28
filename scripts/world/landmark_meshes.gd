@@ -29,6 +29,6 @@ func mesh_for(model_name: String) -> ArrayMesh:
 		Vector3(pad_w, WorldBuilder.KIT_MAX_DROP, pad_d),
 		Models.KIT_FOUNDATION
 	)
-	var mesh := mb.commit()
+	var mesh := WorldBuilder.CoastalStorefront.finish(mb, model_name)
 	_landmark_meshes[model_name] = mesh
 	return mesh

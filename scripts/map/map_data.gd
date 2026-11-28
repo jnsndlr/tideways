@@ -281,6 +281,11 @@ class Marina extends Harbour:
 	## {at, out, mouth: Vector2, yaw: float, sail: bool, model: String}. Boats kept
 	## there are berth numbers Layout.MARINA_BERTHS + i (see MarinaBoat).
 	var slips: Array = []
+	## The tall ship's berth, along an extra-long head (filled in by WorldBuilder
+	## at the tall-ship marina): its centre, y = 0, and her heading there.
+	var tall_ship := false
+	var tall_ship_at := Vector3.ZERO
+	var tall_ship_yaw := 0.0
 
 	func berth_v(i: int) -> float:
 		return (i - (Layout.MARINA_BERTHS - 1) * 0.5) * Layout.MARINA_BERTH_SPACING
@@ -491,3 +496,20 @@ func wharves() -> Array[Wharf]:
 	out.append_array(quays)
 	out.append_array(stations)
 	return out
+
+
+## The island the Lady Washington berths at. WorldBuilder gives the first of its
+## marinas with room the long head she lies along (Marina.tall_ship).
+const TALL_SHIP_ISLAND := "Eagle Island"
+
+
+func tall_ship_candidate(m: Marina) -> bool:
+	return islands[m.island].name == TALL_SHIP_ISLAND
+
+
+## The marina that keeps her, or null.
+func tall_ship_marina() -> Marina:
+	for m in marinas:
+		if m.tall_ship:
+			return m
+	return null

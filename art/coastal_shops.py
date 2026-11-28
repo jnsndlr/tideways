@@ -3,6 +3,7 @@ from pathlib import Path
 from math import atan2, cos, sin, tau
 import sys
 import random
+import json
 import bpy
 from mathutils import Matrix, Vector
 
@@ -191,13 +192,6 @@ def bakery():
     box(0,0,4.14,8.35,6.12,.22,"Ink")
     box(0,-2.91,4.50,8.1,.26,.72,"Cream")
     box(0,-2.91,4.89,8.30,.40,.13,"Ivory")
-    sign("SALT  &  RYE",-3.08,4.51,.41,4.3)
-    for i in range(17):
-        x=(i-8)*.46
-        color="Vermilion" if i%2==0 else "Ivory"
-        obj=box(x,-3.53,3.52,.46,1.41,.095,color)
-        obj.rotation_euler.x=.32
-        box(x,-4.19,3.23,.46,.08,.22,color)
     for x in [-2.55,2.55]:
         planter(x,-3.39)
     cone(2.7,1.7,4.57,.22,.22,.7,"Ink")
@@ -207,13 +201,6 @@ def chandlery():
     shell(7,6.6,3.65,"Marine")
     shopfront(7,6.6)
     gable(7,6.6,3.65,2.14,"Ink","Marine")
-    sign("CHANDLERY",-3.46,3.82,.34,3.4)
-    # A brass ship's wheel mounted high in the gable.
-    for i in range(8):
-        a=i*tau/8
-        b=(i+1)*tau/8
-        rod((0,-3.44,4.66),(.55*cos(a),-3.44,4.66+.55*sin(a)),.056,"Brass")
-        rod((.40*cos(a),-3.46,4.66+.40*sin(a)),(.40*cos(b),-3.46,4.66+.40*sin(b)),.074,"Honey")
     for x in [-3.14,-1.15]:
         box(x,-3.84,1.05,.105,.14,2.10,"Cedar")
     box(-2.14,-3.84,2.06,2.19,.16,.12,"Honey")
@@ -253,7 +240,6 @@ def cafe():
             box(x+offset,-4.03,.75,.39,.43,.12,"Patina")
             box(x+offset,-4.03,.56,.16,.16,.36,"Ink")
     box(0,-5.52,.14,1.62,.60,.28,"Oyster")
-    sign("TIDELINE",-3.15,3.41,.34,3)
 
 def cornice(x, y, z, w, d):
     box(x,y,z,w+.30,d+.30,.18,"Ivory")
@@ -715,7 +701,7 @@ def seafoam_cafe():
     w,d=9.1,5.65
     shell(w,d,3.72,"Seafoam")
     flat_roof(0,0,3.74,w,d)
-    # The taller right-hand volume carries the canvas above the entry.
+    # The taller right-hand volume frames the entry.
     box(1.22,.12,4.45,6.55,5.52,1.39,"Seafoam")
     flat_roof(1.22,.12,5.17,6.55,5.52)
     for x,y,z in [(-3.63,.98,4.02),(-1.04,.85,5.45),(.96,.94,5.45),(2.95,1.21,5.45)]:
@@ -730,15 +716,6 @@ def seafoam_cafe():
     for x in [-.53,3.78]:
         box(x,-d/2-.11,1.92,.13,.21,3.66,"Ivory")
     box(1.47,-3.14,.15,1.78,.72,.30,"Oyster")
-    # A pitched canvas with a round lower hem on each alternating stripe.
-    for j in range(11):
-        x=-.53+(j+.5)*.39
-        color="CanvasMint" if j%2==0 else "Ivory"
-        panel=box(x,-3.15,4.25,.39,1.91,.085,color)
-        panel.rotation_euler.x=.53
-        box(x,-3.98,3.68,.39,.08,.21,color)
-        hem=cone(x,-3.98,3.595,.192,.192,.077,color,16)
-        hem.rotation_euler.x=tau/4
     for x in [-3.36,2.84]:
         start=len(parts)
         planter(x,-3.03)
@@ -780,9 +757,6 @@ def mercantile():
     for x in [-3.62,3.62]:
         box(x,-3.24,5.72,1.55,.16,.54,"OchreBrick" if x<0 else "Cream")
     box(0,-3.23,3.08,w+.10,.22,.32,"Kiln")
-    awning=box(2.28,-3.79,2.93,1.98,1.25,.105,"Signal")
-    awning.rotation_euler.x=.31
-    box(2.28,-4.38,2.66,1.98,.09,.19,"Signal")
     for x in [-3.78,.62]:
         deck_lamp(x,-3.40,2.71)
     for x in [-1.41,2.25]:
@@ -833,9 +807,6 @@ def sunset_terrace():
     for x in [-4.34,-1.36]:
         window(x,-2.74,4.54,2.47,1.40)
     flat_roof(-2.87,.12,5.88,6.28,5.68)
-    box(-2.97,-3.20,3.13,6.32,.70,.19,"Slate")
-    for x in [-5.60,-4.64,-3.68,-2.72,-1.76,-.80]:
-        rod((x,-3.03,2.59),(x,-3.44,3.09),.12,"Ink")
     box(3.06,-.26,3.14,6.16,6.41,.30,"Cedar")
     for y in [-3.45,2.9]:
         for z in [3.55,4.19]:
@@ -1041,7 +1012,6 @@ def bookshop():
     shell(6.4,5.6,3.52,"Mint")
     gable(6.4,5.6,3.54,1.76,"DeepTeal","Mint",standing_seams=True)
     shopfront(6.4,5.6)
-    sign("TIDETABLE  BOOKS",-2.98,3.45,.32,4.35)
     window(0,-2.86,4.36,.89,.83)
     box(-1.64,1.36,5.02,.68,.73,1.47,"Clay")
     box(-1.64,1.36,5.78,.84,.86,.15,"Kiln")
@@ -1086,8 +1056,6 @@ def florist():
         window(x,-2.96,4.84,1.45,1.36)
         box(x,-3.09,4.10,1.66,.43,.26,"Leaf")
     shopfront(w,d)
-    striped_awning(w+.14,-3,3.46,"Vermilion")
-    sign("POPPY  &  STEM",-3.34,3.88,.27,3.40)
     for x in (-2.24,2.24):
         hall_planter(x,-3.43)
     for z,width in [(6.33,5.80),(6.69,4.88),(7.05,3.96)]:
@@ -1099,7 +1067,7 @@ def fish_market():
     w,d=6.2,5.4
     shell(w,d,3.94,"Lagoon")
     flat_roof(0,0,3.94,w,d)
-    # An arched false front carrying a gilded salmon silhouette.
+    # An arched false front.
     profile = []
     for j in range(17):
         x=w*(j/16-.5)
@@ -1116,18 +1084,7 @@ def fish_market():
     painted(parapet,"DeepTeal")
     for (x,z),(nx,nz) in zip(profile,profile[1:]):
         rod((x,-2.68,z),(nx,-2.68,nz),.12,"Mint",.36)
-    outline=[(-1.18,.02),(-1.59,.35),(-1.48,0),(-1.59,-.35),
-             (-1.09,-.10),(-.41,-.33),(.39,-.31),(1.07,-.12),
-             (1.35,.07),(.93,.27),(.39,.34),(-.13,.32),(-.57,.53),(-.51,.26)]
-    mesh=bpy.data.meshes.new("Salmon")
-    mesh.from_pydata([(x,-2.86,4.62+z) for x,z in outline],[],[tuple(range(len(outline)))])
-    fish=bpy.data.objects.new("Salmon",mesh)
-    bpy.context.collection.objects.link(fish)
-    painted(fish,"Brass")
-    eye=cone(.85,-2.90,4.74,.065,.065,.045,"Ink")
-    eye.rotation_euler.x=tau/4
     shopfront(w,d)
-    striped_awning(w+.12,-2.76,3.38,"Mint")
     for x in (-2.34,2.30):
         cone(x,-3.20,.40,.36,.40,.78,"Cedar")
         for z in (.17,.64):
@@ -1154,92 +1111,131 @@ def export(name, build, offset):
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+".glb")),use_selection=True)
     obj.location=offset
 
-OUT.mkdir(parents=True,exist_ok=True)
-pair = "--waterfront-pair" in sys.argv
-study = "waterfront_pair" if pair else "coastal_shops"
-lineup = ([("harbor_inn",harbor_inn,-7),("glass_hall",glass_hall,7)] if pair else
-          [("salt_and_rye",bakery,-11),("sound_chandlery",chandlery,0),("tideline_cafe",cafe,11)])
-restaurants = "--pier-restaurants" in sys.argv
-if restaurants:
-    def pier_material(name, rgb):
-        mat = mats["Dock"].copy()
-        mat.name = name
-        mat.diffuse_color = (*rgb, 1)
-        mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1)
-        return mat
-    pier_boards = [pier_material(f"Weathered fir {i}", rgb) for i, rgb in enumerate(BOARD_COLORS)]
-    pier_timber = pier_material("Pier timber", TIMBER_COLOR)
-    study = "pier_restaurants"
-    lineup = [("sea_glass_grill", sea_glass_grill, -8.6), ("red_net_kitchen", red_net_kitchen, 8.6)]
-trio = "--commercial-trio" in sys.argv
-if trio:
-    study = "commercial_trio"
-    lineup = [("brick_mercantile",mercantile,-13.3),("sunset_terrace",sunset_terrace,0),
-              ("harbor_office",harbor_office,14.0)]
-main_street = "--main-street-pair" in sys.argv
-if main_street:
-    study = "main_street_pair"
-    lineup = [("seafoam_cafe",seafoam_cafe,-5.95),("brick_mercantile",mercantile,5.95)]
-if square:
-    study = "town_square"
-    lineup = [("city_hall",city_hall,-11.2),("tidetable_books",bookshop,.1),
-              ("post_office",post_office,5.65),("poppy_and_stem",florist,11.0),
-              ("sound_fish_market",fish_market,17.81)]
-for name,build,x in lineup:
-    export(name,build,(x,0,0))
-    if main_street:
-        bpy.context.object.rotation_euler.z = -.13 if name=="seafoam_cafe" else .14
-    if restaurants:
-        bpy.context.object.rotation_euler.z = -.25 if name=="sea_glass_grill" else .17
+def dress_storefront(shell, fit):
+    """Parent replaceable preview fittings after the bare shell has been exported."""
+    awning, mount, span, artwork, center, width = fit
+    def local(v):
+        return (v[0], -v[2], v[1])
 
-scene=bpy.context.scene
-def aim(obj,target):
-    obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()
-bpy.ops.object.camera_add(location=(10,-56,11 if main_street else 15 if trio else 8 if restaurants else 16 if pair else 22))
-camera=bpy.context.object
-aim(camera,(0,-.5,4.0 if main_street else 3.7 if trio else 2.1 if restaurants else 3.65 if pair else 2.6))
-camera.data.type='ORTHO'
-camera.data.ortho_scale=24.4 if main_street else 42.8 if trio else 36 if restaurants else 30 if pair else 35
-if square:
-    camera.location=(-12,-58,20)
-    aim(camera,(1.95,-.7,3.9))
-    camera.data.ortho_scale=42.5
-scene.camera=camera
-scene.render.engine='CYCLES'
-scene.cycles.samples=12
-scene.cycles.use_denoising=True
-scene.world=bpy.data.worlds.new("Overcast coast")
-scene.world.color=(.65,.65,.65)
-bpy.ops.object.light_add(type='AREA',location=(-12,-17,28))
-light=bpy.context.object
-light.data.energy=14500
-light.data.shape='DISK'
-light.data.size=15
-aim(light,(0,0,0))
-box(0,0,-1.75 if restaurants else -.16,420 if restaurants or trio or main_street or square else 90,420 if restaurants or trio or main_street or square else 90,.3,"Water" if restaurants else "Ivory" if trio or main_street or square else "Oyster")
-if restaurants:
-    water=mats["Water"].node_tree
-    surface=water.nodes.get("Principled BSDF")
-    surface.inputs["Roughness"].default_value=.24
-    ripple=water.nodes.new("ShaderNodeTexNoise")
-    coords=water.nodes.new("ShaderNodeTexCoord")
-    water.links.new(coords.outputs["Generated"],ripple.inputs["Vector"])
-    ripple.inputs["Scale"].default_value=150
-    ripple.inputs["Detail"].default_value=1.6
-    bump=water.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value=.20
-    bump.inputs["Distance"].default_value=.06
-    water.links.new(ripple.outputs["Fac"],bump.inputs["Height"])
-    water.links.new(bump.outputs["Normal"],surface.inputs["Normal"])
-if restaurants:
-    scene.view_settings.view_transform="AgX"
-    scene.view_settings.exposure=.55
-scene.render.resolution_x=2000 if trio else 1800 if restaurants else 1600
-scene.render.resolution_y=780 if main_street else 700 if trio else 680 if restaurants else 730 if pair else 590
-if square:
-    scene.render.resolution_x,scene.render.resolution_y=1600,700
-scene.render.resolution_percentage=100
-scene.render.filepath=str(ROOT/'art'/f'{study}_preview.png')
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'art'/f'{study}.blend'))
-bpy.ops.render.render(write_still=True)
+    bpy.ops.import_scene.gltf(filepath=str(OUT.parent / "northwest_shop_kit" / (awning + ".glb")))
+    for obj in list(bpy.context.selected_objects):
+        if obj.parent is None:
+            obj.parent = shell
+            obj.location = local(mount)
+            obj.scale.x *= span / 6.65
+
+    x,y,z = local(center)
+    height = width / 3.5
+    plaque = box(x,y,z,width+.09,.12,height+.09,"Ink")
+    plaque.parent = shell
+    plaque.name = "Sign frame"
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(x,y-.065,z), rotation=(tau/4,0,0))
+    face = bpy.context.object
+    face.parent = shell
+    face.name = artwork
+    face.scale = (width,height,1)
+    ink = bpy.data.materials.new(artwork)
+    ink.use_nodes = True
+    shader = ink.node_tree.nodes.get("Principled BSDF")
+    tex = ink.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(ROOT / "assets/textures/northwest_shop_signs" / (artwork + ".png")))
+    tex.image.pack()
+    ink.node_tree.links.new(tex.outputs["Color"],shader.inputs["Base Color"])
+    ink.node_tree.links.new(tex.outputs["Alpha"],shader.inputs["Alpha"])
+    face.data.materials.append(ink)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True,exist_ok=True)
+    pair = "--waterfront-pair" in sys.argv
+    study = "waterfront_pair" if pair else "coastal_shops"
+    lineup = ([("harbor_inn",harbor_inn,-7),("glass_hall",glass_hall,7)] if pair else
+              [("salt_and_rye",bakery,-11),("sound_chandlery",chandlery,0),("tideline_cafe",cafe,11)])
+    restaurants = "--pier-restaurants" in sys.argv
+    if restaurants:
+        def pier_material(name, rgb):
+            mat = mats["Dock"].copy()
+            mat.name = name
+            mat.diffuse_color = (*rgb, 1)
+            mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1)
+            return mat
+        pier_boards = [pier_material(f"Weathered fir {i}", rgb) for i, rgb in enumerate(BOARD_COLORS)]
+        pier_timber = pier_material("Pier timber", TIMBER_COLOR)
+        study = "pier_restaurants"
+        lineup = [("sea_glass_grill", sea_glass_grill, -8.6), ("red_net_kitchen", red_net_kitchen, 8.6)]
+    trio = "--commercial-trio" in sys.argv
+    if trio:
+        study = "commercial_trio"
+        lineup = [("brick_mercantile",mercantile,-13.3),("sunset_terrace",sunset_terrace,0),
+                  ("harbor_office",harbor_office,14.0)]
+    main_street = "--main-street-pair" in sys.argv
+    if main_street:
+        study = "main_street_pair"
+        lineup = [("seafoam_cafe",seafoam_cafe,-5.95),("brick_mercantile",mercantile,5.95)]
+    if square:
+        study = "town_square"
+        lineup = [("city_hall",city_hall,-11.2),("tidetable_books",bookshop,.1),
+                  ("post_office",post_office,5.65),("poppy_and_stem",florist,11.0),
+                  ("sound_fish_market",fish_market,17.81)]
+    fittings = json.loads((OUT / "fittings.json").read_text())
+    for name,build,x in lineup:
+        export(name,build,(x,0,0))
+        if main_street:
+            bpy.context.object.rotation_euler.z = -.13 if name=="seafoam_cafe" else .14
+        if restaurants:
+            bpy.context.object.rotation_euler.z = -.25 if name=="sea_glass_grill" else .17
+
+        if name in fittings:
+            dress_storefront(bpy.context.object, fittings[name])
+
+    scene=bpy.context.scene
+    def aim(obj,target):
+        obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()
+    bpy.ops.object.camera_add(location=(10,-56,11 if main_street else 15 if trio else 8 if restaurants else 16 if pair else 22))
+    camera=bpy.context.object
+    aim(camera,(0,-.5,4.0 if main_street else 3.7 if trio else 2.1 if restaurants else 3.65 if pair else 2.6))
+    camera.data.type='ORTHO'
+    camera.data.ortho_scale=24.4 if main_street else 42.8 if trio else 36 if restaurants else 30 if pair else 35
+    if square:
+        camera.location=(-12,-58,20)
+        aim(camera,(1.95,-.7,3.9))
+        camera.data.ortho_scale=42.5
+    scene.camera=camera
+    scene.render.engine='CYCLES'
+    scene.cycles.samples=12
+    scene.cycles.use_denoising=True
+    scene.world=bpy.data.worlds.new("Overcast coast")
+    scene.world.color=(.65,.65,.65)
+    bpy.ops.object.light_add(type='AREA',location=(-12,-17,28))
+    light=bpy.context.object
+    light.data.energy=14500
+    light.data.shape='DISK'
+    light.data.size=15
+    aim(light,(0,0,0))
+    box(0,0,-1.75 if restaurants else -.16,420 if restaurants or trio or main_street or square else 90,420 if restaurants or trio or main_street or square else 90,.3,"Water" if restaurants else "Ivory" if trio or main_street or square else "Oyster")
+    if restaurants:
+        water=mats["Water"].node_tree
+        surface=water.nodes.get("Principled BSDF")
+        surface.inputs["Roughness"].default_value=.24
+        ripple=water.nodes.new("ShaderNodeTexNoise")
+        coords=water.nodes.new("ShaderNodeTexCoord")
+        water.links.new(coords.outputs["Generated"],ripple.inputs["Vector"])
+        ripple.inputs["Scale"].default_value=150
+        ripple.inputs["Detail"].default_value=1.6
+        bump=water.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value=.20
+        bump.inputs["Distance"].default_value=.06
+        water.links.new(ripple.outputs["Fac"],bump.inputs["Height"])
+        water.links.new(bump.outputs["Normal"],surface.inputs["Normal"])
+    if restaurants:
+        scene.view_settings.view_transform="AgX"
+        scene.view_settings.exposure=.55
+    scene.render.resolution_x=2000 if trio else 1800 if restaurants else 1600
+    scene.render.resolution_y=780 if main_street else 700 if trio else 680 if restaurants else 730 if pair else 590
+    if square:
+        scene.render.resolution_x,scene.render.resolution_y=1600,700
+    scene.render.resolution_percentage=100
+    scene.render.filepath=str(ROOT/'art'/f'{study}_preview.png')
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'art'/f'{study}.blend'))
+    bpy.ops.render.render(write_still=True)

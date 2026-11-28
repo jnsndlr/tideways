@@ -1,0 +1,23 @@
+{
+  "salt_and_rye": ["sailcloth_stripe", [0.0, 3.5, 2.95], 7.8, "salt_and_loaf", [0.0, 4.5, 3.14], 3.2],
+  "sound_chandlery": ["timber_brackets", [0.0, 3.2, 3.34], 6.6, "keel_and_cord", [0.0, 4.38, 3.48], 3.5],
+  "tideline_cafe": ["standing_seam", [0.0, 3.19, 3.05], 3.2, "copper_kettle", [0.0, 4.23, 3.2], 3.2],
+  "harbor_inn": ["barrel_canvas", [0.0, 3.04, 3.55], 3.4, "moon_snail", [0.0, 3.64, 3.68], 2.2],
+  "glass_hall": ["glazed_marquee", [0.0, 3.13, 4.08], 4.8, "brass_heron", [0.0, 4.32, 4.18], 3.2],
+  "brick_mercantile": ["standing_seam", [2.28, 2.96, 3.28], 2.1, "second_wind", [2.28, 3.52, 3.38], 2.5],
+  "sunset_terrace": ["timber_brackets", [-2.87, 3.13, 3.04], 6.1, "cloud_nine", [-2.87, 4.02, 2.85], 2.9],
+  "seafoam_cafe": ["barrel_canvas", [1.47, 3.65, 2.87], 4.4, "hot_shot", [1.47, 4.59, 2.73], 3.1],
+  "tidetable_books": ["timber_brackets", [0.0, 2.98, 2.84], 4.2, "paper_gull", [0.0, 3.59, 3.02], 2.5],
+  "poppy_and_stem": ["sailcloth_stripe", [0.0, 3.09, 2.98], 6.5, "fern_and_frond", [0.0, 3.75, 3.16], 2.6],
+  "sound_fish_market": ["standing_seam", [0.0, 3.4, 2.76], 6.1, "low_tide", [0.0, 4.64, 2.9], 3.6],
+  "sea_glass_grill": ["glazed_marquee", [0.0, 3.12, 2.95], 3.7, "pearl_diver", [0.0, 4.38, 3.1], 3.2],
+  "red_net_kitchen": ["timber_brackets", [-0.75, 3.08, 3.54], 3.8, "nori_nori", [-0.75, 3.98, 3.62], 2.9],
+  "cedar_chandlery": ["sailcloth_stripe", [0.0, 3.15, 3.12], 6.65, "tern_and_tide", [0.0, 4.3, 3.225], 2.94],
+  "brick_exchange": ["standing_seam", [0.0, 3.15, 3.12], 6.65, "keystone", [0.0, 4.3, 3.225], 2.94],
+  "spruce_loft": ["barrel_canvas", [0.0, 3.15, 3.12], 6.65, "red_alder", [0.0, 4.3, 3.225], 2.94],
+  "kiln_block": ["timber_brackets", [0.0, 3.15, 3.12], 6.65, "lantern_wick", [0.0, 4.3, 3.225], 2.94],
+  "fog_shingle_market": ["glazed_marquee", [0.0, 3.15, 3.12], 6.65, "fogline", [0.0, 4.3, 3.225], 2.94],
+  "cinema": ["cinema_marquee", [0.0, 3.15, 3.12], 6.65, "port_light", [0.0, 4.3, 3.225], 2.94],
+  "arcade": ["arcade_visor", [0.0, 3.15, 3.12], 6.65, "orbit", [0.0, 4.3, 3.225], 2.94],
+  "pottery": ["studio_canopy", [0.0, 3.15, 3.12], 6.65, "mudlark", [0.0, 4.3, 3.225], 2.94]
+}

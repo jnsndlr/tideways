@@ -65,6 +65,7 @@ var pilotage: Pilotage
 var berths := {}            # marina id -> Array of the MarinaBoat holding each berth (or null)
 var corridors := {}         # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
+var tall_ship: TallShip  # the Lady Washington, if the map keeps her
 var _shared := {}           # route id -> true if two or more boats sail it (each keeps to her own lane)
 var _lock := {}             # harbour -> the vessels manoeuvring there (see try_lock)
 var _open_at_start := {}    # marina id -> {berth: true} for the berths left free when the map opens
@@ -114,6 +115,7 @@ func setup(s: Simulation, charts: MarineCharts = null) -> void:
 		berths[m.id] = row
 	_spawn_sailboats()
 	_spawn_fishing_boats()
+	tall_ship = TallShip.spawn(self)
 	pilotage = Pilotage.new(self)
 	coast_guard = CoastGuardBoat.spawn_fleet(self)
 	if not s.map.shipping_channels.is_empty():

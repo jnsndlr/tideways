@@ -121,6 +121,8 @@ class TownState:
 	var milestone_residents_bonus := 0.0
 	var milestone_industry_bonus := 0.0
 	var milestone_tourism_bonus := 0.0
+	## Draw of a tall ship kept at this town's island (TallShip).
+	var tall_ship_bonus := 0.0
 	var milestone_economy_bonus := 0.0
 
 	# Buildings
@@ -240,8 +242,8 @@ func _town_milestone_defs(community_type: String) -> Array[Dictionary]:
 					{
 						"id": "tier_1500",
 						"pop": 1500,
-						"title": "Village Post & Market",
-						"model": "post_office",
+						"title": "Village Market",
+						"model": "sound_fish_market",
 						"growth": 0.10,
 						"res": 6.0,
 						"ind": 2.0,
@@ -310,8 +312,8 @@ func _town_milestone_defs(community_type: String) -> Array[Dictionary]:
 					{
 						"id": "tier_1500",
 						"pop": 1500,
-						"title": "Neighborhood Post Office",
-						"model": "post_office",
+						"title": "Neighborhood Market Hall",
+						"model": "glass_hall",
 						"growth": 0.10,
 						"res": 10.0,
 						"ind": 3.0,
@@ -327,8 +329,8 @@ func _town_milestone_defs(community_type: String) -> Array[Dictionary]:
 					{
 						"id": "tier_2500",
 						"pop": 2500,
-						"title": "Civic Hall",
-						"model": "city_hall",
+						"title": "Harbor Office",
+						"model": "harbor_office",
 						"growth": 0.15,
 						"res": 12.0,
 						"ind": 5.0,
@@ -662,6 +664,7 @@ func _pillar_targets(town: MapData.Town, st: TownState) -> Dictionary:
 			+ st.recreation_bonus
 			+ st.accessibility * 14.0
 			+ st.milestone_tourism_bonus
+			+ st.tall_ship_bonus
 		),
 		5.0,
 		100.0

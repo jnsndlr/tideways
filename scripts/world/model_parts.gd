@@ -35,16 +35,18 @@ static func merge_named(path: String, names: Array) -> MeshBuilder:
 ## Every mesh in `path` flattened into one builder in the scene root's frame, its
 ## node transforms applied. Surfaces without vertex colours take their material's
 ## albedo, for models painted with materials rather than vertex colours. Cached.
-static func baked(path: String) -> MeshBuilder:
+## Named material colours can be replaced for a single build (in sRGB).
+static func baked(path: String, material_colors: Dictionary = {}) -> MeshBuilder:
 	var key := "baked:" + path
-	if _libraries.has(key):
+	if material_colors.is_empty() and _libraries.has(key):
 		return _libraries[key]
 	var builder := MeshBuilder.new()
 	var root := (load(path) as PackedScene).instantiate()
 	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		Models._append_part(builder, painted(node), relative_xform(node, root))
+		Models._append_part(builder, painted(node, material_colors), relative_xform(node, root))
 	root.free()
-	_libraries[key] = builder
+	if material_colors.is_empty():
+		_libraries[key] = builder
 	return builder
 
 
@@ -60,12 +62,15 @@ static func relative_xform(node: Node, ancestor: Node) -> Transform3D:
 
 ## A mesh instance's triangles in its own frame, each surface without vertex colours
 ## painted its material's albedo.
-static func painted(node: MeshInstance3D) -> MeshBuilder:
+static func painted(node: MeshInstance3D, material_colors: Dictionary = {}) -> MeshBuilder:
 	var part := MeshBuilder.new()
 	for surface in node.mesh.get_surface_count():
 		var start := part.colors.size()
 		_append_surface(part, node.mesh, surface)
 		var paint := _paint(node, surface)
+		var material := node.get_active_material(surface)
+		if material and material_colors.has(material.resource_name):
+			paint = material_colors[material.resource_name]
 		for i in range(start, part.colors.size()):
 			if part.colors[i].a < 0.0:
 				part.colors[i] = paint

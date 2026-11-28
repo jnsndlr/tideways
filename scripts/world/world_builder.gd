@@ -49,6 +49,7 @@ const MULTIMESH_TILE := 192.0
 const EAGLE_SHORE := 45.0
 const EAGLE_CELL := 27.0
 
+const CoastalStorefront := preload("res://scripts/world/coastal_storefront.gd")
 const CITY_HALL := "city_hall"
 ## Shell size before awnings and decks. Pair each foundation with its authored model.
 const SHOP_SHELLS := {
@@ -65,11 +66,69 @@ const SHOP_SHELLS := {
 	"post_office": Vector2(3.3, 5.4),
 	"poppy_and_stem": Vector2(6.6, 5.8),
 	"sound_fish_market": Vector2(6.2, 5.4),
+	# Northwest shop kit shells, dressed in CoastalStorefront.
+	"cedar_chandlery": Vector2(8.1, 6.6),
+	"brick_exchange": Vector2(8.7, 6.5),
+	"spruce_loft": Vector2(8.5, 6.6),
+	"kiln_block": Vector2(8.1, 6.5),
+	"fog_shingle_market": Vector2(9.1, 6.5),
+	"cinema": Vector2(9.1, 6.4),
+	"arcade": Vector2(8.3, 6.4),
+	"pottery": Vector2(8.3, 6.4),
+	# Civic buildings: one of each kind per town, from the start (CIVIC_KINDS).
+	"beacon_post_hall": Vector2(13.3, 9.3),
+	"cove_post_general": Vector2(11.0, 9.0),
+	"harbor_post_cottage": Vector2(9.2, 7.1),
+	"pier_post_shack": Vector2(7.1, 6.2),
+	"cove_carnegie_library": Vector2(12.9, 9.1),
+	"harbor_library_cottage": Vector2(9.6, 7.3),
+	"island_cedar_library": Vector2(11.3, 8.4),
+	"tidewater_pier_library": Vector2(7.7, 6.6),
+	"fire_station": Vector2(13.4, 10.0),
+	"police_station": Vector2(13.6, 9.6),
+	"small_school": Vector2(19.2, 11.5),
 	CITY_HALL: Vector2(11, 7),
 	GROCERY: Vector2(15.4, 10.8),
 }
+## Models outside coastal_shops/, by folder under assets/models ("" = the root).
+const SHOP_DIRS := {
+	"cedar_chandlery": "northwest_shop_kit",
+	"brick_exchange": "northwest_shop_kit",
+	"spruce_loft": "northwest_shop_kit",
+	"kiln_block": "northwest_shop_kit",
+	"fog_shingle_market": "northwest_shop_kit",
+	"cinema": "northwest_shop_kit",
+	"arcade": "northwest_shop_kit",
+	"pottery": "northwest_shop_kit",
+	"beacon_post_hall": "post_offices",
+	"cove_post_general": "post_offices",
+	"harbor_post_cottage": "post_offices",
+	"pier_post_shack": "post_offices",
+	"cove_carnegie_library": "libraries",
+	"harbor_library_cottage": "libraries",
+	"island_cedar_library": "libraries",
+	"tidewater_pier_library": "libraries",
+	"fire_station": "fire_station_kit",
+	"police_station": "police_station_kit",
+	"small_school": "",
+	GROCERY: "retail_stores",
+}
+## Every town gets one of each kind at map build, a random model of its kind.
+## City hall is placed separately (CITY_HALL), also in every town.
+const CIVIC_KINDS := [
+	["post_office", "beacon_post_hall", "cove_post_general", "harbor_post_cottage", "pier_post_shack"],
+	["cove_carnegie_library", "harbor_library_cottage", "island_cedar_library", "tidewater_pier_library"],
+	["fire_station"],
+	["police_station"],
+	["small_school"],
+]
 
 const PIER_RESTAURANTS := ["sea_glass_grill", "red_net_kitchen"]
+## Sailcloth awning stripes by storefront (the rest keep the authored vermilion).
+const STRIPE_COLORS := {
+	"poppy_and_stem": Color("#2f6f8f"),
+	"cedar_chandlery": Color("#3f7a4a"),
+}
 
 const TREE_CELL := 64.0
 const LIFT_CELL := 2.0
@@ -1882,7 +1941,9 @@ static func street_lamp_spots(line: PackedVector3Array, crossing: Vector3) -> Ar
 
 
 static func shop_path(shop_name: String) -> String:
-	var dir := "retail_stores" if shop_name == GROCERY else "coastal_shops"
+	var dir: String = SHOP_DIRS.get(shop_name, "coastal_shops")
+	if dir.is_empty():
+		return "res://assets/models/%s.glb" % shop_name
 	return "res://assets/models/%s/%s.glb" % [dir, shop_name]
 
 
@@ -1917,7 +1978,15 @@ func _build_towns() -> void:
 	var shop_names := SHOP_SHELLS.keys()
 	shop_names.erase(CITY_HALL)
 	shop_names.erase(GROCERY)
+	var civic_names: Array[String] = []
+	for kind: Array in CIVIC_KINDS:
+		for civic: String in kind:
+			civic_names.append(civic)
+			shop_names.erase(civic)
+	var regular_shop_count := shop_names.size()
 	shop_names.append(GROCERY)
+	var civic_first := shop_names.size()
+	shop_names.append_array(civic_names)
 	var city_hall_variant := houses + shop_names.size()
 	shop_names.append(CITY_HALL)
 	var shop_plans: Array[Rect2] = []
@@ -1929,7 +1998,9 @@ func _build_towns() -> void:
 		Models._append_part(mb, ModelParts.baked(path), Transform3D.IDENTITY)
 		var shell: Vector2 = SHOP_SHELLS[shop_name]
 		mb.box(Vector3(0, -KIT_MAX_DROP / 2, 0), Vector3(shell.x, KIT_MAX_DROP, shell.y), Models.KIT_FOUNDATION)
-		var mesh := mb.commit()
+		var mesh := CoastalStorefront.finish(
+			mb, shop_name, STRIPE_COLORS.get(shop_name, Color.TRANSPARENT)
+		)
 		var bounds := mesh.get_aabb()
 		shop_plans.append(Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z))
 		variants.append(mesh)
@@ -2076,33 +2147,43 @@ func _build_towns() -> void:
 			house_plans.append(Models.kit_footprint(kn))
 
 		# 2. Place initial commercial buildings (1 per 333 pop) and reserve commercial growth lots.
-		var shop_count := shop_names.size()
-		var regular_shop_count := maxi(shop_count - 2, 1)
-		var grocery_idx := shop_count - 2
+		var grocery_idx := regular_shop_count
 		var has_grocery := false
+		# Civic buildings still to place here: city hall, then one model of each kind.
+		var civics: Array[int] = [city_hall_variant - houses]
+		for kind: Array in CIVIC_KINDS:
+			var pick: String = kind[town_rng.randi_range(0, kind.size() - 1)]
+			civics.append(civic_first + civic_names.find(pick))
 		for idx in candidates.size():
 			if used_idx.has(idx):
 				continue
-			if placed_comm >= want_commercial and reserved_comm >= reserve_commercial:
+			if (
+				placed_comm >= want_commercial
+				and reserved_comm >= reserve_commercial
+				and civics.is_empty()
+			):
 				break
 			var c: Dictionary = candidates[idx]
 			var p: Vector3 = c["p"]
 			var yaw: float = float(c["yaw"])
 			var sc := town_rng.randf_range(0.92, 1.08)
-			var shop_idx := town_rng.randi_range(0, regular_shop_count - 1)
-			if (
-				placed_comm < want_commercial
-				and not has_city_hall
-				and isl.population >= 2500
-				and isl.community_type == "residential"
-			):
-				shop_idx = city_hall_variant - houses
-			elif not has_grocery and int(c.get("zone", -1)) == StreetPlan.Zone.CORE:
-				shop_idx = grocery_idx
-			var fit := _fit_lot(c, shop_plans, shop_idx, regular_shop_count, sc)
+			var fit := []
+			var civic := false
+			for ci in civics:
+				var one: Array[Rect2] = [shop_plans[ci]]
+				fit = _fit_lot(c, one, 0, 1, 1.0)
+				if not fit.is_empty():
+					fit[0] = ci
+					civic = true
+					break
+			if fit.is_empty():
+				var shop_idx := town_rng.randi_range(0, regular_shop_count - 1)
+				if not has_grocery and int(c.get("zone", -1)) == StreetPlan.Zone.CORE:
+					shop_idx = grocery_idx
+				fit = _fit_lot(c, shop_plans, shop_idx, regular_shop_count, sc)
 			if fit.is_empty():
 				continue
-			shop_idx = fit[0]
+			var shop_idx: int = fit[0]
 			sc = fit[1]
 			p = fit[2]
 			if shop_idx == grocery_idx:
@@ -2120,7 +2201,9 @@ func _build_towns() -> void:
 				continue
 			taken.append(foot)
 			used_idx[idx] = true
-			if placed_comm < want_commercial:
+			if civic:
+				civics.erase(shop_idx)
+			if civic or placed_comm < want_commercial:
 				var pad := _lot_pad(c, plan, sc)
 				terrain.level_now(
 					Vector3(p.x, 0, p.z),
@@ -2148,7 +2231,8 @@ func _build_towns() -> void:
 				)
 				_block(p, 7.8)
 				_count_street(isl, c, true)
-				placed_comm += 1
+				if not civic:
+					placed_comm += 1
 			else:
 				var clot := MapData.TownLot.new()
 				clot.pos = Vector3(p.x, lot.z, p.z)
@@ -3035,6 +3119,75 @@ func lift_image() -> Image:
 
 
 
+## How much further the tall ship's marina runs its head, and how far her centre
+## lies off its face.
+const TALL_SHIP_HEAD := 42.0
+const TALL_SHIP_OFF := 3.6
+
+
+## Where the pier meets the land: an archway over the deck (one of the two kit
+## arches, at random) and the marina office on the shore beside it.
+const MARINA_ARCHES := [
+	"res://assets/models/dock_kit/dock_ramp_archway.glb",
+	"res://assets/models/dock_kit/finger_ramp_archway.glb",
+]
+const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
+## Marina id -> where its cliff stair's top deck meets the clifftop (marina frame).
+var _marina_stair_tops := {}
+
+
+func _marina_gate(m: MapData.Marina) -> void:
+	var xf := m.xform()
+	var face := -12.0
+	var u := 4.0
+	while u > -20.0:
+		if terrain.height_v(xf * Vector3(0, 0, u)) > DockKit.HIGH:
+			face = u
+			break
+		u -= 1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map.map_seed * 97 + m.id * 13 + 5
+	var arch_path: String = MARINA_ARCHES[rng.randi_range(0, MARINA_ARCHES.size() - 1)]
+	var arch := Models._cached(arch_path, func(): return ModelParts.baked(arch_path).commit())
+	# Over the pier's foot, or over the top of its cliff stair where it has one.
+	var at := Vector3(0, maxf(DockKit.HIGH, terrain.height_v(xf * Vector3(0, 0, face + 1.0))), face + 1.0)
+	if _marina_stair_tops.has(m.id):
+		at = _marina_stair_tops[m.id]
+	_add_mesh(arch, "MarinaArch_" + str(m.id)).transform = (
+		xf * Transform3D(Basis.IDENTITY, at)
+	)
+	# The office stands on the land to one side, its front to the walkway.
+	var off_u := minf(at.z, face) - 7.0
+	var off_c := at.x
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	for s2: float in [side, -side]:
+		var off_v := off_c + s2 * (DockKit.MAIN_WIDTH * 0.5 + 6.0)
+		var c := xf * Vector3(off_v, 0, off_u)
+		var h := terrain.height_v(c)
+		var lo := h
+		var hi := h
+		for o: Vector3 in [Vector3(4, 0, 4), Vector3(-4, 0, 4), Vector3(4, 0, -4), Vector3(-4, 0, -4)]:
+			var hh := terrain.height_v(xf * (Vector3(off_v, 0, off_u) + o))
+			lo = minf(lo, hh)
+			hi = maxf(hi, hh)
+		if lo < 1.0 or hi - lo > KIT_MAX_DROP:
+			continue
+		var yaw := -s2 * PI * 0.5  # front (+Z) turned to face the pier
+		var basis := xf.basis * Basis(Vector3.UP, yaw)
+		terrain.level_now(c, basis.z, -4.5, 4.5, -4.5, 4.5, h, KIT_LOT_BLEND)
+		var office := Models._cached(MARINA_OFFICE, func():
+			var mb := MeshBuilder.new()
+			Models._append_part(mb, ModelParts.baked(MARINA_OFFICE), Transform3D.IDENTITY)
+			mb.box(Vector3(0, -KIT_MAX_DROP / 2, 0), Vector3(7.6, KIT_MAX_DROP, 6.8), Models.KIT_FOUNDATION)
+			return mb.commit()
+		)
+		_add_mesh(office, "MarinaOffice_" + str(m.id)).transform = (
+			Transform3D(basis, Vector3(c.x, h, c.z))
+		)
+		_block(c, 7.0)
+		return
+
+
 ## Fit the authored 2.8 m gangway against the jetty between two mooring cleats.
 ## The deck surface is local Y=0 and the opening in its railing is on the -X side.
 func _marina_restaurant(m: MapData.Marina) -> void:
@@ -3045,7 +3198,11 @@ func _marina_restaurant(m: MapData.Marina) -> void:
 				return
 	var model: String = PIER_RESTAURANTS[m.id % PIER_RESTAURANTS.size()]
 	var path := "res://assets/models/coastal_shops/%s.glb" % model
-	var mesh := Models._cached(path, func(): return ModelParts.baked(path).commit())
+	var mesh := Models._cached(path, func():
+		var shell := MeshBuilder.new()
+		Models._append_part(shell, ModelParts.baked(path), Transform3D.IDENTITY)
+		return CoastalStorefront.finish(shell, model)
+	)
 	var dining := _add_mesh(mesh, model + "_" + str(m.id))
 	dining.transform = m.xform() * Transform3D(Basis.IDENTITY, center)
 
@@ -3272,6 +3429,21 @@ func _marina_docks(m: MapData.Marina) -> void:
 				break
 			sp.count -= 1
 		reach.append(at)
+	# The tall ship's marina runs its head on past the branches on whichever side
+	# stays clear, and she lies along its seaward face out there.
+	m.tall_ship = false
+	if map.tall_ship_candidate(m) and map.tall_ship_marina() == null:
+		for si: int in [1, 0]:
+			var side := -1.0 if si == 0 else 1.0
+			var longer := reach[si] + TALL_SHIP_HEAD
+			if _marina_head_clear(m, side, longer):
+				m.tall_ship = true
+				m.tall_ship_yaw = atan2(m.lateral().x, m.lateral().z) if side > 0.0 else atan2(-m.lateral().x, -m.lateral().z)
+				var c := Vector3(side * (reach[si] + TALL_SHIP_HEAD * 0.5 + 2.0), 0, MARINA_HEAD_C + DockKit.MAIN_WIDTH * 0.5 + TALL_SHIP_OFF)
+				m.tall_ship_at = m.xform() * c
+				m.tall_ship_at.y = 0.0
+				reach[si] = longer
+				break
 	var h := Vector3(-reach[0], DockKit.LOW, MARINA_HEAD_C)
 	for k in roundi((reach[0] + reach[1]) / DockKit.RUN):
 		h = kit.add_deck(DockKit.Width.MAIN, h, Vector2(1, 0), DockKit.Support.FLOATS)
@@ -3714,6 +3886,7 @@ func _marina_cliff_stair(m: MapData.Marina, kit: Node3D) -> void:
 		if g >= p.y - 0.6 or (i >= 1 and g > DockKit.HIGH + 1.5):
 			break
 		b = kit.add_deck(DockKit.Width.MAIN, b, Vector2(0, -1), DockKit.Support.PILES)
+	_marina_stair_tops[m.id] = b
 	_add_mesh(mb.commit(), map.islands[m.island].name + " MarinaStair")
 
 
@@ -3753,6 +3926,7 @@ func _build_marinas() -> void:
 			_perch(top, top, 0.0, Seagulls.Kind.LAMP)
 		_add_mesh(mb.commit(), map.islands[m.island].name + " Marina")
 		_marina_restaurant(m)
+		_marina_gate(m)
 		# Keep trees and houses off the pier's landing.
 		var bu := -24.0
 		while bu < 6.0:
