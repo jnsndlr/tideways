@@ -37,6 +37,8 @@ var _tree_shadow_reach := -1.0
 ## Frame caps: the sim is slow-paced, so 60 fps is plenty, and nobody is watching
 ## when the window is in the background. Headless runs (soak tests) stay uncapped.
 const MAX_FPS := 60
+const GENERATION_END := 0.30
+const WORLD_END := 0.71
 # By path, so the editor resolves it even before its class list catches up.
 const RefitCrew := preload("res://scripts/world/slip_refit_crew.gd")
 const BACKGROUND_FPS := 15
@@ -86,10 +88,11 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 		Engine.max_fps = MAX_FPS
 	set_process(false)
 	var t0 := Time.get_ticks_msec()
-	# Stage ends are measured shares of the build (main map, threaded: ~4.1 s generate,
-	# ~5.6 s world, ~1.3 s sea charts, ~0.6 s simulation, ~2.1 s backdrop).
+	# The loading ferry advances through generation, world assembly, backdrop and simulation.
 	_generating = gen
-	await _data_stage(0.3, generate)
+	build_to = GENERATION_END
+	_start_data_work(generate)
+	await _finish_data_work()
 	_generating = null
 	if not is_inside_tree():
 		return
@@ -102,14 +105,18 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 		TreeModel.variants(false)
 		TreeModel.variants(true)
 	builder = WorldBuilder.new(map, terrain)
-	build_from = build_to
-	build_to = 0.71
+	if async_build:
+		builder.progress_range.connect(_world_build_progress)
 	var world := await builder.build(get_tree().process_frame if async_build else Signal())
 	if world == null:
 		return
-	# Finish the backdrop while its tree meshes are still off the live render tree.
-	build_from = build_to
-	build_to = 0.855
+	# WorldBuilder has finished grading the terrain. The chart worker and the
+	# backdrop can now read the same final heights while the world is detached.
+	var charts := MarineCharts.new(map, terrain)
+	_building_charts = charts
+	_start_data_work(charts.build)
+	build_from = WORLD_END
+	build_to = 0.95
 	var backdrop := Backdrop.new()
 	_building_backdrop = backdrop
 	var backdrop_ready := await backdrop.setup(terrain, builder, get_tree().process_frame if async_build else Signal())
@@ -129,9 +136,7 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 	rig.bounds = map.half_size * 0.8
 	add_child(rig)
 	_setup_dof()
-	var charts := MarineCharts.new(map, terrain)
-	_building_charts = charts
-	await _data_stage(0.95, charts.build)
+	await _finish_data_work()
 	_building_charts = null
 	if not is_inside_tree():
 		return
@@ -155,6 +160,11 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _world_build_progress(start: float, end: float) -> void:
+	build_from = lerpf(GENERATION_END, WORLD_END, start)
+	build_to = lerpf(GENERATION_END, WORLD_END, end)
 
 
 func _setup_simulation(charts: MarineCharts) -> void:
@@ -338,17 +348,19 @@ func _setup_hud() -> void:
 
 
 ## Run data preparation on the worker during Play, or inline for direct loads.
-func _data_stage(to: float, work: Callable) -> void:
+func _start_data_work(work: Callable) -> void:
 	if not async_build:
 		work.call()
 		return
-	build_from = build_to
-	build_to = to
-	var thread := Thread.new()
-	_data_thread = thread
-	if thread.start(work) != OK:
+	_data_thread = Thread.new()
+	if _data_thread.start(work) != OK:
 		_data_thread = null
 		work.call()
+
+
+func _finish_data_work() -> void:
+	var thread := _data_thread
+	if thread == null:
 		return
 	while thread.is_alive():
 		await get_tree().process_frame

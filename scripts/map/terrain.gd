@@ -271,6 +271,10 @@ func finalize(should_stop := Callable()) -> void:
 					h_grid[k] = _height_of(e_grid[k], -half_size + i * CELL, z, stamps[o])
 				elif o == MAINLAND:
 					h_grid[k] = _height_of(e_grid[k], -half_size + i * CELL, z, _world_stamp)
+		# On first generation the mainland dirties the entire grid. This pass
+		# already reads the final owner and elevation of every island stamp.
+		if r == Rect2i(0, 0, n + 1, n + 1):
+			break
 	_dirty.clear()
 
 

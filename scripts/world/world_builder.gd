@@ -4,6 +4,14 @@ extends RefCounted
 ## towns, forests, rocks, marinas, the route overlay and all of their night lights.
 ## Pure presentation — no sim state.
 
+## The range of world assembly covered by the current batch.
+signal progress_range(start: float, end: float)
+
+## Measured shares of world assembly on the authored map.
+const TERRAIN_START := 0.15
+const VEGETATION_START := 0.60
+const FOREST_UPLOAD_START := 0.85
+
 ## How far in from the map's edge on the mainland's shores the woods close up (edge_wood).
 const EDGE_WOOD := 420.0
 ## On a shore with a mainland port the modelled woods give way to the Backdrop's
@@ -140,6 +148,7 @@ func build(frame: Signal = Signal()) -> Node3D:
 	_frames.start(frame)
 	root = Node3D.new()
 	root.name = "World"
+	progress_range.emit(0.0, TERRAIN_START)
 	# Towns grade their lots before terrain tiles read the heights.
 	for part: Callable in [
 		_build_water,
@@ -479,6 +488,10 @@ func _build_terrain() -> void:
 	var n := terrain.n
 	ground_rgba.resize((n + 1) * (n + 1) * 4)
 	for tj in range(0, n, TERRAIN_TILE):
+		progress_range.emit(
+			lerpf(TERRAIN_START, VEGETATION_START, float(tj) / n),
+			lerpf(TERRAIN_START, VEGETATION_START, float(mini(tj + TERRAIN_TILE, n)) / n)
+		)
 		for ti in range(0, n, TERRAIN_TILE):
 			if not await _frames.can_continue():
 				return
@@ -539,12 +552,12 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var idx := PackedInt32Array()
+	var q := PackedInt32Array([0, 0, 0, 0])  # 00, 10, 01, 11
 	for j in range(j0, j1):
 		for i in range(i0, i1):
 			var k := j * vn + i
 			if maxf(maxf(h[k], h[k + 1]), maxf(h[k + vn], h[k + vn + 1])) < -15.6:
 				continue
-			var q := PackedInt32Array([0, 0, 0, 0])  # 00, 10, 01, 11
 			for corner in 4:
 				var ci := i + (corner & 1)
 				var cj := j + (corner >> 1)
@@ -562,10 +575,16 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 					colors.append(col)
 					_record_ground(cj * vn + ci, col, y, nrm.y, x, z)
 				q[corner] = local[li]
+			idx.append(q[0])
+			idx.append(q[1])
 			if (i + j) % 2 == 0:
-				idx.append_array([q[0], q[1], q[3], q[0], q[3], q[2]])
+				idx.append(q[3])
+				idx.append(q[0])
 			else:
-				idx.append_array([q[0], q[1], q[2], q[1], q[3], q[2]])
+				idx.append(q[2])
+				idx.append(q[1])
+			idx.append(q[3])
+			idx.append(q[2])
 	if idx.is_empty():
 		return null
 	var arr := []
@@ -1925,6 +1944,10 @@ func _build_vegetation() -> void:
 	var hs := terrain.half_size - 9.0
 	var z := -hs
 	while z < hs:
+		progress_range.emit(
+			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, z)),
+			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, minf(z + step, hs)))
+		)
 		if not await _frames.can_continue():
 			return
 		var x := -hs
@@ -1974,6 +1997,7 @@ func _build_vegetation() -> void:
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.4), s, s) * Models.LEGACY_SCALE)
 				rocks.append(Transform3D(basis, Vector3(px, h, pz)))
 		z += step
+	progress_range.emit(FOREST_UPLOAD_START, 1.0)
 	await _eagle_trees(pines)
 	for list: Array[Transform3D] in [pines, rounds]:
 		for xf in list:
