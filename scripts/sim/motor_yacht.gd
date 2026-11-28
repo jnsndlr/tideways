@@ -17,6 +17,9 @@ extends MarinaBoat
 ## cable; at anchor it lies head to wind, swinging a little, and at night shows
 ## its anchor light.
 
+signal state_changed
+
+
 enum State { MOORED, LEAVING, CRUISING, ANCHORING, SETTING, ANCHORED, WEIGHING, WAITING, ARRIVING }
 enum Trip { COVE, MARINA, RUN }
 
@@ -42,7 +45,11 @@ const NO_WAKE_HARBOUR := 225.0
 const NO_WAKE_MOORED := 135.0
 const NO_WAKE_COVE := 210.0
 
-var state := State.MOORED
+var state := State.MOORED:
+	set(value):
+		if state != value:
+			state = value
+			state_changed.emit()
 var trip := Trip.COVE
 var dwell := 0.0
 var spot: Anchorage.Spot
@@ -325,8 +332,8 @@ func _lie_at_anchor(delta: float) -> void:
 	var h := traffic.sim.hour()
 	var due := _now() >= _leave_at or (not overnight and h >= BACK_BY)
 	if due and h >= 6.5 and h < 21.0:
-		state = State.WEIGHING
 		_timer = 0.0
+		state = State.WEIGHING
 
 
 func _swing_yaw() -> float:
