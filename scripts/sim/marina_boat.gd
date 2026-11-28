@@ -94,8 +94,12 @@ func _make_fast() -> void:
 
 
 func _pose_moored() -> void:
-	position = Vector3(_berth_center.x, sin(_bob * 1.4) * 0.12, _berth_center.y)
-	basis = Basis(Vector3.UP, _yaw + sin(_bob * 0.37) * 0.03) * Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+	var center := Vector3(_berth_center.x, sin(_bob * 1.4) * 0.12, _berth_center.y)
+	var attitude := (
+		Basis(Vector3.UP, _yaw + sin(_bob * 0.37) * 0.03)
+		* Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+	)
+	transform = Transform3D(attitude, center)
 
 
 # --- Out and in -----------------------------------------------------------------------
