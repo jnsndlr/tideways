@@ -30,6 +30,8 @@ const MAX_VISIBLE_WALKERS := 16
 ## Real seconds (at 1x) for every walk-on aboard to step off; a big load files off
 ## several abreast to fit.
 const PAX_UNLOAD_SECONDS := 12.0
+## Longest unloading cars wait (real seconds) for walk-ons to clear the ramp.
+const PAX_CLEAR_TIMEOUT := 25.0
 ## Her resale value is this share of her price new, times her condition.
 const RESALE_SHARE := 0.8
 # Alongside at her slip she pushes ahead on her seaward prop at HOLD_THROTTLE to keep
@@ -241,6 +243,7 @@ var _unload_queue: Array[Vehicle] = []
 var _pax_unload_queue: Array[Dictionary] = []
 var _dispatch_timer := 0.0
 var _pax_dispatch_timer := 0.0
+var _pax_clear_wait := 0.0
 var _pax_walkers_sent := 0
 var _last_sent: Vehicle  # the last car sent on or off, which the next one follows
 var _state_time: float:
@@ -745,6 +748,7 @@ func _queue_disembarking() -> void:
 	_pax_unload_queue.append_array(pax_off)
 	_pax_unload_per_tick = maxi(1, ceili(pax_off.size() * PAX_DISPATCH_GAP / PAX_UNLOAD_SECONDS))
 	_pax_dispatch_timer = 0.0
+	_pax_clear_wait = 0.0
 	var exit_sign := -1.0 if _minus else 1.0
 	_unload_queue.sort_custom(func(a: Vehicle, b: Vehicle): return a.position.z * exit_sign > b.position.z * exit_sign)
 	for car in newly_unloading:
@@ -762,9 +766,16 @@ func _tick_unloading(delta: float) -> void:
 		for k in mini(_pax_unload_per_tick, _pax_unload_queue.size()):
 			var pax: Dictionary = _pax_unload_queue.pop_front()
 			_walk_off(int(pax["variant"]), (k % 3 - 1) * 0.7)
+	# Cars wait until every walk-on is off and clear of the ramp (a stuck walker
+	# holds them at most PAX_CLEAR_TIMEOUT).
+	_pax_clear_wait += delta
+	var pax_clear := (
+		_pax_unload_queue.is_empty() and _homeward_walkers.is_empty()
+		or _pax_clear_wait > PAX_CLEAR_TIMEOUT
+	)
 	if not _unload_queue.is_empty():
 		var term := here()
-		if _dispatch_timer <= 0.0 and (term.unloading_ferry == null or term.unloading_ferry == self):
+		if pax_clear and _dispatch_timer <= 0.0 and (term.unloading_ferry == null or term.unloading_ferry == self):
 			term.unloading_ferry = self
 			var car: Vehicle = _unload_queue.pop_front()
 			_dispatch_timer = _gap_after(car)
