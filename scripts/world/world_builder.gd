@@ -106,6 +106,10 @@ const FENCES := [
 ]
 # (chain link's diamond mesh is a texture, which baking loses: left out for now)
 const FENCE_SPAN := 2.4
+## How far a back yard is eased toward its house's ground (0 = untouched, 1 = flat),
+## and the soft edge around it in metres.
+const YARD_LEVEL := 0.85
+const YARD_BLEND := 4.0
 const YARD_MIN := 4.0
 const YARD_MAX := 11.0
 ## Place towns on TownLots (blocks + frontage lots from the StreetPlan) instead of the grid.
@@ -2200,6 +2204,20 @@ func _build_towns() -> void:
 				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
 				(per_variant[vi] as Array[Transform3D]).append(xf)
 				var yd := _yard_extent(c, plan, hsc)
+				if yd.y != 0.0:
+					# Ease the back yard partway toward the house's ground so the fence
+					# isn't swallowed by bumps; still keeps some of the hill.
+					terrain.level_now(
+						Vector3(p.x, 0, p.z),
+						basis.z.normalized(),
+						yd.y,
+						plan.position.y * hsc,
+						-yd.x,
+						yd.x,
+						lot.z,
+						YARD_BLEND,
+						YARD_LEVEL
+					)
 				add_yard(yards, Vector3(p.x, lot.z, p.z), yaw, plan, hsc, yd.x, yd.y)
 				_entry_light(
 					xf,
@@ -2269,8 +2287,10 @@ func add_yard(
 	var span := ModelParts.baked(fence + "_span.glb")
 	var ground := func(l: Vector3) -> Transform3D:
 		var w := at + b * l
-		return Transform3D(b, Vector3(w.x, maxf(terrain.height_v(w), at.y - 1.0), w.z))
-	# Fence: down one side, across the back, up the other side, in even spans.
+		return Transform3D(b, Vector3(w.x, terrain.height_v(w), w.z))
+	# Fence: down one side, across the back, up the other side, in even spans. Each
+	# post stands on the ground and each span is sheared to run post top to post top,
+	# so the fence follows the slope instead of floating level.
 	var corners := [
 		Vector3(-half, 0, house_back),
 		Vector3(-half, 0, back),
@@ -2284,22 +2304,15 @@ func add_yard(
 		var step := (e - a) / n
 		var ang := atan2(-step.z, step.x)
 		for i in n:
-			var q := a + step * i
-			var xf: Transform3D = ground.call(q)
+			var xf: Transform3D = ground.call(a + step * i)
+			var nxt: Transform3D = ground.call(a + step * (i + 1))
+			var rise := nxt.origin.y - xf.origin.y
 			Models._append_part(mb, post, xf * Transform3D(Basis(Vector3.UP, ang), Vector3.ZERO))
+			var shear := Basis(
+				Vector3(step.length() / FENCE_SPAN, rise / FENCE_SPAN, 0), Vector3.UP, Vector3.BACK
+			)
 			Models._append_part(
-				mb,
-				span,
-				(
-					xf
-					* Transform3D(
-						(
-							Basis(Vector3.UP, ang)
-							* Basis.from_scale(Vector3(step.length() / FENCE_SPAN, 1, 1))
-						),
-						Vector3.ZERO
-					)
-				)
+				mb, span, xf * Transform3D(Basis(Vector3.UP, ang) * shear, Vector3.ZERO)
 			)
 		Models._append_part(mb, post, ground.call(e))
 	# The garden itself, in the middle of the yard.

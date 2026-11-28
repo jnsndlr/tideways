@@ -460,9 +460,10 @@ func _apply_roads(f: Dictionary) -> void:
 ## Levels the ground right away (not kept in `flats`): a house lot, the rect
 ## `u0..u1` along `dir` and `v0..v1` across it from `origin`, at `height`, easing
 ## back to the ground around it over `blend`.
-func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, height: float, blend: float) -> void:
+## `strength` < 1 only eases the ground toward `height` (a softened yard, not a pad).
+func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, height: float, blend: float, strength := 1.0) -> void:
 	_apply_flat({"o": origin, "n": dir, "t": Vector3.UP.cross(dir), "u0": u0, "u1": u1,
-		"v0": v0, "v1": v1, "h": height, "blend": blend})
+		"v0": v0, "v1": v1, "h": height, "blend": blend, "strength": strength})
 
 
 func _apply_flat(f: Dictionary) -> void:
@@ -477,6 +478,7 @@ func _apply_flat(f: Dictionary) -> void:
 	var target: float = f.h
 	var slope: float = f.get("slope", 0.0)  # height gained per metre along u
 	var under: Callable = f.get("under", Callable())
+	var strength: float = f.get("strength", 1.0)
 	var reach := maxf(absf(u0), absf(u1)) + maxf(absf(v0), absf(v1)) + blend
 	var i0 := _index_of(o.x - reach)
 	var i1 := _index_of(o.x + reach)
@@ -499,7 +501,9 @@ func _apply_flat(f: Dictionary) -> void:
 					h_grid[k] = lerpf(h_grid[k], cap, 1.0 - smoothstep(0.0, blend, dd))
 				continue
 			h_grid[k] = lerpf(
-				h_grid[k], target + slope * clampf(u, u0, u1), 1.0 - smoothstep(0.0, blend, dd)
+				h_grid[k],
+				target + slope * clampf(u, u0, u1),
+				(1.0 - smoothstep(0.0, blend, dd)) * strength
 			)
 			if k < road_cap.size() and not is_nan(road_cap[k]):
 				h_grid[k] = minf(h_grid[k], road_cap[k])
