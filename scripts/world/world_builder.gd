@@ -134,6 +134,7 @@ var _pasture_noise := FastNoiseLite.new()
 var _sites := {}
 var _highest_tree_crown := -INF
 var _blocked := {}
+var _nav_aid_scenes: Dictionary[String, PackedScene] = {}
 
 
 func _init(m: MapData, t: Terrain) -> void:
@@ -998,9 +999,13 @@ func _buoy_model(xf: Transform3D, base: Vector3, port: bool, node_name: String) 
 func _nav_aid(
 	path: String, xf: Transform3D, base: Vector3, yaw: float, node_name: String
 ) -> Vector3:
-	if root == null or not ResourceLoader.exists(path):
+	if root == null:
 		return Vector3.INF
-	var aid := (load(path) as PackedScene).instantiate() as Node3D
+	if not _nav_aid_scenes.has(path):
+		if not ResourceLoader.exists(path):
+			return Vector3.INF
+		_nav_aid_scenes[path] = load(path)
+	var aid := _nav_aid_scenes[path].instantiate() as Node3D
 	aid.name = node_name
 	root.add_child(aid)
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * BUOY_SCALE)
@@ -1017,6 +1022,8 @@ func _build_nav_aids() -> void:
 	glows.xform = Transform3D.IDENTITY
 	var n := 0
 	for isl in map.islands:
+		if not await _frames.can_continue():
+			return
 		if isl.is_mainland:
 			continue
 		var c := Vector3(isl.center.x, 0, isl.center.y)
