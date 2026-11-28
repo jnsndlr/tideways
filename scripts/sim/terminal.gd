@@ -142,6 +142,7 @@ var turned_recent := 0.0
 var served_today := 0
 var _inbound: Array[PackedVector3Array] = []
 var _outbound: Array[PackedVector3Array] = []
+var _streets_open := -1  # open streets when the road paths were last built
 var _spawn_acc := 0.0
 var _pax_spawn_acc := 0.0
 
@@ -644,12 +645,15 @@ func lane_keys() -> Array[int]:
 
 
 func _build_road_paths() -> void:
+	_inbound.clear()
+	_outbound.clear()
+	_streets_open = _open_street_count()
 	var branches: Array[PackedVector3Array] = []
 	if town.road_main_b.size() > 1:
 		branches.append(town.road_main_b)
 	branches.append_array(town.road_cross)
 	if town.street_plan != null:
-		branches.append_array(town.street_plan.drives_from_square())
+		branches.append_array(town.street_plan.drives_from_square(10, town.street_built))
 	for lot in town.growth_lots:
 		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
 			var d := lot.store_drive
@@ -835,9 +839,20 @@ func _pick_lane(key: int, need := 1) -> Lane:
 	return Lane.for_arrival(lanes.get(key, []), staging_lanes, slots_per_lane, need)
 
 
+## Streets with at least one building on them (cars only use these).
+func _open_street_count() -> int:
+	var n := 0
+	for e in town.street_built:
+		if int(town.street_built[e]) > 0:
+			n += 1
+	return n
+
+
 func _spawn_car() -> void:
 	if not has_service():
 		return
+	if _open_street_count() != _streets_open:
+		_build_road_paths()
 	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town))
 	car.dest = _pick_destination()
 	var lane := _pick_lane(car.dest, car.slots)
