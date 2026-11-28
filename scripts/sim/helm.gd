@@ -160,13 +160,20 @@ class Threat:
 		var crabbing := vessel.crabbing()
 		for k in SAMPLE_COUNT:
 			var d := speed * k * STEP_T
-			var c := position + straight_direction * d if straight_direction != Vector2.ZERO else vessel.ahead(d)
+			var c := (
+				position + straight_direction * d
+				if straight_direction != Vector2.ZERO
+				else vessel.ahead(d)
+			)
 			var f := heading
 			if not crabbing:
 				var before := maxf(d - 3.0, 0.0)
 				var g: Vector2
 				if straight_direction != Vector2.ZERO:
-					g = (position + straight_direction * (d + 3.0)) - (position + straight_direction * before)
+					g = (
+						(position + straight_direction * (d + 3.0))
+						- (position + straight_direction * before)
+					)
 				else:
 					g = vessel.ahead(d + 3.0) - vessel.ahead(before)
 				if g.length_squared() > 1e-6:

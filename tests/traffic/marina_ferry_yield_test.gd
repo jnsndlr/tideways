@@ -132,8 +132,13 @@ func _check_straight_pass(boat: MotorYacht, traffic: MarineTraffic) -> void:
 		var expected := boat.helm._pass_cost(Vector2.ZERO, 0, 0, 8, 2, reference)
 		var actual := boat.helm._pass_cost(Vector2.ZERO, 0, 0, 8, 2, target)
 		check(
-			expected > 0 and actual == expected and target.a == reference.a
-			and target.b == reference.b and target.fwd == reference.fwd,
+			(
+				expected > 0
+				and actual == expected
+				and target.a == reference.a
+				and target.b == reference.b
+				and target.fwd == reference.fwd
+			),
 			"A crossing uses the full prediction and the same avoidance cost"
 		)
 	traffic.remove(crossing)
