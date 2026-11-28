@@ -281,25 +281,32 @@ def create_materials():
     sail_albedo, sail_normal = generate_sail_canvas_textures(size=512)
     deck_albedo, deck_normal = generate_deck_painted_wood_textures(size=512)
     return {
-        "hull_white":   make_material("Hull_White",    (0.86, 0.87, 0.85), roughness=0.55),
-        "hull_black":   make_material("Hull_Black",    (0.06, 0.065, 0.075), roughness=0.60),
-        "hull_ochre":   make_material("Hull_Ochre",    (0.72, 0.48, 0.14), roughness=0.55),
-        "hull_blue":    make_material("Hull_Blue",     (0.12, 0.28, 0.48), roughness=0.55),
-        "deck_wood":    make_textured_material(
+        "hull_white":      make_material("Hull_White",       (0.89, 0.90, 0.89), roughness=0.50),
+        "hull_black":      make_material("Hull_Black",       (0.04, 0.045, 0.055), roughness=0.52),
+        "hull_ochre":      make_material("Hull_Brown_Ochre", (0.48, 0.28, 0.13), roughness=0.56),
+        "hull_gold":       make_material("Hull_Gold_Trim",   (0.92, 0.72, 0.06), roughness=0.42),
+        "hull_blue":       make_material("Hull_Blue",        (0.07, 0.31, 0.49), roughness=0.48),
+        "hull_red":        make_material("Hull_Red_Trim",    (0.58, 0.11, 0.10), roughness=0.52),
+        "deck_wood":       make_textured_material(
             "Deck_Painted_Wood", deck_albedo, deck_normal,
             roughness=0.72, normal_strength=0.70, double_sided=False
         ),
-        "dark_wood":    make_material("Dark_Wood",     (0.18, 0.12, 0.07), roughness=0.70),
-        "spar_wood":    make_material("Spar_Wood",     (0.42, 0.28, 0.14), roughness=0.65),
-        "sail_canvas":  make_textured_material(
+        "dark_wood":       make_material("Dark_Wood",        (0.15, 0.10, 0.06), roughness=0.68),
+        "spar_wood":       make_material("Spar_Wood",        (0.48, 0.21, 0.07), roughness=0.48),
+        "sail_canvas":     make_textured_material(
             "Sail_Canvas", sail_albedo, sail_normal,
             roughness=0.88, normal_strength=0.60, double_sided=True
         ),
-        "rigging":      make_material("Rigging_Rope",  (0.14, 0.12, 0.10), roughness=0.90),
-        "brass":        make_material("Brass",         (0.75, 0.58, 0.20), roughness=0.35, metallic=0.8),
-        "flag_wa":      make_material("Flag_WA_Green", (0.04, 0.42, 0.18), roughness=0.80, double_sided=True),
-        "flag_us":      make_material("Flag_US_Red",   (0.68, 0.10, 0.12), roughness=0.80, double_sided=True),
-        "flag_pennant": make_material("Flag_Pennant",  (0.85, 0.85, 0.82), roughness=0.80, double_sided=True),
+        "rigging":         make_material("Rigging_Rope",     (0.14, 0.12, 0.10), roughness=0.90),
+        "iron_chain":      make_material("Iron_Chain",       (0.14, 0.15, 0.17), roughness=0.45, metallic=0.85),
+        "window_glass":    make_material("Window_Glass",     (0.04, 0.06, 0.08), roughness=0.12, metallic=0.2),
+        "fig_skin":        make_material("Figurehead_Skin",  (0.86, 0.75, 0.67), roughness=0.52),
+        "fig_bodice":      make_material("Figurehead_Bodice",(0.55, 0.10, 0.11), roughness=0.48),
+        "fig_cloak":       make_material("Figurehead_Cloak", (0.08, 0.36, 0.19), roughness=0.55),
+        "brass":           make_material("Brass",            (0.78, 0.60, 0.20), roughness=0.32, metallic=0.85),
+        "flag_wa":         make_material("Flag_WA_Green",    (0.04, 0.42, 0.18), roughness=0.80, double_sided=True),
+        "flag_us":         make_material("Flag_US_Red",      (0.68, 0.10, 0.12), roughness=0.80, double_sided=True),
+        "flag_pennant":    make_material("Flag_Pennant",     (0.85, 0.85, 0.82), roughness=0.80, double_sided=True),
     }
 
 
@@ -371,91 +378,137 @@ def add_box(bm, center, size, rot_euler=(0, 0, 0), mat_idx=0):
         f.material_index = mat_idx
 
 
+def add_catenary(bm, p0, p1, sag, segs=6, r=0.032, mat_idx=0):
+    """Add a drooping chain/rope curve between p0 and p1."""
+    v0, v1 = Vector(p0), Vector(p1)
+    pts = []
+    for i in range(segs + 1):
+        t = i / segs
+        p = v0.lerp(v1, t)
+        p.z -= sag * 4.0 * t * (1.0 - t)
+        pts.append(p)
+    for i in range(segs):
+        add_cylinder_segment(bm, pts[i], pts[i + 1], r, r, segs=4, mat_idx=mat_idx, cap_ends=False)
+
+
+def add_deadeye(bm, center, radius=0.11, thickness=0.07, axis='Y', mat_idx=4):
+    """Add a low-poly wooden deadeye disc."""
+    c = Vector(center)
+    if axis == 'Y':
+        p0 = c - Vector((0, thickness * 0.5, 0))
+        p1 = c + Vector((0, thickness * 0.5, 0))
+    else:
+        p0 = c - Vector((thickness * 0.5, 0, 0))
+        p1 = c + Vector((thickness * 0.5, 0, 0))
+    add_cylinder_segment(bm, p0, p1, radius, radius, segs=6, mat_idx=mat_idx, cap_ends=True)
+
+
 # ---------------------------------------------------------------------------
-# 1. Hull, Deck, Bulwarks, Keel, Rudder, Stern Transom
+# 1. Hull, Deck, Bulwarks, Bow/Figurehead, Stern Transom, Keel & Rudder
 # ---------------------------------------------------------------------------
 def build_hull(mats, parent):
     """
-    Lofted wooden brig hull (~20.5m deck length, ~6.4m beam, ~2.8m freeboard).
+    Detailed low-mid poly wooden brig hull (~20.5m deck length, ~6.4m beam).
     Material slots:
-      0: hull_white   (below waterline)
-      1: hull_black   (lower topsides & wales)
-      2: hull_ochre   (upper bulwark stripe)
-      3: deck_wood    (main deck & quarterdeck)
-      4: dark_wood    (cap rail, keel, rudder, transom trim)
-      5: hull_blue    (thin accent stripe)
+      0: hull_white   (below waterline, cutwater stem, rudderpost)
+      1: hull_black   (lower wale, channels, shutters, catheads)
+      2: hull_ochre   (warm weathered brown-ochre main topside)
+      3: deck_wood    (painted wood planked main deck & quarterdeck)
+      4: dark_wood    (inner bulwark, hatches, wheel, cloak)
+      5: hull_blue    (slate-blue bow bulwark, headrails, stern panels)
+      6: hull_gold    (bright yellow-gold sheer rails, scroll trim, lettering)
+      7: hull_red     (crimson-red arched stern taffrail)
+      8: iron_chain   (anchors, chainplates, rudder preventer chains)
+      9: window_glass (stern cabin windows)
+     10: fig_skin     (Lady Washington figurehead face/neck)
+     11: fig_bodice   (Lady Washington figurehead gold bodice)
     """
     mesh = bpy.data.meshes.new("Hull_Mesh")
     obj = bpy.data.objects.new("Hull", mesh)
     link_obj(obj, parent)
-    for key in ["hull_white", "hull_black", "hull_ochre", "deck_wood", "dark_wood", "hull_blue"]:
+    mat_keys = [
+        "hull_white", "hull_black", "hull_ochre", "deck_wood", "dark_wood",
+        "hull_blue", "hull_gold", "hull_red", "iron_chain", "window_glass",
+        "fig_skin", "fig_bodice", "fig_cloak", "spar_wood"
+    ]
+    for key in mat_keys:
         obj.data.materials.append(mats[key])
 
     bm = bmesh.new()
 
-    # Longitudinal stations from stern (y = -10.2) to bow (y = +10.4)
-    # Each station: (y, half_beam, keel_z, wl_z, black_top_z, ochre_top_z, rail_z)
+    # Longitudinal stations from stern (y = -10.2) to bow (y = +10.5)
+    # (y, half_beam, keel_z, wl_z, black_top_z, ochre_top_z, rail_z)
     stations = [
-        (-10.2, 2.05, -1.65, 0.25, 1.35, 2.25, 2.85),  # Transom stern
-        ( -8.5, 2.55, -2.30, 0.15, 1.22, 2.08, 2.65),
-        ( -6.0, 2.95, -2.65, 0.05, 1.08, 1.92, 2.45),
-        ( -3.0, 3.20, -2.75, 0.00, 0.96, 1.78, 2.28),  # Amidships
-        (  0.0, 3.22, -2.75, 0.00, 0.94, 1.75, 2.25),
-        (  3.2, 3.05, -2.65, 0.05, 1.00, 1.82, 2.34),
-        (  6.2, 2.50, -2.35, 0.12, 1.12, 1.95, 2.48),
-        (  8.4, 1.55, -1.80, 0.22, 1.28, 2.12, 2.66),
-        (  9.8, 0.55, -0.95, 0.35, 1.48, 2.28, 2.82),
-        ( 10.5, 0.06,  0.10, 0.50, 1.65, 2.42, 2.95),  # Bow stem
+        (-10.2, 2.08, -1.60, 0.35, 1.25, 2.15, 2.85),  # Transom stern
+        ( -8.5, 2.58, -2.30, 0.20, 1.15, 2.00, 2.65),
+        ( -6.0, 2.98, -2.65, 0.08, 1.04, 1.88, 2.46),
+        ( -3.0, 3.20, -2.75, 0.00, 0.94, 1.76, 2.30),  # Amidships
+        (  0.0, 3.22, -2.75, 0.00, 0.92, 1.74, 2.26),
+        (  3.2, 3.05, -2.65, 0.05, 0.98, 1.80, 2.36),
+        (  6.2, 2.52, -2.35, 0.14, 1.10, 1.94, 2.52),
+        (  8.4, 1.60, -1.80, 0.24, 1.26, 2.12, 2.70),
+        (  9.8, 0.62, -0.95, 0.38, 1.46, 2.30, 2.88),
+        ( 10.5, 0.10,  0.15, 0.55, 1.62, 2.44, 3.00),  # Bow stem
     ]
 
-    # Cross-section profile points from keel up starboard side, then across deck, down port side
-    # For each station, build symmetric ring of 13 verts:
-    #   0: keel centerline
-    #   1: stbd bilge (white)
-    #   2: stbd waterline (white -> black)
-    #   3: stbd lower topside (black -> ochre)
-    #   4: stbd upper bulwark (ochre -> dark rail)
-    #   5: stbd outer rail top
-    #   6: stbd inner rail / deck edge
-    #   7: port inner rail / deck edge
-    #   8: port outer rail top
-    #   9: port upper bulwark
-    #  10: port lower topside
-    #  11: port waterline
-    #  12: port bilge
+    # Symmetric ring of 17 verts so we have crisp gold sheer molding & blue upper bulwark band:
+    # 0 keel, 1 stbd bilge, 2 stbd wl, 3 stbd black top, 4 stbd gold stripe top,
+    # 5 stbd brown topside top, 6 stbd blue bulwark top, 7 stbd gold rail top, 8 stbd deck edge,
+    # 9 port deck edge, 10 port gold rail, 11 port blue top, 12 port brown top,
+    # 13 port gold stripe, 14 port black top, 15 port wl, 16 port bilge
     rings = []
-    for (y, hb, kz, wz, bz, oz, rz) in stations:
-        deck_z = oz - 0.15
-        # Tumblehome: upper rail slightly narrower than max beam
+    for s_idx, (y, hb, kz, wz, bz, oz, rz) in enumerate(stations):
+        deck_z = oz - 0.14
+        gold1_z = bz + 0.13
+        blue_top_z = rz - 0.13
         hb_bilge = hb * 0.72
-        hb_wl = hb * 0.96
+        hb_wl    = hb * 0.96
         hb_black = hb * 1.00
-        hb_ochre = hb * 0.97
-        hb_rail = hb * 0.94
-        hb_inner = max(0.02, hb_rail - 0.16)
+        hb_gold1 = hb * 1.01  # slight proud molding
+        hb_ochre = hb * 0.98
+        hb_blue  = hb * 0.95
+        hb_rail  = hb * 0.96
+
+        # At the stern transom (station 0), match the exact tumblehome curve of the
+        # crimson arched taffrail so the side gunwales join the transom with zero gap!
+        if s_idx == 0:
+            def _stern_arch_x(z_val):
+                s_val = max(0.0, min(0.95, (z_val - 1.25) / 1.92))
+                return 2.02 * math.sqrt(max(0.05, 1.0 - s_val * s_val))
+            hb_gold1 = _stern_arch_x(gold1_z)
+            hb_ochre = _stern_arch_x(oz)
+            hb_blue  = _stern_arch_x(blue_top_z)
+            hb_rail  = _stern_arch_x(rz)
+
+        hb_inner = max(0.03, hb_rail - 0.18)
 
         pts = [
-            (0.0,       y, kz),                          # 0 keel
-            (hb_bilge,  y, kz * 0.45 + wz * 0.55),       # 1 stbd bilge
-            (hb_wl,     y, wz),                          # 2 stbd wl
-            (hb_black,  y, bz),                          # 3 stbd black top
-            (hb_ochre,  y, oz),                          # 4 stbd ochre top
-            (hb_rail,   y, rz),                          # 5 stbd rail
-            (hb_inner,  y, deck_z),                      # 6 stbd deck
-            (-hb_inner, y, deck_z),                      # 7 port deck
-            (-hb_rail,  y, rz),                          # 8 port rail
-            (-hb_ochre, y, oz),                          # 9 port ochre top
-            (-hb_black, y, bz),                          # 10 port black top
-            (-hb_wl,    y, wz),                          # 11 port wl
-            (-hb_bilge, y, kz * 0.45 + wz * 0.55),       # 12 port bilge
+            (0.0,       y, kz),
+            (hb_bilge,  y, kz * 0.45 + wz * 0.55),
+            (hb_wl,     y, wz),
+            (hb_black,  y, bz),
+            (hb_gold1,  y, gold1_z),
+            (hb_ochre,  y, oz),
+            (hb_blue,   y, blue_top_z),
+            (hb_rail,   y, rz),
+            (hb_inner,  y, deck_z),
+            (-hb_inner, y, deck_z),
+            (-hb_rail,  y, rz),
+            (-hb_blue,  y, blue_top_z),
+            (-hb_ochre, y, oz),
+            (-hb_gold1, y, gold1_z),
+            (-hb_black, y, bz),
+            (-hb_wl,    y, wz),
+            (-hb_bilge, y, kz * 0.45 + wz * 0.55),
         ]
         rings.append([bm.verts.new(p) for p in pts])
 
-    # Face material index by ring edge index
-    # (0->1 white, 1->2 white, 2->3 black, 3->4 ochre, 4->5 dark_wood, 5->6 dark_wood,
-    #  6->7 deck_wood, 7->8 dark_wood, 8->9 dark_wood, 9->10 ochre, 10->11 black, 11->12 white, 12->0 white)
-    edge_mats = [0, 0, 1, 2, 4, 4, 3, 4, 4, 2, 1, 0, 0]
-    n_pts = 13
+    # Materials per ring edge:
+    # 0->1 white, 1->2 white, 2->3 black, 3->4 gold, 4->5 brown-ochre, 5->6 blue, 6->7 gold rail,
+    # 7->8 dark inner bulwark, 8->9 deck, 9->10 dark inner, 10->11 gold rail, 11->12 blue,
+    # 12->13 brown-ochre, 13->14 gold, 14->15 black, 15->16 white, 16->0 white
+    edge_mats = [0, 0, 1, 6, 2, 5, 6, 4, 3, 4, 6, 5, 2, 6, 1, 0, 0]
+    n_pts = 17
 
     for s in range(len(rings) - 1):
         r0 = rings[s]
@@ -465,30 +518,346 @@ def build_hull(mats, parent):
             f = bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
             f.material_index = edge_mats[i]
 
-    # Cap stern transom (ring 0)
+    # Cap stern transom (ring 0) in white (lower counter is white in Photo 4) & bow stem in white
     f_stern = bm.faces.new(list(reversed(rings[0])))
-    f_stern.material_index = 4  # dark wood transom
-
-    # Cap bow stem (last ring)
+    f_stern.material_index = 0
     f_bow = bm.faces.new(rings[-1])
-    f_bow.material_index = 4
+    f_bow.material_index = 0
 
-    # Keel timber & rudder
-    add_box(bm, (0.0, -0.5, -2.85), (0.28, 17.0, 0.55), mat_idx=0)
-    add_box(bm, (0.0, -9.8, -1.65), (0.18, 1.35, 2.20), mat_idx=4)  # Rudder
+    # --- Keel & White Rudderpost + Rudder ---
+    add_box(bm, (0.0, -0.5, -2.85), (0.28, 17.2, 0.55), mat_idx=0)
+    add_box(bm, (0.0, -10.15, -1.25), (0.24, 1.15, 2.65), mat_idx=0)  # White rudder & post
+    # Twin catenary iron rudder preventer chains (Photo 4)
+    for side in (-1, 1):
+        add_catenary(bm, (side * 0.14, -10.35, -0.20), (side * 1.35, -10.32, 0.45),
+                     sag=0.55, segs=6, r=0.024, mat_idx=8)
 
-    # Raised quarterdeck & stern taffrail trim
-    add_box(bm, (0.0, -7.8, 2.25), (4.6, 4.4, 0.35), mat_idx=3)
-    # Stern ochre nameplate / windows accent
-    add_box(bm, (0.0, -10.26, 2.05), (3.2, 0.10, 0.45), mat_idx=2)
+    # --- Detailed Stern Transom (Photo 4) ---
+    # Lower gold molding & slate-blue lower nameboard band
+    add_box(bm, (0.0, -10.32, 1.12), (4.02, 0.14, 0.10), mat_idx=6)
+    add_box(bm, (0.0, -10.30, 1.35), (3.95, 0.14, 0.38), mat_idx=5)
+    # "GRAYS HARBOR WA" dark plaque with gold border
+    add_box(bm, (0.0, -10.36, 1.36), (1.75, 0.08, 0.24), mat_idx=1)
+    add_box(bm, (0.0, -10.35, 1.36), (1.83, 0.06, 0.29), mat_idx=6)
+    # Tan/ochre middle window band
+    add_box(bm, (0.0, -10.30, 1.85), (3.85, 0.14, 0.62), mat_idx=2)
+    # 4 White-framed stern cabin windows with dark shutters & propped-open hinged covers!
+    for wx in (-1.22, -0.44, 0.44, 1.22):
+        add_box(bm, (wx, -10.37, 1.85), (0.52, 0.08, 0.50), mat_idx=0)
+        add_box(bm, (wx, -10.40, 1.85), (0.40, 0.06, 0.38), mat_idx=9)
+        add_box(bm, (wx, -10.42, 1.85), (0.42, 0.03, 0.04), mat_idx=0)
+        add_box(bm, (wx, -10.42, 1.85), (0.04, 0.03, 0.40), mat_idx=0)
+        add_box(bm, (wx - 0.32, -10.37, 1.85), (0.14, 0.07, 0.50), mat_idx=1)
+        add_box(bm, (wx + 0.32, -10.37, 1.85), (0.14, 0.07, 0.50), mat_idx=1)
+        add_box(bm, (wx, -10.56, 2.22), (0.52, 0.42, 0.05), rot_euler=(math.radians(-38), 0, 0), mat_idx=1)
 
-    # Deck details: main hatch, fore hatch, skylight, capstan, ship's wheel box
+    # Upper arched slate-blue transom panel (fits cleanly inside the crimson arch!)
+    arch_segs = 12
+    arch_center = bm.verts.new((0.0, -10.31, 2.15))
+    arch_ring_inner = []
+    arch_ring_outer = []
+    arch_ring_inner_f = []
+    arch_ring_outer_f = []
+    for i in range(arch_segs + 1):
+        t = i / arch_segs
+        ang = math.pi * (1.0 - t)  # left (pi) -> top (pi/2) -> right (0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        ix, iz = ca * 1.88, 1.25 + sa * 1.78
+        ox, oz = ca * 2.14, 1.25 + sa * 2.04
+        arch_ring_inner.append(bm.verts.new((ix, -10.33, iz)))
+        arch_ring_outer.append(bm.verts.new((ox, -10.33, oz)))
+        arch_ring_inner_f.append(bm.verts.new((ix, -10.14, iz)))
+        arch_ring_outer_f.append(bm.verts.new((ox, -10.14, oz)))
+
+    # Fill arched slate-blue backdrop inside the crimson frame
+    for i in range(arch_segs):
+        if i >= 2 and i <= arch_segs - 3:
+            f_bg = bm.faces.new((arch_center, arch_ring_inner[i], arch_ring_inner[i + 1]))
+            f_bg.material_index = 5
+        # Smooth continuous crimson-red arch band (front, back, outer rim, inner rim)
+        f1 = bm.faces.new((arch_ring_inner[i], arch_ring_outer[i], arch_ring_outer[i + 1], arch_ring_inner[i + 1]))
+        f2 = bm.faces.new((arch_ring_outer[i], arch_ring_outer_f[i], arch_ring_outer_f[i + 1], arch_ring_outer[i + 1]))
+        f3 = bm.faces.new((arch_ring_inner_f[i], arch_ring_inner[i], arch_ring_inner[i + 1], arch_ring_inner_f[i + 1]))
+        f4 = bm.faces.new((arch_ring_outer_f[i], arch_ring_inner_f[i], arch_ring_inner_f[i + 1], arch_ring_outer_f[i + 1]))
+        for ff in (f1, f2, f3, f4):
+            ff.material_index = 7
+        # Outer gold molding trim along the arch
+        p0 = Vector((math.cos(math.pi * (1.0 - i / arch_segs)) * 2.16, -10.35, 1.25 + math.sin(math.pi * (1.0 - i / arch_segs)) * 2.06))
+        p1 = Vector((math.cos(math.pi * (1.0 - (i + 1) / arch_segs)) * 2.16, -10.35, 1.25 + math.sin(math.pi * (1.0 - (i + 1) / arch_segs)) * 2.06))
+        add_cylinder_segment(bm, p0, p1, 0.045, 0.045, segs=4, mat_idx=6, cap_ends=False)
+
+    # 2-tier "LADY WASHINGTON" nameboard plaques inside the upper blue arch
+    add_box(bm, (0.0, -10.36, 2.38), (1.72, 0.08, 0.24), mat_idx=1)  # "WASHINGTON"
+    add_box(bm, (0.0, -10.36, 2.68), (1.02, 0.08, 0.22), mat_idx=1)  # "LADY"
+    add_box(bm, (0.0, -10.35, 2.38), (1.79, 0.06, 0.28), mat_idx=6)
+    add_box(bm, (0.0, -10.35, 2.68), (1.09, 0.06, 0.26), mat_idx=6)
+
+    # --- Detailed Bow, Solid Sweeping Cutwater, 4 Cheek/Headrails & Lady Washington Figurehead ---
+    # 1. Solid continuous white cutwater + solid black knee-of-the-head web (zero floating gap!)
+    # Sweeping curve from stem forefoot up to the figurehead pedestal:
+    cw_outer = [
+        ( 9.80, -0.85, 0.18),
+        (10.55,  0.10, 0.17),
+        (11.20,  0.85, 0.16),
+        (11.75,  1.65, 0.15),
+        (12.08,  2.28, 0.15),
+        (12.20,  2.72, 0.16),
+    ]
+    cw_mid = [  # boundary between crisp white cutwater edge and black knee panel
+        ( 9.55, -0.55, 0.28),
+        (10.15,  0.30, 0.26),
+        (10.75,  1.05, 0.24),
+        (11.30,  1.78, 0.21),
+        (11.72,  2.35, 0.18),
+        (11.95,  2.70, 0.16),
+    ]
+    cw_inner = [  # tucked firmly into the bow hull so there is zero gap
+        ( 9.20, -0.30, 0.50),
+        ( 9.65,  0.45, 0.45),
+        ( 9.95,  1.15, 0.42),
+        (10.15,  1.85, 0.36),
+        (10.25,  2.38, 0.30),
+        (10.45,  2.70, 0.22),
+    ]
+
+    def add_cutwater_strip(prof_a, prof_b, mat_idx):
+        """Loft a solid symmetric tapered slab between two longitudinal curves."""
+        rings_cw = []
+        for (ya, za, wa), (yb, zb, wb) in zip(prof_a, prof_b):
+            rings_cw.append([
+                bm.verts.new(( wa, ya, za)),
+                bm.verts.new(( wb, yb, zb)),
+                bm.verts.new((-wb, yb, zb)),
+                bm.verts.new((-wa, ya, za)),
+            ])
+        for i in range(len(rings_cw) - 1):
+            r0, r1 = rings_cw[i], rings_cw[i + 1]
+            for k in range(4):
+                kn = (k + 1) % 4
+                f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                f.material_index = mat_idx
+        f_top = bm.faces.new(rings_cw[-1])
+        f_top.material_index = mat_idx
+        f_bot = bm.faces.new(list(reversed(rings_cw[0])))
+        f_bot.material_index = mat_idx
+
+    add_cutwater_strip(cw_outer, cw_mid, mat_idx=0)   # Crisp white sweeping cutwater leading edge
+    add_cutwater_strip(cw_mid, cw_inner, mat_idx=1)   # Solid black knee-of-the-head cheek web
+
+    # Carved bright yellow volute scrolls on port & starboard cheeks right under figurehead
+    for side in (-1, 1):
+        add_cylinder_segment(
+            bm, (side * 0.12, 12.02, 2.58), (side * 0.23, 12.02, 2.58),
+            0.14, 0.11, segs=8, mat_idx=6
+        )
+        add_cylinder_segment(
+            bm, (side * 0.14, 11.92, 2.40), (side * 0.21, 11.92, 2.40),
+            0.09, 0.07, segs=6, mat_idx=6
+        )
+
+    # 2. Sculpted Lady Washington Figurehead Bust (emerald green cloak, crimson bodice, smooth face & hair)
+    fh_base = Vector((0.0, 12.14, 2.72))
+
+    def add_sculpted_loft(profiles, segs=12, mat_idx=10):
+        """Loft elliptical rings: profiles = [(center_vec, rx, ry), ...]."""
+        loft_rings = []
+        for c, rx, ry in profiles:
+            ring = []
+            for k in range(segs):
+                a = 2.0 * math.pi * k / segs
+                ring.append(bm.verts.new(c + Vector((math.cos(a) * rx, math.sin(a) * ry, 0.0))))
+            loft_rings.append(ring)
+        for r_i in range(len(loft_rings) - 1):
+            r0, r1 = loft_rings[r_i], loft_rings[r_i + 1]
+            for k in range(segs):
+                kn = (k + 1) % segs
+                f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                f.material_index = mat_idx
+        f_bot = bm.faces.new(list(reversed(loft_rings[0])))
+        f_bot.material_index = mat_idx
+        f_top = bm.faces.new(loft_rings[-1])
+        f_top.material_index = mat_idx
+
+    # Emerald-green lower pedestal wrap & draped cloak framing her shoulders (mat_idx=12)
+    add_sculpted_loft([
+        (fh_base + Vector((0, 0.00, -0.02)), 0.20, 0.15),
+        (fh_base + Vector((0, 0.02,  0.14)), 0.21, 0.16),
+        (fh_base + Vector((0, 0.01,  0.34)), 0.24, 0.16),
+        (fh_base + Vector((0, -0.04, 0.44)), 0.22, 0.12),
+    ], segs=10, mat_idx=12)
+    for side in (-1, 1):
+        # Draped emerald cloak shoulders sloping naturally down from neck to upper arm
+        add_cylinder_segment(
+            bm,
+            fh_base + Vector((side * 0.21, 0.02, 0.10)),
+            fh_base + Vector((side * 0.22, 0.04, 0.41)),
+            0.078, 0.082, segs=6, mat_idx=12
+        )
+
+    # Deep crimson sweetheart bodice (mat_idx=11) with curved bust profile
+    add_sculpted_loft([
+        (fh_base + Vector((0, 0.08, 0.06)), 0.14, 0.11),
+        (fh_base + Vector((0, 0.12, 0.20)), 0.17, 0.15),
+        (fh_base + Vector((0, 0.16, 0.30)), 0.19, 0.17),
+        (fh_base + Vector((0, 0.13, 0.38)), 0.17, 0.13),
+    ], segs=10, mat_idx=11)
+    # White/gold bodice top trim + oval cameo brooch at bust center
+    add_cylinder_segment(
+        bm, fh_base + Vector((0, 0.14, 0.365)), fh_base + Vector((0, 0.14, 0.395)),
+        0.18, 0.18, segs=10, mat_idx=0
+    )
+    add_cylinder_segment(
+        bm, fh_base + Vector((0, 0.29, 0.30)), fh_base + Vector((0, 0.335, 0.30)),
+        0.040, 0.034, segs=6, mat_idx=0
+    )
+
+    # Graceful pale ivory-peach chest, slender neck, and sculpted face/head (mat_idx=10)
+    add_sculpted_loft([
+        (fh_base + Vector((0, 0.11, 0.38)), 0.18, 0.13),   # upper chest / collarbone
+        (fh_base + Vector((0, 0.11, 0.48)), 0.076, 0.074), # neck base
+        (fh_base + Vector((0, 0.12, 0.58)), 0.068, 0.068), # upper neck
+        (fh_base + Vector((0, 0.17, 0.65)), 0.092, 0.122), # chin / jaw
+        (fh_base + Vector((0, 0.18, 0.74)), 0.115, 0.145), # cheeks / lips
+        (fh_base + Vector((0, 0.17, 0.83)), 0.114, 0.138), # brow / eyes
+        (fh_base + Vector((0, 0.15, 0.90)), 0.102, 0.120), # forehead
+        (fh_base + Vector((0, 0.12, 0.95)), 0.058, 0.068), # crown
+    ], segs=12, mat_idx=10)
+    # Sculpted nose bridge
+    add_box(bm, fh_base + Vector((0, 0.318, 0.77)), (0.030, 0.048, 0.068), rot_euler=(math.radians(-16), 0, 0), mat_idx=10)
+
+    # Flowing dark wavy hair framing the back & sides of head (tucked cleanly behind cheek profile)
+    add_sculpted_loft([
+        (fh_base + Vector((0, -0.01, 0.44)), 0.20, 0.09),
+        (fh_base + Vector((0,  0.00, 0.64)), 0.16, 0.10),
+        (fh_base + Vector((0,  0.04, 0.82)), 0.14, 0.12),
+        (fh_base + Vector((0,  0.08, 0.93)), 0.12, 0.12),
+        (fh_base + Vector((0,  0.08, 0.98)), 0.07, 0.08),
+    ], segs=8, mat_idx=1)
+    for side in (-1, 1):
+        # Soft cascading side curls sweeping behind the cheek down onto the emerald cloak
+        add_cylinder_segment(
+            bm, fh_base + Vector((side * 0.105, 0.06, 0.87)),
+            fh_base + Vector((side * 0.135, 0.05, 0.65)), 0.048, 0.054, segs=5, mat_idx=1
+        )
+        add_cylinder_segment(
+            bm, fh_base + Vector((side * 0.135, 0.05, 0.65)),
+            fh_base + Vector((side * 0.165, 0.04, 0.43)), 0.054, 0.058, segs=5, mat_idx=1
+        )
+
+    # 3. Heavy Vertical Black Gammoning Rope Wrap (lashing bowsprit down to black cutwater!)
+    for dy_g in (-0.14, -0.05, 0.04, 0.13):
+        add_cylinder_segment(
+            bm,
+            Vector((0.0, 11.15 + dy_g, 3.45)),
+            Vector((0.0, 11.05 + dy_g, 2.02)),
+            0.065, 0.055, segs=4, mat_idx=1, cap_ends=False
+        )
+
+    # 4. Twin Dark Wooden Knightheads flanking bowsprit base + Yellow Timberhead posts
+    for side in (-1, 1):
+        add_box(bm, (side * 0.44, 9.55, 3.12), (0.24, 0.28, 1.05), mat_idx=1)
+        # Bright yellow vertical timberhead post where the upper headrail hooks up
+        add_box(bm, (side * 1.48, 8.82, 2.98), (0.14, 0.16, 0.72), mat_idx=6)
+
+    # 5. All 4 Parallel Sweeping Blue-with-Yellow-Edge Cheek & Headrails (optimized low-mid poly!)
+    def add_blue_gold_rail(pts, side, r_blue=0.058, r_gold=0.025):
+        for i in range(len(pts) - 1):
+            is_end = (i == 0 or i == len(pts) - 2)
+            add_cylinder_segment(bm, pts[i], pts[i + 1], r_blue, r_blue, segs=4, mat_idx=5, cap_ends=is_end)
+            add_cylinder_segment(
+                bm,
+                pts[i]     + Vector((side * 0.025, 0,  0.048)),
+                pts[i + 1] + Vector((side * 0.025, 0,  0.048)),
+                r_gold, r_gold, segs=3, mat_idx=6, cap_ends=False
+            )
+            add_cylinder_segment(
+                bm,
+                pts[i]     + Vector((side * 0.025, 0, -0.048)),
+                pts[i + 1] + Vector((side * 0.025, 0, -0.048)),
+                r_gold * 0.8, r_gold * 0.8, segs=3, mat_idx=6, cap_ends=False
+            )
+
+    for side in (-1, 1):
+        # Rail 1 (Bottom cheek rail hugging the top of the white cutwater curve)
+        cheek_low = [
+            Vector((side * 1.48,  8.55, 1.02)),
+            Vector((side * 1.02,  9.65, 1.15)),
+            Vector((side * 0.56, 10.65, 1.42)),
+            Vector((side * 0.26, 11.45, 1.92)),
+            Vector((side * 0.19, 11.95, 2.48)),
+        ]
+        # Rail 2 (Upper cheek rail across the black knee)
+        cheek_high = [
+            Vector((side * 1.52,  8.65, 1.52)),
+            Vector((side * 1.05,  9.70, 1.62)),
+            Vector((side * 0.56, 10.75, 1.88)),
+            Vector((side * 0.24, 11.55, 2.28)),
+            Vector((side * 0.19, 11.98, 2.66)),
+        ]
+        # Rail 3 (Lower headrail with iconic aft U/J-hook curving up to the cathead!)
+        head_low = [
+            Vector((side * 1.52,  8.50, 2.74)),
+            Vector((side * 1.50,  8.68, 2.18)),
+            Vector((side * 1.25,  9.35, 2.08)),
+            Vector((side * 0.78, 10.40, 2.24)),
+            Vector((side * 0.36, 11.35, 2.52)),
+            Vector((side * 0.22, 11.98, 2.82)),
+        ]
+        # Rail 4 (Upper headrail curving cleanly up to the yellow timberhead post!)
+        head_high = [
+            Vector((side * 1.48,  8.82, 2.98)),
+            Vector((side * 1.38,  9.12, 2.56)),
+            Vector((side * 1.05,  9.85, 2.54)),
+            Vector((side * 0.62, 10.75, 2.68)),
+            Vector((side * 0.24, 11.95, 2.98)),
+        ]
+        add_blue_gold_rail(cheek_low,  side, r_blue=0.052, r_gold=0.022)
+        add_blue_gold_rail(cheek_high, side, r_blue=0.052, r_gold=0.022)
+        add_blue_gold_rail(head_low,   side, r_blue=0.058, r_gold=0.025)
+        add_blue_gold_rail(head_high,  side, r_blue=0.060, r_gold=0.026)
+
+        # 3 Diagonal yellow head-timbers bracing the open head-rail frame
+        for p_lo, p_hi in [
+            (head_low[2], head_high[2]),
+            (head_low[3], head_high[3]),
+            (head_low[4], head_high[3].lerp(head_high[4], 0.6)),
+        ]:
+            add_cylinder_segment(bm, p_lo, p_hi, 0.042, 0.042, segs=4, mat_idx=6)
+
+        # Short varnished Bumpkin spar with metal collar projecting under lower headrail (middle-right of photo)
+        bk_in  = Vector((side * 1.25, 9.15, 2.22))
+        bk_out = Vector((side * 2.15, 9.55, 1.92))
+        add_cylinder_segment(bm, bk_in, bk_out, 0.055, 0.045, segs=6, mat_idx=13)
+        add_cylinder_segment(bm, bk_in.lerp(bk_out, 0.45), bk_in.lerp(bk_out, 0.62), 0.060, 0.060, segs=6, mat_idx=8)
+
+        # Heavy black wooden Cathead projecting out port & starboard + chunky wooden cat-block beneath!
+        cat_in  = Vector((side * 1.52, 8.32, 2.84))
+        cat_out = Vector((side * 2.45, 8.82, 2.96))
+        add_cylinder_segment(bm, cat_in, cat_out, 0.16, 0.15, segs=4, mat_idx=1)
+        # Multi-sheave wooden cat-block hanging right under the cathead tip
+        add_box(bm, (side * 2.25, 8.70, 2.58), (0.22, 0.26, 0.34), mat_idx=13)
+
+        # Stowed black iron Anchor & graceful catenary Anchor Chain sweeping across bow sides
+        ank_top = Vector((side * 2.22, 8.45, 2.55))
+        ank_bot = Vector((side * 2.15, 8.35, 1.48))
+        add_cylinder_segment(bm, ank_top, ank_bot, 0.045, 0.055, segs=5, mat_idx=8)
+        add_cylinder_segment(bm, ank_top + Vector((0, -0.36, -0.08)), ank_top + Vector((0, 0.36, -0.08)),
+                             0.05, 0.05, segs=4, mat_idx=4)
+        add_cylinder_segment(bm, ank_bot, ank_bot + Vector((0, -0.40, 0.30)), 0.045, 0.02, segs=4, mat_idx=8)
+        add_cylinder_segment(bm, ank_bot, ank_bot + Vector((0,  0.40, 0.30)), 0.045, 0.02, segs=4, mat_idx=8)
+        add_catenary(bm, (side * 1.15, 9.85, 1.65), (side * 2.25, 8.65, 2.58),
+                     sag=0.62, segs=6, r=0.026, mat_idx=8)
+
+    # --- Raised Quarterdeck, Deck Details, Hatches & Wheel ---
+    add_box(bm, (0.0, -7.8, 2.25), (3.75, 4.4, 0.35), mat_idx=3)
     add_box(bm, (0.0, 1.2, 1.80), (1.7, 2.1, 0.42), mat_idx=4)     # Main hatch
     add_box(bm, (0.0, 5.2, 1.95), (1.2, 1.3, 0.35), mat_idx=4)     # Fore hatch
     add_box(bm, (0.0, -6.5, 2.55), (1.3, 1.6, 0.35), mat_idx=4)    # Quarterdeck skylight
-    add_cylinder_segment(bm, (0.0, -8.5, 2.42), (0.0, -8.5, 3.35), 0.16, 0.14, segs=6, mat_idx=4)  # Binnacle/wheel post
-    # Ship's wheel (simple octagon ring)
+    # Companionway / binnacle & ship's wheel with spokes
+    add_cylinder_segment(bm, (0.0, -8.5, 2.42), (0.0, -8.5, 3.35), 0.16, 0.14, segs=6, mat_idx=4)
     add_cylinder_segment(bm, (0.0, -8.35, 3.15), (0.0, -8.25, 3.15), 0.52, 0.52, segs=8, mat_idx=4)
+    # Capstan on foredeck
+    add_cylinder_segment(bm, (0.0, 7.2, 1.92), (0.0, 7.2, 2.65), 0.28, 0.24, segs=8, mat_idx=4)
 
     # Small deck cannons / carronades (3 per side)
     for cy in [-2.8, 0.6, 3.8]:
@@ -500,13 +869,24 @@ def build_hull(mats, parent):
                 0.14, 0.09, segs=6, mat_idx=1
             )
 
-    # Shroud channels (chains ledges on port & starboard hull sides)
-    for cy in [3.8, -3.6]:
+    # --- Prominent Black Shroud Channels, Deadeyes & Iron Chainplates (Photo 1) ---
+    for mast_cy in [3.8, -3.6]:
         for side in (-1, 1):
-            add_box(bm, (side * 3.08, cy, 1.85), (0.38, 2.2, 0.12), mat_idx=4)
-
-    # Bow trailboards / cutwater knee under bowsprit
-    add_box(bm, (0.0, 10.65, 2.25), (0.28, 1.6, 0.95), rot_euler=(math.radians(28), 0, 0), mat_idx=2)
+            # Heavy black channel ledge projecting from hull
+            add_box(bm, (side * 3.14, mast_cy, 1.92), (0.48, 2.75, 0.14), mat_idx=1)
+            # 4 Deadeyes & Iron Chainplate straps bolted down the hull side
+            for dy in (-1.05, -0.35, 0.35, 1.05):
+                # Lower deadeye seated on channel
+                add_deadeye(bm, (side * 3.28, mast_cy + dy, 2.08), radius=0.11, thickness=0.07, axis='X', mat_idx=4)
+                # Upper deadeye at bottom of shroud
+                add_deadeye(bm, (side * 3.22, mast_cy + dy, 2.65), radius=0.10, thickness=0.07, axis='X', mat_idx=4)
+                # Iron chainplate strap bolted down across brown & black hull
+                add_cylinder_segment(
+                    bm,
+                    (side * 3.24, mast_cy + dy, 1.95),
+                    (side * 3.15, mast_cy + dy - 0.12, 0.72),
+                    0.026, 0.026, segs=4, mat_idx=8
+                )
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
@@ -516,7 +896,6 @@ def build_hull(mats, parent):
         for loop in f.loops:
             co = loop.vert.co
             if f.material_index == 3:  # deck_wood
-                # ~3.2m across = 12 planks (~26cm plank width), ~6m per V tile
                 loop[uv_layer].uv = (co.x / 3.2 + 0.5, co.y / 6.0)
             else:
                 loop[uv_layer].uv = (co.y / 10.0, co.z / 4.0)
@@ -539,15 +918,28 @@ def build_spars(mats, parent):
 
     bm = bmesh.new()
 
-    # --- Bowsprit & Jibboom ---
-    # Starts at bow deck (y=8.2, z=2.35) and angles up to (y=19.8, z=7.0)
-    bow_base = Vector((0.0, 8.2, 2.35))
-    bow_mid  = Vector((0.0, 14.5, 4.85))
-    bow_tip  = Vector((0.0, 19.6, 6.85))
-    add_cylinder_segment(bm, bow_base, bow_mid, 0.24, 0.18, segs=6, mat_idx=0)
-    add_cylinder_segment(bm, bow_mid,  bow_tip, 0.16, 0.09, segs=6, mat_idx=0)
+    # --- Bowsprit & Jibboom (Detailed, matching reference photo!) ---
+    # Heavy warm-varnished bowsprit angling up from bow deck directly behind figurehead
+    bow_base = Vector((0.0, 8.4, 2.55))
+    bow_mid  = Vector((0.0, 14.6, 5.15))
+    bow_tip  = Vector((0.0, 19.6, 7.10))
+    add_cylinder_segment(bm, bow_base, bow_mid, 0.28, 0.21, segs=10, mat_idx=0)
+    # Jibboom rides visibly ON TOP of the bowsprit (black-banded heel seen in top-left of photo!)
+    jib_heel = Vector((0.0, 11.4, 4.18))
+    add_cylinder_segment(bm, jib_heel, bow_tip + Vector((0, 0, 0.14)), 0.16, 0.09, segs=8, mat_idx=0)
+    add_cylinder_segment(bm, jib_heel, jib_heel + Vector((0, 1.45, 0.60)), 0.17, 0.17, segs=8, mat_idx=2)
+    # Bowsprit gammoning collars & iron hoop bands
+    for t_gam in (0.42, 0.48, 0.76):
+        gp = bow_base.lerp(bow_mid, t_gam)
+        rad = 0.265 if t_gam < 0.55 else 0.23
+        add_cylinder_segment(bm, gp, gp + Vector((0, 0.22, 0.09)), rad, rad, segs=10, mat_idx=2)
+    # Bowsprit cap & cheek bees flanking the cap
+    add_box(bm, bow_mid + Vector((0, 0.0, 0.14)), (0.38, 0.32, 0.58), mat_idx=2)
+    for side in (-1, 1):
+        add_box(bm, bow_mid + Vector((side * 0.26, -0.35, 0.02)), (0.12, 0.85, 0.16),
+                rot_euler=(math.radians(22), 0, 0), mat_idx=1)
     # Dolphin striker (martingale boom pointing down from bowsprit cap)
-    add_cylinder_segment(bm, bow_mid, (0.0, 14.2, 2.35), 0.07, 0.04, segs=5, mat_idx=1)
+    add_cylinder_segment(bm, bow_mid, (0.0, 14.2, 2.55), 0.08, 0.045, segs=6, mat_idx=1)
 
     # --- Foremast (y = +4.2, slight aft rake) ---
     fore_y = 4.2
@@ -621,34 +1013,56 @@ def build_spars(mats, parent):
 
 
 # ---------------------------------------------------------------------------
-# 3. Standing Rigging (Low-poly Shrouds & Stays)
+# 3. Standing & Running Rigging (Shrouds, Ratlines, Bobstays, Deadeyes, Lifts)
 # ---------------------------------------------------------------------------
 def build_rigging(mats, parent, anchors):
     mesh = bpy.data.meshes.new("Rigging_Mesh")
     obj = bpy.data.objects.new("Rigging", mesh)
     link_obj(obj, parent)
     obj.data.materials.append(mats["rigging"])
+    obj.data.materials.append(mats["dark_wood"])
 
     bm = bmesh.new()
     rope_r = 0.028
 
-    # Shrouds (3 per side on foremast and mainmast)
-    for mast_y, top_pt in [(anchors["fore_y"], anchors["fore_top"]), (anchors["main_y"], anchors["main_top"])]:
+    # 4 Lower Shrouds per side per mast + horizontal Ratlines + Topmast Shrouds
+    for mast_y, mast_cy, top_pt in [
+        (anchors["fore_y"],  3.8, anchors["fore_top"]),
+        (anchors["main_y"], -3.6, anchors["main_top"]),
+    ]:
+        tgal_pt = anchors["fore_tgal"] if mast_y > 0 else anchors["main_tgal"]
         for side in (-1, 1):
-            for dy in (-0.8, 0.0, 0.8):
-                p0 = Vector((side * 2.95, mast_y + dy - 0.4, 2.35))
-                p1 = Vector((side * 0.95, top_pt.y + dy * 0.25, top_pt.z - 0.1))
+            shroud_lines = []
+            for dy in (-1.05, -0.35, 0.35, 1.05):
+                # Lanyards between lower & upper deadeye
+                add_cylinder_segment(
+                    bm,
+                    Vector((side * 3.26, mast_cy + dy, 2.12)),
+                    Vector((side * 3.22, mast_cy + dy, 2.62)),
+                    0.018, 0.018, segs=3, mat_idx=0, cap_ends=False
+                )
+                p0 = Vector((side * 3.22, mast_cy + dy, 2.68))
+                p1 = Vector((side * 0.92, top_pt.y + dy * 0.24, top_pt.z - 0.12))
+                shroud_lines.append((p0, p1))
                 add_cylinder_segment(bm, p0, p1, rope_r, rope_r * 0.8, segs=3, mat_idx=0, cap_ends=False)
-            # Topmast shrouds
-            tgal_pt = anchors["fore_tgal"] if mast_y > 0 else anchors["main_tgal"]
-            add_cylinder_segment(
-                bm,
-                Vector((side * 1.15, top_pt.y, top_pt.z)),
-                Vector((side * 0.65, tgal_pt.y, tgal_pt.z)),
-                rope_r * 0.8, rope_r * 0.7, segs=3, mat_idx=0, cap_ends=False
-            )
 
-    # Fore stays (jib stays)
+            # Horizontal ratline rungs climbing the lower shrouds (9 rungs per side)
+            for k in range(1, 10):
+                t = k / 10.0
+                r_aft = shroud_lines[0][0].lerp(shroud_lines[0][1], t)
+                r_fwd = shroud_lines[-1][0].lerp(shroud_lines[-1][1], t)
+                add_cylinder_segment(bm, r_aft, r_fwd, 0.013, 0.013, segs=3, mat_idx=0, cap_ends=False)
+
+            # Topmast shrouds (2 per side)
+            for dy in (-0.32, 0.32):
+                add_cylinder_segment(
+                    bm,
+                    Vector((side * 1.18, top_pt.y + dy, top_pt.z)),
+                    Vector((side * 0.62, tgal_pt.y + dy * 0.4, tgal_pt.z)),
+                    rope_r * 0.78, rope_r * 0.68, segs=3, mat_idx=0, cap_ends=False
+                )
+
+    # Fore stays, main stays, backstays, double bobstays & bowsprit shrouds
     stays = [
         (anchors["fore_top"],   anchors["bow_base"] + Vector((0, 2.5, 1.0))),
         (anchors["fore_tgal"],  anchors["bow_mid"]),
@@ -658,16 +1072,67 @@ def build_rigging(mats, parent, anchors):
         (anchors["main_tgal"],  anchors["fore_top"]),
         (anchors["main_truck"], anchors["fore_tgal"]),
         # Backstays to stern quarters
-        (anchors["main_tgal"],  Vector((-2.4, -9.2, 2.6))),
-        (anchors["main_tgal"],  Vector(( 2.4, -9.2, 2.6))),
-        (anchors["fore_tgal"],  Vector((-2.9,  1.2, 2.3))),
-        (anchors["fore_tgal"],  Vector(( 2.9,  1.2, 2.3))),
-        # Bobstay (bow stem to bowsprit)
-        (Vector((0.0, 9.9, 0.6)), anchors["bow_mid"]),
+        (anchors["main_tgal"],  Vector((-2.45, -9.1, 2.6))),
+        (anchors["main_tgal"],  Vector(( 2.45, -9.1, 2.6))),
+        (anchors["fore_tgal"],  Vector((-2.95,  1.2, 2.3))),
+        (anchors["fore_tgal"],  Vector(( 2.95,  1.2, 2.3))),
+        # Double Bobstays (curved cutwater to bowsprit, Photos 3 & 5)
+        (Vector((0.0, 11.45, 1.45)), anchors["bow_mid"] + Vector((0, -0.5, -0.2))),
+        (Vector((0.0, 11.78, 1.95)), anchors["bow_mid"] + Vector((0,  0.1,  0.0))),
+        # Martingale stays
         (Vector((0.0, 14.2, 2.35)), anchors["bow_tip"]),
+        (Vector((0.0, 11.3, 1.45)), Vector((0.0, 14.2, 2.35))),
+        # Bowsprit shrouds (port & starboard)
+        (Vector((-1.35, 9.2, 2.05)), anchors["bow_mid"]),
+        (Vector(( 1.35, 9.2, 2.05)), anchors["bow_mid"]),
+        # Spanker gaff peak & throat halyards
+        (anchors["main_tgal"], anchors["gaff_end"]),
+        (anchors["main_top"],  anchors["gaff_start"].lerp(anchors["gaff_end"], 0.5)),
     ]
     for p0, p1 in stays:
         add_cylinder_segment(bm, p0, p1, rope_r, rope_r, segs=3, mat_idx=0, cap_ends=False)
+
+    # Chunky wooden hearts/deadeyes along the bobstays & bowsprit rigging (Photos 2, 3, 5)
+    for bp in [
+        Vector((0.0, 12.75, 3.05)),
+        Vector((0.0, 13.45, 3.65)),
+        Vector((0.0, 11.95, 3.70)),
+        Vector((0.0, 13.05, 4.10)),
+    ]:
+        add_deadeye(bm, bp, radius=0.14, thickness=0.09, axis='X', mat_idx=1)
+
+    # Bowsprit & Jibboom footropes (catenary ropes with stirrups on port & starboard)
+    for side in (-1, 1):
+        add_catenary(
+            bm,
+            anchors["bow_base"] + Vector((side * 0.35, 2.2, 0.65)),
+            anchors["bow_mid"]  + Vector((side * 0.25, -0.2, -0.25)),
+            sag=0.55, segs=4, r=0.015, mat_idx=0
+        )
+        add_catenary(
+            bm,
+            anchors["bow_mid"] + Vector((side * 0.22, 0.2, -0.15)),
+            anchors["bow_tip"] + Vector((side * 0.12, -0.3, -0.25)),
+            sag=0.50, segs=4, r=0.014, mat_idx=0
+        )
+
+    # Yard Lifts (mastheads down to port & starboard yardarms)
+    yards = anchors["yards"]
+    lift_pairs = [
+        ("fore_course", anchors["fore_top"]),
+        ("fore_top",    anchors["fore_tgal"]),
+        ("fore_tgal",   anchors["fore_truck"]),
+        ("main_course", anchors["main_top"]),
+        ("main_top",    anchors["main_tgal"]),
+        ("main_tgal",   anchors["main_truck"]),
+    ]
+    for y_key, mast_pt in lift_pairs:
+        yy, zz, hw = yards[y_key]
+        for side in (-1, 1):
+            add_cylinder_segment(
+                bm, mast_pt, Vector((side * hw * 0.94, yy, zz)),
+                0.016, 0.016, segs=3, mat_idx=0, cap_ends=False
+            )
 
     bm.to_mesh(mesh)
     bm.free()
@@ -689,16 +1154,17 @@ def build_sails(mats, parent, anchors):
     link_obj(obj, parent)
     obj.data.materials.append(mats["sail_canvas"])
 
-    # We'll accumulate vertices, UVs, faces, and per-vertex displacements for Billow & Flutter
+    # We'll accumulate vertices, UVs, faces, and per-vertex displacements for Billow, Flutter, and Furl
     verts_basis = []
     verts_billow = []
     verts_flutter = []
+    verts_furl = []
     verts_uv = []
     faces = []
 
     def add_square_sail(y_top, z_top, hw_top, y_bot, z_bot, hw_bot, billow_amt,
                         nx=5, nz=4, roach_z=0.45, phase=0.0):
-        """Add a subdivided trapezoidal square sail that billows forward (+Y)."""
+        """Add a subdivided trapezoidal square sail that billows forward (+Y) and furls up to the yard."""
         base_idx = len(verts_basis)
         for iz in range(nz + 1):
             v = iz / nz  # 0 = head (pinned to yard), 1 = foot
@@ -730,6 +1196,15 @@ def build_sails(mats, parent, anchors):
                 rip = 0.18 * billow_amt * math.sin(u * math.pi * 2.5 + phase) * math.sin(v * math.pi)
                 verts_flutter.append(Vector((x, y + basis_puff + rip, z)))
 
+                # Furl: roll canvas up into a neat bunched bundle tucked under the top yard
+                furl_x = s * hw_top * 0.96
+                # Bundle thicker in the middle (bunt), tapered toward yardarms
+                bundle_r = (0.14 + 0.14 * math.sin(math.pi * u)) * (0.85 + 0.15 * math.sin(u * math.pi * 6.0))
+                theta = v * math.pi * 1.35  # wrap around underside of yard
+                furl_y = y_top + math.sin(theta) * bundle_r
+                furl_z = z_top - (1.0 - math.cos(theta)) * bundle_r * 0.65 - 0.05
+                verts_furl.append(Vector((furl_x, furl_y, furl_z)))
+
         for iz in range(nz):
             for ix in range(nx):
                 i00 = base_idx + iz * (nx + 1) + ix
@@ -745,10 +1220,13 @@ def build_sails(mats, parent, anchors):
         p_head: top corner on mast
         p_tack: forward corner on bowsprit
         p_clew: aft lower corner (sheet)
-        Billows to leeward (+X * leeward_x) and slightly forward.
+        Billows to leeward (+X * leeward_x) and furls down onto the bowsprit near p_tack.
         """
         base_idx = len(verts_basis)
         row_starts = []
+        # Furled bundle rests along the bowsprit just aft of p_tack
+        furl_end = p_tack.lerp(p_clew, 0.28)
+        furl_end = Vector((0.0, furl_end.y, p_tack.z - 0.45))
         for i in range(n + 1):
             row_starts.append(len(verts_basis))
             t = i / n  # 0 at head, 1 along foot (tack -> clew)
@@ -774,6 +1252,11 @@ def build_sails(mats, parent, anchors):
                 # Flutter
                 rip = leeward_x * 0.22 * billow_amt * math.sin(t * math.pi * 2.5 + phase) * s
                 verts_flutter.append(p + Vector((bx + rip, 0.0, 0.0)))
+                # Furl: haul down into a compact bundle lashed along the bowsprit
+                spine = p_tack.lerp(furl_end, 1.0 - t * (1.0 - s * 0.6))
+                r_furl = 0.16 * math.sin(math.pi * min(1.0, max(0.05, t)))
+                ang = s * math.pi * 1.4
+                verts_furl.append(spine + Vector((math.sin(ang) * r_furl, 0.0, math.cos(ang) * r_furl * 0.7)))
 
         for i in range(n):
             r0 = row_starts[i]
@@ -786,7 +1269,7 @@ def build_sails(mats, parent, anchors):
                     faces.append((r0 + j, r0 + j + 1, r1 + j + 1))
 
     def add_spanker(gaff_s, gaff_e, boom_s, boom_e, billow_amt, nu=4, nv=4, leeward_x=1.0, phase=1.2):
-        """Trapezoidal fore-and-aft spanker sail between gaff and boom."""
+        """Trapezoidal fore-and-aft spanker sail between gaff and boom; furls down onto the boom."""
         base_idx = len(verts_basis)
         for iv in range(nv + 1):
             v = iv / nv  # 0 = gaff (top), 1 = boom (bottom)
@@ -806,6 +1289,11 @@ def build_sails(mats, parent, anchors):
 
                 rip = leeward_x * 0.20 * billow_amt * math.sin(v * math.pi * 2.5 + phase) * u
                 verts_flutter.append(p + Vector((bx + rip, 0.0, 0.0)))
+
+                # Furl: drop & gather neatly into a furled bundle resting on top of the spanker boom
+                bundle_r = (0.14 + 0.12 * math.sin(math.pi * u)) * (0.88 + 0.12 * math.sin(u * math.pi * 5.0))
+                ang = (1.0 - v) * math.pi * 1.2
+                verts_furl.append(bot_p + Vector((math.sin(ang) * bundle_r * 0.85, 0.0, (1.0 - math.cos(ang)) * bundle_r * 0.7 + 0.06)))
 
         for iv in range(nv):
             for iu in range(nu):
@@ -876,49 +1364,75 @@ def build_sails(mats, parent, anchors):
     mesh.update()
     set_smooth_with_sharp_edges(obj)
 
-    # Add Shape Keys: Basis, Billow, Flutter
+    # Add Shape Keys: Basis, Billow, Flutter, Furl
     sk_basis = obj.shape_key_add(name="Basis", from_mix=False)
     sk_billow = obj.shape_key_add(name="Billow", from_mix=False)
     sk_flutter = obj.shape_key_add(name="Flutter", from_mix=False)
+    sk_furl = obj.shape_key_add(name="Furl", from_mix=False)
 
     for i, co in enumerate(verts_billow):
         sk_billow.data[i].co = co
     for i, co in enumerate(verts_flutter):
         sk_flutter.data[i].co = co
+    for i, co in enumerate(verts_furl):
+        sk_furl.data[i].co = co
 
-    # Default pose: 75% billow so the static resting model looks great in-engine too
-    sk_billow.value = 0.75
-    sk_flutter.value = 0.0
-
-    # Keyframe a clean 120-frame (4 sec @ 30fps) looping billow + flutter animation
     bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = 120
     bpy.context.scene.render.fps = 30
 
-    billow_keys = [
-        (1,   0.35),
-        (35,  0.95),
-        (65,  0.75),
-        (95,  1.00),
-        (120, 0.35),
-    ]
-    for frame, val in billow_keys:
-        sk_billow.value = val
-        sk_billow.keyframe_insert(data_path="value", frame=frame)
+    sk_id = mesh.shape_keys
+    sk_id.animation_data_create()
 
-    flutter_keys = [
-        (1,   0.0),
-        (30,  0.6),
-        (60,  -0.5),
-        (90,  0.5),
-        (120, 0.0),
-    ]
-    for frame, val in flutter_keys:
-        sk_flutter.value = val
-        sk_flutter.keyframe_insert(data_path="value", frame=frame)
+    def build_sk_action(action_name, keyframes):
+        """Create a shape-key action and push it onto its own NLA track for multi-clip glTF export."""
+        act = bpy.data.actions.new(name=action_name)
+        sk_id.animation_data.action = act
+        for frame, billow_v, flutter_v, furl_v in keyframes:
+            sk_billow.value = billow_v
+            sk_flutter.value = flutter_v
+            sk_furl.value = furl_v
+            sk_billow.keyframe_insert(data_path="value", frame=frame)
+            sk_flutter.keyframe_insert(data_path="value", frame=frame)
+            sk_furl.keyframe_insert(data_path="value", frame=frame)
+        track = sk_id.animation_data.nla_tracks.new()
+        track.name = action_name
+        strip = track.strips.new(action_name, int(keyframes[0][0]), act)
+        strip.name = action_name
+        sk_id.animation_data.action = None
+        return act
 
-    if mesh.shape_keys and mesh.shape_keys.animation_data and mesh.shape_keys.animation_data.action:
-        mesh.shape_keys.animation_data.action.name = "SailBillow"
+    # 1. Looping wind billow animation (4.0s @ 30fps)
+    build_sk_action("SailBillow", [
+        (1,   0.35,  0.00, 0.00),
+        (30,  0.90,  0.60, 0.00),
+        (60,  0.70, -0.50, 0.00),
+        (90,  1.00,  0.50, 0.00),
+        (120, 0.35,  0.00, 0.00),
+    ])
+
+    # 2. Furl sails: spill wind, luff briefly, then haul tightly onto yards/bowsprit/boom (3.0s @ 30fps)
+    build_sk_action("SailFurl", [
+        (1,   0.75,  0.00, 0.00),
+        (20,  0.05,  0.35, 0.12),
+        (45,  0.00, -0.15, 0.55),
+        (75,  0.00,  0.05, 0.92),
+        (90,  0.00,  0.00, 1.00),
+    ])
+
+    # 3. Unfurl sails: drop from yards/bowsprit/boom, flutter open, then catch the wind (3.0s @ 30fps)
+    build_sk_action("SailUnfurl", [
+        (1,   0.00,  0.00, 1.00),
+        (20,  0.00,  0.10, 0.72),
+        (55,  0.10,  0.40, 0.15),
+        (70,  0.35, -0.15, 0.00),
+        (90,  0.75,  0.00, 0.00),
+    ])
+
+    # Set default resting pose in viewport (75% billow, unfurled)
+    sk_billow.value = 0.75
+    sk_flutter.value = 0.0
+    sk_furl.value = 0.0
 
     return obj
 
@@ -987,6 +1501,7 @@ def export_assets():
         export_yup=True,
         export_apply=False,
         export_animations=True,
+        export_animation_mode='NLA_TRACKS',
         export_morph=True,
         export_morph_normal=True,
         export_materials='EXPORT',
@@ -1017,16 +1532,23 @@ def render_previews(sails_obj):
     bg.inputs["Color"].default_value = (0.14, 0.28, 0.46, 1.0)
     bg.inputs["Strength"].default_value = 0.7
 
-    # Sun light (angled to sculpt the billowing sails)
+    # Sun light (angled to brightly illuminate bow, starboard & sails)
     sun_data = bpy.data.lights.new("Sun", type='SUN')
     sun_data.energy = 4.2
     sun_obj = bpy.data.objects.new("Sun", sun_data)
     bpy.context.collection.objects.link(sun_obj)
-    sun_obj.rotation_euler = (math.radians(52), math.radians(18), math.radians(-55))
+    sun_obj.rotation_euler = (math.radians(45), math.radians(-20), math.radians(-135))
+
+    # Add gentle fill sun from aft so stern transom is well lit too
+    fill_data = bpy.data.lights.new("FillSun", type='SUN')
+    fill_data.energy = 1.8
+    fill_obj = bpy.data.objects.new("FillSun", fill_data)
+    bpy.context.collection.objects.link(fill_obj)
+    fill_obj.rotation_euler = (math.radians(55), math.radians(15), math.radians(35))
 
     # Camera
     cam_data = bpy.data.cameras.new("PreviewCam")
-    cam_data.lens = 35
+    cam_data.lens = 38
     cam_obj = bpy.data.objects.new("PreviewCam", cam_data)
     bpy.context.collection.objects.link(cam_obj)
     scene.camera = cam_obj
@@ -1038,16 +1560,32 @@ def render_previews(sails_obj):
 
     os.makedirs(PREVIEW_DIR, exist_ok=True)
 
-    # 1. Three-quarter bow view with full billow (frame 95)
-    scene.frame_set(95)
+    sk = sails_obj.data.shape_keys
+    for tr in sk.animation_data.nla_tracks:
+        tr.mute = True
+
+    # 1. Full ship billowing
+    sk.key_blocks["Billow"].value = 0.85
+    sk.key_blocks["Flutter"].value = 0.0
+    sk.key_blocks["Furl"].value = 0.0
     aim_camera((32.0, 30.0, 14.5), (0.0, 2.5, 11.5))
-    scene.render.filepath = os.path.join(PREVIEW_DIR, "lady_washington_billow.png")
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "lady_washington_detailed_full.png")
     bpy.ops.render.render(write_still=True)
 
-    # 2. Close-up of deck painted wood & billowing canvas sails
-    scene.frame_set(95)
-    aim_camera((13.0, 11.5, 9.5), (0.0, 0.5, 3.8))
-    scene.render.filepath = os.path.join(PREVIEW_DIR, "lady_washington_closeup.png")
+    # 2. Bow, Figurehead, Headrails & Bowsprit close-up (matching user's port-side reference angle!)
+    aim_camera((-6.2, 11.4, 3.0), (0.0, 10.6, 2.5))
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "lady_washington_bow_closeup.png")
+    bpy.ops.render.render(write_still=True)
+
+    # 3. Stern Transom close-up (arched red/gold frame, 4 windows, rudder chains)
+    aim_camera((-2.2, -16.8, 2.4), (0.0, -10.2, 1.7))
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "lady_washington_stern_closeup.png")
+    bpy.ops.render.render(write_still=True)
+
+    # 4. Midship Channels, Deadeyes, Chainplates & Ratlines close-up
+    sk.key_blocks["Furl"].value = 1.0
+    aim_camera((11.5, 1.0, 4.2), (2.2, 0.2, 3.2))
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "lady_washington_rigging_closeup.png")
     bpy.ops.render.render(write_still=True)
 
     # Clean up preview camera/light/world before saving? (We already exported before rendering!)

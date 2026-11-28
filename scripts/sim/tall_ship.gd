@@ -11,7 +11,8 @@ const ART := "res://assets/models/lady_washington.glb"
 const SAIL_AT := 10.0          # casts off at this hour
 const HOME_BY := 14.5          # turns for home at the next mark after this hour
 const TOURISM := 15.0          # added to the town's tourism attractiveness
-const OFF_BERTH := 38.0        # how far off her berth she swings round
+const OFF_BERTH := 38.0        # where she comes back to before working in sideways
+const PUSH_OFF := 7.0          # how far she pushes off the head before sailing ahead
 const WARP_SPEED := 0.9
 const GOAL_R := 45.0
 
@@ -23,6 +24,8 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _t := 0.0
 var _from_yaw := 0.0
+var _anim: AnimationPlayer
+var _sail_clip := ""
 
 
 static func make_spec() -> VesselSpec:
@@ -101,6 +104,7 @@ func _off_berth() -> Vector2:
 
 func _process(delta: float) -> void:
 	_bob += delta
+	_set_sails()
 	match state:
 		State.MOORED:
 			_pose_at(_berth(), marina.tall_ship_yaw, 0.08)
@@ -138,8 +142,32 @@ func _cast_off() -> void:
 		return
 	state = State.CASTING_OFF
 	_from = _berth()
-	_to = _off_berth()
+	_to = _berth() + Vector2(marina.dir.x, marina.dir.z) * PUSH_OFF
 	_t = 0.0
+
+
+## Furled alongside; set as she gets under way, drawing while sailing, and
+## furled again as she comes in to work alongside.
+func _set_sails() -> void:
+	if _anim == null:
+		var found := find_children("*", "AnimationPlayer", true, false)
+		if found.is_empty():
+			return
+		_anim = found[0]
+		if _anim.has_animation("SailBillow"):
+			_anim.get_animation("SailBillow").loop_mode = Animation.LOOP_LINEAR
+		_anim.play("SailFurl")
+		_anim.seek(_anim.current_animation_length, true)
+		_sail_clip = "SailFurl"
+	var want := "SailFurl"
+	if state == State.SAILING or state == State.COMING_IN:
+		want = "SailUnfurl" if _sail_clip == "SailFurl" or _sail_clip == "SailUnfurl" else "SailBillow"
+		if _sail_clip == "SailUnfurl" and not _anim.is_playing():
+			want = "SailBillow"
+	if want == _sail_clip:
+		return
+	_sail_clip = want
+	_anim.play(want)
 
 
 func _warp(delta: float) -> void:
