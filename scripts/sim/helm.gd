@@ -31,6 +31,7 @@ extends RefCounted
 const DECIDE_EVERY := 0.25
 const HORIZON := 60.0
 const STEP_T := 2.0
+const SAMPLE_COUNT := int(HORIZON / STEP_T) + 1
 const SCAN := 420.0
 const REPLAN_EVERY := 8.0
 # Headings tried either side of each course, and the speeds tried when no
@@ -330,22 +331,17 @@ func _threats(p: Vector2) -> Array[Threat]:
 		var moving := o.wants_to_move()
 		var osp := maxf(o.speed, o.cruise * 0.4)
 		if not moving:
-			# Lying still: the same hull at every sample time.
-			var n := int(HORIZON / STEP_T) + 1
-			var f0 := o.heading2()
-			t.a.resize(n)
-			t.a.fill(q - f0 * o.half_seg)
-			t.b.resize(n)
-			t.b.fill(q + f0 * o.half_seg)
-			t.fwd.resize(n)
-			t.fwd.fill(f0)
+			var heading := o.heading2()
+			t.a.append(q - heading * o.half_seg)
+			t.b.append(q + heading * o.half_seg)
+			t.fwd.append(heading)
 			t.seal()
 			out.append(t)
 			continue
 		var heading := o.heading2()
 		var crabbing := o.crabbing()
 		var straight := o.straight_prediction_direction()
-		for k in range(0, int(HORIZON / STEP_T) + 1):
+		for k in SAMPLE_COUNT:
 			var d := osp * k * STEP_T
 			var c := q + straight * d if straight != Vector2.ZERO else o.ahead(d)
 			var f := heading
@@ -376,7 +372,7 @@ func _threats(p: Vector2) -> Array[Threat]:
 			t.keep = keep
 			t.radius = WILDLIFE_RADIUS
 			var f := Vector2(sin(w.heading), cos(w.heading))
-			for k in range(0, int(HORIZON / STEP_T) + 1):
+			for k in SAMPLE_COUNT:
 				var c := q + f * w.speed * k * STEP_T
 				t.a.append(c)
 				t.b.append(c)
@@ -417,17 +413,20 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 	var total := 0.0
 	# (Now is the same whichever way it turns, so it doesn't count towards the
 	# worst; the average still rewards getting further away when already close.)
-	for k in t.a.size():
+	# A stationary target has one hull while our own boat keeps moving.
+	var last_pose := t.a.size() - 1
+	for k in SAMPLE_COUNT:
+		var pose := mini(k, last_pose)
 		var time := k * STEP_T
 		if stand_on and time > STAND_ON_SOON and not t.moored:
 			break
 		var early := minf(time, turn_t * 0.5)
 		var me := p + d0 * sp * early + d1 * sp * (time - early)
-		var cp := Geometry2D.get_closest_point_to_segment(me, t.a[k], t.b[k])
+		var cp := Geometry2D.get_closest_point_to_segment(me, t.a[pose], t.b[pose])
 		var gap := me.distance_to(cp) - t.radius - my_r
 		var keep := STAND_ON_KEEP if stand_on and not t.moored else t.keep
 		# Crossing ahead of a ship under way needs a lot more room than astern.
-		if not stand_on and t.ahead_keep > 0.0 and (me - t.b[k]).dot(t.fwd[k]) > -2.0:
+		if not stand_on and t.ahead_keep > 0.0 and (me - t.b[pose]).dot(t.fwd[pose]) > -2.0:
 			keep += t.ahead_keep
 		if gap < keep:
 			var urgency := 1.6 - time / HORIZON
@@ -435,7 +434,7 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 			total += pen
 			if k > 0:
 				worst = maxf(worst, pen)
-	return worst + total / t.a.size()
+	return worst + total / SAMPLE_COUNT
 
 
 ## Further than this from every pose it reckons on, `t` costs nothing.

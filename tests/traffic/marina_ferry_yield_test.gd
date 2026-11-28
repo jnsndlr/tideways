@@ -65,5 +65,34 @@ func run() -> void:
 		boat.helm.want_yaw != 0.0 or boat.helm.want_speed < boat.cruise,
 		"The yacht turns or slows for the ferry"
 	)
+	traffic.remove(ferry)
+	_check_moored_pass(boat, traffic)
 	sim.free()
 	finish()
+
+
+func _check_moored_pass(boat: MotorYacht, traffic: MarineTraffic) -> void:
+	var moored := MotorYacht.new()
+	traffic.sim.add_child(moored)
+	moored.state = MotorYacht.State.MOORED
+	moored.half_seg = 1.0
+	moored.hull_radius = 0.0
+	moored.position.z = 300.0
+	traffic.register(moored, MarineTraffic.RANK_POWER)
+	var threats := boat.helm._threats(boat.pos2())
+	check(threats.size() == 1, "The helm sees the moored boat ahead")
+	if threats.size() != 1:
+		return
+	var target := threats[0]
+	check(
+		target.a.size() == 1 and target.b.size() == 1 and target.fwd.size() == 1,
+		"A stationary target uses one hull pose"
+	)
+	# At 10 m/s only the 30-second sample touches this hull. The cost includes
+	# that sample's worst penalty and its contribution to the full-horizon mean.
+	var cost := boat.helm._pass_cost(boat.pos2(), 0.0, 0.0, 10.0, 0.0, target)
+	var penalty := (1.6 - 30.0 / Helm.HORIZON) * 6.0
+	check(
+		is_equal_approx(cost, penalty + penalty / Helm.SAMPLE_COUNT),
+		"The stationary hull is scored at the future encounter with the original weight"
+	)
