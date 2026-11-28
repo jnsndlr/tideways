@@ -651,7 +651,11 @@ func refresh(
 	_sell_button.text = (
 		"Sell for $%s" % Hud.fmt_int(f.resale_value())
 		if f.can_sell()
-		else "Sell · lay her up and empty her first"
+		else (
+			"Sell · return her passengers to a working slip first"
+			if f.held_aboard()
+			else "Sell · lay her up and empty her first"
+		)
 	)
 	_refresh_move(f)
 	_sell_button.disabled = not f.can_sell()

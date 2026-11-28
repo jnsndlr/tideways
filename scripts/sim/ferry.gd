@@ -675,6 +675,7 @@ func _free_slot(car: Vehicle) -> int:
 
 func _process(delta: float) -> void:
 	_state_time += Units.game_minutes(delta)
+	_tick_held(delta)
 	if free_sail:
 		_tick_free(delta)
 		_update_trail(delta)
@@ -1187,7 +1188,10 @@ func _tick_sailing(delta: float) -> void:
 		_command.arrive()
 		last_crossing_fuel = _crossing_fuel
 		post_costs(true)
-		_begin_unloading()
+		if here().town.slips[slip_at(here())].tie_up:
+			_tie_up_held()
+		else:
+			_begin_unloading()
 
 
 ## The corridors this crossing passes through, in order, grouped into runs where
@@ -2486,6 +2490,8 @@ func resale_value() -> int:
 
 ## Only a boat lying laid up (not between sailings, not on her way) can be sold.
 func can_sell() -> bool:
+	if held_aboard():
+		return false
 	if _lay_up.can_sell():
 		return true
 	# Out of service by hand and empty, wherever she lies (at a slip or held off).
@@ -3113,7 +3119,10 @@ func _tick_berth(delta: float) -> void:
 			_place(_dock_s())
 			if _ramp(here()):
 				_ramp(here()).land()
-			_begin_loading()
+			if aboard.is_empty() and passengers_aboard.is_empty():
+				_begin_loading()
+			else:
+				_begin_unloading()   # (held aboard at the tie-up: they get off here)
 
 
 ## Length of the way between her working slip and slip `i` at the terminal she is at.
@@ -3228,3 +3237,76 @@ func _follow_shift(delta: float) -> bool:
 		xf.basis = Basis(Vector3.UP, _shift_yaw) * _shift_basis
 	global_transform = xf
 	return _shift_s >= length - 0.01
+
+
+## Cars or walk-ons aboard her at a tie-up, which has no apron: they can't get off
+## until she's back at a working slip. Shows a caution sign over her, sours the
+## terminal while it lasts, and she can't be sold.
+func held_aboard() -> bool:
+	return (
+		(berth == Berth.TIED_UP or berth == Berth.TO_TIE_UP)
+		and (not aboard.is_empty() or not passengers_aboard.is_empty())
+	)
+
+
+## Sent by hand straight into a tie-up: she lies there with everyone still aboard,
+## bound to get off at the next working slip she comes into.
+func _tie_up_held() -> void:
+	_orders._manual_set_down()
+	for car in aboard:
+		car.dest = -1
+	for p in passengers_aboard:
+		p["dest"] = -1
+	var i := slip_at(here())
+	_end_slip[1 if term_b == here() else 0] = -1   # (her way back is to a working slip)
+	_begin_loading()
+	_lay_up.tie_up = i
+	berth = Berth.TIED_UP
+	for run in _corridor_runs():
+		for e in run[2]:
+			if e[1].owner == self:
+				e[1].owner = null
+
+
+## Each game minute held, cars and walk-ons aboard count against the terminal
+## much as if each had been turned away a little.
+const HELD_ANGER_PER_MIN := 0.006
+const CAUTION_ICON := preload("res://assets/models/warning_icon.glb")
+var _caution: Node3D
+var _caution_t := 0.0
+
+
+func _tick_held(delta: float) -> void:
+	var held := held_aboard()
+	if held:
+		var t := here()
+		if t:
+			t.turned_recent += (
+				(aboard.size() + passengers_aboard.size() * 0.5)
+				* HELD_ANGER_PER_MIN * Units.game_minutes(delta)
+			)
+	if not held:
+		if _caution:
+			_caution.visible = false
+		return
+	if _caution == null:
+		_caution = CAUTION_ICON.instantiate()
+		_caution.top_level = true
+		add_child(_caution)
+	_caution.visible = true
+	# Rocks slowly 20 degrees either way and bobs, turned to face the camera.
+	_caution_t += delta
+	var cam := get_viewport().get_camera_3d()
+	var yaw := 0.0
+	if cam:
+		var to := cam.global_position - global_position
+		yaw = atan2(to.x, to.z)
+	yaw += deg_to_rad(20.0) * sin(_caution_t * 0.9)
+	var size := maxf(fc.half_beam * 0.9, 4.0)
+	var at := global_position + Vector3(0.0, fc.half_length * 0.35 + 15.0 + sin(_caution_t * 1.4) * 0.6, 0.0)
+	_caution.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at)
+
+
+func town_slip_is_tie_up(town_id: int, slip: int) -> bool:
+	var slips := sim.map.towns[town_id].slips
+	return slip >= 0 and slip < slips.size() and slips[slip].tie_up

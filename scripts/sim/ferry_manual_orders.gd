@@ -170,7 +170,9 @@ func order_move(town_id: int, slip: int) -> bool:
 		if town_id == here_id:
 			_boat._casting_off = false
 			_boat._positioning = false
-			if _boat.state == FerryVoyage.State.LOADING:
+			if _boat.town_slip_is_tie_up(town_id, slip) and _boat.state == FerryVoyage.State.LOADING:
+				_manual_set_down()  # (straight over with everyone aboard: held there)
+			elif _boat.state == FerryVoyage.State.LOADING:
 				_boat._begin_unloading()  # (sets everyone down: _manual_set_down)
 			else:
 				_manual_set_down()
@@ -331,7 +333,8 @@ func _manual_tick() -> void:
 	if _boat.berth == FerryLayUp.Berth.WORKING and _boat.state == FerryVoyage.State.LOADING:
 		if _boat._boarding > 0:
 			return
-		if not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty():
+		var to_tie_up := manual_slip >= 0 and _boat.town_slip_is_tie_up(_boat.here().town.id, manual_slip)
+		if not to_tie_up and (not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty()):
 			_boat._begin_unloading()  # (any who came aboard as the order was given)
 			return
 		if _manual_resume_due:
@@ -460,7 +463,6 @@ func _manual_arrival(term: Terminal, own: int) -> int:
 		manual
 		and term.town.id == manual_target
 		and manual_slip >= 0
-		and not term.town.slips[manual_slip].tie_up
 	):
 		return manual_slip
 	return own
