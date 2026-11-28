@@ -9,6 +9,7 @@ class Track:
 	var origin := Vector2.ZERO
 	var direction := Vector2.RIGHT
 	var farthest_sample := 0.0
+	var moving := true
 
 	func pos2() -> Vector2:
 		return origin
@@ -24,7 +25,7 @@ class Track:
 		return 1000.0
 
 	func wants_to_move() -> bool:
-		return true
+		return moving
 
 	func self_look() -> float:
 		return 50.0
@@ -101,6 +102,34 @@ func _initialize() -> void:
 	crossing.clear = 78.0
 	clearance.update(boats, 1.0 / 30.0)
 	check(crossing.farthest_sample == 78.0, "use the advertised distance from before the reset")
+	# A stationary hull can cross a cell edge. Its endpoints and bucket must
+	# follow changes of heading and berth on the next update.
+	follower.free_nav = true
+	follower.origin = Vector2(62, 0)
+	follower.direction = Vector2.DOWN
+	crossing.origin = Vector2(82, 25)
+	crossing.direction = Vector2.RIGHT
+	crossing.half_seg = 22
+	crossing.moving = false
+	clearance.update(boats, 1.0 / 30.0)
+	check(follower.blocker == crossing and follower.blocked_by_hull, "stationary bow spans cells")
+	crossing.direction = Vector2.DOWN
+	clearance.update(boats, 1.0 / 30.0)
+	check(follower.blocker == null, "turning the stationary hull opens the path")
+	crossing.origin = Vector2(62, 35)
+	clearance.update(boats, 1.0 / 30.0)
+	check(follower.blocker == crossing, "stationary hull at its new berth blocks the path")
+	# The same scratch slot now belongs to a different stationary vessel.
+	crossing.moving = true
+	crossing.origin = Vector2(500, 500)
+	peer.moving = false
+	peer.origin = Vector2(500, 0)
+	boats.assign([follower, peer, crossing])
+	clearance.update(boats, 1.0 / 30.0)
+	check(follower.blocker == null, "reassigned stationary slot drops the old hull")
+	peer.origin = Vector2(62, 25)
+	clearance.update(boats, 1.0 / 30.0)
+	check(follower.blocker == peer, "reassigned stationary slot identifies the current blocker")
 	for boat in [follower, crossing, peer]:
 		boat.free()
 	finish()

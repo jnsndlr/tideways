@@ -25,6 +25,8 @@ const MOVING_STRIP_WIDTH := 256.0
 var _movers: Array[Vessel] = []
 var _moving_strips := {}  # x strip -> moving vessels in their original order
 var _still := {}  # Vector2i cell -> Array[Vessel] lying (partly) in it
+## Scratch slots are refilled in fleet order each update and hold no vessel references.
+var _stationary_hulls: Array[Hull] = []
 var _still_reach := 0.0  # the most any still hull reaches from its centre
 var _grid_built := false
 
@@ -53,14 +55,30 @@ func hull_gap(vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2) -> floa
 	return best
 
 
+## Current capsule endpoints and bounds used to reject distant checks.
+## Only moving vessels extend this with a sampled path.
+class Hull:
+	var stern: Vector2
+	var bow: Vector2
+	var box: Rect2
+
+	func place(v: Vessel) -> void:
+		var centre := v.ahead(0.0)
+		var along := v.heading2() * v.half_seg
+		stern = centre - along
+		bow = centre + along
+		box = Rect2(stern, Vector2.ZERO).expand(bow)
+
+
 ## The hull at a run of poses along a vessel's path: its current pose, then every
 ## `claim_step` ahead up to `look`, each as a capsule segment (a[k] → b[k]) with
 ## the distance its centre has to go to get there.
 class Claim:
+	extends Hull
+
 	var a := PackedVector2Array()
 	var b := PackedVector2Array()
 	var ds := PackedFloat32Array()
-	var box := Rect2()
 
 	func _init(v: Vessel, look: float) -> void:
 		var pts := PackedVector2Array()
@@ -81,7 +99,9 @@ class Claim:
 					h = t.normalized() * signf(t.normalized().dot(h0) + 1e-3)
 			a.append(pts[k] - h * v.half_seg)
 			b.append(pts[k] + h * v.half_seg)
-		box = Rect2(a[0], Vector2.ZERO)
+		stern = a[0]
+		bow = b[0]
+		box = Rect2(stern, Vector2.ZERO)
 		for k in a.size():
 			box = box.expand(a[k]).expand(b[k])
 
@@ -90,7 +110,8 @@ class Claim:
 
 
 func update(vessels: Array[Vessel], dt: float) -> void:
-	var hulls := {}
+	var stationary_count := 0
+	var hulls: Dictionary[Vessel, Hull] = {}
 	var own := {}
 	var shown_lengths: Dictionary[Vessel, float] = {}
 	var shown: Dictionary[Vessel, Claim] = {}
@@ -105,7 +126,13 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 				# Clearance can change below, so freeze the distance before resolving conflicts.
 				shown_lengths[v] = sl
 		else:
-			hulls[v] = Claim.new(v, 0.0)
+			if stationary_count == _stationary_hulls.size():
+				_stationary_hulls.append(Hull.new())
+			var hull := _stationary_hulls[stationary_count]
+			hull.place(v)
+			hulls[v] = hull
+			stationary_count += 1
+	_stationary_hulls.resize(stationary_count)
 	_bucket(vessels, hulls, own)
 	for v in vessels:
 		v.clear = INF
@@ -136,9 +163,9 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 				continue
 			var thr := v.hull_radius + o.hull_radius + MARGIN
 			var reach := mine.box.grow(thr)
-			var hull: Claim = hulls[o]
+			var hull: Hull = hulls[o]
 			if reach.intersects(hull.box):
-				var k := _first_hit(mine, hull.a[0], hull.b[0], thr)
+				var k := _first_hit(mine, hull.stern, hull.bow, thr)
 				if k > 0:
 					_limit(v, o, mine.ds[k - 1], true)
 			# Never wait on one that is waiting on you: get out of its way instead.
@@ -173,7 +200,7 @@ func _hull_movers(mine: Claim, radius: float) -> Array:
 	return _moving_strips.get(left, [])
 
 
-func _bucket(vessels: Array[Vessel], hulls: Dictionary, own: Dictionary) -> void:
+func _bucket(vessels: Array[Vessel], hulls: Dictionary[Vessel, Hull], own: Dictionary) -> void:
 	_movers.clear()
 	_moving_strips.clear()
 	_still.clear()
@@ -196,7 +223,7 @@ func _bucket(vessels: Array[Vessel], hulls: Dictionary, own: Dictionary) -> void
 				_moving_strips[strip].append(v)
 			continue
 		_still_reach = maxf(_still_reach, v.half_seg + v.hull_radius)
-		var box: Rect2 = (hulls[v] as Claim).box
+		var box := hulls[v].box
 		var c0 := Vector2i((box.position / STILL_CELL).floor())
 		var c1 := Vector2i((box.end / STILL_CELL).floor())
 		for x in range(c0.x, c1.x + 1):
