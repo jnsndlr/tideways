@@ -92,6 +92,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"askew": ferry._askew,
 		"landing_side": ferry._landing_side,
 		"landing_askew": ferry._landing_askew,
+		"condition": ferry.condition,
 		"slip_chosen": ferry._slip_chosen,
 		"vehicles": vehicles,
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
@@ -280,6 +281,8 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry._askew = record.askew
 	ferry._landing_side = record.landing_side
 	ferry._landing_askew = record.landing_askew
+	if record.get("condition") is float:
+		ferry.condition = clampf(record.condition, 0.0, 1.0)
 	ferry._slip_chosen = record.slip_chosen
 	if sailing:
 		if ferry.free_sail:

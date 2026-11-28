@@ -614,6 +614,7 @@ func refresh(
 				else "—"
 			)
 		],
+		["Condition", "%d%%" % floori(f.condition * 100.0)],
 		[
 			"Resale value",
 			(

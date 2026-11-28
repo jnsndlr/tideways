@@ -54,6 +54,13 @@ const SHORT_LIE := deg_to_rad(1.2)  # a hull too short to reach the dolphins lie
 const LIE_PRESS := 0.32  # how far into the fenders she leans
 const FENDER_GIVE := 0.35  # leaning this far in presses a fender right in
 const LIE_EASE := 0.6  # per second
+# Wear and knocks (condition). A botched landing comes in far enough askew to strike
+# the dolphins: she bounces off, swinging back past straight, and takes damage.
+const WEAR_PER_M := 2.0e-6  # condition lost per metre at cruise (~500 km to worn out)
+const BOTCH_CHANCE := 0.35  # of a rough landing, times how unsure her captain is
+const STRIKE_DAMAGE := Vector2(0.01, 0.05)  # condition lost striking lightly .. hard
+const BOUNCE_BACK := 0.7  # of the overshoot she rebounds the other way
+const BOUNCE_EASE := deg_to_rad(3.0)  # per second, the rebound dying away
 const YAW_PAD := 120.0
 # Lanes: two boats on one route pass each other mid-crossing, each keeping to her
 # own starboard lane off the line joining the docks (see lane_offset_on).
@@ -189,8 +196,9 @@ var _lay_up := FerryLayUp.new()
 var berth: FerryLayUp.Berth:
 	get: return _lay_up.berth
 	set(value): _lay_up.berth = value
-## 1 as good as new. Wear and tear will bring it down and maintenance back up;
-## for now it is a stub that stays at 1, so every sale returns RESALE_SHARE.
+## 1 as good as new. Every metre under way wears her a little (more, driven hard
+## near her top speed), and striking a dolphin on a botched landing knocks a chunk
+## off. Nothing repairs her yet.
 var condition := 1.0
 ## False for a boat bought in play until she is first given stops: her stops are
 ## only a placeholder (the route she was delivered on) and draw no service.
@@ -251,6 +259,8 @@ var _askew := 0.0
 var _base_xf := Transform3D.IDENTITY
 var _landing_side := 0.0             # which way (her x) her landing end comes in off centre; 0 until chosen
 var _landing_askew := 0.0            # how far askew (radians)
+var _bounce := 0.0                   # rebound off a dolphin, added to _askew (radians)
+var _struck := false                 # already hit a dolphin this landing
 var _runs := {}                   # "route id|at_a" -> _corridor_runs() for that direction
 # Flexible slip ends (stage 5): each route has its own slip at either end, but a boat
 # coming in whose slip is taken takes another free working slip there that fits her,
@@ -699,6 +709,7 @@ func _process(delta: float) -> void:
 	else:
 		_push = 0.0
 	wake.hold = _push > 0.0
+	_bounce = move_toward(_bounce, 0.0, delta * maxf(BOUNCE_EASE, absf(_bounce) * 1.5))
 	_update_lie(delta)
 	_update_trail(delta)
 
@@ -1151,6 +1162,7 @@ func _tick_sailing(delta: float) -> void:
 	# further (or less far) to go, at the same speed through the water.
 	voyage.advance(delta, speed / _lane_stretch(_route_s(traveled)), run_length())
 	_burn(traveled - was)
+	_wear(traveled - was)
 	_bob_time += delta
 	place_underway()
 	if voyage.has_arrived(run_length()):
@@ -1540,14 +1552,18 @@ func _come_in(rem: float) -> void:
 	if g == null or rem > GUIDE_CONTACT_RUN:
 		_landing_side = 0.0
 		_askew = 0.0
+		_struck = false
 		return
 	if rem <= LAND_RUN:
 		if _landing_side == 0.0:
 			_choose_landing(g)
-		_askew = _landing_askew * (1.0 - smoothstep(LAND_RUN - 10.0, LAND_RUN, rem))
+		var ramp := 1.0 - smoothstep(LAND_RUN - 10.0, LAND_RUN, rem)
+		_askew = _landing_askew * ramp + _bounce
+		_fend_off(g, ramp)
 	else:
 		_landing_side = 0.0
 		_askew = 0.0
+		_struck = false
 	_press_walls(g)
 	_press(g)
 
@@ -1575,8 +1591,60 @@ func _choose_landing(g: SlipGuides) -> void:
 	var per := (turned - straight) / probe
 	if rough_landings or randf() > captain.landing:
 		_landing_askew = (randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
+		if randf() < BOTCH_CHANCE * (1.0 - captain.landing) or (rough_landings and randf() < 0.5):
+			# Botched: far enough round to strike the dolphins.
+			_landing_askew *= randf_range(2.0, 3.0)
 	else:
 		_landing_askew = randf() * 0.4 * (1.0 - captain.landing) * maxf(-straight, 0.0) / per
+
+
+## Keeps her hull out of the dolphins coming in: the first time this landing she
+## reaches past a fender's give she strikes it, taking damage and bouncing back
+## past straight; her landing askew is cut back so she never goes through one.
+func _fend_off(g: SlipGuides, ramp: float) -> void:
+	var over := _dolphin_overrun(g)
+	if over <= 0.0:
+		return
+	var was := _landing_askew
+	for i in 16:
+		_landing_askew *= 0.85
+		_askew = _landing_askew * ramp + _bounce
+		if _dolphin_overrun(g) <= 0.0:
+			break
+	if not _struck:
+		_struck = true
+		_bounce -= (was - _landing_askew) * ramp * BOUNCE_BACK
+		_askew = _landing_askew * ramp + _bounce
+		_take_damage(lerpf(STRIKE_DAMAGE.x, STRIKE_DAMAGE.y, clampf(over / 1.0, 0.0, 1.0)))
+
+
+## How far past a fender's (or wing wall's) give her posed hull reaches into the
+## furthest one (<= 0 clear).
+func _dolphin_overrun(g: SlipGuides) -> float:
+	var g_to_ferry := _pose().affine_inverse() * g.global_transform
+	var most := -INF
+	for f in g.fenders:
+		var at := g_to_ferry * Vector3(f.side * f.face, 0.0, f.u)
+		var inward := g_to_ferry.basis * Vector3(-f.side, 0.0, 0.0)
+		var hb := fc.half_width_at(at.z)
+		if hb > 0.0 and at.x * inward.x < 0.0:
+			most = maxf(most, hb - absf(at.x) - FENDER_GIVE)
+	# The wing walls give only so far too.
+	for pen in _wall_pens(g, _pose()):
+		most = maxf(most, pen - WALL_GIVE)
+	return most
+
+
+## Wear for `metres` under way, harder driven harder.
+func _wear(metres: float) -> void:
+	if metres <= 0.0 or fc.cruise <= 0.0:
+		return
+	var effort := speed / fc.cruise
+	_take_damage(metres * WEAR_PER_M * maxf(0.25, effort * effort))
+
+
+func _take_damage(amount: float) -> void:
+	condition = maxf(0.0, condition - amount)
 
 
 ## The index in g.walls of the wing wall on her `side` (her x), posed `xf`.
