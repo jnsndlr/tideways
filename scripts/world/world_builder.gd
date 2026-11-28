@@ -88,6 +88,7 @@ const KIT_MAX_DROP := 3.5
 const KIT_LOT_MARGIN := 1.5
 const KIT_LOT_BLEND := 6.0
 
+var scenery: OpeningScenery
 var map: MapData
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -487,12 +488,38 @@ func _build_terrain() -> void:
 	mat.shader = load(TERRAIN_SHADER)
 	terrain_material = mat
 	var n := terrain.n
-	ground_rgba.resize((n + 1) * (n + 1) * 4)
+	if scenery and scenery.terrain_key != OpeningScenery.terrain_signature(terrain):
+		scenery = null
+	# Append complete strips in row order. Live rows need writable pixel storage.
+	ground_rgba.resize(0 if scenery else (n + 1) * (n + 1) * 4)
 	for tj in range(0, n, TERRAIN_TILE):
 		progress_range.emit(
 			lerpf(TERRAIN_START, VEGETATION_START, float(tj) / n),
 			lerpf(TERRAIN_START, VEGETATION_START, float(mini(tj + TERRAIN_TILE, n)) / n)
 		)
+		var row := tj / TERRAIN_TILE
+		var end := mini(tj + TERRAIN_TILE, n)
+		var end_byte := (end + 1) * (n + 1) * 4
+		var cached: TerrainMeshRow
+		if scenery and ResourceLoader.exists(OpeningScenery.row_path(row)):
+			cached = load(OpeningScenery.row_path(row)) as TerrainMeshRow
+		if (
+			cached
+			and cached.meshes.size() == ceili(float(n) / TERRAIN_TILE)
+			and cached.ground.size() == end_byte - tj * (n + 1) * 4
+		):
+			ground_rgba.resize(tj * (n + 1) * 4)
+			ground_rgba.append_array(cached.ground)
+			for col in cached.meshes.size():
+				if not await _frames.can_continue():
+					return
+				if cached.meshes[col]:
+					var node := _add_mesh(cached.meshes[col], "Terrain_%d_%d" % [col, row])
+					node.material_override = terrain_material
+			continue
+		# A live tile also paints the first vertex row of the following strip.
+		if scenery:
+			ground_rgba.resize(end_byte)
 		for ti in range(0, n, TERRAIN_TILE):
 			if not await _frames.can_continue():
 				return
@@ -1939,12 +1966,45 @@ func _build_haul_outs() -> void:
 
 # --- Vegetation ---------------------------------------------------------------------
 
+
+func _forest_signature() -> String:
+	return var_to_bytes([rng.state, _edge_rng.state, _blocked.keys()]).hex_encode().sha256_text()
+
+
 func _build_vegetation() -> void:
-	var pines: Array[Transform3D] = []
-	var pine_cols: Array[Color] = []
-	var rounds: Array[Transform3D] = []
-	var round_cols: Array[Color] = []
-	var rocks: Array[Transform3D] = []
+	var forest: ForestPlacements
+	if (
+		scenery
+		and scenery.forest_key == _forest_signature()
+		and ResourceLoader.exists(OpeningScenery.FOREST)
+	):
+		forest = load(OpeningScenery.FOREST) as ForestPlacements
+	if not forest:
+		forest = await _scatter_vegetation()
+	if _frames.cancelled:
+		return
+	edge_cards = forest.edge_cards
+	rng.state = forest.rng_state
+	_edge_rng.state = forest.edge_rng_state
+	progress_range.emit(FOREST_UPLOAD_START, 1.0)
+	await _eagle_trees(forest.pines)
+	for list: Array[Transform3D] in [forest.pines, forest.rounds]:
+		for xf in list:
+			if not await _frames.can_continue():
+				return
+			_add_tree_cell(xf.origin)
+	for c in edge_cards:
+		_add_tree_cell(c)
+	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
+	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
+	await _forest(TreeModel.variants(false), forest.pines, forest.pine_cols, "Pines")
+	await _forest(TreeModel.variants(true), forest.rounds, forest.round_cols, "RoundTrees")
+	var no_colors: Array[Color] = []
+	await _multimesh(Models.rock(), forest.rocks, no_colors, "Rocks")
+
+
+func _scatter_vegetation() -> ForestPlacements:
+	var forest := ForestPlacements.new()
 	var towns := map.towns
 
 	var step := 8.1
@@ -1956,7 +2016,7 @@ func _build_vegetation() -> void:
 			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, minf(z + step, hs)))
 		)
 		if not await _frames.can_continue():
-			return
+			return forest
 		var x := -hs
 		while x < hs:
 			var px := x + rng.randf_range(-4.2, 4.2)
@@ -1985,7 +2045,7 @@ func _build_vegetation() -> void:
 				if cs > 0.0 and _edge_rng.randf() < cs:
 					# A card stands for the ~7 trees around it (Backdrop: one per 420 m²).
 					if _edge_rng.randf() < 81.0 / 420.0:
-						edge_cards.append(Vector3(px, h, pz))
+						forest.edge_cards.append(Vector3(px, h, pz))
 					continue
 				var s := rng.randf_range(0.75, 1.35) * (1.0 + upland * 0.25)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.2), s) * Models.LEGACY_SCALE)
@@ -1994,31 +2054,19 @@ func _build_vegetation() -> void:
 				# Darkening toward the cards' shade where they mix in.
 				tint = tint.darkened(cs * 0.15)
 				if rng.randf() < (0.45 if near_town else 0.2):
-					rounds.append(xf)
-					round_cols.append(tint)
+					forest.rounds.append(xf)
+					forest.round_cols.append(tint)
 				else:
-					pines.append(xf)
-					pine_cols.append(tint)
+					forest.pines.append(xf)
+					forest.pine_cols.append(tint)
 			elif (h > -3.0 and h < 2.1 and rng.randf() < 0.14) or (h > 2.1 and slope >= 1.0 and rng.randf() < 0.1):
 				var s := rng.randf_range(0.5, 1.7)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.4), s, s) * Models.LEGACY_SCALE)
-				rocks.append(Transform3D(basis, Vector3(px, h, pz)))
+				forest.rocks.append(Transform3D(basis, Vector3(px, h, pz)))
 		z += step
-	progress_range.emit(FOREST_UPLOAD_START, 1.0)
-	await _eagle_trees(pines)
-	for list: Array[Transform3D] in [pines, rounds]:
-		for xf in list:
-			if not await _frames.can_continue():
-				return
-			_add_tree_cell(xf.origin)
-	for c in edge_cards:
-		_add_tree_cell(c)
-	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
-	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
-	await _forest(TreeModel.variants(false), pines, pine_cols, "Pines")
-	await _forest(TreeModel.variants(true), rounds, round_cols, "RoundTrees")
-	var no_colors: Array[Color] = []
-	await _multimesh(Models.rock(), rocks, no_colors, "Rocks")
+	forest.rng_state = rng.state
+	forest.edge_rng_state = _edge_rng.state
+	return forest
 
 
 ## Rock along the shores: big faceted blocks stacked into the steep faces, turned

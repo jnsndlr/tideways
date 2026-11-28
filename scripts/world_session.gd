@@ -80,10 +80,13 @@ func start_authored(layout: MapLayout, opening: Scenario, route_cache_path: Stri
 	generator.route_cache_path = route_cache_path
 	scenario = opening
 	var plan := opening.region_plan() if opening else null
-	await _start_region(generator, generator.generate_from.bind(layout, plan))
+	var scenery := (
+		OpeningScenery.for_layout(layout, plan) if not route_cache_path.is_empty() else null
+	)
+	await _start_region(generator, generator.generate_from.bind(layout, plan), scenery)
 
 
-func _start_region(gen: MapGenerator, generate: Callable) -> void:
+func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScenery = null) -> void:
 	_resume_data = RegionEntryState.pending_save
 	RegionEntryState.pending_save = {}
 	if not uncapped and DisplayServer.get_name() != "headless":
@@ -96,6 +99,7 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 	terrain = gen.terrain
 	_setup_environment()
 	builder = WorldBuilder.new(map, terrain)
+	builder.scenery = scenery
 	if async_build:
 		builder.progress_range.connect(_world_build_progress)
 	var world := await builder.build(get_tree().process_frame if async_build else Signal())
@@ -587,16 +591,24 @@ func _dress_terminal(terminal: Terminal, frames: BuildFrameBudget = null) -> voi
 		_dress_slip(terminal, i)
 		if frames and not await frames.can_continue():
 			return
-	if RefitCrew.available():
-		var crew := RefitCrew.new()
-		terminal.add_child(crew)
-		crew.setup(terminal, water_mat)
+	var start_crew := _start_refit_crew.bind(terminal)
+	terminal.refit_changed.connect(start_crew)
+	start_crew.call()
 	if terminal.town.lane_extension_price > 0:
 		var extension := HoldingLaneView.new()
 		terminal.add_child(extension)
 		extension.setup(terminal)
 	terminal.slip_built.connect(_on_slip_built.bind(terminal))
 	_watch_dredging(terminal)
+
+
+func _start_refit_crew(terminal: Terminal) -> void:
+	if terminal.refit_stage == Terminal.RefitStage.NONE:
+		return
+	terminal.refit_changed.disconnect(_start_refit_crew.bind(terminal))
+	var delivery := RefitCrew.Delivery.new()
+	delivery.water = water_mat
+	terminal.add_child(delivery)
 
 
 func _watch_dredging(terminal: Terminal) -> void:
