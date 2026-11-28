@@ -120,6 +120,7 @@ func _process(delta: float) -> void:
 		speed = move_toward(speed, cruise, (spec.accel if cruise > speed else spec.decel) * delta)
 		speed = minf(speed, yield_speed())
 		s += speed * delta
+		step_dodge(delta)
 	# Out at the end of its path (and never run past it: pinned there, its wake would
 	# keep counting distance and smear into a streak).
 	if s >= path.length:
@@ -160,7 +161,7 @@ func _leave() -> void:
 func _place() -> void:
 	var p := path.sample(s)
 	var t := path.tangent(s, spec.half_length * 0.4)
-	var across := offset.x
+	var across := offset.x + dodge
 	if lead != null:
 		across += 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
 	p += Vector2(-t.y, t.x) * across
@@ -169,6 +170,9 @@ func _place() -> void:
 		p.x, sin(_bob * 0.6) * 0.2 * (1.0 - under) - DIVE_DEPTH * smoothstep(0.0, 1.0, under), p.y
 	)
 	var yaw := atan2(t.x, t.y)
+	if lead == null:
+		var h: Vector2 = rail_pose(path, s, spec.half_length * 0.4)[1]
+		yaw = atan2(h.x, h.y)
 	if lead != null and _yaw != INF:
 		# Comes round a beat behind, plus the small heading its sideways wander needs.
 		var dt := get_process_delta_time()
@@ -187,7 +191,15 @@ func wants_to_move() -> bool:
 
 
 func ahead(d: float) -> Vector2:
-	return path.sample(s + d)
+	return path.sample(s + d) + starboard(path.tangent(s + d, 4.5)) * dodge_at(d)
+
+
+func can_dodge() -> bool:
+	return lead == null and wants_to_move() and _dive() <= 0.0
+
+
+func dodge_room(off: float) -> bool:
+	return rail_room(path, s, off, minf(240.0, path_left()), traffic.sim.terrain, spec.draft + 2.0)
 
 
 func path_left() -> float:

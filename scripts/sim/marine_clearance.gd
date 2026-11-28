@@ -16,6 +16,15 @@ const CPA_FACTORS := [1.0, 0.7, 0.45, 0.25, 0.1, 0.0]
 # CPAs (only hulls still count) for STUCK_GO seconds and works its own way out.
 const STUCK_AFTER := 8.0
 const STUCK_GO := 10.0
+# Sidesteps (m to starboard, then port) a vessel on rails tries before slowing to
+# keep a CPA open, and how long it holds one before easing back to its path.
+const DODGE_OFFSETS := [25.0, 50.0, 75.0, 100.0, -25.0, -50.0, -75.0]
+# Passing abeam on a sidestep the lengths don't count, only the beams and this.
+const DODGE_KEEP := 24.0
+const DODGE_HOLD := 25.0
+# Held up close by another vessel without making way this long, a vessel on
+# rails sidesteps clear of it.
+const CONTACT_AFTER := 3.0
 
 # Rebuilt each frame before the vessels move (_update_clearances): the vessels
 # under way, and the still ones (at a berth, at anchor) bucketed by where they lie,
@@ -155,6 +164,30 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 					var k2 := _first_hit(mine, theirs.a[j], theirs.b[j], thr + 1.5, false)
 					if k2 > 0:
 						_limit(v, o, mine.ds[k2 - 1], false)
+		_contact_breaker(v, dt)
+
+
+## Jammed against a hull: sidestep away from it, as far as clears both hulls.
+func _contact_breaker(v: Vessel, dt: float) -> void:
+	if not (v.speed < 0.3 and v.clear < 4.0 and is_instance_valid(v.blocker)):
+		v.contact_t = 0.0
+		return
+	v.contact_t += dt
+	if v.contact_t < CONTACT_AFTER or not v.can_dodge():
+		return
+	v.contact_t = 0.0
+	var o := v.blocker
+	var t := (v.ahead(1.0) - v.pos2()).normalized()
+	if t == Vector2.ZERO:
+		t = v.heading2()
+	var side := signf(Vessel.starboard(t).dot(o.pos2() - v.pos2()))
+	var need := v.hull_radius + o.hull_radius + o.half_seg + MARGIN + 6.0
+	for want: float in [-side * need, side * need, -side * need * 2.0]:
+		var off := v.dodge + want
+		if v.dodge_room(off):
+			v.dodge_want = off
+			v.dodge_hold = DODGE_HOLD
+			return
 
 
 func _bucket(vessels: Array[Vessel], hulls: Dictionary, own: Dictionary) -> void:
@@ -222,6 +255,9 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 	var now := cpa(p, _vel(v, base), q, vq)
 	if now.y >= need or now.x <= 0.0:
 		return
+	var abeam := DODGE_KEEP + v.hull_radius + o.hull_radius
+	if v.can_dodge() and _dodge_clear(v, o, p, base, q, vq, abeam):
+		return
 	for f: float in CPA_FACTORS:
 		var c := cpa(p, _vel(v, base * f), q, vq)
 		if c.y >= need or c.x <= 0.0:
@@ -232,6 +268,25 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 			return
 	v.cpa_cap = 0.0
 	v.blocker = o
+
+
+## Sidesteps `v` (starboard first) at speed `base` far enough to keep the CPA
+## with `o` open, if there is water for it; true if it did.
+func _dodge_clear(v: Vessel, o: Vessel, p: Vector2, base: float, q: Vector2, vq: Vector2, need: float) -> bool:
+	var t := _vel(v, 1.0)
+	var right := Vessel.starboard(t)
+	# Already sidestepping this way and still clear: keep it.
+	var tries: Array = [v.dodge_want] if absf(v.dodge_want) > 0.1 else []
+	tries.append_array(DODGE_OFFSETS)
+	for off: float in tries:
+		# Where it will be by the time the sidestep is made, reckoned as if
+		# made at once (slightly optimistic, hence the extra margin).
+		var c := cpa(p + right * (off - v.dodge), t * base, q, vq)
+		if c.y >= need and v.dodge_room(off):
+			v.dodge_want = off
+			v.dodge_hold = DODGE_HOLD
+			return true
+	return false
 
 
 func _limit(v: Vessel, o: Vessel, c: float, by_hull: bool) -> void:

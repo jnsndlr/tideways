@@ -185,6 +185,10 @@ func _process(delta: float) -> void:
 	speed = move_toward(speed, target, (spec.accel if target > speed else spec.decel) * delta)
 	speed = minf(speed, yield_speed())
 	s += speed * delta
+	# Never sidestep on the lane into the berth.
+	if path_left() < spec.half_length * 2.0 + LANE_PAD + 20.0:
+		dodge_want = 0.0
+	step_dodge(delta)
 	if s >= path.length:
 		_take_berth(_next_berth)
 		_dock()
@@ -229,10 +233,11 @@ func _pivot(delta: float) -> void:
 
 
 func _place() -> void:
-	var p := path.sample(s)
-	var t := path.tangent(s, spec.half_length * 0.4)
+	var pose := rail_pose(path, s, spec.half_length * 0.4)
+	var p: Vector2 = pose[0]
+	var h: Vector2 = pose[1]
 	position = Vector3(p.x, sin(_bob * 0.6) * 0.15, p.y)
-	var yaw := atan2(t.x, t.y)
+	var yaw := atan2(h.x, h.y)
 	_yaw_now = yaw
 	basis = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, sin(_bob * 0.45) * 0.015)
 
@@ -245,6 +250,10 @@ func _dive() -> float:
 
 func wants_to_move() -> bool:
 	return not docked
+
+
+func can_dodge() -> bool:
+	return not docked and _phase == "" and path_left() > spec.half_length * 2.0 + LANE_PAD + 60.0
 
 
 func status_text() -> String:

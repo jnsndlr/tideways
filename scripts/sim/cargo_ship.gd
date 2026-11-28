@@ -56,6 +56,7 @@ func _process(delta: float) -> void:
 	speed = move_toward(speed, want, (spec.accel if want > speed else spec.decel) * delta)
 	speed = minf(speed, yield_speed())
 	s += speed * delta
+	step_dodge(delta)
 	if s >= path.length:
 		traffic.remove(self)
 		queue_free()
@@ -67,8 +68,9 @@ func _process(delta: float) -> void:
 
 
 func _place() -> void:
-	var p := path.sample(s)
-	var t := path.tangent(s, spec.half_length * 0.4)
+	var pose := rail_pose(path, s, spec.half_length * 0.4)
+	var p: Vector2 = pose[0]
+	var t: Vector2 = pose[1]
 	position = Vector3(p.x, sin(_bob * 0.6) * 0.24, p.y)
 	basis = Basis(Vector3.UP, atan2(t.x, t.y)) * Basis(Vector3.BACK, sin(_bob * 0.45) * 0.012)
 
@@ -99,6 +101,8 @@ func _check_stuck(delta: float) -> void:
 	main.append(path.pts[path.pts.size() - 1])
 	path = NavPath.new(main)
 	s = 0.0
+	dodge = 0.0
+	dodge_want = 0.0
 	_find_grounds()
 	board_s = minf(board_s, 0.0)
 
@@ -160,7 +164,15 @@ func wants_to_move() -> bool:
 
 
 func ahead(d: float) -> Vector2:
-	return path.sample(s + d)
+	return path.sample(s + d) + starboard(path.tangent(s + d, 4.5)) * dodge_at(d)
+
+
+func can_dodge() -> bool:
+	return true
+
+
+func dodge_room(off: float) -> bool:
+	return rail_room(path, s, off, minf(300.0, path_left()), traffic.sim.terrain, spec.draft + 2.0)
 
 
 func path_left() -> float:
