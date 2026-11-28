@@ -153,6 +153,30 @@ class Threat:
 	var centre := Vector2.ZERO  # a circle round every sample of its hull (a cheap clear-of test)
 	var bound := 0.0
 
+	var straight_direction := Vector2.ZERO
+
+	func sample_moving(vessel: Vessel, position: Vector2, speed: float) -> void:
+		var heading := vessel.heading2()
+		var crabbing := vessel.crabbing()
+		for k in SAMPLE_COUNT:
+			var d := speed * k * STEP_T
+			var c := position + straight_direction * d if straight_direction != Vector2.ZERO else vessel.ahead(d)
+			var f := heading
+			if not crabbing:
+				var before := maxf(d - 3.0, 0.0)
+				var g: Vector2
+				if straight_direction != Vector2.ZERO:
+					g = (position + straight_direction * (d + 3.0)) - (position + straight_direction * before)
+				else:
+					g = vessel.ahead(d + 3.0) - vessel.ahead(before)
+				if g.length_squared() > 1e-6:
+					var tangent := g.normalized()
+					f = tangent * signf(tangent.dot(heading) + 1e-3)
+			a.append(c - f * vessel.half_seg)
+			b.append(c + f * vessel.half_seg)
+			fwd.append(f)
+		seal()
+
 	func seal() -> void:
 		var box := Rect2(a[0], Vector2.ZERO)
 		for k in a.size():
@@ -338,27 +362,15 @@ func _threats(p: Vector2) -> Array[Threat]:
 			t.seal()
 			out.append(t)
 			continue
-		var heading := o.heading2()
-		var crabbing := o.crabbing()
-		var straight := o.straight_prediction_direction()
-		for k in SAMPLE_COUNT:
-			var d := osp * k * STEP_T
-			var c := q + straight * d if straight != Vector2.ZERO else o.ahead(d)
-			var f := heading
-			if not crabbing:
-				var before := maxf(d - 3.0, 0.0)
-				var g: Vector2
-				if straight != Vector2.ZERO:
-					g = (q + straight * (d + 3.0)) - (q + straight * before)
-				else:
-					g = o.ahead(d + 3.0) - o.ahead(before)
-				if g.length_squared() > 1e-6:
-					var tangent := g.normalized()
-					f = tangent * signf(tangent.dot(heading) + 1e-3)
-			t.a.append(c - f * o.half_seg)
-			t.b.append(c + f * o.half_seg)
-			t.fwd.append(f)
-		t.seal()
+		t.straight_direction = o.straight_prediction_direction()
+		if t.straight_direction == Vector2.ZERO:
+			t.sample_moving(o, q, osp)
+		else:
+			# Every endpoint lies within half a hull length of this swept centre line.
+			# Allow one centimetre for rounding at map coordinates.
+			var sweep := t.straight_direction * (osp * HORIZON)
+			t.centre = q + sweep * 0.5
+			t.bound = sweep.length() * 0.5 + o.half_seg + 0.01
 		out.append(t)
 	if traffic.sim.wildlife:
 		for w: Wildlife.Visit in traffic.sim.wildlife.active_visits():
@@ -409,6 +421,9 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 		)
 	):
 		return 0.0
+	if t.a.is_empty():
+		var vessel := t.what as Vessel
+		t.sample_moving(vessel, vessel.pos2(), maxf(vessel.speed, vessel.cruise * 0.4))
 	var worst := 0.0
 	var total := 0.0
 	# (Now is the same whichever way it turns, so it doesn't count towards the

@@ -18,6 +18,16 @@ class CrossingFerry:
 		return pos2() + Vector2.RIGHT * distance
 
 
+class StraightVessel:
+	extends Vessel
+
+	func wants_to_move() -> bool:
+		return true
+
+	func straight_prediction_direction() -> Vector2:
+		return Vector2.RIGHT
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -66,6 +76,7 @@ func run() -> void:
 		"The yacht turns or slows for the ferry"
 	)
 	traffic.remove(ferry)
+	_check_straight_pass(boat, traffic)
 	_check_moored_pass(boat, traffic)
 	sim.free()
 	finish()
@@ -96,3 +107,33 @@ func _check_moored_pass(boat: MotorYacht, traffic: MarineTraffic) -> void:
 		is_equal_approx(cost, penalty + penalty / Helm.SAMPLE_COUNT),
 		"The stationary hull is scored at the future encounter with the original weight"
 	)
+
+
+func _check_straight_pass(boat: MotorYacht, traffic: MarineTraffic) -> void:
+	var crossing := StraightVessel.new()
+	traffic.sim.add_child(crossing)
+	crossing.position = Vector3(-80, 0, 80)
+	crossing.half_seg = 10
+	crossing.hull_radius = 3
+	crossing.speed = 8
+	crossing.cruise = 8
+	traffic.register(crossing, MarineTraffic.RANK_POWER)
+	var threats := boat.helm._threats(boat.pos2())
+	check(threats.size() == 1, "The helm sees the straight crossing track")
+	if threats.size() == 1:
+		var target := threats[0]
+		var reference := boat.helm._threats(boat.pos2())[0]
+		reference.sample_moving(crossing, crossing.pos2(), crossing.speed)
+		var far := Vector2(0, -600)
+		check(
+			boat.helm._pass_cost(far, PI, PI, 8, 2, target) == 0 and target.a.is_empty(),
+			"A distant course needs no sampled hulls"
+		)
+		var expected := boat.helm._pass_cost(Vector2.ZERO, 0, 0, 8, 2, reference)
+		var actual := boat.helm._pass_cost(Vector2.ZERO, 0, 0, 8, 2, target)
+		check(
+			expected > 0 and actual == expected and target.a == reference.a
+			and target.b == reference.b and target.fwd == reference.fwd,
+			"A crossing uses the full prediction and the same avoidance cost"
+		)
+	traffic.remove(crossing)
