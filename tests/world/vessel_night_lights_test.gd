@@ -9,12 +9,34 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	check_fixed_lights()
 	check_tender_lights()
 	check_cargo_after_dusk()
 	check_departing_ferry_lights()
 	if failures == 0:
 		print("TEST PASSED")
 	quit(1 if failures else 0)
+
+
+func check_fixed_lights() -> void:
+	var sim := Simulation.new(Callable())
+	var lights := NightLights.new()
+	var fixed := MeshInstance3D.new()
+	var site := MeshInstance3D.new()
+	fixed.add_child(site)
+	root.add_child(fixed)
+	lights.setup(sim, null, null, fixed, [])
+	expect(site.layers == NightLights.LAYER, "Existing site lights stay off the minimap")
+	var slip := Node3D.new()
+	var lamp := MeshInstance3D.new()
+	slip.add_child(lamp)
+	fixed.add_child(slip)
+	expect(lamp.layers == NightLights.LAYER, "A newly added slip keeps its lamps off the minimap")
+	lights._set_on(true)
+	expect(lamp.is_visible_in_tree(), "A slip lamp remains visible in the nighttime world")
+	lights.free()
+	fixed.free()
+	sim.free()
 
 
 func check_tender_lights() -> void:
