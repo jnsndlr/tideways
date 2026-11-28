@@ -169,3 +169,30 @@ static func slots_per_lane() -> int:
 ## Fraction of the full ticket-lane spread at this distance inland from the lot.
 static func ticket_spread(inland: float, road_length: float) -> float:
 	return 1.0 - smoothstep(10.0, minf(TICKET_FAN_LENGTH, maxf(road_length, 11.0)), inland)
+
+
+## How far either side of a terminal's axis a bought slip can reach, plus room for
+## a big ferry's beam and her swing coming in.
+static func slip_reach() -> float:
+	return (Terminal.MAX_WORKING_SLIPS + Terminal.MAX_TIE_UPS - 1) * SLIP_SPACING + 40.0
+
+
+## Inside the water a ferry could need to reach a terminal or dock site, counting
+## every slip that could ever be bought there. Marinas and the like stay out of it.
+static func in_slip_approach(map: MapData, p: Vector3) -> bool:
+	var spots: Array = []
+	for t in map.towns:
+		if t.has_dock:
+			spots.append([t.shore, t.dock_dir])
+	for isl in map.islands:
+		for s in isl.dock_sites:
+			spots.append([s.shore, s.dir])
+	var reach := slip_reach()
+	for sp: Array in spots:
+		var d: Vector3 = p - sp[0]
+		d.y = 0.0
+		var a: float = d.dot(sp[1])
+		var lat: float = absf(d.dot(Vector3.UP.cross(sp[1])))
+		if a > -30.0 and a < 280.0 and lat < reach:
+			return true
+	return false

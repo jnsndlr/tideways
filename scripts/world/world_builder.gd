@@ -3305,7 +3305,22 @@ func _marina_head_clear(m: MapData.Marina, side: float, to: float) -> bool:
 			if terrain.height_v(xf * Vector3(side * v, 0, u)) > -2.0:
 				return false
 		v += 3.0
+	# Branches run well off the head both ways; keep all of that out of any
+	# ferry slip's approach, or the ferries can never get in.
+	var bv := 21.0
+	while bv <= to + 14.0:
+		var u := MARINA_HEAD_C - 60.0
+		while u <= MARINA_HEAD_C + 100.0:
+			if _in_slip_approach(xf * Vector3(side * bv, 0, u)):
+				return false
+			u += 10.0
+		bv += 10.0
 	return true
+
+
+## Inside the water a ferry needs to reach one of the island's terminals or dock sites.
+func _in_slip_approach(p: Vector3) -> bool:
+	return Layout.in_slip_approach(map, p)
 
 
 ## Each side of the head gets a run of branch docks, packed close like a real

@@ -1277,6 +1277,12 @@ func _marina_site(isl: MapData.Island, n3: Vector3) -> Variant:
 		for sp in _dock_spots(o):
 			if s3.distance_to(sp[0]) < 130.0 or reach.distance_to(sp[0] + sp[1] * 120.0) < 150.0:
 				return null
+	# The pier and T-head (branches are trimmed at build time) stay out of every
+	# terminal's full approach, bought slips included.
+	for u: float in [0.0, 25.0, 50.0, 75.0, 100.0]:
+		for v: float in [-42.0, 0.0, 42.0]:
+			if Layout.in_slip_approach(map, s3 + n3 * u + lat * v):
+				return null
 	for m in map.marinas:
 		if s3.distance_to(m.shore) < 200.0:
 			return null
