@@ -2578,10 +2578,10 @@ func _fit_lot(c: Dictionary, plans: Array[Rect2], want: int, count: int, sc: flo
 		return [want, sc, c["p"]]
 	var lot_w: float = c["lot_w"]
 	var lot_d: float = c["lot_d"]
-	var order: Array[int] = [want]
+	# Try the wanted model first, then the rest in turn after it.
+	var order: Array[int] = []
 	for i in count:
-		if i != want:
-			order.append((want + i) % count if (want + i) % count != want else i)
+		order.append((want + i) % count)
 	for vi in order:
 		var plan: Rect2 = plans[vi]
 		var s := minf(
