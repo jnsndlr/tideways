@@ -2816,6 +2816,9 @@ func _build_lighthouses() -> void:
 		var r := 0.0
 		while r < isl.radius * 1.6 and terrain.height_v(c + dir * r) > 4.8:
 			r += 1.5
+		# Never reached the water (the island runs into the hills): no lighthouse inland.
+		if r >= isl.radius * 1.6:
+			continue
 		var p := c + dir * maxf(r - 9.0, 0.0)
 		var h := terrain.height_v(p)
 		if h < 3.6 or _is_blocked(p.x, p.z):
