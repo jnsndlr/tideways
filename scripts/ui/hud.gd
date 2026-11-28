@@ -779,7 +779,7 @@ func _update_order_rings() -> void:
 	if pick.is_empty():
 		return
 	var term: Terminal = pick[0]
-	var c: Vector3 = term.global_transform * Vector3(term.town.slip_offset(pick[1]), 0.0, 0.0)
+	var c: Vector3 = term.global_transform * Vector3(term.town.slip_offset(pick[1]), 0.0, Layout.PIER_END + 28.0)  # on the berth, just off the span
 	var hr := 26.0
 	_hover_ring.global_transform = Transform3D(
 		Basis().scaled(Vector3(hr, 2.0, hr)), Vector3(c.x, 1.0, c.z)
