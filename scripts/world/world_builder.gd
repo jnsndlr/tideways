@@ -4,6 +4,14 @@ extends RefCounted
 ## towns, forests, rocks, marinas, the route overlay and all of their night lights.
 ## Pure presentation — no sim state.
 
+## The range of world assembly covered by the current batch.
+signal progress_range(start: float, end: float)
+
+## Measured shares of world assembly on the authored map.
+const TERRAIN_START := 0.15
+const VEGETATION_START := 0.60
+const FOREST_UPLOAD_START := 0.85
+
 ## How far in from the map's edge on the mainland's shores the woods close up (edge_wood).
 const EDGE_WOOD := 420.0
 ## On a shore with a mainland port the modelled woods give way to the Backdrop's
@@ -80,6 +88,7 @@ const KIT_MAX_DROP := 3.5
 const KIT_LOT_MARGIN := 1.5
 const KIT_LOT_BLEND := 6.0
 
+var scenery: OpeningScenery
 var map: MapData
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -126,9 +135,11 @@ var _pasture_noise := FastNoiseLite.new()
 var _sites := {}
 var _highest_tree_crown := -INF
 var _blocked := {}
+var _nav_aid_scenes: Dictionary[String, PackedScene] = {}
 
 
-func _init(m: MapData, t: Terrain) -> void:
+func _init(m: MapData, t: Terrain, nav_aids: Dictionary[String, PackedScene] = {}) -> void:
+	_nav_aid_scenes = nav_aids
 	map = m
 	terrain = t
 	rng.seed = m.map_seed * 31 + 7
@@ -140,6 +151,7 @@ func build(frame: Signal = Signal()) -> Node3D:
 	_frames.start(frame)
 	root = Node3D.new()
 	root.name = "World"
+	progress_range.emit(0.0, TERRAIN_START)
 	# Towns grade their lots before terrain tiles read the heights.
 	for part: Callable in [
 		_build_water,
@@ -477,8 +489,38 @@ func _build_terrain() -> void:
 	mat.shader = load(TERRAIN_SHADER)
 	terrain_material = mat
 	var n := terrain.n
-	ground_rgba.resize((n + 1) * (n + 1) * 4)
+	if scenery and scenery.terrain_key != OpeningScenery.terrain_signature(terrain):
+		scenery = null
+	# Append complete strips in row order. Live rows need writable pixel storage.
+	ground_rgba.resize(0 if scenery else (n + 1) * (n + 1) * 4)
 	for tj in range(0, n, TERRAIN_TILE):
+		progress_range.emit(
+			lerpf(TERRAIN_START, VEGETATION_START, float(tj) / n),
+			lerpf(TERRAIN_START, VEGETATION_START, float(mini(tj + TERRAIN_TILE, n)) / n)
+		)
+		var row := tj / TERRAIN_TILE
+		var end := mini(tj + TERRAIN_TILE, n)
+		var end_byte := (end + 1) * (n + 1) * 4
+		var cached: TerrainMeshRow
+		if scenery and ResourceLoader.exists(OpeningScenery.row_path(row)):
+			cached = load(OpeningScenery.row_path(row)) as TerrainMeshRow
+		if (
+			cached
+			and cached.meshes.size() == ceili(float(n) / TERRAIN_TILE)
+			and cached.ground.size() == end_byte - tj * (n + 1) * 4
+		):
+			ground_rgba.resize(tj * (n + 1) * 4)
+			ground_rgba.append_array(cached.ground)
+			for col in cached.meshes.size():
+				if not await _frames.can_continue():
+					return
+				if cached.meshes[col]:
+					var node := _add_mesh(cached.meshes[col], "Terrain_%d_%d" % [col, row])
+					node.material_override = terrain_material
+			continue
+		# A live tile also paints the first vertex row of the following strip.
+		if scenery:
+			ground_rgba.resize(end_byte)
 		for ti in range(0, n, TERRAIN_TILE):
 			if not await _frames.can_continue():
 				return
@@ -541,12 +583,12 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var idx := PackedInt32Array()
+	var q := PackedInt32Array([0, 0, 0, 0])  # 00, 10, 01, 11
 	for j in range(j0, j1):
 		for i in range(i0, i1):
 			var k := j * vn + i
 			if maxf(maxf(h[k], h[k + 1]), maxf(h[k + vn], h[k + vn + 1])) < -15.6:
 				continue
-			var q := PackedInt32Array([0, 0, 0, 0])  # 00, 10, 01, 11
 			for corner in 4:
 				var ci := i + (corner & 1)
 				var cj := j + (corner >> 1)
@@ -564,10 +606,16 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 					colors.append(col)
 					_record_ground(cj * vn + ci, col, y, nrm.y, x, z)
 				q[corner] = local[li]
+			idx.append(q[0])
+			idx.append(q[1])
 			if (i + j) % 2 == 0:
-				idx.append_array([q[0], q[1], q[3], q[0], q[3], q[2]])
+				idx.append(q[3])
+				idx.append(q[0])
 			else:
-				idx.append_array([q[0], q[1], q[2], q[1], q[3], q[2]])
+				idx.append(q[2])
+				idx.append(q[1])
+			idx.append(q[3])
+			idx.append(q[2])
 	if idx.is_empty():
 		return null
 	var arr := []
@@ -976,14 +1024,34 @@ func _buoy_model(xf: Transform3D, base: Vector3, port: bool, node_name: String) 
 	return _nav_aid(BUOY_PORT_GLB if port else BUOY_STARBOARD_GLB, xf, base, 0.0, node_name)
 
 
+## Load the opening's six navigation models while the generation worker is active.
+## Instances are created on the main thread during world construction.
+static func prepare_nav_aids(scenes: Dictionary[String, PackedScene], cancelled: Callable) -> void:
+	for path: String in [
+		BUOY_PORT_GLB, BUOY_STARBOARD_GLB, SPAR_GLB, BELL_GLB, MARKER_PORT_GLB, MARKER_STARBOARD_GLB
+	]:
+		if cancelled.call():
+			return
+		_nav_aid_scene(path, scenes)
+
+
+static func _nav_aid_scene(path: String, scenes: Dictionary[String, PackedScene]) -> PackedScene:
+	if not scenes.has(path) and ResourceLoader.exists(path):
+		scenes[path] = load(path) as PackedScene
+	return scenes.get(path)
+
+
 ## Instances the nav-aid model at `path` at `base` (turned by `yaw`) in the frame
 ## `xf`; returns its lantern's glow point in that frame, or Vector3.INF if missing.
 func _nav_aid(
 	path: String, xf: Transform3D, base: Vector3, yaw: float, node_name: String
 ) -> Vector3:
-	if root == null or not ResourceLoader.exists(path):
+	if root == null:
 		return Vector3.INF
-	var aid := (load(path) as PackedScene).instantiate() as Node3D
+	var scene := _nav_aid_scene(path, _nav_aid_scenes)
+	if not scene:
+		return Vector3.INF
+	var aid := scene.instantiate() as Node3D
 	aid.name = node_name
 	root.add_child(aid)
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * BUOY_SCALE)
@@ -1000,6 +1068,8 @@ func _build_nav_aids() -> void:
 	glows.xform = Transform3D.IDENTITY
 	var n := 0
 	for isl in map.islands:
+		if not await _frames.can_continue():
+			return
 		if isl.is_mainland:
 			continue
 		var c := Vector3(isl.center.x, 0, isl.center.y)
@@ -1915,20 +1985,57 @@ func _build_haul_outs() -> void:
 
 # --- Vegetation ---------------------------------------------------------------------
 
+
+func _forest_signature() -> String:
+	return var_to_bytes([rng.state, _edge_rng.state, _blocked.keys()]).hex_encode().sha256_text()
+
+
 func _build_vegetation() -> void:
-	var pines: Array[Transform3D] = []
-	var pine_cols: Array[Color] = []
-	var rounds: Array[Transform3D] = []
-	var round_cols: Array[Color] = []
-	var rocks: Array[Transform3D] = []
+	var forest: ForestPlacements
+	if (
+		scenery
+		and scenery.forest_key == _forest_signature()
+		and ResourceLoader.exists(OpeningScenery.FOREST)
+	):
+		forest = load(OpeningScenery.FOREST) as ForestPlacements
+	if not forest:
+		forest = await _scatter_vegetation()
+	if _frames.cancelled:
+		return
+	edge_cards = forest.edge_cards
+	rng.state = forest.rng_state
+	_edge_rng.state = forest.edge_rng_state
+	progress_range.emit(FOREST_UPLOAD_START, 1.0)
+	await _eagle_trees(forest.pines)
+	for list: Array[Transform3D] in [forest.pines, forest.rounds]:
+		for xf in list:
+			if not await _frames.can_continue():
+				return
+			_add_tree_cell(xf.origin)
+	for c in edge_cards:
+		_add_tree_cell(c)
+	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
+	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
+	await _forest(TreeModel.variants(false), forest.pines, forest.pine_cols, "Pines")
+	await _forest(TreeModel.variants(true), forest.rounds, forest.round_cols, "RoundTrees")
+	var no_colors: Array[Color] = []
+	await _multimesh(Models.rock(), forest.rocks, no_colors, "Rocks")
+
+
+func _scatter_vegetation() -> ForestPlacements:
+	var forest := ForestPlacements.new()
 	var towns := map.towns
 
 	var step := 8.1
 	var hs := terrain.half_size - 9.0
 	var z := -hs
 	while z < hs:
+		progress_range.emit(
+			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, z)),
+			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, minf(z + step, hs)))
+		)
 		if not await _frames.can_continue():
-			return
+			return forest
 		var x := -hs
 		while x < hs:
 			var px := x + rng.randf_range(-4.2, 4.2)
@@ -1957,7 +2064,7 @@ func _build_vegetation() -> void:
 				if cs > 0.0 and _edge_rng.randf() < cs:
 					# A card stands for the ~7 trees around it (Backdrop: one per 420 m²).
 					if _edge_rng.randf() < 81.0 / 420.0:
-						edge_cards.append(Vector3(px, h, pz))
+						forest.edge_cards.append(Vector3(px, h, pz))
 					continue
 				var s := rng.randf_range(0.75, 1.35) * (1.0 + upland * 0.25)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.2), s) * Models.LEGACY_SCALE)
@@ -1966,30 +2073,19 @@ func _build_vegetation() -> void:
 				# Darkening toward the cards' shade where they mix in.
 				tint = tint.darkened(cs * 0.15)
 				if rng.randf() < (0.45 if near_town else 0.2):
-					rounds.append(xf)
-					round_cols.append(tint)
+					forest.rounds.append(xf)
+					forest.round_cols.append(tint)
 				else:
-					pines.append(xf)
-					pine_cols.append(tint)
+					forest.pines.append(xf)
+					forest.pine_cols.append(tint)
 			elif (h > -3.0 and h < 2.1 and rng.randf() < 0.14) or (h > 2.1 and slope >= 1.0 and rng.randf() < 0.1):
 				var s := rng.randf_range(0.5, 1.7)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.4), s, s) * Models.LEGACY_SCALE)
-				rocks.append(Transform3D(basis, Vector3(px, h, pz)))
+				forest.rocks.append(Transform3D(basis, Vector3(px, h, pz)))
 		z += step
-	await _eagle_trees(pines)
-	for list: Array[Transform3D] in [pines, rounds]:
-		for xf in list:
-			if not await _frames.can_continue():
-				return
-			_add_tree_cell(xf.origin)
-	for c in edge_cards:
-		_add_tree_cell(c)
-	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
-	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
-	await _forest(TreeModel.variants(false), pines, pine_cols, "Pines")
-	await _forest(TreeModel.variants(true), rounds, round_cols, "RoundTrees")
-	var no_colors: Array[Color] = []
-	await _multimesh(Models.rock(), rocks, no_colors, "Rocks")
+	forest.rng_state = rng.state
+	forest.edge_rng_state = _edge_rng.state
+	return forest
 
 
 ## Rock along the shores: big faceted blocks stacked into the steep faces, turned

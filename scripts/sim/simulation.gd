@@ -160,7 +160,7 @@ func _start(m: MapData, t: Terrain, network: CompanyNetwork, charts: MarineChart
 	_build_lanes()
 	_mark_routes_in_service()
 	for term: Terminal in terminals.values():
-		term.prefill()
+		await term.prefill(frames)
 		if not await frames.can_continue():
 			return
 	for i in ferries.size():

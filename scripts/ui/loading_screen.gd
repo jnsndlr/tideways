@@ -21,7 +21,6 @@ const TEXT := Color(0.9, 0.94, 0.95)
 const MUTED := Color(0.58, 0.66, 0.68)
 const ACCENT := Color(0.47, 0.86, 0.6)
 
-const MIN_TIME := 0.6
 const CROSSING_SPEED := 1.2
 const FADE_TIME := 0.45
 ## Share of the crossing for reading the scene file; the world build gets the rest.
@@ -155,7 +154,7 @@ func _process(delta: float) -> void:
 				_requested = false
 				_fail()
 				return
-			if status == ResourceLoader.THREAD_LOAD_LOADED and _t > MIN_TIME:
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
 				var packed := ResourceLoader.load_threaded_get(_path) as PackedScene
 				_requested = false
 				var source := get_tree().current_scene
@@ -191,7 +190,7 @@ func _process(delta: float) -> void:
 					_phase = Phase.FADING
 					mouse_filter = Control.MOUSE_FILTER_IGNORE
 		Phase.FADING:
-			modulate.a -= d / FADE_TIME
+			modulate.a -= delta / FADE_TIME
 			if modulate.a <= 0.0:
 				get_parent().queue_free()
 	# Creep toward the end of the current stage, never quite reaching it; catch up

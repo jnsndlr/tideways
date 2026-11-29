@@ -38,20 +38,23 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	frames += 1
-	if frames < 5 or main.sim == null:
+	if frames < 5 or not main.built:
 		return false
 	if _term == null:
 		for t: Terminal in main.sim.terminals.values():
 			if t.town.key.begins_with("island-2/"):
 				_term = t
 		_term.buy_refit(_term.next_refit())
-		_crew = _term.get_node("SlipRefitCrew")
 		Engine.time_scale = 0.05
 		root.add_child(_cam)
 		_cam.current = true
 		_cam.fov = 50
 		_wait = -1
 		return false
+	if not _crew:
+		_crew = _term.get_node_or_null("SlipRefitCrew")
+		if not _crew:
+			return false
 	if _wait < 0:
 		if _shot >= at.size():
 			quit(0)
