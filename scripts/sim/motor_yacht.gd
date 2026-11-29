@@ -376,7 +376,7 @@ func _in_no_wake_zone() -> bool:
 	for a in traffic.anchorages:
 		if a.center.distance_to(p) < NO_WAKE_COVE:
 			return true
-	for o in traffic.vessels:
+	for o in traffic.helm_candidates(p, NO_WAKE_MOORED):
 		if o != self and o.road() == Road.MOORED and o.pos2().distance_to(p) < NO_WAKE_MOORED:
 			return true
 	return false
