@@ -138,7 +138,8 @@ var _blocked := {}
 var _nav_aid_scenes: Dictionary[String, PackedScene] = {}
 
 
-func _init(m: MapData, t: Terrain) -> void:
+func _init(m: MapData, t: Terrain, nav_aids: Dictionary[String, PackedScene] = {}) -> void:
+	_nav_aid_scenes = nav_aids
 	map = m
 	terrain = t
 	rng.seed = m.map_seed * 31 + 7
@@ -1021,6 +1022,23 @@ func _buoy_model(xf: Transform3D, base: Vector3, port: bool, node_name: String) 
 	return _nav_aid(BUOY_PORT_GLB if port else BUOY_STARBOARD_GLB, xf, base, 0.0, node_name)
 
 
+## Load the opening's six navigation models while the generation worker is active.
+## Instances are created on the main thread during world construction.
+static func prepare_nav_aids(scenes: Dictionary[String, PackedScene], cancelled: Callable) -> void:
+	for path: String in [
+		BUOY_PORT_GLB, BUOY_STARBOARD_GLB, SPAR_GLB, BELL_GLB, MARKER_PORT_GLB, MARKER_STARBOARD_GLB
+	]:
+		if cancelled.call():
+			return
+		_nav_aid_scene(path, scenes)
+
+
+static func _nav_aid_scene(path: String, scenes: Dictionary[String, PackedScene]) -> PackedScene:
+	if not scenes.has(path) and ResourceLoader.exists(path):
+		scenes[path] = load(path) as PackedScene
+	return scenes.get(path)
+
+
 ## Instances the nav-aid model at `path` at `base` (turned by `yaw`) in the frame
 ## `xf`; returns its lantern's glow point in that frame, or Vector3.INF if missing.
 func _nav_aid(
@@ -1028,11 +1046,10 @@ func _nav_aid(
 ) -> Vector3:
 	if root == null:
 		return Vector3.INF
-	if not _nav_aid_scenes.has(path):
-		if not ResourceLoader.exists(path):
-			return Vector3.INF
-		_nav_aid_scenes[path] = load(path)
-	var aid := _nav_aid_scenes[path].instantiate() as Node3D
+	var scene := _nav_aid_scene(path, _nav_aid_scenes)
+	if not scene:
+		return Vector3.INF
+	var aid := scene.instantiate() as Node3D
 	aid.name = node_name
 	root.add_child(aid)
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * BUOY_SCALE)

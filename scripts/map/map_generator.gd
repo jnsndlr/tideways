@@ -60,7 +60,7 @@ func cancel() -> void:
 	_cancel_mutex.unlock()
 
 
-func _should_stop() -> bool:
+func is_cancelled() -> bool:
 	_cancel_mutex.lock()
 	var stopped := _cancelled
 	_cancel_mutex.unlock()
@@ -77,14 +77,14 @@ func generate(map_seed: int) -> MapData:
 ## `plan`, only its terminals are built and only its scheduled stops linked.
 func generate_from(layout: MapLayout, plan: RegionPlan = null) -> MapData:
 	_build(layout, plan)
-	if _should_stop():
+	if is_cancelled():
 		map = null
 		terrain = null
 	return map
 
 
 func _build(layout: MapLayout, plan: RegionPlan) -> void:
-	if _should_stop():
+	if is_cancelled():
 		return
 	_plan = plan
 	_locked = layout.locked_docks()
@@ -101,7 +101,7 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 		if spec.mainland:
 			ports.append(Vector2(spec.x, spec.z))
 	terrain.set_mainland_ports(ports)
-	if _should_stop():
+	if is_cancelled():
 		return
 	_place_mainland()
 	for spec in layout.islands:
@@ -114,23 +114,23 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 		base = load(TerrainBaseBake.PATH) as TerrainBaseBake
 		if base and not base.matches(terrain_base_key, terrain):
 			base = null
-	terrain.build_base(initial, _should_stop, base)
+	terrain.build_base(initial, is_cancelled, base)
 	base = null
-	if _should_stop():
+	if is_cancelled():
 		return
 	_make_towns()
 	_plan_routes()
-	if _should_stop():
+	if is_cancelled():
 		return
 	_memo.save()
 	_place_islets()
-	terrain.finalize(_should_stop)
-	if _should_stop():
+	terrain.finalize(is_cancelled)
+	if is_cancelled():
 		return
 	_place_marinas(map_seed)
 	_place_quays(map_seed)
 	_place_station(map_seed)
-	if _should_stop():
+	if is_cancelled():
 		return
 	_flatten_terminals()
 	_place_beaches(map_seed)
@@ -446,10 +446,10 @@ func _plan_routes() -> void:
 			mains.append(t)
 	var banned := {}
 	while true:
-		if _should_stop():
+		if is_cancelled():
 			return
 		var bad := _try_routes(mains, banned)
-		if _should_stop():
+		if is_cancelled():
 			return
 		if bad.is_empty():
 			break
@@ -549,7 +549,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 		var none: Array[int] = []
 		calls[isl.id] = none
 	for e in chosen:
-		if _should_stop():
+		if is_cancelled():
 			return []
 		var a: MapData.Town = mains[e[1]]
 		var b: MapData.Town = mains[e[2]]
@@ -591,7 +591,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 		_add_slip_zones(isl)
 
 	for r in map.routes:
-		if _should_stop():
+		if is_cancelled():
 			return []
 		var a := map.towns[r.a]
 		var b := map.towns[r.b]
@@ -728,7 +728,7 @@ func _find_dock(town: MapData.Town, desired: Vector2, taken: Array[Vector3]) -> 
 	var isl := map.islands[town.island]
 	var base := atan2(desired.y, desired.x)
 	for k in 33:
-		if _should_stop():
+		if is_cancelled():
 			return false
 		var ang := base + ceili(k / 2.0) * 0.1 * (1.0 if k % 2 == 1 else -1.0)
 		var dir := Vector2(cos(ang), sin(ang))
@@ -844,10 +844,10 @@ func _route_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id :
 		return _direct_curve(pa, na, pb, nb, route_id, 0.0)
 	var c: Curve3D = null
 	for f: float in CLEARANCE_STEPS:
-		if _should_stop():
+		if is_cancelled():
 			return null
 		c = _direct_curve(pa, na, pb, nb, route_id, f)
-		if _should_stop():
+		if is_cancelled():
 			return null
 		if c == null:
 			c = _round_land_curve(pa, na, pb, nb, route_id, f)
@@ -855,7 +855,7 @@ func _route_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id :
 			break
 	if c == null:
 		c = _direct_curve(pa, na, pb, nb, route_id, 0.0)
-	if _should_stop():
+	if is_cancelled():
 		return null
 	# Its own points (not the baked ones), thinned to within 10 cm and rounded to
 	# 1 cm so the saved routes stay small; the curve is rebuilt from them either
@@ -918,8 +918,8 @@ func _keeps_clear(c: Curve3D, fraction: float) -> bool:
 	if fraction <= 0.0:
 		return true
 	if _planner == null:
-		_planner = RoutePlanner.new(terrain, map.half_size, _should_stop)
-	if _should_stop():
+		_planner = RoutePlanner.new(terrain, map.half_size, is_cancelled)
+	if is_cancelled():
 		return false
 	var pts := c.get_baked_points()
 	var a := Vector2(pts[0].x, pts[0].z)
@@ -938,15 +938,17 @@ func _keeps_clear(c: Curve3D, fraction: float) -> bool:
 ## turn–straight–turn path at TURN_RADIUS from one corner to the next.
 func _round_land_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id: int, fraction: float) -> Curve3D:
 	if _planner == null:
-		_planner = RoutePlanner.new(terrain, map.half_size, _should_stop)
-	if _should_stop():
+		_planner = RoutePlanner.new(terrain, map.half_size, is_cancelled)
+	if is_cancelled():
 		return null
 	var h0 := Vector2(na.x, na.z).normalized()
 	var h1 := -Vector2(nb.x, nb.z).normalized()
 	for run: float in [long_run_in(), RUN_IN]:
 		var s := Vector2(pa.x, pa.z) + h0 * run
 		var g := Vector2(pb.x, pb.z) - h1 * run
-		var corners := _planner.waypoints(s, g, LAND_CLEARANCE * fraction, CLEARANCE_TAPER_FROM, CLEARANCE_SLOPE, _should_stop)
+		var corners := _planner.waypoints(
+			s, g, LAND_CLEARANCE * fraction, CLEARANCE_TAPER_FROM, CLEARANCE_SLOPE, is_cancelled
+		)
 		if corners.size() < 3:
 			continue   # no land in the way: the direct route already had its chance
 		var headings: Array[Vector2] = [h0]
@@ -993,7 +995,7 @@ func _direct_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id:
 			candidates.append([path[0] + option.z, path[1], option.x])
 	candidates.sort_custom(func(x, y): return x[0] < y[0])
 	for cand in candidates:
-		if _should_stop():
+		if is_cancelled():
 			return null
 		var c := _curve_from(pa, cand[1], pb, cand[2])
 		# Not one that strays too far or turns too much (a long run-in can, where
@@ -1005,7 +1007,7 @@ func _direct_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id:
 	if route_id >= 0 and fraction <= 0.0:
 		var more := []
 		for ra: float in [SHORT_RUN_IN, RUN_IN, 135.0, 180.0, long, 240.0]:
-			if _should_stop():
+			if is_cancelled():
 				return null
 			for rb: float in [SHORT_RUN_IN, RUN_IN, 135.0, 180.0, long, 240.0]:
 				for radius: float in [TIGHT_RADIUS, TURN_RADIUS, WIDE_RADIUS, 180.0]:
@@ -1015,7 +1017,7 @@ func _direct_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id:
 						more.append([path[0] + ra + rb, path[1], ra, rb])
 		more.sort_custom(func(x, y): return x[0] < y[0])
 		for cand in more:
-			if _should_stop():
+			if is_cancelled():
 				return null
 			var c := _curve_from(pa, cand[1], pb, cand[2], cand[3])
 			if _route_clear(c) and _clear_of_slips(c, route_id):
@@ -1147,7 +1149,7 @@ func _place_islets() -> void:
 	var placed := 0
 	var limit := map.half_size - 120.0
 	for attempt in 3000:
-		if _should_stop():
+		if is_cancelled():
 			return
 		if placed >= target:
 			break
@@ -1183,7 +1185,7 @@ func _place_marinas(map_seed: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = map_seed * 17 + 3
 	for isl in _main_islands():
-		if _should_stop():
+		if is_cancelled():
 			return
 		if r.randf() > 0.85:
 			continue
@@ -1260,7 +1262,7 @@ func _place_quays(map_seed: int) -> void:
 	# Most maps get one; now and then a second.
 	var want := 2 if r.randf() < 0.35 else 1
 	for isl in islands:
-		if _should_stop():
+		if is_cancelled():
 			return
 		if map.quays.size() >= want:
 			break
@@ -1347,7 +1349,7 @@ func _place_station(map_seed: int) -> void:
 		if not best.is_empty():
 			break
 		for isl in _main_islands():
-			if _should_stop():
+			if is_cancelled():
 				return
 			var start := r.randf() * TAU
 			for k in 36:
@@ -1576,7 +1578,7 @@ func _place_haul_outs(map_seed: int) -> void:
 	var beaches: Array = []
 	var rocks: Array = []
 	for isl in map.islands:
-		if _should_stop():
+		if is_cancelled():
 			return
 		if isl.is_mainland:
 			continue
@@ -1780,7 +1782,7 @@ func _h(p: Vector3) -> float:
 func _layout_towns() -> void:
 	# Where each town sits, then smooth ground around it, then its roads.
 	for isl in map.towns:
-		if _should_stop():
+		if is_cancelled():
 			return
 		if isl.has_dock:
 			var nd := isl.dock_dir

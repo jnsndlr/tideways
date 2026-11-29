@@ -95,20 +95,23 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 		Engine.max_fps = MAX_FPS
 	set_process(false)
 	var t0 := Time.get_ticks_msec()
-	# The same worker owns both reads. A cancelled generator leaves map unset,
-	# and the main thread only touches its result after joining that worker.
+	# The main thread consumes these resources after joining the generation worker.
 	var horizon: Array[BackdropBake] = []
+	var nav_aids: Dictionary[String, PackedScene] = {}
+	var prepare_marks := async_build and scenery != null
 	var prepare := func() -> void:
 		generate.call()
 		if gen.map and scenery and ResourceLoader.exists(BackdropBake.PATH):
 			horizon.append(load(BackdropBake.PATH) as BackdropBake)
+		if gen.map and prepare_marks:
+			WorldBuilder.prepare_nav_aids(nav_aids, gen.is_cancelled)
 	if not await _generate_region(gen, prepare):
 		return
 	var bake: BackdropBake = horizon.front() if not horizon.is_empty() else null
 	map = gen.map
 	terrain = gen.terrain
 	_setup_environment()
-	builder = WorldBuilder.new(map, terrain)
+	builder = WorldBuilder.new(map, terrain, nav_aids)
 	builder.scenery = scenery
 	if async_build:
 		builder.progress_range.connect(_world_build_progress)
