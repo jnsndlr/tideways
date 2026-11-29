@@ -10,6 +10,11 @@ class Track:
 	var direction := Vector2.RIGHT
 	var farthest_sample := 0.0
 	var moving := true
+	var waiting_queries := 0
+
+	func waiting_on() -> Array[Vessel]:
+		waiting_queries += 1
+		return super()
 
 	func pos2() -> Vector2:
 		return origin
@@ -73,6 +78,12 @@ func _initialize() -> void:
 		follower.blocker == crossing and is_finite(follower.clear) and not follower.blocked_by_hull,
 		"shown path crosses a strip"
 	)
+	var saved_origin := crossing.origin
+	crossing.origin = Vector2(2000, 2000)
+	crossing.waiting_queries = 0
+	clearance.update(boats, 1.0 / 30.0)
+	check(crossing.waiting_queries == 0, "disjoint tracks need no wait-chain traversal")
+	crossing.origin = saved_origin
 	follower.go_t = 3.0
 	clearance.update(boats, 1.0 / 30.0)
 	check(follower.blocker == null and is_inf(follower.clear), "stuck breaker ignores future paths")

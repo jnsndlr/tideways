@@ -191,9 +191,9 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			# (A vessel steering its own way keeps out of others' paths itself.)
 			if asserting:
 				continue
-			if o.rank > v.rank and not v.free_nav and o.wants_to_move() and not o.waits_for(v):
+			if o.rank > v.rank and not v.free_nav and o.wants_to_move():
 				_cpa_give_way(v, o)
-			if o.rank > v.rank and not v.free_nav and shown_lengths.has(o) and not o.waits_for(v):
+			if o.rank > v.rank and not v.free_nav and shown_lengths.has(o):
 				var theirs: Claim = shown.get(o)
 				if theirs == null:
 					theirs = Claim.new(o, shown_lengths[o])
@@ -201,6 +201,7 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 				if (
 					not reach.grow(1.5).intersects(theirs.box)
 					or _touches(mine.a[0], mine.b[0], theirs, thr)
+					or o.waits_for(v)
 				):
 					continue
 				for j in theirs.size():
@@ -307,7 +308,7 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 	var vq := _vel(o, maxf(o.speed, o.cruise * 0.4))
 	var base := maxf(v.speed, v.cruise * 0.6)
 	var now := cpa(p, _vel(v, base), q, vq)
-	if now.y >= need or now.x <= 0.0:
+	if now.y >= need or now.x <= 0.0 or o.waits_for(v):
 		return
 	for f: float in CPA_FACTORS:
 		var c := cpa(p, _vel(v, base * f), q, vq)
