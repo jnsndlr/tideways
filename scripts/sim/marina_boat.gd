@@ -19,11 +19,12 @@ var dest_berth := 0
 var path: NavPath              # the leg it is motoring along (backing out, or in to its berth)
 var s := 0.0
 var trips := 0
-var _leaving: MapData.Marina = null    # holds this marina's lock while getting out
-var _arriving := false                 # holds the destination's lock
-var _out_leg := false                  # motoring ahead out of a slip's fairway
 ## Kept in a finger slip: goes out less often, and always comes home to it.
 var dwell_scale := 1.0
+var _berth_center := Vector2.ZERO
+var _leaving: MapData.Marina = null  # holds this marina's lock while getting out
+var _arriving := false  # holds the destination's lock
+var _out_leg := false  # motoring ahead out of a slip's fairway
 
 
 # --- Hooks ----------------------------------------------------------------------------
@@ -73,8 +74,14 @@ func _berth_pos(m: MapData.Marina, b: int, u: float) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
+func _departure_hours(hours: Vector2) -> bool:
+	var hour := traffic.sim.hour()
+	return hour >= hours.x and hour < hours.y
+
+
 ## Made fast in its berth, bow to the float.
 func _make_fast() -> void:
+	_berth_center = _berth_pos(marina, berth, Layout.MARINA_BERTH_U)
 	_let_go()
 	free_nav = false
 	speed = 0.0
@@ -87,9 +94,12 @@ func _make_fast() -> void:
 
 
 func _pose_moored() -> void:
-	var p := _berth_pos(marina, berth, Layout.MARINA_BERTH_U)
-	position = Vector3(p.x, sin(_bob * 1.4) * 0.12, p.y)
-	basis = Basis(Vector3.UP, _yaw + sin(_bob * 0.37) * 0.03) * Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+	var center := Vector3(_berth_center.x, sin(_bob * 1.4) * 0.12, _berth_center.y)
+	var attitude := (
+		Basis(Vector3.UP, _yaw + sin(_bob * 0.37) * 0.03)
+		* Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+	)
+	transform = Transform3D(attitude, center)
 
 
 # --- Out and in -----------------------------------------------------------------------
@@ -119,7 +129,9 @@ func _back_out(delta: float) -> void:
 			# Out of a slip: ahead down the fairway, clear of the docks.
 			_out_leg = true
 			speed = 0.0
-			path = NavPath.new(PackedVector2Array([pos2(), marina.slips[berth - Layout.MARINA_BERTHS].mouth]))
+			path = NavPath.new(
+				PackedVector2Array([pos2(), marina.slips[berth - Layout.MARINA_BERTHS].mouth])
+			)
 			s = 0.0
 			return
 		path = null
@@ -213,12 +225,22 @@ func wants_to_move() -> bool:
 	return not _moored()
 
 
+func straight_prediction_direction() -> Vector2:
+	if path != null or not wants_to_move():
+		return Vector2.ZERO
+	return _open_water_direction()
+
+
+func _open_water_direction() -> Vector2:
+	return Vector2(sin(_yaw), cos(_yaw))
+
+
 func ahead(d: float) -> Vector2:
 	if path != null:
 		return path.sample(s + d)
 	if _moored():
 		return pos2()
-	return pos2() + Vector2(sin(_yaw), cos(_yaw)) * d
+	return pos2() + _open_water_direction() * d
 
 
 func path_left() -> float:

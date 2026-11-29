@@ -652,7 +652,7 @@ func _build_road_paths() -> void:
 		branches.append_array(town.street_plan.drives_from_square())
 	for lot in town.growth_lots:
 		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
-			var d := BigBoxes.drive(town, lot)
+			var d := lot.store_drive
 			if d.size() > 1:
 				branches.append(d)
 	if branches.is_empty():
@@ -678,7 +678,9 @@ func add_drive(b: PackedVector3Array) -> void:
 		var ticket_path := road_path.duplicate()
 		for j in to_lot.size():
 			var inland := (entrance - to_lot[j]).dot(town.dock_dir)
-			ticket_path[b.size() + j] += town.lateral() * (v + Layout.EXIT_V) * Layout.ticket_spread(inland, length)
+			ticket_path[b.size() + j] += (
+				town.lateral() * (v + Layout.EXIT_V) * Layout.ticket_spread(inland, length)
+			)
 		_inbound.append(simplify(ticket_path, ROAD_TOLERANCE))
 	var outbound := town.road_main_a.duplicate()
 	outbound.append_array(b)

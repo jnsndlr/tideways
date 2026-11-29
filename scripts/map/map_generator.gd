@@ -7,32 +7,7 @@ const NAMES := ["Pinehurst", "Northpoint", "Driftwood", "Harborview", "Seaglass 
 	"Cedar Island", "Westcove", "Southgate", "Sunset Point", "Orca Point", "Madrona", "Kelp Harbor",
 	"Heron Key", "Fox Island", "Bramble Bay", "Stillwater", "Gull Rock", "Alder Cove", "Tern Island"]
 
-## Set only for a matching authored layout and terminal plan.
-var terrain_base_key := ""
-var rng := RandomNumberGenerator.new()
-var terrain: Terrain
-var map: MapData
 const RouteSampleGrid := preload("res://scripts/map/route_sample_grid.gd")
-var _route_samples := PackedVector3Array()
-var _shore_routes: RouteSampleGrid
-var _slip_zones: Array = []   # [shore, dock_dir, lateral, slip offset, route ids, lateral min, lateral max]
-## When set, terminals and links come from it instead of being planned.
-var _plan: RegionPlan
-## The layout's docks are locked by hand (MapLayout.locked_docks): terminals go
-## only at those, never at a spot picked to face the links.
-var _locked := false
-## Where routes planned for this layout and scenario are kept (empty: plan every
-## time). Planning round islands is slow, and the authored map never changes
-## unless its islands are moved, so Play loads its routes from here; a stale or
-## missing file is planned afresh and rewritten on a desktop run.
-var route_cache_path := ""
-## Baked town lots for this layout (MapData.town_lots_cache_path).
-var town_lots_cache_path := ""
-var _planner: RoutePlanner
-var _memo := preload("res://scripts/map/route_memo.gd").new()
-var _cancel_mutex := Mutex.new()
-var _cancelled := false
-
 const DOCK_MIN_ANGLE := deg_to_rad(35.0)   # no two docks face within this of each other
 const ISLAND_GAP := 360.0
 const RELIEF_RADIUS := 175.0  # islands rise this many metres per RELIEF_RADIUS of stamp, whatever their size
@@ -53,6 +28,101 @@ const CLEARANCE_SLOPE := 1.0
 const CLEARANCE_STEPS := [1.0, 0.6, 0.3]
 ## Bump when the planner changes, so saved routes are planned again.
 const ROUTE_PLANNER_VERSION := 4
+# Ferries leave and enter each slip on a straight run along its centreline, long
+# enough (long_run_in) that the longest hull is wholly out past the channel buoys
+# before she starts to turn, so her far end can't swing into the dolphins, and turn
+# no tighter than TURN_RADIUS in between. Where the coast or other slips leave no
+# room, the old run-in for a 90 m hull, then a shorter one and a tighter turn are
+# tried, and a wide sweep only as a last resort.
+const RUN_IN := 90.0
+const SHORT_RUN_IN := 66.0
+const TURN_RADIUS := 96.0
+const TIGHT_RADIUS := 66.0
+const WIDE_RADIUS := 135.0
+# Each slip's pier, guide walls and dolphins are off limits to other routes' hulls.
+const ZONE_U := Layout.DOLPHIN_OUTER.x + 4.0
+const HULL_HALF_BEAM := 13.5
+# Half the Issaquah's hull. (The Jumbo's berth, out to ~238 m, is not kept clear:
+# sizing these for her cost about a third of the links on generated maps.)
+const HULL_HALF_LENGTH := 57.0
+# Lateral reach of a terminal's outermost dolphins from its end slips, plus a
+# little sea room.
+const OUTER_DOLPHIN_CLEAR := Layout.DOLPHIN_OUTER.y + Layout.DOLPHIN_OUTER.z + 6.0
+## A small-boat marina for every town: the fitting stretch of its island's shore
+## nearest the town (land behind, deep water out past the T-head and its approach,
+## clear of the ferry terminals, their lanes and the other marinas). Its own RNG,
+## so the rest of the map stays the same for a given seed.
+const MARINA_TOWN_REACH := 520.0
+## How far into the ground a lot may be cut to keep its trestle short, and how gently
+## the ground eases back from the lot and from under the trestle.
+const LOT_CUT := 6.0
+const LOT_BLEND := 33.0
+const TRESTLE_BLEND := 12.0
+const TRESTLE_CLEAR := 1.5  # ground kept under the deck's slab
+## Most landings (every mainland port, and about two in three island towns) come
+## ashore where the land behind is low: a gentle valley carved back from the shore,
+## so the lot sits on a short trestle. The rest stand on higher ground and keep a long
+## pier. Decided by the island's key, so a town keeps its landing as the map changes.
+const LANDING_LOW := 3.3
+const LANDING_GRADE := 0.035
+const LANDING_LENGTH := 230.0
+const LANDING_FADE := 70.0
+## Runway half length and the graded ground round it: the strip's gravel bed, the
+## taxiway exit and hangar apron on its -Z side (see the airport_runway model).
+const AIRSTRIP_HALF := 250.0
+const AIRSTRIP_SIDE := 18.0
+const AIRSTRIP_APRON := 80.0
+const AIRSTRIP_BLEND := 110.0
+const AIRSTRIP_MAX_GRADE := 0.02
+## Road surfaces: centreline points every ROAD_STEP, no steeper than ROAD_GRADE,
+## and graded level out to ROAD_CORE either side (Terrain.add_roads), which takes
+## in the asphalt, its shoulders and the street lamps (WorldBuilder).
+const ROAD_STEP := 2.0
+const ROAD_GRADE := 0.09
+## Until roads can wind up a slope, a road that has to climb a steep hill straight
+## may steepen this far rather than sink into a deep cutting (or stop short).
+const ROAD_GRADE_STEEP := 0.14
+## The road up from the lot can't stop short of the town, so where a hill rises
+## straight behind the lot it climbs as steeply as this rather than trench in.
+const ROAD_GRADE_CLIMB := 0.25
+const ROAD_CORE := 8.0
+## A side street ends before it would need a cutting or bank deeper than this.
+const ROAD_MAX_CUT := 2.4
+## How far inland of the lot's ticket plaza the town square sits.
+const SQUARE_INSET := 14.0
+## The front street runs at most this far each way from the square.
+const FRONT_MAX := 300.0
+## It turns at most this much per ROAD_STEP (about a 30 m radius).
+const FRONT_TURN := 4.0
+## Lanes leave the front street about this far apart, and climb up to LANE_MAX.
+const LANE_EVERY := 64.0
+const LANE_MAX := 140.0
+
+## Set only for a matching authored layout and terminal plan.
+var terrain_base_key := ""
+var rng := RandomNumberGenerator.new()
+var terrain: Terrain
+var map: MapData
+## Where routes planned for this layout and scenario are kept (empty: plan every
+## time). Planning round islands is slow, and the authored map never changes
+## unless its islands are moved, so Play loads its routes from here; a stale or
+## missing file is planned afresh and rewritten on a desktop run.
+var route_cache_path := ""
+## Baked town lots for this layout (MapData.town_lots_cache_path).
+var town_lots_cache_path := ""
+var _route_samples := PackedVector3Array()
+var _shore_routes: RouteSampleGrid
+# Each zone stores shore, dock direction, lateral, slip offset, route IDs and lateral limits.
+var _slip_zones: Array = []
+## When set, terminals and links come from it instead of being planned.
+var _plan: RegionPlan
+## The layout's docks are locked by hand (MapLayout.locked_docks): terminals go
+## only at those, never at a spot picked to face the links.
+var _locked := false
+var _planner: RoutePlanner
+var _memo := preload("res://scripts/map/route_memo.gd").new()
+var _cancel_mutex := Mutex.new()
+var _cancelled := false
 
 
 ## Called by the scene before joining its worker. A cancelled generator is discarded.
@@ -99,7 +169,7 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	map.map_seed = map_seed
 	map.town_lots_cache_path = town_lots_cache_path
 	if town_lots_cache_path.contains("main_story"):
-		map.shipping_channels = ShippingLanes.MAIN_CHANNELS
+		map.shipping_channels = {"red": -3700.0, "blue": 2300.0}
 	terrain = Terrain.new(map_seed, map.half_size)
 	var ports: Array[Vector2] = []
 	for spec in layout.islands:
@@ -808,26 +878,6 @@ func _dock_fits(s3: Vector3, n3: Vector3) -> bool:
 	return true
 
 
-# Ferries leave and enter each slip on a straight run along its centreline, long
-# enough (long_run_in) that the longest hull is wholly out past the channel buoys
-# before she starts to turn, so her far end can't swing into the dolphins, and turn
-# no tighter than TURN_RADIUS in between. Where the coast or other slips leave no
-# room, the old run-in for a 90 m hull, then a shorter one and a tighter turn are
-# tried, and a wide sweep only as a last resort.
-const RUN_IN := 90.0
-const SHORT_RUN_IN := 66.0
-const TURN_RADIUS := 96.0
-const TIGHT_RADIUS := 66.0
-const WIDE_RADIUS := 135.0
-# Each slip's pier, guide walls and dolphins are off limits to other routes' hulls.
-const ZONE_U := Layout.DOLPHIN_OUTER.x + 4.0
-const HULL_HALF_BEAM := 13.5
-# Half the Issaquah's hull. (The Jumbo's berth, out to ~238 m, is not kept clear:
-# sizing these for her cost about a third of the links on generated maps.)
-const HULL_HALF_LENGTH := 57.0
-# Lateral reach of a terminal's outermost dolphins from its end slips, plus a
-# little sea room.
-const OUTER_DOLPHIN_CLEAR := Layout.DOLPHIN_OUTER.y + Layout.DOLPHIN_OUTER.z + 6.0
 
 
 ## The straight run out of a slip before the turn: the longest hull's centre runs out
@@ -1186,11 +1236,8 @@ func _place_islets() -> void:
 			placed += 1
 
 
-## A small-boat marina for every town: the fitting stretch of its island's shore
-## nearest the town (land behind, deep water out past the T-head and its approach,
-## clear of the ferry terminals, their lanes and the other marinas). Its own RNG,
-## so the rest of the map stays the same for a given seed.
-const MARINA_TOWN_REACH := 520.0
+
+
 func _place_marinas(map_seed: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = map_seed * 17 + 3
@@ -1200,7 +1247,9 @@ func _place_marinas(map_seed: int) -> void:
 		var isl := map.islands[town.island]
 		if isl.is_mainland:
 			continue
-		var anchor: Vector3 = town.shore if town.has_dock else Vector3(town.center.x, 0.0, town.center.y)
+		var anchor: Vector3 = (
+			town.shore if town.has_dock else Vector3(town.center.x, 0.0, town.center.y)
+		)
 		var best: Variant = null
 		var best_d := MARINA_TOWN_REACH
 		var start := r.randf() * TAU
@@ -1392,12 +1441,6 @@ func _place_station(map_seed: int) -> void:
 	map.stations.append(st)
 
 
-## How far into the ground a lot may be cut to keep its trestle short, and how gently
-## the ground eases back from the lot and from under the trestle.
-const LOT_CUT := 6.0
-const LOT_BLEND := 33.0
-const TRESTLE_BLEND := 12.0
-const TRESTLE_CLEAR := 1.5   # ground kept under the deck's slab
 
 
 ## Fits each terminal's approach to the ground: its lot stands about as high as the
@@ -1428,14 +1471,6 @@ func _fit_approaches() -> void:
 				break
 
 
-## Most landings (every mainland port, and about two in three island towns) come
-## ashore where the land behind is low: a gentle valley carved back from the shore,
-## so the lot sits on a short trestle. The rest stand on higher ground and keep a long
-## pier. Decided by the island's key, so a town keeps its landing as the map changes.
-const LANDING_LOW := 3.3
-const LANDING_GRADE := 0.035
-const LANDING_LENGTH := 230.0
-const LANDING_FADE := 70.0
 
 
 static func low_landing(isl: MapData.Island) -> bool:
@@ -1447,19 +1482,16 @@ func _carve_landings() -> void:
 		if not isl.has_dock or not low_landing(map.island_of(isl)):
 			continue
 		var hw := isl.lot_half_width
-		terrain.carve_landing(isl.shore, isl.dock_dir, -hw - 50.0, hw + 70.0, LANDING_LENGTH,
-			LANDING_LOW, LANDING_GRADE, LANDING_FADE)
-
-
-## Runway half length and the graded ground round it: the strip's gravel bed, the
-## taxiway exit and hangar apron on its -Z side (see the airport_runway model).
-const AIRSTRIP_HALF := 250.0
-const AIRSTRIP_SIDE := 18.0
-const AIRSTRIP_APRON := 80.0
-const AIRSTRIP_BLEND := 110.0
-
-
-const AIRSTRIP_MAX_GRADE := 0.02
+		terrain.carve_landing(
+			isl.shore,
+			isl.dock_dir,
+			-hw - 50.0,
+			hw + 70.0,
+			LANDING_LENGTH,
+			LANDING_LOW,
+			LANDING_GRADE,
+			LANDING_FADE
+		)
 
 
 ## Grade the authored airstrips: a straight line fitted to the ground along each
@@ -1478,7 +1510,16 @@ func _grade_airstrips() -> void:
 			var u := lerpf(-AIRSTRIP_HALF, AIRSTRIP_HALF, float(k) / (n - 1))
 			var h := 0.0
 			for v: float in [-AIRSTRIP_SIDE, AIRSTRIP_APRON * 0.5]:
-				h += terrain.height_v(isl.airstrip_at + isl.airstrip_dir * u + Vector3.UP.cross(isl.airstrip_dir) * v) * 0.5
+				h += (
+					terrain.height_v(
+						(
+							isl.airstrip_at
+							+ isl.airstrip_dir * u
+							+ Vector3.UP.cross(isl.airstrip_dir) * v
+						)
+					)
+					* 0.5
+				)
 			su += u
 			sh += h
 			suu += u * u
@@ -1490,8 +1531,17 @@ func _grade_airstrips() -> void:
 		isl.airstrip_slope = slope
 		# Terrain flats run u along `dir` and v along UP x dir; the apron side is
 		# the runway model's -Z, which is +v here.
-		terrain.add_flat(Vector3(isl.airstrip_at.x, 0.0, isl.airstrip_at.z), isl.airstrip_dir,
-			-AIRSTRIP_HALF, AIRSTRIP_HALF, -AIRSTRIP_SIDE, AIRSTRIP_APRON, y, AIRSTRIP_BLEND, slope)
+		terrain.add_flat(
+			Vector3(isl.airstrip_at.x, 0.0, isl.airstrip_at.z),
+			isl.airstrip_dir,
+			-AIRSTRIP_HALF,
+			AIRSTRIP_HALF,
+			-AIRSTRIP_SIDE,
+			AIRSTRIP_APRON,
+			y,
+			AIRSTRIP_BLEND,
+			slope
+		)
 
 
 func _flatten_terminals() -> void:
@@ -1893,7 +1943,9 @@ func _layout_towns() -> void:
 				isl.road_main_a.append(e - nd * (step * ROAD_STEP))
 			var apron := e - nd * flat_length
 			if square_d > flat_length + 0.01:
-				isl.road_main_a.append_array(_road_line(apron, e - nd * square_d, true, false, ROAD_GRADE_CLIMB))
+				isl.road_main_a.append_array(
+					_road_line(apron, e - nd * square_d, true, false, ROAD_GRADE_CLIMB)
+				)
 			else:
 				isl.road_main_a.append(apron)
 			var sq := isl.road_main_a[isl.road_main_a.size() - 1]
@@ -1902,7 +1954,9 @@ func _layout_towns() -> void:
 			isl.road_lanes.clear()
 			if distance > square_d + 12.0:
 				isl.road_main_b = _road_line(sq, isl.town_center, true, false, ROAD_GRADE_CLIMB)
-			var tc := isl.road_main_b[isl.road_main_b.size() - 1] if isl.road_main_b.size() > 1 else sq
+			var tc := (
+				isl.road_main_b[isl.road_main_b.size() - 1] if isl.road_main_b.size() > 1 else sq
+			)
 			var far := 0.0
 			while far < 96.0 and _h(tc - nd * (far + 6.0)) > 3.9:
 				far += 6.0
@@ -1949,20 +2003,6 @@ func _layout_towns() -> void:
 		isl.label_pos = isl.town_center + Vector3(0, 48, 0)
 
 
-## Road surfaces: centreline points every ROAD_STEP, no steeper than ROAD_GRADE,
-## and graded level out to ROAD_CORE either side (Terrain.add_roads), which takes
-## in the asphalt, its shoulders and the street lamps (WorldBuilder).
-const ROAD_STEP := 2.0
-const ROAD_GRADE := 0.09
-## Until roads can wind up a slope, a road that has to climb a steep hill straight
-## may steepen this far rather than sink into a deep cutting (or stop short).
-const ROAD_GRADE_STEEP := 0.14
-## The road up from the lot can't stop short of the town, so where a hill rises
-## straight behind the lot it climbs as steeply as this rather than trench in.
-const ROAD_GRADE_CLIMB := 0.25
-const ROAD_CORE := 8.0
-## A side street ends before it would need a cutting or bank deeper than this.
-const ROAD_MAX_CUT := 2.4
 
 
 ## How far inland of the lot's entrance the town centre sits: 48 m if the road can
@@ -2006,7 +2046,9 @@ func _road_line(a: Vector3, b: Vector3, pinned: bool, may_stop: bool, steepest :
 
 ## The same profile over any path (points about ROAD_STEP apart, the first at the
 ## height it is pinned to): curving streets as well as straight ones.
-func _road_along(pts: PackedVector3Array, pinned: bool, may_stop: bool, steepest := ROAD_GRADE) -> PackedVector3Array:
+func _road_along(
+	pts: PackedVector3Array, pinned: bool, may_stop: bool, steepest := ROAD_GRADE
+) -> PackedVector3Array:
 	var ground := PackedFloat32Array()
 	var run := 0.0
 	for i in pts.size():
@@ -2070,7 +2112,7 @@ func _grade_plan(isl: MapData.Town) -> void:
 ## Ease a line pinned at both ends to no steeper than `steepest` where it can;
 ## returns how much too steep it still is (0 when it fits).
 static func _slope_limit(g: PackedVector3Array, steepest: float) -> float:
-	var lim := PackedFloat32Array([0.0])   # lim[i]: most rise from i - 1 to i
+	var lim := PackedFloat32Array([0.0])  # lim[i]: most rise from i - 1 to i
 	for i in range(1, g.size()):
 		lim.append(Vector2(g[i].x - g[i - 1].x, g[i].z - g[i - 1].z).length() * steepest)
 	var worst := 0.0
@@ -2104,17 +2146,6 @@ static func _resample(pts: PackedVector3Array, step: float) -> PackedVector3Arra
 		var seg := cum[j + 1] - cum[j]
 		out.append(pts[j].lerp(pts[j + 1], (s - cum[j]) / seg if seg > 0.0 else 0.0))
 	return out
-
-
-## How far inland of the lot's ticket plaza the town square sits.
-const SQUARE_INSET := 14.0
-## The front street runs at most this far each way from the square.
-const FRONT_MAX := 300.0
-## It turns at most this much per ROAD_STEP (about a 30 m radius).
-const FRONT_TURN := 4.0
-## Lanes leave the front street about this far apart, and climb up to LANE_MAX.
-const LANE_EVERY := 64.0
-const LANE_MAX := 140.0
 
 
 ## A front street from `start` heading `dir`: it bends to hold the height it
@@ -2162,7 +2193,11 @@ func _contour_walk(isl: MapData.Town, start: Vector3, dir: Vector3) -> PackedVec
 			break
 		var crowded := false
 		for other in map.towns:
-			if other != isl and other.has_dock and Vector2(best.x - other.shore.x, best.z - other.shore.z).length() < 110.0:
+			if (
+				other != isl
+				and other.has_dock
+				and Vector2(best.x - other.shore.x, best.z - other.shore.z).length() < 110.0
+			):
 				crowded = true
 				break
 		if crowded:
@@ -2188,7 +2223,9 @@ func _add_side_streets(isl: MapData.Town, main: PackedVector3Array) -> void:
 				reach += 6.0
 			if reach < 24.0:
 				continue
-			var street := _road_line(main[i], main[i] + lat * side * reach, true, true, ROAD_GRADE_STEEP)
+			var street := _road_line(
+				main[i], main[i] + lat * side * reach, true, true, ROAD_GRADE_STEEP
+			)
 			if street.size() > 1:
 				isl.road_lanes.append(street)
 

@@ -7,9 +7,9 @@ extends RefCounted
 ## on the spit. Positions are world metres, read off tools/coast_guard_shots.gd
 ## --grid and the clifftop heights (the cliff edge runs along x ~ 2530).
 
-const ISLAND := "Port Rosario"
+const ISLAND := CoastGuardLayout.ISLAND
 const KIT := "res://assets/models/coast_guard_station/%s.glb"
-const WEST := -PI * 0.5   # yaw that turns a model's +z front (or a boat's bow) to the sea
+const WEST := CoastGuardLayout.WEST
 ## [model, x, z, yaw] on the clifftop, fronts to the road and the sea.
 const BUILDINGS := [
 	["watch_tower", 2556.0, -782.0, WEST],
@@ -28,20 +28,18 @@ const SHEDS := [Vector2(2506.0, -673.0), Vector2(2506.0, -645.0)]
 const RAMP_FOOT := Vector3(2519.0, 0.0, -697.0)
 const RAMP_TOP := Vector2(2530.0, -772.0)
 ## The road: along the clifftop in front of the buildings, then off toward town.
-const ROAD := [Vector2(2534.0, -772.0), Vector2(2548.0, -760.0), Vector2(2548.0, -600.0), Vector2(2565.0, -545.0)]
+const ROAD := [
+	Vector2(2534.0, -772.0),
+	Vector2(2548.0, -760.0),
+	Vector2(2548.0, -600.0),
+	Vector2(2565.0, -545.0)
+]
 const LIGHT_AT := Vector2(2545.0, -798.0)
 const RADAR_AT := Vector2(2539.0, -735.0)
 const RADAR_SCANNER_Y := 14.45
 const RADAR_SPIN_RAD_S := 2.4
 const DECK := 2.4
 const WIDTH := 6.0
-## [model, x, z, yaw]: the cutter alongside the pier, the boats in the lifeboat houses.
-const MOORED := [
-	["national_security_cutter", 2482.6, -790.0, PI],
-	["motor_lifeboat_47", 2506.0, -673.0, WEST],
-	["response_boat_small", 2506.0, -645.0, WEST],
-]
-
 const PLANK := Color(0.5, 0.42, 0.33)
 const PILE := Color(0.3, 0.26, 0.22)
 
@@ -65,8 +63,8 @@ static func build(wb: WorldBuilder) -> void:
 	_ramp(wb, mb)
 	wb._add_mesh(mb.commit(), "Coast Guard Pier")
 	for s: Vector2 in SHEDS:
-		wb._add_mesh(_model(KIT % "lifeboat_house"), "Coast Guard lifeboat_house").transform = \
-			Transform3D(Basis(Vector3.UP, WEST), Vector3(s.x, 0.4, s.y))
+		var shed := wb._add_mesh(_model(KIT % "lifeboat_house"), "Coast Guard lifeboat_house")
+		shed.transform = Transform3D(Basis(Vector3.UP, WEST), Vector3(s.x, 0.4, s.y))
 	# The vessels at their berths (MOORED) are CoastGuardBoat's: it sends them on patrol.
 	_road(wb, isl_i)
 	_lighthouse(wb)
@@ -153,7 +151,9 @@ static func _road(wb: WorldBuilder, isl_i: int) -> void:
 	if best_town != null and best_lane >= 0:
 		best_town.street_pinned[best_lane] = true
 	var mb := MeshBuilder.new()
-	RoadMesh.strip(mb, pts, WorldBuilder.ROAD, RoadMesh.Style.DASHED, func(_s: float) -> float: return 1.0)
+	RoadMesh.strip(
+		mb, pts, WorldBuilder.ROAD, RoadMesh.Style.DASHED, func(_s: float) -> float: return 1.0
+	)
 	var mat := ShaderMaterial.new()
 	mat.shader = load(WorldBuilder.ROAD_SHADER)
 	wb._add_mesh(mb.commit(mat), "Coast Guard Road", false)
@@ -188,22 +188,30 @@ static func _radar_tower(wb: WorldBuilder) -> void:
 	# Red aviation obstruction beacons (top mast + 4 upper deck corners)
 	var red := Color(1.0, 0.22, 0.16)
 	wb.glows.xform = xf
-	wb.glows.glow(Vector3(2.35, 17.45, -2.35), red, 0.45, 14.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+	wb.glows.glow(
+		Vector3(2.35, 17.45, -2.35), red, 0.45, 14.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT
+	)
 	for sx: float in [-1.82, 1.82]:
 		for sz: float in [-1.82, 1.82]:
-			wb.glows.glow(Vector3(sx, 13.78, sz), red, 0.22, 6.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+			wb.glows.glow(
+				Vector3(sx, 13.78, sz), red, 0.22, 6.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT
+			)
 	wb.glows.xform = Transform3D.IDENTITY
 	_clear(wb, RADAR_AT, 18.0)
 
 
-class _RadarSpinner extends MeshInstance3D:
+class _RadarSpinner:
+	extends MeshInstance3D
+
 	func _process(delta: float) -> void:
 		rotate_y(delta * RADAR_SPIN_RAD_S)
 
 
 static func _ground(wb: WorldBuilder, x: float, z: float) -> Vector3:
 	var h := INF
-	for o: Vector2 in [Vector2.ZERO, Vector2(5, 5), Vector2(-5, 5), Vector2(5, -5), Vector2(-5, -5)]:
+	for o: Vector2 in [
+		Vector2.ZERO, Vector2(5, 5), Vector2(-5, 5), Vector2(5, -5), Vector2(-5, -5)
+	]:
 		h = minf(h, wb.terrain.height_at(x + o.x, z + o.y))
 	return Vector3(x, h, z)
 

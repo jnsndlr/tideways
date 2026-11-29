@@ -82,7 +82,9 @@ func add_boathouse(kind: Boathouse, start: Vector3, direction: Vector2) -> void:
 		return
 	var shelter := _piece(BOATHOUSES[kind])
 	add_child(shelter)
-	shelter.transform = Transform3D(Basis.looking_at(Vector3(direction.x, 0, direction.y).normalized()), start)
+	shelter.transform = Transform3D(
+		Basis.looking_at(Vector3(direction.x, 0, direction.y).normalized()), start
+	)
 
 
 func add_ramp(width: Width, start: Vector3, direction: Vector2, end_height: float) -> Vector3:

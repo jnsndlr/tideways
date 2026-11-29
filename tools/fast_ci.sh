@@ -146,6 +146,10 @@ check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox smoke --fixed-fps 30 --quit-after 120 res://scenes/sandbox.tscn -- --seed=123
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wake-bounds test --script tests/world/wake_bounds_test.gd
+check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd
+check helm-hull-gap test --script tests/traffic/helm_hull_gap_test.gd
+check vessel-neighborhood test --script tests/traffic/vessel_neighborhood_test.gd
+check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check frame-budget test --fixed-fps 30 --script tests/world/frame_budget_test.gd -- --seed=123
 check vehicle-journey test --fixed-fps 30 --script tests/simulation/vehicle_journey_test.gd -- --seed=123
 check simulation-shutdown test --fixed-fps 30 --script tests/session/simulation_shutdown_test.gd

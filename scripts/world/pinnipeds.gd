@@ -227,7 +227,7 @@ func _tick_pod(p: Pod, dt: float) -> bool:
 		p.gone += dt
 		if p.gone > 40.0:
 			return false
-	p.disturbed = _nearest_boat(v.site)
+	p.disturbed = _nearest_boat(v.site, maxf(p.kind.alert, p.kind.flush))
 	for o in p.animals:
 		_tick_animal(o, p, dt)
 	return true
@@ -236,13 +236,13 @@ func _tick_pod(p: Pod, dt: float) -> bool:
 ## How close the nearest boat under way is to the haul-out. Ships and ferries
 ## keep to their lanes and the animals are used to them; it's small craft coming
 ## in close that put them up.
-func _nearest_boat(site: MapData.HaulOut) -> float:
+func _nearest_boat(site: MapData.HaulOut, reaction_distance: float) -> float:
 	var sim := wildlife.sim
 	if sim.marine == null:
 		return INF
 	var c := Vector2(site.spots[0].at.x, site.spots[0].at.z) if not site.spots.is_empty() else Vector2(site.water.x, site.water.z)
 	var best := INF
-	for b in sim.marine.vessels:
+	for b in sim.marine.helm_candidates(c, reaction_distance):
 		if b.speed < 3.0 or b is Ferry or b is CargoShip:
 			continue
 		best = minf(best, b.pos2().distance_to(c) - b.half_seg)

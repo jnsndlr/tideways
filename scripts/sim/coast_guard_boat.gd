@@ -1,6 +1,6 @@
 class_name CoastGuardBoat
 extends NavalVessel
-## One of Port Rosario's three coast guard vessels (see CoastGuardStation). It lies
+## One of Port Rosario's three coast guard vessels (see CoastGuardLayout). It lies
 ## at its berth for a few hours, then backs out, steams a patrol through a few
 ## open-water waypoints (the cutter ranges across the map, the small boats keep
 ## nearer home) and comes back in bow first. Drawn from its Blender glb.
@@ -12,8 +12,8 @@ const KINDS := {
 	"motor_lifeboat_47": ["Coast Guard 47' motor lifeboat", 7.2, 2.2, 1.4, 8.0, 1600.0],
 	"response_boat_small": ["Coast Guard response boat", 4.4, 1.6, 0.8, 12.0, 1400.0],
 }
-const IN_PORT := Vector2(90.0, 300.0)   # game minutes alongside between patrols
-const APPROACH := 60.0                  # metres off the berth, out along its bow
+const IN_PORT := Vector2(90.0, 300.0)  # game minutes alongside between patrols
+const APPROACH := 60.0  # metres off the berth, out along its bow
 
 var kind := ""
 var berth := Vector2.ZERO
@@ -27,10 +27,10 @@ static func spawn_fleet(t: MarineTraffic) -> Array[CoastGuardBoat]:
 	var out: Array[CoastGuardBoat] = []
 	var here := false
 	for isl in t.sim.map.islands:
-		here = here or isl.name == CoastGuardStation.ISLAND
+		here = here or isl.name == CoastGuardLayout.ISLAND
 	if not here:
 		return out
-	for m: Array in CoastGuardStation.MOORED:
+	for m: Array in CoastGuardLayout.MOORED:
 		var b := CoastGuardBoat.new()
 		t.sim.add_child(b)
 		b.setup_berth(t, m[0], Vector2(m[1], m[2]), m[3])
@@ -157,8 +157,14 @@ func _process(delta: float) -> void:
 		return
 	_place()
 	var h := heading2()
-	wake.update(delta, Vector3(global_position.x, 0.0, global_position.z), Vector3(h.x, 0.0, h.y), speed * delta,
-			speed / cruise, speed > 0.3)
+	wake.update(
+		delta,
+		Vector3(global_position.x, 0.0, global_position.z),
+		Vector3(h.x, 0.0, h.y),
+		speed * delta,
+		speed / cruise,
+		speed > 0.3
+	)
 
 
 ## Leaving, its first stretch runs out along its bow; coming home it turns in

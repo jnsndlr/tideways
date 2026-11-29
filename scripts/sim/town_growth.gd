@@ -12,6 +12,7 @@ signal construction_completed(job: BuildJob)
 signal milestone_unlocked(town: MapData.Town, milestone_id: String, title: String, detail: String)
 signal island_radio_tower_unlocked(island: MapData.Island)
 
+const BIG_BOX_BUILD_MINUTES := 720.0
 const PEOPLE_PER_HOUSE := 75
 const PEOPLE_PER_COMMERCIAL := 250
 const MAX_CONCURRENT_BUILDS := 2
@@ -26,10 +27,6 @@ const MAX_EXPECTED_CONNECTIONS := 6
 ## profile rates alone (5-50 people/day) meant a new house every few real hours.
 ## Raise it to speed every town up together.
 const GROWTH_SCALE := 1.0
-## Dev tuning (TownDevPanel): build-time multiplier and how many sites a town runs at once.
-var dev_build_speed := 1.0
-var dev_max_builds := MAX_CONCURRENT_BUILDS
-
 const PROFILES := {
 	"rural":
 	{
@@ -62,6 +59,9 @@ const PROFILES := {
 		"weights": Vector3(0.25, 0.60, 0.15),
 	},
 }
+## Dev tuning (TownDevPanel): build-time multiplier and how many sites a town runs at once.
+var dev_build_speed := 1.0
+var dev_max_builds := MAX_CONCURRENT_BUILDS
 
 
 class BuildJob:
@@ -868,7 +868,7 @@ func _queue_needed_builds(town: MapData.Town, st: TownState) -> void:
 		# 1b. Big-box stores, each once the town reaches its population.
 		var big := _claim_big_box(town)
 		if big != null:
-			_start_build(town, st, big, MapData.TownLot.Kind.BIG_BOX, BigBoxes.BUILD_MINUTES)
+			_start_build(town, st, big, MapData.TownLot.Kind.BIG_BOX, BIG_BOX_BUILD_MINUTES)
 			continue
 
 		# 2. Commercial buildings: 1 per 250 people.
@@ -901,7 +901,11 @@ func _count_active(st: TownState, kind: int) -> int:
 
 func _claim_big_box(town: MapData.Town) -> MapData.TownLot:
 	for lot in town.growth_lots:
-		if lot.kind == MapData.TownLot.Kind.BIG_BOX and not lot.occupied and town.population >= lot.need_pop:
+		if (
+			lot.kind == MapData.TownLot.Kind.BIG_BOX
+			and not lot.occupied
+			and town.population >= lot.need_pop
+		):
 			lot.occupied = true
 			return lot
 	return null
