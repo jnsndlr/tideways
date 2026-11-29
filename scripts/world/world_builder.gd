@@ -1656,7 +1656,7 @@ func _build_roads() -> void:
 	for isl in map.towns:
 		if isl.road_main_a.is_empty():
 			continue
-		_ticket_approach(aprons, isl)
+		_ticket_approach(aprons, mb, isl)
 		var plan := isl.street_plan
 		var by_plan := plan != null and plan.edges.size() == isl.road_lanes.size()
 		# Where plan streets (and the lot road into the square) meet: one plate each,
@@ -1860,12 +1860,40 @@ func _heading(pts: PackedVector3Array, from_end: bool) -> Vector3:
 	return Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
 
 
-func _ticket_approach(mb: MeshBuilder, isl: MapData.Town) -> void:
-	# Widen the inbound shoulder into the three staffed channels. Build only
-	# the extra pavement so the existing through road retains its surface.
+func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> void:
+	# A rounded apron of plain road asphalt beside the inbound road: from the outer
+	# booth corner it runs straight inland, then sweeps round to the road's kerb
+	# where the road meets the square. `road` takes the road shader; `mb` the dividers.
 	var lateral := isl.lateral()
 	var entrance := isl.road_main_a[0]
 	var length := (entrance - isl.road_main_a[-1]).dot(isl.dock_dir)
+	var kerb0 := entrance - lateral * RoadMesh.ASPHALT_HALF
+	var kerb1 := isl.road_main_a[-1] - lateral * RoadMesh.ASPHALT_HALF
+	var corner := kerb0 - lateral * Layout.TICKET_EXTRA_WIDTH
+	var bend := corner - isl.dock_dir * length * 0.75
+	const STEPS := 20
+	var lift := Vector3.UP * 0.015
+	var plain := Vector2(0.0, RoadMesh.Style.NONE)
+	var prev_o := corner + lift
+	var prev_i := kerb0 + lift
+	for k in range(1, STEPS + 1):
+		var t := float(k) / STEPS
+		var o := corner.lerp(bend, t).lerp(bend.lerp(kerb1, t), t)
+		var i := kerb0.lerp(kerb1, t)
+		o.y = i.y
+		o += lift
+		i += lift
+		var ua := Vector2(0.0, (t - 1.0 / STEPS) * length)
+		var ub := Vector2(0.0, t * length)
+		RoadMesh._quad(road, prev_i, prev_o, o, i, ua, ua, ub, ub, plain, plain, plain, plain, ROAD, Vector3.UP)
+		# A skirt down the outer edge into the graded ground.
+		var down := Vector3(0, -RoadMesh.SKIRT * 2.5, 0)
+		var out := (prev_o - prev_i).normalized()
+		RoadMesh._quad(road, prev_o, o, o + down, prev_o + down, ua, ub, ub, ua, plain, plain, plain, plain, ROAD, out)
+		_block(o, 4)
+		prev_o = o
+		prev_i = i
+	# Broken white dividers lead from the road into the booth lanes.
 	for i in range(1, isl.road_main_a.size()):
 		var a := isl.road_main_a[i - 1]
 		var b := isl.road_main_a[i]
@@ -1873,14 +1901,6 @@ func _ticket_approach(mb: MeshBuilder, isl: MapData.Town) -> void:
 		var sb := Layout.ticket_spread((entrance - b).dot(isl.dock_dir), length)
 		if sa <= 0.0:
 			break
-		# From the kerb line, laid just over the sidewalk so it gives way to the lanes.
-		var inner_a := a - lateral * RoadMesh.ASPHALT_HALF + Vector3.UP * 0.02
-		var inner_b := b - lateral * RoadMesh.ASPHALT_HALF + Vector3.UP * 0.02
-		var outer_a := inner_a - lateral * Layout.TICKET_EXTRA_WIDTH * sa
-		var outer_b := inner_b - lateral * Layout.TICKET_EXTRA_WIDTH * sb
-		mb.quad(inner_a, outer_a, outer_b, inner_b, ROAD, Vector3.UP)
-		mb.quad(outer_a, outer_a - Vector3.UP * 1.5, outer_b - Vector3.UP * 1.5, outer_b, ROAD.darkened(0.25), -lateral)
-		# Broken white dividers follow the paved fan and stop at the booth islands.
 		if sa > 0.4 and (entrance - b).dot(isl.dock_dir) > 10.0:
 			for index in Layout.TICKET_LANES.size() - 1:
 				var divider: float = (Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
@@ -1888,7 +1908,6 @@ func _ticket_approach(mb: MeshBuilder, isl: MapData.Town) -> void:
 				var q := b + lateral * lerpf(-Layout.EXIT_V, divider, sb) + Vector3.UP * 0.04
 				var tip := p.lerp(q, 0.55)
 				mb.quad(p - lateral * 0.10, p + lateral * 0.10, tip + lateral * 0.10, tip - lateral * 0.10, LINE_WHITE, Vector3.UP)
-		_block(outer_a, 4)
 
 
 
