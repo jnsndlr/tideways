@@ -2597,17 +2597,22 @@ func _fit_lot(c: Dictionary, plans: Array[Rect2], want: int, count: int, sc: flo
 		return [want, sc, c["p"]]
 	var lot_w: float = c["lot_w"]
 	var lot_d: float = c["lot_d"]
-	# Try the wanted model first, then the rest in turn after it.
-	var order: Array[int] = []
+	# The wanted model if it fits; otherwise spread over every model that does, so
+	# narrow lots don't all fall to whichever small shop follows a run of wide ones.
+	var fits: Array[int] = []
 	for i in count:
-		order.append((want + i) % count)
+		var pl: Rect2 = plans[i]
+		var fs := minf(sc, minf((lot_w - LOT_SIDE_GAP) / pl.size.x, (lot_d - LOT_SETBACK) / pl.size.y))
+		if fs >= LOT_MIN_SCALE:
+			fits.append(i)
+	if fits.is_empty():
+		return []
+	var order: Array[int] = [want if want in fits else fits[want % fits.size()]]
 	for vi in order:
 		var plan: Rect2 = plans[vi]
 		var s := minf(
 			sc, minf((lot_w - LOT_SIDE_GAP) / plan.size.x, (lot_d - LOT_SETBACK) / plan.size.y)
 		)
-		if s < LOT_MIN_SCALE:
-			continue
 		var facing: Vector2 = c["facing"]
 		var front: Vector2 = c["front"]
 		var right := Vector2(facing.y, -facing.x)  # Basis(UP, yaw).x in XZ
