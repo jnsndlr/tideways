@@ -113,6 +113,7 @@ varying vec3 flat_normal;
 varying float cloud_lit;
 varying float glint_vis;
 varying float foam_amt;
+varying float sun_shadow_weight;
 
 vec2 grad(vec2 i) {
 	vec3 p3 = fract(vec3(i.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -854,6 +855,9 @@ void fragment() {
 	SPECULAR = 0.5 * (1.0 - foam) * (1.0 - ortho);
 	cloud_lit = 1.0 - cloud * 0.8;
 	foam_amt = foam;
+	// Scattered light fills the hull silhouette in deeper water. Foam still
+	// receives the sun shadow, and glints below use its full attenuation.
+	sun_shadow_weight = mix(mix(0.55, 0.16, scatter), 1.0, foam);
 	glint_vis = clamp(1.0 - cloud * 1.2, 0.0, 1.0) * (1.0 - foam) * (1.0 - ortho);
 }
 
@@ -863,7 +867,10 @@ void light() {
 	// makes a liquid read as plastic. Foam sits on the surface, so it does catch
 	// the light on its lumps and the slopes of the waves it rides.
 	vec3 dn = normalize(mix(flat_normal, NORMAL, foam_amt * 0.8));
-	DIFFUSE_LIGHT += clamp(dot(dn, LIGHT), 0.0, 1.0) * lit * cloud_lit / PI;
+	vec3 diffuse_lit = LIGHT_IS_DIRECTIONAL
+			? LIGHT_COLOR * mix(1.0, ATTENUATION, sun_shadow_weight)
+			: lit;
+	DIFFUSE_LIGHT += clamp(dot(dn, LIGHT), 0.0, 1.0) * diffuse_lit * cloud_lit / PI;
 	// Sun glints: GGX on the rippled normal.
 	vec3 hv = normalize(LIGHT + VIEW);
 	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
