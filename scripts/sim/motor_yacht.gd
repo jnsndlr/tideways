@@ -48,6 +48,8 @@ const NO_WAKE_COVE := 210.0
 var state := State.MOORED:
 	set(value):
 		if state != value:
+			if (state == State.MOORED) != (value == State.MOORED) and traffic:
+				traffic._clearance.invalidate_roster()
 			state = value
 			state_changed.emit()
 var trip := Trip.COVE
@@ -80,6 +82,8 @@ func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: i
 
 
 func _process(delta: float) -> void:
+	if berth_group and (not berth_lead or berth_group.tick(delta)):
+		return
 	_bob += delta
 	_swing += delta
 	match state:
@@ -132,6 +136,8 @@ func _maybe_go_out() -> void:
 ## another marina's free berth, otherwise out for a run and home. Holds its own
 ## berth while it is away, unless bound for another marina.
 func depart() -> void:
+	if berth_group:
+		berth_group.release()
 	if not traffic.try_lock(marina, self):
 		dwell = 3.0
 		return

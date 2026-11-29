@@ -27,6 +27,37 @@ var _arriving := false  # holds the destination's lock
 var _out_leg := false  # motoring ahead out of a slip's fairway
 
 
+class BerthGroup:
+	var actors: Array[WeakRef] = []
+	var rows := PackedFloat64Array()
+
+	func add(boat: MarinaBoat) -> void:
+		actors.append(weakref(boat))
+		rows.append_array(PackedFloat64Array([boat.get_instance_id(),boat._bob,boat.get("dwell"),
+			boat._swing if boat is MotorYacht else 0.0,boat._yaw,boat._berth_center.x,boat._berth_center.y]))
+		boat.berth_group = self
+
+	func release() -> void:
+		for i in actors.size():
+			var boat := actors[i].get_ref() as MarinaBoat
+			if boat:
+				boat._bob = rows[7*i+1]
+				boat.set("dwell", rows[7*i+2])
+				if boat is MotorYacht:
+					boat._swing = rows[7*i+3]
+				boat.berth_group = null
+
+	func tick(delta: float) -> bool:
+		var updated := HarborCostTrial.step_berths(rows, delta, Units.game_minutes(delta))
+		if updated.is_empty():
+			release()
+			return false
+		rows = updated
+		return true
+
+var berth_group: BerthGroup
+var berth_lead := false
+
 # --- Hooks ----------------------------------------------------------------------------
 
 ## Lying in its berth.
@@ -94,12 +125,7 @@ func _make_fast() -> void:
 
 
 func _pose_moored() -> void:
-	var center := Vector3(_berth_center.x, sin(_bob * 1.4) * 0.12, _berth_center.y)
-	var attitude := (
-		Basis(Vector3.UP, _yaw + sin(_bob * 0.37) * 0.03)
-		* Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
-	)
-	transform = Transform3D(attitude, center)
+	HarborCostTrial.move_berthed(get_instance_id(), _bob, _yaw, _berth_center)
 
 
 # --- Out and in -----------------------------------------------------------------------

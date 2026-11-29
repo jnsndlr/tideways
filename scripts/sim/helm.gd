@@ -205,8 +205,12 @@ func _decide() -> void:
 	var to := aim() - p
 	var bearing := atan2(to.x, to.y) if to.length_squared() > 1e-4 else yaw
 	var courses: Array = v.helm_courses(bearing)
-	var threats := _threats(p)
 	var my_r := v.hull_radius + v.half_seg * 0.5
+	if v is MarinaBoat and not big and traffic._clearance.native_current and traffic.hull_gap(v,p,v.heading2()) >= 6.0:
+		var moving := _threats(p, traffic._clearance._working)
+		if _compiled_course(p, yaw, courses, moving, my_r):
+			return
+	var threats := _threats(p)
 	var best_cost := INF
 	var best_yaw := yaw
 	var best_speed := 0.0
@@ -329,6 +333,48 @@ func _decide() -> void:
 		give_way_why = best_threat.why
 
 
+func _compiled_course(p: Vector2, yaw: float, courses: Array, threats: Array[Threat], radius: float) -> bool:
+	if v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.waits_for(v):
+		return false
+	var nav := traffic.nav
+	var sea := nav.terrain
+	var sail := v as Sailboat
+	var using_wind := sail != null and not sail.motoring
+	var speed := sail.cruise*sail._breeze() if using_wind else v.helm_speed(yaw)
+	var config := PackedFloat64Array([p.x,p.y,yaw,_last,_slow,radius,v.helm_turn_rate(),speed,traffic.sim.wind_yaw(),maxf(v.spec.half_length-6,0),-v.spec.draft-UNDER_KEEL,float(using_wind),sea.n,nav.n,sea.half_size,Terrain.CELL,nav.ext,NavGrid.CELL,courses.size(),threats.size()])
+	var geom := PackedVector2Array()
+	for course: Array in courses:
+		config.append(course[0])
+		config.append(course[1])
+	for t in threats:
+		var straight := t.straight_direction != Vector2.ZERO
+		var o := t.what as Vessel
+		if straight and o.crabbing():
+			return false
+		config.append_array(PackedFloat64Array([t.keep,t.ahead_keep,t.radius,t.bound,float(not t.why.is_empty()),float(t.moored),float(t.what is Ferry),-1 if straight else t.a.size(),maxf(o.speed,o.cruise*0.4) if straight else 0.0,t.half_length,o.get_instance_id() if o else -1]))
+		geom.append(t.centre)
+		if straight:
+			geom.append(o.pos2())
+			geom.append(t.straight_direction)
+			geom.append(o.heading2())
+		else:
+			for k in t.a.size():
+				geom.append(t.a[k])
+				geom.append(t.b[k])
+				geom.append(t.fwd[k])
+	var choice := HarborCostTrial.steer(config,geom,sea.h_grid,nav.helm_water)
+	if choice.is_empty():
+		return false
+	want_yaw = choice[0]
+	want_speed = choice[1]
+	_last = want_yaw
+	blocked_land = bool(choice[3])
+	var index := int(choice[2])
+	give_way_to = threats[index].what if index>=0 else null
+	give_way_why = threats[index].why if index>=0 else ""
+	return true
+
+
 func _clear_cruise(
 	p: Vector2, yaw: float, course: float, speed: float, radius: float, threats: Array[Threat]
 ) -> bool:
@@ -339,9 +385,11 @@ func _clear_cruise(
 
 
 ## Everything near enough to matter, with where it will be at each sample time.
-func _threats(p: Vector2) -> Array[Threat]:
+func _threats(p: Vector2, candidates: Array[Vessel] = []) -> Array[Threat]:
 	var out: Array[Threat] = []
-	for o in traffic.helm_candidates(p, SCAN):
+	if candidates.is_empty():
+		candidates = traffic.helm_candidates(p, SCAN)
+	for o in candidates:
 		if o == v or not is_instance_valid(o):
 			continue
 		var reach := SCAN + o.half_seg + o.hull_radius

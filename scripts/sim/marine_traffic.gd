@@ -137,6 +137,7 @@ func register(v: Vessel, base_rank: int) -> void:
 func _register(v: Vessel, base_rank: int) -> void:
 	v.rank = base_rank + _next
 	_next += 1
+	_clearance.invalidate_roster()
 	vessels.append(v)
 	if _neighborhood != null:
 		_neighborhood.add(v)
@@ -156,6 +157,7 @@ func helm_candidates(center: Vector2, radius: float) -> Array[Vessel]:
 func remove(v: Vessel) -> void:
 	if v.neighborhood == _neighborhood and _neighborhood != null:
 		_neighborhood.remove(v)
+	_clearance.invalidate_roster()
 	vessels.erase(v)
 	if v is Ferry:
 		# Sold: whatever water she held is free, and her routes' corridors are found afresh.
@@ -879,10 +881,28 @@ func avoid_circles(o: Vessel, pad: float) -> Array[Vector3]:
 
 # --- Right of way -------------------------------------------------------------------
 
+var _grouped_berths := false
+
+func _group_berths() -> void:
+	var group: MarinaBoat.BerthGroup
+	for node in sim.get_children():
+		var boat := node as MarinaBoat
+		if not boat or not boat._moored() or not boat.wake or not boat.wake.is_empty() or boat.get_instance_id() >= (1 << 53):
+			group = null
+			continue
+		boat.berth_lead = group == null
+		if group == null:
+			group = MarinaBoat.BerthGroup.new()
+		group.add(boat)
+
+
 func _process(delta: float) -> void:
 	# Paused: nothing moves.
 	if delta <= 0.0:
 		return
+	if not _grouped_berths:
+		_grouped_berths = true
+		_group_berths()
 	_cargo_timer -= Units.game_minutes(delta)
 	if _cargo_timer <= 0.0:
 		_cargo_timer = rng.randf_range(CARGO_GAP.x, CARGO_GAP.y)
