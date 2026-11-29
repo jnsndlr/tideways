@@ -264,6 +264,10 @@ const KIT_FOUNDATION := Color(0.46, 0.45, 0.42)
 const KIT_FOUNDATION_DEPTH := 6.0
 
 
+static func uses_authored_house_colors(kit_name: String) -> bool:
+	return kit_name.begins_with("contemporary")
+
+
 ## A kit house flattened to one mesh. `wall` / `roof` (when given) repaint the
 ## Siding and RoofFinish surfaces, keeping each board's shade; the contemporary
 ## houses keep their authored two-tone cladding. A stone foundation runs down from
@@ -277,7 +281,7 @@ static func kit_house(name: String, wall := Color(-1, 0, 0), roof := Color(-1, 0
 			var root := (load(KIT_HOUSES_DIR + name + ".tscn") as PackedScene).instantiate()
 			# Placement later needs the same scene's bounds and porch markers.
 			_cache_kit_placement(name, root)
-			var repaint_walls := not name.begins_with("contemporary")
+			var repaint_walls := not uses_authored_house_colors(name)
 			var shell := AABB()
 			var have_shell := false
 			for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
