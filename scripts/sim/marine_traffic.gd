@@ -32,7 +32,7 @@ const YACHT_NAMES := ["Serenity", "Knot Working", "Reel Time", "Sea Esta", "Isla
 const FISH_NAMES := ["Northern Dawn", "Ocean Harvest", "Kristi Ann", "Sea Wolf", "Arctic Fox", "Pacific Pride",
 	"Mary Ellen", "Silver Bay", "Westward", "Sea Rover", "Kodiak Queen", "Morning Star", "Lady Grace", "Provider"]
 # Below this fleet size the full scan costs less on the seed 123 opening.
-const HELM_INDEX_MIN_FLEET := 512
+const HELM_INDEX_MIN_FLEET := 96
 const MAX_CARGO := 2
 const CARGO_GAP := Vector2(35.0, 90.0)   # game minutes between cargo ships
 const RANK_SAIL := 1000
@@ -799,7 +799,7 @@ func _edge_normal(side: int) -> Vector2:
 
 
 func hull_gap(v: Vessel, p: Vector2, h: Vector2) -> float:
-	return _clearance.hull_gap(vessels, v, p, h)
+	return _clearance.hull_gap(vessels, v, p, h, _neighborhood)
 
 
 ## Where a boat bound for harbour `h` waits its turn to go in: near by, out of
@@ -894,7 +894,7 @@ func _process(delta: float) -> void:
 		if convoy.is_empty():
 			spawn_convoy()
 	pilotage.update(delta)
-	_clearance.update(vessels, delta)
+	_clearance.update(vessels, delta, _neighborhood)
 
 
 static func _seg_dist(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> float:

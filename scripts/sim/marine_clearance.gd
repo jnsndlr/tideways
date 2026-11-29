@@ -33,22 +33,26 @@ var _grid_built := false
 
 ## The smallest gap between `v`'s hull, were its centre at `p` heading along `h`
 ## (unit), and any other hull.
-func hull_gap(vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2) -> float:
+func hull_gap(
+	vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2, neighborhood: VesselNeighborhood = null
+) -> float:
 	var a := p - h * v.half_seg
 	var b := p + h * v.half_seg
 	var best := INF
 	var look := v.half_seg + v.hull_radius + 6.0
-	var near: Array = (
-		vessels
-		if not _grid_built
-		else _movers + _still_in(Rect2(p, Vector2.ZERO).grow(look + _still_reach + 8.0))
-	)
+	var near: Array = vessels
+	if neighborhood:
+		near = neighborhood.candidates(vessels, p, look)
+	elif _grid_built:
+		near = _movers + _still_in(Rect2(p, Vector2.ZERO).grow(look + _still_reach + 8.0))
 	for o: Vessel in near:
-		if o == v or not is_instance_valid(o) or Vessel.paired(v, o):
+		if o == v or not is_instance_valid(o):
 			continue
 		var q := o.pos2()
 		var r := look + o.half_seg + o.hull_radius
 		if absf(q.x - p.x) > r or absf(q.y - p.y) > r:
+			continue
+		if Vessel.paired(v, o):
 			continue
 		var oh := o.heading2() * o.half_seg
 		best = minf(best, segment_distance(a, b, q - oh, q + oh) - v.hull_radius - o.hull_radius)
@@ -109,8 +113,9 @@ class Claim:
 		return a.size()
 
 
-func update(vessels: Array[Vessel], dt: float) -> void:
+func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood = null) -> void:
 	var stationary_count := 0
+	var pending: Dictionary[Vessel,float] = {}
 	var hulls: Dictionary[Vessel, Hull] = {}
 	var own := {}
 	var shown_lengths: Dictionary[Vessel, float] = {}
@@ -118,7 +123,13 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 	for v in vessels:
 		if v.wants_to_move():
 			var left := v.path_left()
-			var mine := Claim.new(v, minf(v.self_look(), left))
+			var look := minf(v.self_look(), left)
+			# Open-water helms test current hulls only. When their entire
+			# stopping corridor is empty, other vessels only need their current pose.
+			if neighborhood and v.free_nav and v.straight_prediction_direction() != Vector2.ZERO:
+				pending[v] = look
+				look = 0.0
+			var mine := Claim.new(v, look)
 			own[v] = mine
 			hulls[v] = mine
 			var sl := minf(v.shown_look(), left)
@@ -156,7 +167,15 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 		var mine: Claim = own[v]
 		# The helm and the stuck breaker check only current hulls. Path-followers
 		# still need every mover for their separate path and CPA horizons.
-		var movers := _hull_movers(mine, v.hull_radius) if v.free_nav or asserting else _movers
+		if pending.has(v):
+			var look: float = pending[v]
+			var start := v.ahead(0.0)
+			var end := start + v.straight_prediction_direction() * look
+			var corridor := Rect2(start, Vector2.ZERO).expand(end).grow(v.half_seg + 0.05)
+			if not _occupied_corridor(v, corridor, hulls):
+				continue
+			mine = Claim.new(v, look)
+		var movers := _hull_movers(mine.box, v.hull_radius) if v.free_nav or asserting else _movers
 		var others: Array = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		for o: Vessel in others:
 			if o == v or Vessel.paired(v, o):
@@ -190,11 +209,22 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 						_limit(v, o, mine.ds[k2 - 1], false)
 
 
+## Use the same hull snapshots as conflict resolution, including scripted
+## vessels whose predicted centre can differ from their current transform.
+func _occupied_corridor(v: Vessel, corridor: Rect2, hulls: Dictionary[Vessel, Hull]) -> bool:
+	var movers := _hull_movers(corridor, v.hull_radius)
+	var still := _still_in(corridor.grow(v.hull_radius + _still_reach + MARGIN))
+	for o: Vessel in movers + still:
+		if o != v and corridor.grow(v.hull_radius + o.hull_radius + MARGIN).intersects(hulls[o].box):
+			return true
+	return false
+
+
 ## If the checking path fits in one strip, that strip contains every moving
 ## hull it can touch. On a boundary, use the full list to preserve blocker ties.
-func _hull_movers(mine: Claim, radius: float) -> Array:
-	var left := floori((mine.box.position.x - radius - MARGIN) / MOVING_STRIP_WIDTH)
-	var right := floori((mine.box.end.x + radius + MARGIN) / MOVING_STRIP_WIDTH)
+func _hull_movers(box: Rect2, radius: float) -> Array:
+	var left := floori((box.position.x - radius - MARGIN) / MOVING_STRIP_WIDTH)
+	var right := floori((box.end.x + radius + MARGIN) / MOVING_STRIP_WIDTH)
 	if left != right:
 		return _movers
 	return _moving_strips.get(left, [])

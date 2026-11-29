@@ -154,11 +154,18 @@ class Threat:
 	var bound := 0.0
 
 	var straight_direction := Vector2.ZERO
+	var start := Vector2.ZERO
+	var velocity := Vector2.ZERO
+	var half_length := 0.0
+
+	## Stand-on traffic only scores the first eight seconds of an encounter.
+	func prediction_seconds() -> float:
+		return STAND_ON_SOON if why.is_empty() and not moored else HORIZON
 
 	func sample_moving(vessel: Vessel, position: Vector2, speed: float) -> void:
 		var heading := vessel.heading2()
 		var crabbing := vessel.crabbing()
-		for k in SAMPLE_COUNT:
+		for k in (int(prediction_seconds() / STEP_T) + 1):
 			var d := speed * k * STEP_T
 			var c := (
 				position + straight_direction * d
@@ -375,7 +382,10 @@ func _threats(p: Vector2) -> Array[Threat]:
 		else:
 			# Every endpoint lies within half a hull length of this swept centre line.
 			# Allow one centimetre for rounding at map coordinates.
-			var sweep := t.straight_direction * (osp * HORIZON)
+			t.start = q
+			t.velocity = t.straight_direction * osp
+			t.half_length = o.half_seg
+			var sweep := t.straight_direction * (osp * t.prediction_seconds())
 			t.centre = q + sweep * 0.5
 			t.bound = sweep.length() * 0.5 + o.half_seg + 0.01
 		out.append(t)
@@ -428,6 +438,21 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 		)
 	):
 		return 0.0
+	if t.straight_direction != Vector2.ZERO:
+		# Measure the two helms in relative coordinates. Their paths may cross
+		# in space at different times without either hull ever getting near.
+		var horizon := t.prediction_seconds()
+		var early_time := minf(turn_t * 0.5, horizon)
+		var start := p - t.start
+		var corner := start + (d0 * sp - t.velocity) * early_time
+		var end := corner + (d1 * sp - t.velocity) * (horizon - early_time)
+		var keep := STAND_ON_KEEP if stand_on else t.keep + t.ahead_keep
+		var limit := my_r + t.radius + t.half_length + keep + 0.05
+		if (
+			Geometry2D.get_closest_point_to_segment(Vector2.ZERO,start,corner).length_squared() > limit*limit
+			and Geometry2D.get_closest_point_to_segment(Vector2.ZERO,corner,end).length_squared() > limit*limit
+		):
+			return 0.0
 	if t.a.is_empty():
 		var vessel := t.what as Vessel
 		t.sample_moving(vessel, vessel.pos2(), maxf(vessel.speed, vessel.cruise * 0.4))
