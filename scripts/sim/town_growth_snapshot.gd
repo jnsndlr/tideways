@@ -60,6 +60,7 @@ static func capture(sim: Simulation) -> Dictionary:
 	if growth.observatory_claimed_town >= 0:
 		observer = sim.map.towns[growth.observatory_claimed_town].key
 	return {
+		"street_layout_version": 1,
 		"towns": towns,
 		"radio_towers": towers,
 		"observatory": observer,
@@ -89,6 +90,11 @@ static func restore(data: Variant, sim: Simulation) -> bool:
 		return false
 	if not _integer(data.get("next_job")) or data.next_job < 1:
 		return false
+	if (
+		data.has("street_layout_version")
+		and (not _integer(data.street_layout_version) or data.street_layout_version != 1)
+	):
+		return false
 	var growth := sim.town_growth
 	growth._metrics_acc = data.metrics_elapsed
 	growth._next_job_id = int(data.next_job)
@@ -111,7 +117,7 @@ static func restore(data: Variant, sim: Simulation) -> bool:
 			return false
 		island.radio_tower_built = built
 	growth._sync_island_populations()
-	return TownBuildSnapshot.restore(data.get("jobs"), sim)
+	return TownBuildSnapshot.restore(data.get("jobs"), sim, not data.has("street_layout_version"))
 
 
 static func _restore_town(data: Variant, town: MapData.Town, growth: TownGrowth) -> bool:
@@ -136,14 +142,15 @@ static func _restore_town(data: Variant, town: MapData.Town, growth: TownGrowth)
 	for definition in growth._town_milestone_defs(town.community_type):
 		definitions[definition.id] = definition
 	for id: String in data.milestones:
-		if not definitions.has(id):
+		if id != "airfield_4000" and not definitions.has(id):
 			return false
 	st.milestones.assign(data.milestones)
 	st.pending_milestones.clear()
 	for id: String in data.pending:
 		if id not in st.milestones:
 			return false
-		st.pending_milestones.append(definitions[id])
+		if id != "airfield_4000":
+			st.pending_milestones.append(definitions[id])
 	town.population = int(data.population)
 	return true
 

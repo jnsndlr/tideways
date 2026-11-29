@@ -64,6 +64,7 @@ const ROAD_TOLERANCE := 0.06
 var passengers_served_today := 0
 ## Walk-on passengers waiting at the passenger terminal: {dest, arrival, variant, node}.
 var passenger_queue: Array[Dictionary] = []
+var departing_walkers: Array[Passenger] = []
 
 
 ## A snapshot of the holding lot. Waiting counts vehicles; inbound counts reserved spaces.
@@ -856,6 +857,7 @@ func _spawn_car() -> void:
 		car.rotation.y = atan2(d.x, d.z)
 		car.straighten()
 	car.drive(path, _on_car_reached_lot.bind(lane))
+	car.entering_lot = true
 
 
 func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> void:
@@ -883,7 +885,7 @@ func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> v
 
 
 ## Places some already-waiting cars so the lot isn't empty at the start.
-func prefill() -> void:
+func prefill(frames: BuildFrameBudget = null) -> void:
 	for rid in lanes.keys():
 		if not MapData.is_route(rid):
 			continue
@@ -891,6 +893,8 @@ func prefill() -> void:
 			var want := sim.rng.randi_range(1, slots_per_lane - 2)
 			var k := 0
 			while k < want:
+				if frames and not await frames.can_continue():
+					return
 				var car := sim.make_vehicle()
 				if k + car.slots > slots_per_lane:
 					car.queue_free()
@@ -999,8 +1003,14 @@ func _prune_unserved_passengers(dests: Array[int]) -> void:
 		if p["dest"] not in dests:
 			var node: Passenger = p["node"]
 			if node != null and is_instance_valid(node):
-				node.walk(PackedVector3Array([door]), func(w: Passenger): w.queue_free())
+				departing_walkers.append(node)
+				node.walk(PackedVector3Array([door]), _on_walker_departed)
 			passenger_queue.remove_at(i)
+
+
+func _on_walker_departed(walker: Passenger) -> void:
+	departing_walkers.erase(walker)
+	walker.queue_free()
 
 
 ## Boards the next walk-on passenger heading to one of `serves`. Returns {} if none wait.

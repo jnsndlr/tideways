@@ -45,8 +45,18 @@ func _advance_to(next: Phase) -> bool:
 	return active
 
 
-func build() -> void:
+func build(terrain_key := "") -> void:
 	if not _advance_to(Phase.NAVIGATION):
+		return
+	var bake: MarineChartBake
+	if not terrain_key.is_empty() and ResourceLoader.exists(MarineChartBake.PATH):
+		bake = load(MarineChartBake.PATH) as MarineChartBake
+	var side := ceili((map.half_size + NavGrid.MARGIN) * 2.0 / NavGrid.CELL)
+	if bake and bake.matches(map, terrain_key, side):
+		nav = NavGrid.new(map, terrain, cancelled, bake)
+		if not cancelled():
+			bake.restore_sites(self)
+			_advance_to(Phase.COMPLETE)
 		return
 	nav = NavGrid.new(map, terrain, cancelled)
 	if not _advance_to(Phase.FISHING):

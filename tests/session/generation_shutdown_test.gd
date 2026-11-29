@@ -8,6 +8,10 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	if not _mark_loading_stops_between_assets():
+		push_error("Navigation model preparation read another asset after cancellation.")
+		quit(1)
+		return
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
 	var entries := [Scenes.MAIN_MAP, Scenes.SANDBOX, Scenes.MAIN_MAP]
@@ -61,3 +65,9 @@ func run() -> void:
 				return
 	print("TEST PASSED")
 	quit()
+
+
+func _mark_loading_stops_between_assets() -> bool:
+	var models: Dictionary[String, PackedScene] = {}
+	WorldBuilder.prepare_nav_aids(models, func() -> bool: return not models.is_empty())
+	return models.size() == 1 and models[WorldBuilder.BUOY_PORT_GLB] is PackedScene

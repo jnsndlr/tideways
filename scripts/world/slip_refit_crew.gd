@@ -13,9 +13,7 @@ extends Node3D
 ## in, lets go and the pile is driven down out of sight. The aluminium skiff runs in
 ## alongside the tow, circles the site while the crane works and goes out with her.
 
-const PUSHER_GLB := "res://assets/models/pusher_mid.glb"
-const SCOW_GLB := "res://assets/models/barge_construction_mid.glb"
-const SKIFF_GLB := "res://assets/models/work_skiff_mid.glb"
+const SCENE := "res://scenes/slip_refit_crew.scn"
 const TOW_GAP := 20.38          # the scow's origin ahead of the pusher's (as scenes/pusher_gravel_tow.tscn)
 const OFFSHORE := 420.0         # how far out along the slip she comes from and goes back to
 const WORK_U := 90.0            # where the scow lies while the crew works
@@ -34,7 +32,6 @@ const START := 0.04             # work progress when the first pile's cycle star
 const CYCLE := 0.165            # work progress per pile
 const DRIVE := 0.11             # work progress to drive a pile out of sight
 const BLOWS := 9                # hammer blows to drive it
-const SLING_COLOR := Color("c95738")
 
 # The skiff: alongside the pusher coming and going, and meanwhile a loop out beyond
 # her and the slips' outer dolphins, clear of everything standing in the water.
@@ -47,176 +44,81 @@ const SKIFF_FREEBOARD := 0.16             # how far she rides above her modelled
 const SWELL_HEIGHT := 0.2                 # water.gdshader's swell_height
 const UNIT := 3.0                         # water.gdshader's UNIT
 
+@export var _tow: Node3D
+@export var _scow: Node3D
+@export var _slew: Node3D
+@export var _lines: Node3D
+@export var _hook: Node3D
+@export var _straps: Node3D
+@export var _sling: MeshInstance3D
+@export var _piles: Array[Node3D] = []
+@export_storage var _pile_rest: Array[Transform3D] = []
+@export_storage var _pile_half: Array[float] = []
+@export_storage var _slew_rest := 0.0
+@export_storage var _slew_y := 0.0  # the slew bearing's height and position in the scow
+@export_storage var _slew_pos := Vector3.ZERO
+@export_storage var _reach := 0.0  # hook radius from the slew axis
+@export_storage var _sheave := 0.0  # the lines' top, in the boom's frame
+@export_storage var _hook_rest := 0.0  # hook origin height in the boom's frame, as modelled
+@export var _skiff: Node3D
+@export var _outboards: Array[Node3D] = []
+@export_storage var _tow_mid := 0.0  # the tow's middle, along the pusher's z
+@export_storage var _tow_aft := 0.0  # the pusher's stern, along her z
+
 var terminal: Terminal
-var _tow := Node3D.new()
-var _scow := Node3D.new()
-var _slew := Node3D.new()
-var _lines: Node3D
-var _hook: Node3D
-var _straps: Node3D
-var _sling := MeshInstance3D.new()
-var _piles: Array[Node3D] = []
-var _pile_rest: Array[Transform3D] = []
-var _pile_half: Array[float] = []
-var _slew_rest := 0.0
-var _slew_y := 0.0              # the slew bearing's height and position in the scow
-var _slew_pos := Vector3.ZERO
-var _reach := 0.0               # hook radius from the slew axis
-var _sheave := 0.0              # the lines' top, in the boom's frame
-var _hook_rest := 0.0           # hook origin height in the boom's frame, as modelled
-var _skiff := Node3D.new()
-var _outboards: Array[Node3D] = []
+var _water_mat: ShaderMaterial
 var _skiff_prev := Vector3.INF
 var _skiff_heading := PI
 var _skiff_turn := 0.0
 var _bob := 0.0
 var _tow_wake: WakeSource
 var _skiff_wake: WakeSource
-var _tow_mid := 0.0             # the tow's middle, along the pusher's z
-var _tow_aft := 0.0             # the pusher's stern, along her z
 
 
-static func available() -> bool:
-	return ResourceLoader.exists(PUSHER_GLB) and ResourceLoader.exists(SCOW_GLB)
+## Exists only between an order (or an active saved job) and delivery of its
+## rig. Concurrent terminals can request the same scene and own separate poses.
+class Delivery:
+	extends Node
+	var water: ShaderMaterial
+	var pending := false
+
+	func _ready() -> void:
+		pending = ResourceLoader.load_threaded_request(SCENE, "PackedScene") == OK
+		if not pending:
+			queue_free()
+
+	func _process(_delta: float) -> void:
+		if not pending:
+			return
+		var status := ResourceLoader.load_threaded_get_status(SCENE)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		var model := ResourceLoader.load_threaded_get(SCENE) as PackedScene
+		pending = false
+		if model:
+			var terminal := get_parent() as Terminal
+			var crew := model.instantiate() as SlipRefitCrew
+			crew.setup(terminal, water)
+			terminal.add_child(crew)
+		queue_free()
+
+	func _exit_tree() -> void:
+		if pending:
+			ResourceLoader.load_threaded_get(SCENE)
 
 
-func setup(t: Terminal) -> void:
+func setup(t: Terminal, water_mat: ShaderMaterial = null) -> void:
 	terminal = t
-	name = "SlipRefitCrew"
-	add_child(_tow)
-	# Both are painted in vertex colours, which the shared material shows as modelled.
-	var mb := MeshBuilder.new()
-	Models._append_part(mb, ModelParts.baked(PUSHER_GLB), Transform3D.IDENTITY)
-	_tow.add_child(_mesh(mb))
-	_scow.position = Vector3(0, 0, TOW_GAP)
-	_tow.add_child(_scow)
-	_build_scow()
-	# The tow's wake runs from the pusher's stern to the scow's bow.
-	var aft := 0.0
-	for p in ModelParts.baked(PUSHER_GLB).verts:
-		aft = minf(aft, p.z)
+	_water_mat = water_mat
 	var bow := TOW_GAP + 12.0
-	_tow_mid = (aft + bow) * 0.5
-	_tow_aft = aft
 	# A pusher and a laden scow: a heavy wash for her speed, the scow's blunt ends.
-	_tow_wake = WakeSource.new((bow - aft) * 0.5, 3.9, 0.9, 0.6, Vector4(4.0, 0.75, 3.0, 0.8), 12.0, 24.0)
+	_tow_wake = WakeSource.new(
+		(bow - _tow_aft) * 0.5, 3.9, 0.9, 0.6, Vector4(4.0, 0.75, 3.0, 0.8), 12.0, 24.0
+	)
 	add_child(_tow_wake)
-	if ResourceLoader.exists(SKIFF_GLB):
-		_build_skiff()
-		add_child(_skiff)
-		# Twin outboards on a light planing hull.
-		_skiff_wake = WakeSource.new(3.3, 1.1, 0.45, 0.2, Vector4(1.8, 0.1, 0.6, 0.9), 3.0, 10.0)
-		add_child(_skiff_wake)
-	visible = false
-
-
-func _mesh(mb: MeshBuilder) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.mesh = mb.commit()
-	return m
-
-
-func _part(parts: Dictionary, key: String, parent: Node3D, xf := Transform3D.IDENTITY) -> Node3D:
-	var node := Node3D.new()
-	node.transform = xf
-	node.add_child(_mesh(parts[key]))
-	parent.add_child(node)
-	return node
-
-
-## The scow as a tree of moving parts: hull and deck fixed, the crane's upper works
-## slewing with the boom, the hoist lines and hook block, the five piles and their straps.
-func _build_scow() -> void:
-	var parts := ModelParts.library(SCOW_GLB)
-	var root := (load(SCOW_GLB) as PackedScene).instantiate()
-	var node := func(n: String) -> Node3D: return root.find_child(n, true, false)
-	var fixed := MeshBuilder.new()
-	Models._append_part(fixed, parts["steelscow"], Transform3D.IDENTITY)
-	Models._append_part(fixed, parts["workdeckandstores"], ModelParts.relative_xform(node.call("Work deck and stores"), root))
-	_scow.add_child(_mesh(fixed))
-	var slew: Node3D = node.call("CraneSlew")
-	_slew.transform = ModelParts.relative_xform(slew, root)
-	_slew_rest = slew.rotation.y
-	_slew_pos = _slew.position
-	_scow.add_child(_slew)
-	_slew.add_child(_mesh(parts["craneslew"]))
-	var boom: Node3D = node.call("Boom and running gear")
-	var boom_node := _part(parts, "boomandrunninggear", _slew, boom.transform)
-	var lines: Node3D = node.call("HoistLines")
-	var hook: Node3D = node.call("HookBlock")
-	_lines = _part(parts, "hoistlines", boom_node, lines.transform)
-	_hook = _part(parts, "hookblock", boom_node, hook.transform)
-	_slew_y = _slew_pos.y + boom.position.y
-	_reach = hook.position.z
-	_sheave = lines.position.y
-	_hook_rest = hook.position.y
-	for i in 5:
-		var pile: MeshInstance3D = node.call("Pile%d" % (i + 1))
-		var xf := ModelParts.relative_xform(pile, root)
-		_pile_rest.append(xf)
-		_pile_half.append(pile.mesh.get_aabb().size.z * 0.5)
-		_piles.append(_part(parts, "pile%d" % (i + 1), _scow, xf))
-	_straps = _part(parts, "pilestraps", _scow, ModelParts.relative_xform(node.call("PileStraps"), root))
-	root.free()
-	var sling := MeshBuilder.new()
-	sling.box(Vector3(0, -0.5, 0), Vector3(0.07, 1.0, 0.07), SLING_COLOR)
-	_sling.mesh = sling.commit()
-	_scow.add_child(_sling)
-
-
-## The skiff is painted from a palette texture; read it into vertex colours so she
-## takes the same lighting as the rest of the fleet.
-func _build_skiff() -> void:
-	var root := (load(SKIFF_GLB) as PackedScene).instantiate()
-	var hull := MeshBuilder.new()
-	var motors := {}
-	for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var motor: Node3D = n if String(n.name).begins_with("Outboard") and not String(n.name).ends_with("unit") else null
-		if motor == null and n.get_parent() is MeshInstance3D and String(n.get_parent().name).begins_with("Outboard"):
-			motor = n.get_parent()
-		if motor == null:
-			Models._append_part(hull, _palette_part(n), ModelParts.relative_xform(n, root))
-			continue
-		if not motors.has(motor):
-			motors[motor] = MeshBuilder.new()
-		Models._append_part(motors[motor], _palette_part(n), ModelParts.relative_xform(n, motor))
-	_skiff.add_child(_mesh(hull))
-	for motor: Node3D in motors:
-		var pivot := Node3D.new()
-		pivot.transform = ModelParts.relative_xform(motor, root)
-		pivot.add_child(_mesh(motors[motor]))
-		_skiff.add_child(pivot)
-		_outboards.append(pivot)
-	root.free()
-
-
-func _palette_part(n: MeshInstance3D) -> MeshBuilder:
-	var part := MeshBuilder.new()
-	for s in n.mesh.get_surface_count():
-		var arrays := n.mesh.surface_get_arrays(s)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
-		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		var mat := n.get_active_material(s) as BaseMaterial3D
-		var img: Image = null
-		if mat and mat.albedo_texture:
-			img = mat.albedo_texture.get_image()
-			if img and img.is_compressed():
-				img.decompress()
-		var flat := mat.albedo_color if mat else Color(0.8, 0.82, 0.83)
-		var count := indices.size() if not indices.is_empty() else verts.size()
-		for k in count:
-			var i := indices[k] if not indices.is_empty() else k
-			var c := flat
-			if img and not uvs.is_empty():
-				var uv := uvs[i]
-				c = img.get_pixel(clampi(int(uv.x * img.get_width()), 0, img.get_width() - 1),
-						clampi(int(uv.y * img.get_height()), 0, img.get_height() - 1)) * flat
-			part.verts.append(verts[i])
-			part.normals.append(normals[i])
-			part.colors.append(c)
-	return part
+	# Twin outboards on a light planing hull.
+	_skiff_wake = WakeSource.new(3.3, 1.1, 0.45, 0.2, Vector4(1.8, 0.1, 0.6, 0.9), 3.0, 10.0)
+	add_child(_skiff_wake)
 
 
 func _process(delta: float) -> void:
@@ -443,9 +345,9 @@ func _skiff_loop(v: float, t: float) -> Vector3:
 
 ## The water shader's swell height at world point `p`, so small boats ride it rather
 ## than the swell washing over their decks (water.gdshader's swell()).
-static func swell(p: Vector3) -> float:
+func swell(p: Vector3) -> float:
 	var q := Vector2(p.x, p.z) / UNIT
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := float(_water_mat.get_shader_parameter("wave_time")) if _water_mat else 0.0
 	var h := _gnoise(q * 0.011 + Vector2(0.05, 0.02) * t) + 0.5 * _gnoise(q * 0.027 - Vector2(0.03, 0.07) * t + Vector2(7, 7))
 	return h * SWELL_HEIGHT * UNIT
 

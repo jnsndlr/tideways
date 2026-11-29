@@ -131,6 +131,25 @@ static func classic_pine() -> ArrayMesh:
 	)
 
 
+## A ~40-triangle stand-in for `m`'s shadow: a trunk and two stacked cones filling its bounds.
+static func shadow_cones(n: String, m: Mesh) -> ArrayMesh:
+	return Models._cached(
+		"tree_shadow_" + n,
+		func():
+			var b := m.get_aabb()
+			var c := b.get_center()
+			var h := b.size.y
+			var r := maxf(b.size.x, b.size.z) * 0.5
+			var y0 := b.position.y
+			var mb := MeshBuilder.new()
+			var col := Color(0.2, 0.3, 0.2)
+			mb.cylinder(Vector3(c.x, y0, c.z), r * 0.12, r * 0.1, h * 0.3, 4, col)
+			mb.cylinder(Vector3(c.x, y0 + h * 0.15, c.z), r, 0.0, h * 0.6, 7, col)
+			mb.cylinder(Vector3(c.x, y0 + h * 0.5, c.z), r * 0.7, 0.0, h * 0.5, 7, col)
+			return mb.commit()
+	)
+
+
 static func classic_broadleaf() -> ArrayMesh:
 	return Models._cached(
 		"round",
@@ -153,28 +172,43 @@ static func variants(broadleaf: bool) -> Array:
 		return [[classic_broadleaf() if broadleaf else classic_pine(), null, null, null]]
 	var out := []
 	for n: String in BROAD_VARIANTS if broadleaf else pine_variants:
-		if n.begins_with("lpine"):
-			# One model all the way out, casting its own shadow, then its impostor.
-			var m := part(n)
-			out.append([m, m, null, impostor_card(n, m), null])
-			continue
-		var near := part(n)
-		var lod := part(n + "_lod")
-		if (
-			(broadleaf or n.begins_with("mpine"))
-			and not "--raw-stand-ins" in OS.get_cmdline_user_args()
-		):
-			lod = _fit_stand_in(n, lod, near)
-		out.append(
-			[
-				near,
-				lod,
-				part(n + "_mid") if n.begins_with("spruce") or n.begins_with("mpine") else null,
-				tree_card(n, near) if n.begins_with("mpine") or broadleaf else null,
-				part(n + "_far") if n.begins_with("mpine") else null
-			]
-		)
+		out.append(_variant(n, broadleaf))
 	return out
+
+
+## Resolve the model and stand-in for one tree at a time during region generation.
+static func prepare(frames: BuildFrameBudget) -> void:
+	if not authored:
+		return
+	for broadleaf: bool in [false, true]:
+		for n: String in BROAD_VARIANTS if broadleaf else pine_variants:
+			if not await frames.can_continue():
+				return
+			_variant(n, broadleaf)
+
+
+static func _variant(n: String, broadleaf: bool) -> Array:
+	if n.begins_with("lpine"):
+		# The visible pine keeps its impostor. A fitted pair of cones casts its shadow.
+		var m := part(n)
+		var shadow := (
+			m if "--full-tree-shadows" in OS.get_cmdline_user_args() else shadow_cones(n, m)
+		)
+		return [m, shadow, null, impostor_card(n, m), null]
+	var near := part(n)
+	var lod := part(n + "_lod")
+	if (
+		(broadleaf or n.begins_with("mpine"))
+		and not "--raw-stand-ins" in OS.get_cmdline_user_args()
+	):
+		lod = _fit_stand_in(n, lod, near)
+	return [
+		near,
+		lod,
+		part(n + "_mid") if n.begins_with("spruce") or n.begins_with("mpine") else null,
+		tree_card(n, near) if n.begins_with("mpine") or broadleaf else null,
+		part(n + "_far") if n.begins_with("mpine") else null
+	]
 
 
 ## `lod` moved and scaled so it stands where `near` does, so zooming across the swap

@@ -19,6 +19,7 @@ func key(code: Key) -> void:
 
 
 func run() -> void:
+	GameSettings._path = "user://test-layout-%d.cfg" % OS.get_process_id()
 	preload("res://scripts/sandbox.gd").map_seed = 123
 	for size: Vector2i in LANDSCAPE_SIZES:
 		root.size = size
@@ -68,10 +69,8 @@ func exercise_layout() -> bool:
 		return false
 	if not exercise_touch_camera(hud.rig):
 		return false
-	if not await press("8x speed"):
+	if not await exercise_speed_slider(hud):
 		return false
-	if Engine.time_scale <= 1.0:
-		return fail("Speed control did not accelerate")
 	key(KEY_M)
 	for i in 4:
 		await process_frame
@@ -256,27 +255,62 @@ func exercise_layer_controls(hud: Hud, boat: Ferry) -> bool:
 	await frames(2)
 
 	var camera_target := hud.rig.target_pos
-	var across := -(root.get_visible_rect().size.x - controls.size.x - 80.0)
-	drag_control(widget, art, Vector2(across, 60.0))
-	touch(0, widget.get_global_transform_with_canvas() * art, true)
-	var leaked := not hud.rig._touches.is_empty()
-	touch(0, widget.get_global_transform_with_canvas() * art, false)
+	var resting := controls.position
+	drag_control(widget, art, Vector2(-180, -60))
 	await frames(2)
-	if leaked:
-		return fail("A finger on the weather widget reached the camera")
-	if not controls.weather_shown:
-		return fail("Dragging the weather widget also toggled weather")
+	if controls.position != resting or not controls.weather_shown:
+		return fail("Weather moved or toggled during a normal-play drag")
+	hud._on_game_menu(3)
+	await frames(2)
+	var canvas := root.get_visible_rect().size
+	var editor := hud._layout_editor
+	if editor._tools.get_rect().intersects(hud._top_bar.get_rect()):
+		return fail("Layout controls obscure the default clock and speed slider")
+	var from := controls.position + art
+	drag_control(editor, from, Vector2(-canvas.x, 0))
+	await frames(2)
+	if not is_zero_approx(controls.position.x):
+		return fail("Weather did not reach the left safe edge in layout mode")
+	from = controls.position + art
+	drag_control(editor, from, Vector2(canvas.x, 0))
+	await frames(2)
+	if not is_equal_approx(controls.get_rect().end.x, canvas.x):
+		return fail("Weather did not reach the right safe edge in layout mode")
+	if not await press("Done editing layout") or editor.visible:
+		return fail("Done did not exit layout editing")
+	var saved := ConfigFile.new()
+	if (
+		saved.load(GameSettings._path) != OK
+		or saved.get_value("display", "hud_positions", {}) != editor.positions
+	):
+		return fail("Panel positions did not persist")
 	if not hud.rig.target_pos.is_equal_approx(camera_target):
-		return fail("Dragging the weather widget panned the map")
-	if controls.side != -1 or not root.get_visible_rect().encloses(controls.get_rect()):
-		return fail("Map controls did not settle on the left edge at %s" % controls.get_rect())
-	for panel: Control in [hud._top_bar, hud.sidebar]:
-		if controls.get_rect().intersects(panel.get_rect()):
-			return fail("Map controls settled over %s" % panel.get_path())
-	drag_control(widget, art, Vector2(-across, -60.0))
+		return fail("Arranging the HUD panned the camera")
+	# Reload the settings as a new session does, then restore the automatic layout.
+	GameSettings._cfg = null
+	if GameSettings.hud_positions() != editor.positions:
+		return fail("Saved layout did not reload from disk")
+	hud._on_game_menu(3)
 	await frames(2)
-	if controls.side != 1 or not root.get_visible_rect().encloses(controls.get_rect()):
-		return fail("Map controls did not return to the right edge")
+	var minimap := hud._minimap_panel
+	var original_minimap := minimap.position
+	drag_control(editor, minimap.get_rect().get_center(), Vector2(-100, -70))
+	await frames(2)
+	if minimap.position.is_equal_approx(original_minimap):
+		return fail("Minimap did not move in edit mode")
+	if not await press("Reset layout"):
+		return false
+	await frames(2)
+	if (
+		not controls.position.is_equal_approx(resting)
+		or not minimap.position.is_equal_approx(original_minimap)
+	):
+		return fail("Reset did not restore the weather card and minimap")
+	if not await press("Done editing layout"):
+		return false
+	GameSettings._cfg = null
+	if not GameSettings.hud_positions().is_empty():
+		return fail("Reset layout did not persist")
 	return true
 
 
@@ -319,4 +353,99 @@ func exercise_touch_camera(rig: CameraRig) -> bool:
 	touch(0, left, false)
 	if rig.target_pitch >= pitch:
 		return fail("Three-finger drag did not tilt toward the horizon")
+	return true
+
+
+func exercise_speed_slider(hud: Hud) -> bool:
+	const LABELS := ["Paused", "Real time", "1x", "8x", "16x", "32x"]
+	const RATES := [0.0, 1.0 / 30.0, 1.0, 8.0, 16.0, 32.0]
+	const WAVE_RATES := [0.0, 1.0, 1.0, 2.0, 3.0, 3.0]
+	const ROAD_RATES := [0.0, 1.0 / Units.SPEED_UP, 1.0, 8.0, 16.0, 32.0]
+	for stop in LABELS.size():
+		if not await click_speed_stop(stop):
+			return false
+		if (
+			hud._speed_label.text != LABELS[stop]
+			or not is_equal_approx(Engine.time_scale, RATES[stop])
+		):
+			return fail("Wrong speed at slider stop %d" % stop)
+		if not check_motion_rates(current_scene, WAVE_RATES[stop], ROAD_RATES[stop]):
+			return false
+		if stop == 1 and not await exercise_real_time(hud):
+			return false
+	return exercise_speed_drag(hud)
+
+
+func check_motion_rates(session: WorldSession, wave_rate: float, road_rate: float) -> bool:
+	var delta := 0.1 * Engine.time_scale
+	var phase := session._wave_time
+	session._advance_waves(delta)
+	if not is_equal_approx(session._wave_time - phase, 0.1 * wave_rate):
+		return fail("Wrong wave playback at time scale %s" % Engine.time_scale)
+	if not is_equal_approx(session.water_mat.get_shader_parameter("wave_time"), session._wave_time):
+		return fail("The water material did not receive the current wave time")
+	var car := Vehicle.new()
+	session.add_child(car)
+	car.position = Vector3(0, 1000, 0)
+	car.drive(PackedVector3Array([car.position + Vector3.FORWARD * 200]))
+	car._process(delta)
+	var distance := -car.position.z
+	var expected := car.speed * 0.1 * road_rate
+	car.free()
+	return (
+		is_equal_approx(distance, expected)
+		or fail("Wrong road speed at time scale %s" % Engine.time_scale)
+	)
+
+
+func exercise_real_time(hud: Hud) -> bool:
+	var clock_before := hud.sim.clock_text()
+	var before := hud.sim.abs_minutes()
+	hud.sim._process(60.0 * Engine.time_scale)
+	if not is_equal_approx(hud.sim.abs_minutes() - before, 1.0):
+		return fail("A real minute should advance the clock by one game minute")
+	for frame in 16:
+		await process_frame
+		if hud._stat["time"].text == hud.sim.clock_text():
+			break
+	if hud._stat["time"].text != hud.sim.clock_text() or hud.sim.clock_text() == clock_before:
+		return fail("The HUD clock should display the next minute at Real time")
+	key(KEY_SPACE)
+	if hud._speed_slider.value != 0 or Engine.time_scale != 0:
+		return fail("Space should pause from Real time")
+	key(KEY_SPACE)
+	if hud._speed_slider.value != 1 or hud._speed_label.text != "Real time":
+		return fail("Space should restore Real time")
+	return true
+
+
+func exercise_speed_drag(hud: Hud) -> bool:
+	# Drag the grabber from the right edge while holding the mouse button.
+	var slider := hud._speed_slider
+	var transform := slider.get_global_transform_with_canvas()
+	var start := transform * Vector2(slider.size.x - 1, slider.size.y * 0.5)
+	var end := transform * Vector2(1, slider.size.y * 0.5)
+	var button := InputEventMouseButton.new()
+	button.position = start
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	root.push_input(button, true)
+	var drag := InputEventMouseMotion.new()
+	drag.position = end
+	drag.relative = end - start
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(drag, true)
+	if Engine.time_scale != 0.0 or hud._speed_label.text != "Paused":
+		return fail("Dragging to the first stop should pause before releasing the slider")
+	button.position = end
+	button.pressed = false
+	root.push_input(button, true)
+	key(KEY_1)
+	if (
+		slider.has_focus()
+		or slider.value != 2
+		or hud._speed_label.text != "1x"
+		or Engine.time_scale != 1.0
+	):
+		return fail("The normal-speed shortcut should still work after a slider drag")
 	return true

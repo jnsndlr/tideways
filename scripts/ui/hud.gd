@@ -4,20 +4,27 @@ extends CanvasLayer
 ## selection panel, terminal status bar, fleet list, wildlife sightings, toasts,
 ## a minimap and the map controls at the screen edge.
 
+## Emitted for the authored map to show the selected site or clear its pins.
+signal dock_site_selected(town: MapData.Town)
+
+# Speed IDs are also used by launch options and device probes.
+enum Speed { PAUSED, NORMAL, FAST, FASTER, MAXIMUM, REAL_TIME }
+
 const PANEL_BG := Color(0.07, 0.11, 0.13, 0.9)
 # By path, so the editor resolves it even before its class list catches up.
 const RefitCrew := preload("res://scripts/world/slip_refit_crew.gd")
 const TEXT := Color(0.9, 0.94, 0.95)
 const MUTED := Color(0.58, 0.66, 0.68)
 const ACCENT := Color(0.47, 0.86, 0.6)
-const SPEEDS := [0.0, 1.0, 8.0, 16.0, 32.0]
-const SPEED_LABELS := ["", "1x", "8x", "16x", "32x"]
+const SLIDER_SPEEDS := [
+	Speed.PAUSED, Speed.REAL_TIME, Speed.NORMAL, Speed.FAST, Speed.FASTER, Speed.MAXIMUM
+]
+const SPEEDS := [0.0, 1.0, 8.0, 16.0, 32.0, Units.REAL_TIME_SCALE]
+const SPEED_LABELS := ["Paused", "1x", "8x", "16x", "32x", "Real time"]
 const WILD := Color(0.98, 0.78, 0.42)
 
-## Emitted for the authored map to show the selected site or clear its pins.
-signal dock_site_selected(town: MapData.Town)
-
 var _game_menu: PopupMenu
+var _layout_editor := preload("res://scripts/ui/hud_layout_editor.gd").new()
 var _menu_button: Button
 var _clash_cache := {}  # ferry -> [msec checked, text]
 var _session: WorldSession
@@ -47,9 +54,10 @@ var _labels := {}
 var _stat := {}
 var _queue_total_dirty := true
 var _terminal_rows: TerminalInspectorRows
-var _speed_buttons: Array[Button] = []
-var _speed_index := 1
-var _last_running_speed := 1
+var _speed_slider: HSlider
+var _speed_label: Label
+var _speed_index: int = Speed.NORMAL
+var _last_running_speed: int = Speed.NORMAL
 var _info_panel: PanelContainer
 var _ferry_panel: FerryPanel
 var _info_scroll: ScrollContainer
@@ -65,6 +73,9 @@ var _info_button: Button
 var _crossings_seen := -1
 var _terminal_bar: PanelContainer
 var _tb := {}
+var _port_conditions := Label.new()
+var _port_page := ""
+var _port_tabs := {}
 var _fleet_panel: FleetPanel
 var _finance_panel: FinancePanel
 var _cost_tags: Array = []      # [label, ferry, real seconds shown]
@@ -127,6 +138,23 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_build_help()
 	_build_toast()
 	_build_map_controls()
+	root.add_child(_layout_editor)
+	var movable_panels := {
+		"company_stats": _top_bar,
+		"sidebar": sidebar,
+		"minimap": _minimap_panel,
+		"weather": map_controls,
+		"terminal": _terminal_bar,
+		"ferry": _ferry_panel,
+		"fleet": _fleet_panel,
+		"finances": _finance_panel,
+		"wildlife": _wild_panel,
+	}
+	_layout_editor.setup(movable_panels)
+	_layout_editor.save_failed.connect(
+		func(err: Error) -> void:
+			show_toast("LAYOUT", "Couldn’t save the layout (%s)." % error_string(err))
+	)
 	rig.ground_clicked.connect(_on_ground_clicked)
 	rig.ground_right_clicked.connect(_on_ground_right_clicked)
 	wildlife.visit_started.connect(_on_visit_started)
@@ -136,7 +164,7 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	sim.running_costs_posted.connect(_on_running_costs)
 	sim.ferry_delivered.connect(_on_ferry_delivered)
 	sim.ferry_removed.connect(_on_ferry_removed)
-	set_speed(1)
+	set_speed(Speed.NORMAL)
 	var intro := session.intro(_labels.size())
 	show_toast(intro[0], intro[1])
 
@@ -254,33 +282,22 @@ func _build_top_bar() -> void:
 	date_row.add_theme_constant_override("separation", 10)
 	clock.add_child(date_row)
 	var speeds := HBoxContainer.new()
-	for i in SPEEDS.size():
-		var b := Button.new()
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(40, 26)
-		b.tooltip_text = "Pause" if i == 0 else "%s speed" % SPEED_LABELS[i]
-		b.pressed.connect(set_speed.bind(i))
-		if i == 0:
-			# Drawn rather than typed: iPad's system fonts lack the ❚❚ glyph.
-			var icon := Control.new()
-			icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon.draw.connect(_draw_speed_icon.bind(icon, b, i))
-			b.add_child(icon)
-			b.toggled.connect(func(_on: bool) -> void: icon.queue_redraw())
-			b.mouse_entered.connect(icon.queue_redraw)
-			b.mouse_exited.connect(icon.queue_redraw)
-		else:
-			b.text = SPEED_LABELS[i]
-			b.add_theme_font_override("font", bold)
-			b.add_theme_font_size_override("font_size", 12)
-			b.add_theme_color_override("font_color", TEXT)
-			b.add_theme_color_override("font_hover_color", Color.WHITE)
-			b.add_theme_color_override("font_pressed_color", ACCENT)
-			b.add_theme_color_override("font_hover_pressed_color", ACCENT)
-		speeds.add_child(b)
-		_speed_buttons.append(b)
+	_speed_slider = HSlider.new()
+	_speed_slider.max_value = SLIDER_SPEEDS.size() - 1
+	_speed_slider.step = 1
+	_speed_slider.tick_count = SLIDER_SPEEDS.size()
+	_speed_slider.ticks_on_borders = true
+	_speed_slider.scrollable = false
+	_speed_slider.focus_mode = Control.FOCUS_NONE
+	_speed_slider.custom_minimum_size = Vector2(158, 40)
+	_speed_slider.tooltip_text = "Game speed"
+	_speed_slider.value_changed.connect(
+		func(stop: float) -> void: set_speed(SLIDER_SPEEDS[int(stop)])
+	)
+	speeds.add_child(_speed_slider)
+	_speed_label = _label("", 13, ACCENT, true)
+	_speed_label.custom_minimum_size.x = 60
+	speeds.add_child(_speed_label)
 	clock.add_child(speeds)
 	row.add_child(clock)
 
@@ -316,6 +333,7 @@ func _build_sidebar() -> void:
 	_game_menu = PopupMenu.new()
 	_game_menu.add_item("Save game  (F5)", 0)
 	_game_menu.add_item("Settings", 1)
+	_game_menu.add_item("Edit layout", 3)
 	_game_menu.add_separator()
 	_game_menu.add_item("Main menu", 2)
 	_game_menu.id_pressed.connect(_on_game_menu)
@@ -330,6 +348,8 @@ func _on_game_menu(id: int) -> void:
 			SettingsPanel.open(get_tree())
 		2:
 			Scenes.go(get_tree(), Scenes.MENU)
+		3:
+			_layout_editor.begin()
 
 
 func _build_help() -> void:
@@ -384,30 +404,13 @@ func _on_sidebar(id: String) -> void:
 			show_toast(id.to_upper(), "Coming soon: this screen is a placeholder in the preview.")
 
 
-func _draw_speed_icon(icon: Control, b: Button, i: int) -> void:
-	var col := ACCENT if b.button_pressed else (Color.WHITE if b.is_hovered() else TEXT)
-	var c := icon.size * 0.5
-	var h := 11.0
-	if i == 0:
-		icon.draw_rect(Rect2(c + Vector2(-5.0, -h * 0.5), Vector2(3.5, h)), col)
-		icon.draw_rect(Rect2(c + Vector2(1.5, -h * 0.5), Vector2(3.5, h)), col)
-		return
-	var w := 8.0
-	var step := 7.0
-	var x0 := c.x - (w + step * (i - 1)) * 0.5
-	for k in i:
-		var x := x0 + step * k
-		icon.draw_colored_polygon(PackedVector2Array([
-			Vector2(x, c.y - h * 0.5), Vector2(x + w, c.y), Vector2(x, c.y + h * 0.5)]), col)
-
-
 func set_speed(i: int) -> void:
 	_speed_index = i
 	if i > 0:
 		_last_running_speed = i
 	Engine.time_scale = SPEEDS[i]
-	for j in _speed_buttons.size():
-		_speed_buttons[j].button_pressed = j == i
+	_speed_slider.set_value_no_signal(SLIDER_SPEEDS.find(i))
+	_speed_label.text = SPEED_LABELS[i]
 
 
 # --- Island labels ------------------------------------------------------------------
@@ -592,6 +595,7 @@ func clear_selection() -> void:
 
 
 func _reset_selection() -> void:
+	_port_page = ""
 	_terminal_rows = null
 	selected_town = null
 	selected_ferry = null
@@ -604,15 +608,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
 		return
 	if event.is_action(&"hud_toggle_pause"):
-		set_speed(0 if _speed_index > 0 else _last_running_speed)
+		set_speed(_last_running_speed if _speed_index == Speed.PAUSED else Speed.PAUSED)
 	elif event.is_action(&"hud_speed_normal"):
-		set_speed(1)
+		set_speed(Speed.NORMAL)
 	elif event.is_action(&"hud_speed_fast"):
-		set_speed(2)
+		set_speed(Speed.FAST)
 	elif event.is_action(&"hud_speed_fastest"):
-		set_speed(3)
+		set_speed(Speed.FASTER)
 	elif event.is_action(&"hud_speed_max"):
-		set_speed(4)
+		set_speed(Speed.MAXIMUM)
 	elif event.is_action(&"hud_clear_selection"):
 		clear_selection()
 	elif event.is_action(&"hud_next_ferry"):
@@ -676,6 +680,9 @@ func _build_info_panel() -> void:
 	_info_grid.add_theme_constant_override("h_separation", 24)
 	_info_grid.add_theme_constant_override("v_separation", 4)
 	v.add_child(_info_grid)
+	v.add_child(_port_conditions)
+	_port_conditions.add_theme_color_override("font_color", MUTED)
+	_port_conditions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_button = Button.new()
 	_info_button.focus_mode = Control.FOCUS_NONE
 	_info_button.add_theme_stylebox_override("normal", _panel_style(Color(1, 1, 1, 0.06), 6, 8, 5))
@@ -951,6 +958,13 @@ func _refresh_panels() -> void:
 		and (selected_town != null or selected_vessel != null or selected_plane != null)
 	)
 	_terminal_bar.visible = selected_town != null and sim.terminals.has(selected_town.id)
+	if _terminal_bar.visible:
+		_info_panel.visible = _port_page != ""
+	_info_grid.visible = not _terminal_bar.visible or _port_page == "Details"
+	_port_conditions.visible = _terminal_bar.visible and _port_page == "Details"
+	_info_button.visible = _info_grid.visible
+	_info_title.visible = not _terminal_bar.visible
+	_info_sub.visible = not _terminal_bar.visible
 	_help.visible = not _terminal_bar.visible
 	if selected_ferry:
 		var f := selected_ferry
@@ -1034,7 +1048,7 @@ func _refresh_panels() -> void:
 			_update_terminal_bar(term)
 			_upgrades_box.refresh(term)
 			offer_upgrades = true
-	_upgrades_box.visible = offer_upgrades
+	_upgrades_box.visible = offer_upgrades and _port_page == "Upgrades"
 	_dock_button.visible = offer_dock
 	if _offers_dock_sites:
 		dock_site_selected.emit(selected_town if selected_town and selected_town.has_dock and not selected_town.built else null)
@@ -1057,7 +1071,7 @@ func _build_terminal_bar() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	_terminal_bar.add_child(row)
-	for key in ["terminal", "departure", "weather", "wind", "tide"]:
+	for key in ["terminal", "departure", "capacity"]:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
 		var a := _label("", 11, MUTED, true)
@@ -1069,10 +1083,24 @@ func _build_terminal_bar() -> void:
 		if key == "terminal":
 			v.custom_minimum_size.x = 210
 		row.add_child(v)
-		if key != "tide":
-			row.add_child(VSeparator.new())
+		row.add_child(VSeparator.new())
 		_tb[key] = [a, b, c]
+	for page: String in ["Details", "Upgrades"]:
+		var button := Button.new()
+		button.text = page
+		button.toggle_mode = true
+		button.custom_minimum_size = Vector2(96, 44)
+		button.pressed.connect(_toggle_port_page.bind(page))
+		row.add_child(button)
+		_port_tabs[page] = button
 	_terminal_bar.visible = false
+
+
+func _toggle_port_page(page: String) -> void:
+	_port_page = "" if _port_page == page else page
+	_info_scroll.scroll_vertical = 0
+	_refresh_panels()
+	_fit_info_panel()
 
 
 func _tb_set(key: String, a: String, b: String, c: String) -> void:
@@ -1095,10 +1123,34 @@ func _update_terminal_bar(term: Terminal) -> void:
 		_tb_set("departure", "NEXT DEPARTURE", when, "%s to %s" % [f.ferry_name, dest.town.name])
 	else:
 		_tb_set("departure", "NEXT DEPARTURE", "-", "")
-	_tb_set("weather", "WEATHER", sim.weather.label(), "%d°C" % sim.temperature())
-	_tb_set("wind", "WIND", "%s %d km/h" % [sim.wind_dir, sim.wind_speed], "")
-	var tide := sim.tide()
-	_tb_set("tide", "TIDE", "Rising" if tide.y > 0.0 else "Falling", "%.1f m" % tide.x)
+	var queue := term.queue_summary()
+	var detail := (
+		"%d lanes" % term.lanes[term.lane_keys()[0]].size()
+		if term.has_service()
+		else "No scheduled service"
+	)
+	if term.work_stage == Terminal.WorkStage.DRAINING:
+		detail = "Clearing lanes for construction"
+	elif term.build_remaining > 0:
+		detail = "New lane opens in %d min" % ceili(term.build_remaining)
+	elif queue.has_newest:
+		detail = "%d waiting in newest lane" % queue.newest_waiting
+	_tb_set("capacity", "HOLDING CAPACITY", "%d car spaces" % term.capacity(), detail)
+	if _port_conditions.visible:
+		var tide := sim.tide()
+		_port_conditions.text = (
+			"%s · %d°C   /   Wind %s %d km/h   /   Tide %s %.1f m"
+			% [
+				sim.weather.label(),
+				sim.temperature(),
+				sim.wind_dir,
+				sim.wind_speed,
+				"rising" if tide.y > 0 else "falling",
+				tide.x
+			]
+		)
+	for page: String in _port_tabs:
+		_port_tabs[page].set_pressed_no_signal(page == _port_page)
 
 
 # --- Fleet list ---------------------------------------------------------------------
@@ -1366,7 +1418,8 @@ func _place_toast() -> void:
 		_finance_panel,
 		_wild_panel,
 		_terminal_bar,
-		_minimap_panel
+		_minimap_panel,
+		map_controls
 	]
 	for _pass in panels.size():
 		var moved := false
@@ -1414,6 +1467,26 @@ func _fit_info_panel() -> void:
 		_ferry_panel.size.y = 0.0
 	if not _info_panel.visible:
 		return
+	if _terminal_bar.visible:
+		# Both views share the same bottom edge. Leave the harbor visible above them.
+		var bar := _terminal_bar.get_rect()
+		var height := minf(root.size.y * 0.31, 290.0)
+		if _info_panel.anchor_right != 0.0:
+			_info_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		_info_scroll.custom_minimum_size.y = (
+			height - _info_panel.get_theme_stylebox("panel").get_minimum_size().y
+		)
+		_info_panel.size = Vector2(bar.size.x, height)
+		var y := bar.position.y - height - 4.0
+		if y < _usable_rect(true).position.y:
+			y = bar.end.y + 4.0
+		_info_panel.position = Vector2(bar.position.x, y)
+		return
+	if _info_panel.anchor_right != 1.0:
+		_info_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_info_panel.offset_left = -300
+		_info_panel.offset_right = -20
+		_info_panel.offset_top = 16
 	var content := _info_scroll.get_child(0) as Control
 	var frame := _info_panel.get_theme_stylebox("panel").get_minimum_size().y
 	var room := maxf(120.0, bottom - _info_panel.position.y - frame)
@@ -1439,12 +1512,14 @@ func _place_map_controls() -> void:
 	]:
 		if panel.visible:
 			obstacles.append(panel.get_rect())
-	map_controls.place(_usable_rect(), obstacles)
+	map_controls.place(_usable_rect(true), obstacles)
 
 
 ## The canvas inside the HUD's usual margins and, on a device, the display's safe area.
-func _usable_rect() -> Rect2:
-	var usable := Rect2(Vector2.ZERO, root.size).grow_individual(-20, -16, -20, -16)
+func _usable_rect(flush_to_edge := false) -> Rect2:
+	var usable := Rect2(Vector2.ZERO, root.size)
+	if not flush_to_edge:
+		usable = usable.grow_individual(-20, -16, -20, -16)
 	if not OS.has_feature("mobile"):
 		return usable
 	var window := Vector2(DisplayServer.window_get_size())
@@ -1570,8 +1645,9 @@ func _process(delta: float) -> void:
 		route_overlay.visible = MapControls.shows("routes")
 	if area_overlay:
 		area_overlay.visible = MapControls.shows("areas")
+	_layout_editor.place(_usable_rect(true))
 	_fit_info_panel()
-	if map_controls.visible:
+	if map_controls.visible and not _layout_editor.positions.has("weather"):
 		_place_map_controls()
 
 	var real_dt := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale > 0.0 else 1.0 / 60.0

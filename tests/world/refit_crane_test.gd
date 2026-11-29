@@ -3,7 +3,7 @@ extends SceneTree
 ## position, hangs vertically, swings out, lowers and stays there when released.
 
 func _initialize() -> void:
-	var crew := SlipRefitCrew.new()
+	var crew := (load(SlipRefitCrew.SCENE) as PackedScene).instantiate() as SlipRefitCrew
 	crew.setup(null)
 	var valid := true
 	for k in SlipRefitCrew.PICK_ORDER.size():
