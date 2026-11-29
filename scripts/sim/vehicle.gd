@@ -26,6 +26,8 @@ const MAX_HOLD := 4.0
 const SAME_WAY := 0.7
 
 ## Vehicles under way in the same simulation. Shared before entering the scene tree.
+var fare_paid := 0.0
+
 var moving_traffic: Array[Vehicle] = []
 
 var path := PackedVector3Array()
@@ -35,18 +37,23 @@ var is_truck := false
 var is_tall := false       # wants a ferry lane with headroom: trucks and high-roof vans
 var model := ""            # VehicleData key ("" for the code-built car and truck)
 var lane_v := 0.0          # lateral lane position while queued at a terminal
-var lot_arrival := 0.0     # sim minutes when it joined the queue
+## Absolute game minute when this vehicle joined the queue.
+var lot_arrival := 0.0
 var length := 0.0          # bumper to bumper, rig included (game units)
 var slots := 1             # queue / deck slots it takes
 var dest := -1             # island id it is travelling to (-1: not set)
 var center_offset := 0.0   # where the middle of the whole rig lies along its own z
 var trailer: Node3D        # pivots at the fifth wheel (null for anything else)
+## Palette choices made when this vehicle was built, including fixed-color trailers
+## that can share their mesh across several paint indices.
+var body_paint := -1
+var trailer_paint := -1
 var trailer_model := ""
 var _hitch := Vector3.ZERO     # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0          # fifth wheel to that, in the parent's space
 var _on_arrive := Callable()
-var _body: MeshInstance3D      # its mesh, tipped nose up or down a steep ramp (looks only)
+var _body: Node3D              # visual body, pitched to follow the ramp grade
 var _parking_yaw := NAN
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
@@ -60,7 +67,7 @@ var _creep := 0.0              # seconds left edging on regardless
 
 ## Real bumper-to-bumper metres for a model-backed vehicle, including a trailer.
 func length_metres() -> float:
-	return length / Models.VEHICLE_SCALE
+	return length / Units.VEHICLE_MODEL_SCALE
 
 
 ## Whether this vehicle is a van or small/straight truck (2x slots & 2x fare).
@@ -82,16 +89,14 @@ func fare_multiplier() -> int:
 	return 1
 
 
-func setup(mesh: Mesh, truck: bool, model_key := "", model_scale := Models.LEGACY_SCALE) -> void:
+func setup(body: Node3D, truck: bool, model_key: String, model_scale: float) -> void:
 	is_truck = truck
 	model = model_key
 	is_tall = truck or (model_key != "" and VehicleData.VARIANTS[model_key].size.y > TALL)
 	# (Its lights, drawn by NightLights from its transform, scale with it.)
 	scale = Vector3.ONE * model_scale
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	add_child(mi)
-	_body = mi
+	_body = body
+	add_child(body)
 	if model_key != "":
 		var size: Vector3 = VehicleData.VARIANTS[model_key].size
 		_set_length(size.z * model_scale, 0.0)
@@ -102,19 +107,17 @@ func setup(mesh: Mesh, truck: bool, model_key := "", model_scale := Models.LEGAC
 		slots = maxi(2, slots)
 
 
-## Hooks trailer `key` (a VehicleData trailer, painted `mesh`) on the fifth wheel.
-func attach_trailer(key: String, mesh: Mesh) -> void:
+## Mounts the supplied trailer body at its kingpin on the tractor’s fifth wheel.
+func attach_trailer(key: String, body: Node3D) -> void:
 	var td: Dictionary = VehicleData.VARIANTS[key]
 	var vd: Dictionary = VehicleData.VARIANTS[model]
 	trailer_model = key
 	_hitch = vd.hitch
 	trailer = Node3D.new()
 	trailer.position = _hitch
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
 	var pin: Vector3 = td.pin
-	mi.position = Vector3(0, -pin.y, -pin.z)
-	trailer.add_child(mi)
+	body.position = Vector3(0, -pin.y, -pin.z)
+	trailer.add_child(body)
 	add_child(trailer)
 	# Front of the tractor to the back of the trailer.
 	var front: float = vd.size.z * 0.5
@@ -183,6 +186,47 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	_set_moving(not path.is_empty())
 
 
+## Both disembarked vehicles and traffic turned away from a full lot leave
+## the simulation at the end of the road. This also identifies their saved duty.
+func finish_road_exit(_vehicle: Vehicle) -> void:
+	queue_free()
+
+
+func is_leaving_terminal() -> bool:
+	return _on_arrive == finish_road_exit and not path.is_empty()
+
+
+## The drive path has already been rounded. Restoring its remaining points directly
+## avoids rounding a turn twice or firing the original dispatch a second time.
+func drive_motion() -> Dictionary:
+	return {
+		"path": path,
+		"delay": delay,
+		"held": _held,
+		"creep": _creep,
+		"body_pitch": _body.rotation.x,
+		"axle": _trailer_axle,
+		"reach": _trailer_reach,
+		"trailer_yaw": trailer.rotation.y if trailer else 0.0,
+	}
+
+
+func restore_drive_motion(motion: Dictionary) -> void:
+	path = motion.path
+	delay = motion.delay
+	_held = motion.held
+	_creep = motion.creep
+	_body.rotation.x = motion.body_pitch
+	if trailer:
+		_trailer_axle = motion.axle
+		_trailer_reach = motion.reach
+		trailer.rotation.y = motion.trailer_yaw
+
+
+func resume_drive(on_arrive: Callable) -> void:
+	_on_arrive = on_arrive
+
+
 ## Tips the body to a steep `slope` (rise over run: a ferry's tween-deck ramp), level
 ## on anything gentler. Only the mesh turns, so the vehicle's frame stays level.
 func _tip(slope: float, delta: float) -> void:
@@ -196,6 +240,11 @@ func _tip(slope: float, delta: float) -> void:
 ## to settle parallel to the lane even when the turn into a busy lot was tight.
 func park_in_lane(spot: Vector3, heading: float) -> void:
 	drive(PackedVector3Array([spot]))
+	_parking_yaw = heading
+
+
+## The remaining path is already rounded and the rig is already articulated.
+func resume_parking(heading: float) -> void:
 	_parking_yaw = heading
 
 
@@ -241,12 +290,40 @@ func _room_to(o: Vehicle) -> float:
 	if minf(absf(rel.dot(right)), absf(mid.dot(right))) > FOLLOW_WIDTH:
 		return INF
 	# Ahead of it, and (side by side at a merge, each might look ahead of the other)
-	# not also behind it as `o` sees it, or else the older one goes first.
+	# not also behind it as `o` sees it. In a tie the assigned leader goes first,
+	# then creation order decides between unrelated vehicles.
 	if mid.dot(_g_fwd) <= 0.0:
 		return INF
-	if mid.dot(o._g_fwd) <= 0.0 and o.get_instance_id() > get_instance_id():
-		return INF
+	if mid.dot(o._g_fwd) <= 0.0 and o != leader:
+		if o.leader == self or o.get_instance_id() > get_instance_id():
+			return INF
 	return maxf(0.0, rel.dot(_g_fwd) - FOLLOW_GAP)
+
+
+## An arriving car crosses the backs of the holding lanes. When a tractor turns
+## into its final lane its trailer can still span that aisle. Clip the actual
+## hitch-to-tail segment to the strip in front of our bumper.
+func _parking_trailer_room(o: Vehicle) -> float:
+	var hitch := o.global_transform * o._hitch - _g_front
+	var tail := o._g_tail - _g_front
+	if absf(tail.y) > FOLLOW_WIDTH:
+		return INF
+	var right := _g_fwd.cross(Vector3.UP)
+	var x0 := tail.dot(right)
+	var x1 := hitch.dot(right)
+	if minf(x0, x1) > FOLLOW_WIDTH or maxf(x0, x1) < -FOLLOW_WIDTH:
+		return INF
+	var z0 := tail.dot(_g_fwd)
+	var z1 := hitch.dot(_g_fwd)
+	if not is_equal_approx(x0, x1):
+		var t0 := (-FOLLOW_WIDTH - x0) / (x1 - x0)
+		var t1 := (FOLLOW_WIDTH - x0) / (x1 - x0)
+		var near_z := lerpf(z0, z1, clampf(minf(t0, t1), 0.0, 1.0))
+		z1 = lerpf(z0, z1, clampf(maxf(t0, t1), 0.0, 1.0))
+		z0 = near_z
+	if maxf(z0, z1) <= 0.0:
+		return INF
+	return maxf(0.0, minf(z0, z1) - FOLLOW_GAP)
 
 
 ## How far it can go before closing on the vehicle in front: its leader (whichever
@@ -260,12 +337,15 @@ func _room_ahead() -> float:
 			leader = null
 	var reach := room if room < INF else 60.0
 	for o in moving_traffic:
-		if o == self or o == leader or o._g_fwd.dot(_g_fwd) < SAME_WAY:
+		if o == self or o == leader:
 			continue
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > reach * reach + 900.0:
 			continue
-		room = minf(room, _room_to(o))
+		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
+			room = minf(room, _room_to(o))
+		elif o.trailer and not is_nan(o._parking_yaw) and is_nan(_parking_yaw):
+			room = minf(room, _parking_trailer_room(o))
 	return room
 
 

@@ -60,8 +60,6 @@ func setup_berth(t: MarineTraffic, k: String, at: Vector2, yaw: float) -> void:
 	sp.wake_life = 20.0
 	sp.kelvin = 0.6
 	sp.shape = Vector4(sp.half_length * 0.6, 0.1, sp.half_beam * 0.5, 0.85)
-	sp.model = func(_v: int) -> ArrayMesh: return null
-	sp.lights = func(_v: int) -> ArrayMesh: return null
 	apply_spec(sp)
 	var path_glb := GLB % k
 	var scene := load(path_glb) as PackedScene

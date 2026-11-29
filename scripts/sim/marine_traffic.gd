@@ -18,6 +18,8 @@ extends Node
 ## two hulls to pass (out of neighbouring slips, say). Each such stretch is a
 ## Corridor that one ferry at a time reserves before going in.
 
+signal vessel_registered(vessel: Vessel)
+
 const SAIL_NAMES := ["Windsong", "Blue Heron", "Sea Otter", "Kittiwake", "Halcyon", "Second Wind",
 	"Puffin", "Moonraker", "Tern", "Salt Spray", "Whimbrel", "Northern Light", "Selkie", "Dovekie",
 	"Sandpiper", "Wayfarer", "Petrel", "Fair Isle", "Larkspur", "Merganser", "Loon", "Skerry",
@@ -35,8 +37,8 @@ const RANK_SAIL := 1000
 const RANK_POWER := 1200
 const RANK_FISH := 1500
 const RANK_CARGO := 2000
-const CONVOY_GAP := Vector2(150.0, 360.0)   # game minutes between navy convoys
-const NAUTILUS_ODDS := 20                   # about one convoy in this many is the Nautilus's
+const CONVOY_GAP := Vector2(150.0, 360.0)  # game minutes between navy convoys
+const NAUTILUS_ODDS := 20  # about one convoy in this many is the Nautilus's
 const RANK_FERRY := 3000
 # Kept between hulls (their capsules already stand a little proud of the hulls).
 const MARGIN := 1.2
@@ -64,6 +66,7 @@ var rng := RandomNumberGenerator.new()
 var vessels: Array[Vessel] = []
 var sailboats: Array[Sailboat] = []
 var motor_yachts: Array[MotorYacht] = []
+var convoy: Array[NavalVessel] = []
 var cargo_ships: Array[CargoShip] = []
 var lanes: ShippingLanes   # the cargo channels, if the map has any
 var fishing_boats: Array[FishingBoat] = []
@@ -81,7 +84,6 @@ var _next := 0
 var _cargo_named := 0
 var _convoy_timer := 0.0
 var _convoys := 0
-var convoy: Array[NavalVessel] = []
 var coast_guard: Array[CoastGuardBoat] = []
 
 
@@ -141,6 +143,7 @@ func _register(v: Vessel, base_rank: int) -> void:
 	v.rank = base_rank + _next
 	_next += 1
 	vessels.append(v)
+	vessel_registered.emit(v)
 
 
 func remove(v: Vessel) -> void:
@@ -224,7 +227,9 @@ func _find_corridors() -> void:
 			if span1.x > span1.y or span2.x > span2.y:
 				continue
 			var c := Corridor.new()
-			c.key = "%d-%d" % [r1.id, r2.id]
+			var route_keys := [r1.key, r2.key]
+			route_keys.sort()
+			c.key = JSON.stringify(["crossing", route_keys])
 			c.span[r1.id] = span1
 			c.span[r2.id] = span2
 			c.docked[r1.id] = w1[1]
@@ -239,10 +244,14 @@ func _find_corridors() -> void:
 		var boats := boats_on(r)
 		if boats.size() < 2:
 			continue
-		var reach := minf(Ferry.LANE_OUT + Ferry.lane_ease(r.length) + 20.0, r.length * 0.5)
+		# Keep the opposite ferry clear until the departing hull's stern is on its lane.
+		var reach := minf(
+			Ferry.LANE_OUT + Ferry.lane_ease(r.length) + FerryHullDimensions.MAX_HALF_LENGTH,
+			r.length * 0.5
+		)
 		for end_a in [true, false]:
 			var c := Corridor.new()
-			c.key = "%d%s" % [r.id, "a" if end_a else "b"]
+			c.key = JSON.stringify(["approach", r.key, sim.map.towns[r.a if end_a else r.b].key])
 			c.span[r.id] = Vector2(-60.0, reach) if end_a else Vector2(r.length - reach, r.length + 60.0)
 			c.docked[r.id] = Vector2i(1, 0) if end_a else Vector2i(0, 1)
 			c.boats = boats
@@ -691,18 +700,35 @@ func spawn_convoy(force_nautilus := false) -> bool:
 		var nautilus := force_nautilus or rng.randi_range(1, NAUTILUS_ODDS) == 1
 		var sub := NavalVessel.new()
 		sim.add_child(sub)
-		sub.setup(self, "Nautilus" if nautilus else "Submarine %d" % (700 + _convoys), "nautilus" if nautilus else "sub",
-				path, 0.0)
+		sub.setup(
+			self,
+			"Nautilus" if nautilus else "Submarine %d" % (700 + _convoys),
+			"nautilus" if nautilus else "sub",
+			path,
+			0.0
+		)
 		convoy.append(sub)
 		_register(sub, RANK_CARGO)
 		for side: float in [-1.0, 1.0]:
 			var tug := NavalVessel.new()
 			sim.add_child(tug)
-			tug.setup(self, "Navy tug %d" % (40 + 2 * _convoys + int(side > 0.0)), "tug", path, 0.0, sub,
-					Vector2(side * SPREAD, 20.0))
+			tug.setup(
+				self,
+				"Navy tug %d" % (40 + 2 * _convoys + int(side > 0.0)),
+				"tug",
+				path,
+				0.0,
+				sub,
+				Vector2(side * SPREAD, 20.0)
+			)
 			convoy.append(tug)
 			_register(tug, RANK_CARGO)
-		print("Navy convoy %d through the channel%s" % [_convoys, " — the Nautilus!" if nautilus else ""])
+		print(
+			(
+				"Navy convoy %d through the channel%s"
+				% [_convoys, " — the Nautilus!" if nautilus else ""]
+			)
+		)
 		return true
 	return false
 

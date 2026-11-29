@@ -274,11 +274,15 @@ static func spawn(lot: MapData.TownLot) -> Node3D:
 			continue
 		var car := MeshInstance3D.new()
 		var s := Models.LEGACY_SCALE
-		if Models.mid_cars:
-			car.mesh = Models.vehicle(Models.pick_vehicle(rng.randf()), Models.pick_paint(rng.randf()))
-			s = Models.VEHICLE_SCALE
+		if RoadVehicleModel.authored or ResourceLoader.exists(RoadVehicleModel.ASSET):
+			car.mesh = RoadVehicleModel.body_mesh(
+				RoadVehicleModel.pick_vehicle(rng.randf()), RoadVehicleModel.pick_paint(rng.randf())
+			)
+			s = Units.VEHICLE_MODEL_SCALE
 		else:
-			car.mesh = Models.car(rng.randi_range(0, Models.CAR_COLORS.size() - 1))
+			car.mesh = RoadVehicleModel.classic_car(
+				rng.randi_range(0, RoadVehicleModel.CAR_COLORS.size() - 1)
+			)
 		car.transform = stall.scaled_local(Vector3.ONE * s)
 		node.add_child(car)
 	return node

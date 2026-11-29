@@ -66,23 +66,24 @@ func _initialize() -> void:
 		"sailboat": [Models.sailboat(), Vector3(0, 1.8, 0), 11.0],
 		"sailboat_furled": [Models.sailboat_furled(), Vector3(0, 1.5, 0), 9.0],
 		# Sedans (real size), each in a paint off the reference sheet.
-		"sedan_modern": [Models.vehicle("sedan_modern", 1), Vector3(0, 0.7, 0), 6.5],
-		"sedan_sport": [Models.vehicle("sedan_sport", 5), Vector3(0, 0.7, 0), 6.5],
-		"sedan_boxy": [Models.vehicle("sedan_boxy", 7), Vector3(0, 0.7, 0), 6.5],
-		"sedan_nineties": [Models.vehicle("sedan_nineties", 9), Vector3(0, 0.7, 0), 6.5],
-		"sedan_luxury": [Models.vehicle("sedan_luxury", 10), Vector3(0, 0.7, 0), 7.0],
-		"sedan_ev": [Models.vehicle("sedan_ev", 12), Vector3(0, 0.7, 0), 6.5],
-		"sedan_compact": [Models.vehicle("sedan_compact", 11), Vector3(0, 0.7, 0), 6.0],
-		"sedan_exec": [Models.vehicle("sedan_exec", 2), Vector3(0, 0.7, 0), 6.5],
+		"sedan_modern": [RoadVehicleModel.body_mesh("sedan_modern", 1), Vector3(0, 0.7, 0), 6.5],
+		"sedan_sport": [RoadVehicleModel.body_mesh("sedan_sport", 5), Vector3(0, 0.7, 0), 6.5],
+		"sedan_boxy": [RoadVehicleModel.body_mesh("sedan_boxy", 7), Vector3(0, 0.7, 0), 6.5],
+		"sedan_nineties":
+		[RoadVehicleModel.body_mesh("sedan_nineties", 9), Vector3(0, 0.7, 0), 6.5],
+		"sedan_luxury": [RoadVehicleModel.body_mesh("sedan_luxury", 10), Vector3(0, 0.7, 0), 7.0],
+		"sedan_ev": [RoadVehicleModel.body_mesh("sedan_ev", 12), Vector3(0, 0.7, 0), 6.5],
+		"sedan_compact": [RoadVehicleModel.body_mesh("sedan_compact", 11), Vector3(0, 0.7, 0), 6.0],
+		"sedan_exec": [RoadVehicleModel.body_mesh("sedan_exec", 2), Vector3(0, 0.7, 0), 6.5],
 		# SUVs, likewise.
-		"suv_crossover": [Models.vehicle("suv_crossover", 1), Vector3(0, 0.85, 0), 6.5],
-		"suv_threerow": [Models.vehicle("suv_threerow", 7), Vector3(0, 0.85, 0), 7.0],
-		"suv_luxury": [Models.vehicle("suv_luxury", 4), Vector3(0, 0.95, 0), 7.5],
-		"suv_coupe": [Models.vehicle("suv_coupe", 12), Vector3(0, 0.8, 0), 7.0],
-		"suv_ev": [Models.vehicle("suv_ev", 3), Vector3(0, 0.85, 0), 7.0],
-		"suv_cherokee": [Models.vehicle("suv_cherokee", 5), Vector3(0, 0.85, 0), 6.0],
-		"suv_offroad": [Models.vehicle("suv_offroad", 9), Vector3(0, 0.95, 0), 7.0],
-		"suv_nineties": [Models.vehicle("suv_nineties", 11), Vector3(0, 0.85, 0), 6.5],
+		"suv_crossover": [RoadVehicleModel.body_mesh("suv_crossover", 1), Vector3(0, 0.85, 0), 6.5],
+		"suv_threerow": [RoadVehicleModel.body_mesh("suv_threerow", 7), Vector3(0, 0.85, 0), 7.0],
+		"suv_luxury": [RoadVehicleModel.body_mesh("suv_luxury", 4), Vector3(0, 0.95, 0), 7.5],
+		"suv_coupe": [RoadVehicleModel.body_mesh("suv_coupe", 12), Vector3(0, 0.8, 0), 7.0],
+		"suv_ev": [RoadVehicleModel.body_mesh("suv_ev", 3), Vector3(0, 0.85, 0), 7.0],
+		"suv_cherokee": [RoadVehicleModel.body_mesh("suv_cherokee", 5), Vector3(0, 0.85, 0), 6.0],
+		"suv_offroad": [RoadVehicleModel.body_mesh("suv_offroad", 9), Vector3(0, 0.95, 0), 7.0],
+		"suv_nineties": [RoadVehicleModel.body_mesh("suv_nineties", 11), Vector3(0, 0.85, 0), 6.5],
 		# Unit-length animals (fins and poses need their own shaders, so they show flat).
 		"humpback": [Models.humpback(), Vector3.ZERO, 1.4],
 		"gray_whale": [Models.gray_whale(), Vector3.ZERO, 1.4],
@@ -102,7 +103,7 @@ func _initialize() -> void:
 		models["ferry_wing"] = [ferry, Vector3(8.4, 4.6, 6), 4.5]
 		models["ferry_fork"] = [ferry, Vector3(7, 6, 37), 15.0]
 		models["ferry_stair"] = [ferry, Vector3(4.5, 4.5, 25.5), 8.0]
-	if Models.mid_slip:
+	if SlipModel.authored_span:
 		models["slip_towers"] = [Models.slip_mesh("towers"), Vector3(0, 8, 27), 40.0]
 		models["slip_span"] = [Models.slip_mesh("span"), Vector3(0, 0, 13), 30.0]
 		models["slip_apron"] = [Models.slip_mesh("apron"), Vector3(0, 0, 2.4), 12.0]
@@ -127,9 +128,9 @@ func _initialize() -> void:
 		# Each mid-poly ferry with it in her cradle (the full game mesh, at MID_SCALE).
 		models["hiyu_rib"] = [Models.ferry(FerryClass.of(2)), Vector3(8.3, 12.0, -5.0), 13.0]
 		models["evergreen_rib"] = [Models.ferry(FerryClass.of(3)), Vector3(9.1, 10.6, -43.6), 13.0]
-	for n: String in Models.PINE_VARIANTS + Models.BROAD_VARIANTS:
-		models[n] = [Models._tree_part(n), Vector3(0, 4.6, 0), 13.0]
-		models[n + "_lod"] = [Models._tree_part(n + "_lod"), Vector3(0, 3.6, 0), 13.0]
+	for n: String in TreeModel.pine_variants + TreeModel.BROAD_VARIANTS:
+		models[n] = [TreeModel.part(n), Vector3(0, 4.6, 0), 13.0]
+		models[n + "_lod"] = [TreeModel.part(n + "_lod"), Vector3(0, 3.6, 0), 13.0]
 	for name: String in models:
 		if only != "" and not name in only.split(","):
 			continue

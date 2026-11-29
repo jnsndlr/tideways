@@ -145,6 +145,17 @@ var _seaplane: PackedScene
 var _next_id := 0
 
 
+## Fields and craft point at each other (clearances, homes); let go of both.
+func _exit_tree() -> void:
+	for f in fields:
+		f.cleared = null
+	for c in planes:
+		c.field = null
+		c.home = null
+		c.gates.clear()
+	planes.clear()
+
+
 func setup(f: Array[Field], d: Array[WaterDock] = []) -> void:
 	fields = f
 	docks = d

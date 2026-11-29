@@ -5,6 +5,8 @@ extends Node3D
 ## and every car on the road is an instance of a multimesh (one per model's lamp
 ## layout) refilled each frame from the traffic. The camera's focus distance goes to the glow shader for bokeh.
 
+signal switched(on: bool)
+
 # Kept off the minimap, like the clouds.
 const LAYER := 1 << (CloudLayer.VISUAL_LAYER - 1)
 # The ferries' car deck lights (FerryClass.deck_lights): warm, like her ceiling lights.
@@ -26,17 +28,17 @@ var _bufs := {}            # Vehicle.model -> its MultiMesh's buffer
 var _on := true
 
 
-func setup(s: Simulation, r: CameraRig, d: DayCycle, fixed: MeshInstance3D) -> void:
+func setup(
+	s: Simulation, r: CameraRig, d: DayCycle, fixed: MeshInstance3D, visible_ferries: Array[Ferry]
+) -> void:
 	name = "NightLights"
 	sim = s
 	rig = r
 	day_cycle = d
 	static_lights = fixed
-	for f in sim.ferries:
+	for f in visible_ferries:
 		_light_ferry(f)
-	# A boat bought in play gets hers; one sold takes hers with her.
 	sim.ferry_added.connect(_light_ferry)
-	sim.ferry_removed.connect(_unlight_ferry)
 	_car_mat = GlowBuilder.material().duplicate() as ShaderMaterial
 	_car_mat.set_shader_parameter("instance_gate", true)
 	# Layers don't inherit: street lamps', sites' and bought slips' glows hang under
@@ -60,6 +62,7 @@ func _light_ferry(f: Ferry) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = LAYER
 	f.add_child(mi)
+	f.tree_exiting.connect(_unlight_ferry.bind(f), CONNECT_ONE_SHOT)
 	_ferry_lights[f] = mi
 	mi.visible = _on
 	# Real lights in the enclosed car deck, so its floor, walls, deckhead and the
@@ -94,7 +97,7 @@ func _car_lights(model: String) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Models.vehicle_lights(model)
+	mm.mesh = RoadVehicleModel.lights(model)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = _car_mat
@@ -119,7 +122,7 @@ func _set_on(on: bool) -> void:
 		mi.visible = on
 	for l in _deck_lights:
 		l.visible = on
-	_vessel_lights(on)
+	switched.emit(on)
 	if not on:
 		for mm: MultiMesh in _cars.values():
 			mm.visible_instance_count = 0
@@ -131,25 +134,28 @@ func _process(_delta: float) -> void:
 		return
 	RenderingServer.global_shader_parameter_set("focus_distance", rig.distance)
 	# Up with the lamp glass (Models.LAMP_ON_AT).
-	var deck := DECK_LIGHT_ENERGY * smoothstep(Models.LAMP_ON_AT, Models.LAMP_ON_AT + 0.08, day_cycle.night)
+	var deck := (
+		DECK_LIGHT_ENERGY * smoothstep(Models.LAMP_ON_AT, Models.LAMP_ON_AT + 0.08, day_cycle.night)
+	)
 	for l in _deck_lights:
 		l.light_energy = deck
-	# Cargo ships come and go through the night.
-	_vessel_lights(true)
-	for f in sim.ferries:
+	for f: Ferry in _ferry_lights:
 		# Sidelights: only the bow end's pair is lit, +Z heading A → B, -Z on the way back.
 		var flip := 1.0 if f.at_a else -1.0
-		if _ferry_lights.has(f):
-			_ferry_lights[f].set_instance_shader_parameter("nav_flip", flip)
-		f.hull.set_instance_shader_parameter("nav_flip", flip)
+		_ferry_lights[f].set_instance_shader_parameter("nav_flip", flip)
+		var view := f.get_node_or_null(^"FerryView") as FerryView
+		if view:
+			view.hull.set_instance_shader_parameter("nav_flip", flip)
 	_update_cars()
 
 
-## Sailboats' and cargo ships' own lights.
-func _vessel_lights(on: bool) -> void:
-	for v in sim.marine.vessels:
-		if v.lights:
-			v.lights.visible = on
+## Fit a vessel when it enters the world, including a cargo ship arriving after dusk.
+func fit_vessel(vessel: Vessel) -> VesselNightLights:
+	var lamps := VesselNightLights.new(vessel)
+	vessel.add_child(lamps)
+	lamps.visible = _on
+	switched.connect(lamps.set_visible)
+	return lamps
 
 
 ## Cars still on the road (not parked on a ferry deck): one instance each, with the

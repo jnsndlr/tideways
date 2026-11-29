@@ -7,8 +7,6 @@ extends Node
 ## Follows the simulation clock by default; set_hour() pins a fixed time instead and
 ## follow_clock() hands control back to the clock.
 
-const SUNRISE := 5.5
-const SUNSET := 20.5
 # The night lights switch on over LIGHTS_FADE hours from LIGHTS_ON, a few at a
 # time, and are all off again by LIGHTS_OFF.
 const LIGHTS_ON := 20.0
@@ -55,6 +53,7 @@ const KEYS := [
 
 var sim: Simulation
 var sun: DirectionalLight3D
+var shadow_grid := DirectionalShadowGrid.new()
 var env: Environment
 var sky_mat: ShaderMaterial
 var water_mat: ShaderMaterial
@@ -104,10 +103,10 @@ func _process(_delta: float) -> void:
 
 
 static func _elevation(h: float) -> float:
-	var day_t := (h - SUNRISE) / (SUNSET - SUNRISE)
+	var day_t := (h - Daylight.SUNRISE) / (Daylight.SUNSET - Daylight.SUNRISE)
 	if day_t <= 0.0 or day_t >= 1.0:
 		# Sink below the horizon over ~1.5 h of dusk / dawn.
-		var from_horizon := minf(fposmod(h - SUNSET, 24.0), fposmod(SUNRISE - h, 24.0))
+		var from_horizon := minf(fposmod(h - Daylight.SUNSET, 24.0), fposmod(Daylight.SUNRISE - h, 24.0))
 		return -12.0 * clampf(from_horizon / 1.5, 0.0, 1.0)
 	return sin(day_t * PI) * MAX_ELEVATION
 
@@ -115,17 +114,18 @@ static func _elevation(h: float) -> float:
 ## Above the horizon the light is the sun sweeping east to west; below it, a moon
 ## riding high opposite. Energy is zero at the horizon so the swap never pops.
 static func _sun_rotation(h: float) -> Vector3:
-	var day_t := (h - SUNRISE) / (SUNSET - SUNRISE)
+	var day_t := (h - Daylight.SUNRISE) / (Daylight.SUNSET - Daylight.SUNRISE)
 	var elev := _elevation(h)
 	if elev > 0.0:
 		return Vector3(-maxf(elev, 9.0), NOON_YAW + (day_t - 0.5) * 190.0, 0.0)
-	var night_t := fposmod(h - SUNSET, 24.0) / (24.0 - SUNSET + SUNRISE)
+	var night_t := fposmod(h - Daylight.SUNSET, 24.0) / (24.0 - Daylight.SUNSET + Daylight.SUNRISE)
 	return Vector3(-(20.0 + sin(night_t * PI) * 35.0), NOON_YAW + 180.0 + (night_t - 0.5) * 120.0, 0.0)
 
 
 func _place_sun(h: float) -> void:
 	sun.rotation_degrees = _sun_rotation(h)
 	RenderingServer.global_shader_parameter_set("sun_direction", sun.global_transform.basis.z)
+	shadow_grid.apply(sun)
 
 
 func apply(h: float) -> void:
@@ -144,7 +144,7 @@ func apply(h: float) -> void:
 	sun.light_energy = p.energy * dim
 	sun.shadow_enabled = p.energy > 0.02
 	if _sky_sun:
-		_sky_sun.rotation_degrees = sun.rotation_degrees
+		_sky_sun.rotation_degrees = _sun_rotation(h)
 		_sky_sun.light_color = p.light
 		_sky_sun.light_energy = p.energy * dim
 

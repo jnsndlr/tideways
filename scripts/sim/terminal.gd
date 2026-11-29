@@ -8,6 +8,7 @@ extends Node3D
 ## off the pier, out through the exit lane and back into town.
 ## The node's transform is the terminal frame (see Layout).
 
+signal queue_changed
 signal extension_changed
 signal refit_changed
 ## A slip bought here (Kind.SLIP or TIE_UP) is built and in use: `i` into town.slips.
@@ -20,16 +21,16 @@ enum WorkStage { IDLE, DRAINING, ARRIVING, PAVING, LEAVING, OPEN }
 ## (boats on their way hold off REFIT_HOLD out), and once it is clear a pusher brings
 ## the crane scow in. The crew drives the new dolphins and wing walls, the slip takes
 ## the next size up as they leave, and it reopens when they have gone.
-enum RefitStage { NONE, CLEARING, ARRIVING, WORKING, LEAVING }
+const RefitStage = TerminalRefit.Stage
 
 const BUILD_MINUTES := 120.0
 const ARRIVAL_MINUTES := 20.0
 const DEPARTURE_MINUTES := 20.0
 # Price of refitting a slip up to each size (by the size it becomes: medium, large).
 const REFIT_PRICE := [0, 0, 8000, 20000]
-const REFIT_ARRIVAL := 20.0
-const REFIT_WORK := 150.0
-const REFIT_DEPARTURE := 20.0
+const REFIT_ARRIVAL := TerminalRefit.ARRIVAL
+const REFIT_WORK := TerminalRefit.WORK
+const REFIT_DEPARTURE := TerminalRefit.DEPARTURE
 const REFIT_HOLD := 320.0      # how far out boats for a closed slip hold off (m)
 # New slips (stage 5), built by the same crane scow as a refit: one slip job at a
 # time. They go along the shore beside the others (SlipSiteSurvey), dredged if need
@@ -51,10 +52,41 @@ const DREDGE_RATE := 12000.0    # cubic metres an hour, added to the build
 # Walk-on passengers wait outside the passenger terminal and board along the trestle walkway.
 const PASSENGER_CAPACITY := 1000
 const MAX_VISIBLE_PASSENGERS := 24
-const WALK_V := -7.2            # lateral offset on the trestle's -v walkway (TRESTLE_V_WALK = -9.2)
+const WALK_V := -7.2  # lateral offset on the trestle's -v walkway (TRESTLE_V_WALK = -9.2)
 
 const Lane = preload("res://scripts/sim/terminal_lane.gd")
 
+## How far a driven road path may stray from the road's points every couple of
+## metres: few enough points that Vehicle rounds the town's corners, enough that
+## cars keep to the road's rise and fall.
+const ROAD_TOLERANCE := 0.06
+
+var passengers_served_today := 0
+## Walk-on passengers waiting at the passenger terminal: {dest, arrival, variant, node}.
+var passenger_queue: Array[Dictionary] = []
+
+
+## A snapshot of the holding lot. Waiting counts vehicles; inbound counts reserved spaces.
+class QueueSummary:
+	class Destination:
+		var town_id: int
+		var lanes: int
+		var sharing := 0
+
+		func _init(id: int, lane_count: int) -> void:
+			town_id = id
+			lanes = lane_count
+
+	var destinations: Array[Destination] = []
+	var waiting := 0
+	var has_newest := false
+	var newest_waiting := 0
+	var newest_inbound := 0
+
+
+## How many berths existed when this terminal opened in the rebuilt region.
+var original_slip_count := 0
+var _queue_summary: QueueSummary
 var sim: Simulation
 var town: MapData.Town
 var lanes := {}        # destination town id -> Array[Lane] (MapData.NO_ROUTE when idle)
@@ -67,13 +99,19 @@ var slip_guides: Array[SlipGuides] = [] # by slip index: its wing walls and dolp
 ## the forecourt until its last vehicle has passed the boarding approaches.
 var unloading_ferry: Ferry
 
-# The slip being refitted (-1 for none), how far along, and game minutes of work left
-# once the crew is under way.
-var refit_slip := -1
-var refit_stage := RefitStage.NONE
-var refit_remaining := 0.0
-var refit_work := REFIT_WORK   # the crew's working time on this job
-var refit_new := false         # building refit_slip new, rather than refitting it
+var _refit := TerminalRefit.new()
+var refit_slip: int:
+	get: return _refit.slip
+var refit_stage: TerminalRefit.Stage:
+	get: return _refit.stage
+	set(value): _refit.stage = value
+var refit_remaining: float:
+	get: return _refit.remaining
+	set(value): _refit.remaining = value
+var refit_work: float:
+	get: return _refit.work
+var refit_new: bool:
+	get: return _refit.new_slip
 ## Routes waiting to move to another working slip (route id -> slip index) once no
 ## boat on them is under way or alongside here (spread_routes).
 var _assignments: RouteBerthAssignments
@@ -101,13 +139,16 @@ var slots_per_lane := Layout.slots_per_lane()
 var avg_wait := 6.0    # minutes, moving average
 var turned_recent := 0.0
 var served_today := 0
-var passengers_served_today := 0
-## Walk-on passengers waiting at the passenger terminal: {dest, arrival, variant, node}.
-var passenger_queue: Array[Dictionary] = []
 var _inbound: Array[PackedVector3Array] = []
 var _outbound: Array[PackedVector3Array] = []
 var _spawn_acc := 0.0
 var _pax_spawn_acc := 0.0
+
+
+func _init() -> void:
+	_refit.stage_changed.connect(refit_changed.emit)
+	_refit.widen_slip.connect(_widen_slip)
+	_refit.open_new_slip.connect(_open_slip)
 
 
 ## Equipment and material staging is on the outer side of the slip next to the
@@ -217,7 +258,7 @@ func buy(offer: TerminalUpgrade) -> bool:
 		TerminalUpgrade.Kind.SLIP, TerminalUpgrade.Kind.TIE_UP:
 			_start_slip(u)
 		TerminalUpgrade.Kind.REFIT, TerminalUpgrade.Kind.TIE_UP_REFIT:
-			_start_refit(u.slip, REFIT_WORK, false)
+			_refit.start(u.slip, REFIT_WORK, false)
 	return true
 
 
@@ -303,6 +344,7 @@ func _advance_construction(delta: float) -> void:
 			site_lanes.pop_front()
 		lanes[lane_keys()[0]].append(extra_lane)
 		staging_lanes.clear()
+		_queue_changed()
 		_set_work_stage(WorkStage.OPEN)
 	elif build_remaining <= DEPARTURE_MINUTES and work_stage != WorkStage.LEAVING:
 		_set_work_stage(WorkStage.LEAVING)
@@ -341,17 +383,15 @@ func buy_refit(i: int) -> bool:
 	return buy(find_upgrade(TerminalUpgrade.Kind.TIE_UP_REFIT if town.slips[i].tie_up else TerminalUpgrade.Kind.REFIT, i))
 
 
-func _start_refit(i: int, work: float, new_slip: bool) -> void:
-	refit_slip = i
-	refit_work = work
-	refit_new = new_slip
-	refit_remaining = REFIT_ARRIVAL + work + REFIT_DEPARTURE
-	_set_refit_stage(RefitStage.CLEARING)
-
-
 ## Lays out a bought slip where `u` says (hidden and closed while it is built) and
 ## brings the crane scow in to build it.
 func _start_slip(u: TerminalUpgrade) -> void:
+	var index := place_purchased_slip(u)
+	_refit.start(index, u.build_minutes - REFIT_ARRIVAL - REFIT_DEPARTURE, true)
+
+
+## Rebuild the physical site from its surveyed offer without charging or starting the crane.
+func place_purchased_slip(u: TerminalUpgrade) -> int:
 	if u.dredge_m3 > 0.0:
 		seabed_dredged.emit(site_survey.dredge(u.v, u.kind == TerminalUpgrade.Kind.SLIP))
 	town.freeze_slip_offsets()
@@ -363,24 +403,24 @@ func _start_slip(u: TerminalUpgrade) -> void:
 	slip_ramps.append(null)
 	slip_guides.append(null)
 	sim.slip_sites_changed.emit()
-	_start_refit(town.slips.size() - 1, u.build_minutes - REFIT_ARRIVAL - REFIT_DEPARTURE, true)
+	return town.slips.size() - 1
 
 
 ## A bought slip is built: it takes its ramp and guides and comes into use, and
 ## the routes boats sail from here spread over the working slips.
-func _open_slip(i: int) -> void:
+func _open_slip(i: int, plan_moves := true) -> void:
 	var slip := town.slips[i]
 	slip.building = false
 	var v := town.slip_offset(i)
-	if SlipRamp.available() and not slip.tie_up:
+	if sim.uses_transfer_spans and not slip.tie_up:
 		slip_ramps[i] = SlipRamp.new(v)
 		add_child(slip_ramps[i])
-	if SlipGuides.available() and not slip.tie_up:
-		slip_guides[i] = SlipGuides.new(v, transform, sim.terrain, sim.slip_guide_parts)
+	if sim.uses_slip_guides and not slip.tie_up:
+		slip_guides[i] = SlipGuides.new(v, transform)
 		add_child(slip_guides[i])
 		slip_guides[i].fit(MapData.Slip.LARGEST_BOAT[slip.size])
 	slip_built.emit(i)
-	if not slip.tie_up:
+	if plan_moves and not slip.tie_up:
 		spread_routes()
 
 
@@ -401,59 +441,33 @@ func move_route_now(rid: int, to: int) -> bool:
 
 ## Whether slip `i` is closed for a refit (not a new slip whose crew is leaving).
 func slip_shut(i: int) -> bool:
-	return refit_stage != RefitStage.NONE and i == refit_slip and not (refit_new and refit_stage == RefitStage.LEAVING)
+	return _refit.slip_shut(i)
 
 
 ## Whether tie-up slip `i` is closed for a refit (no boat may make for it).
 func tie_up_closed(i: int) -> bool:
-	return refit_stage != RefitStage.NONE and i == refit_slip
+	return _refit.occupies(i)
 
 
 ## Whether the slip `rid` calls at here is closed for a refit.
 func slip_closed(rid: int) -> bool:
-	return refit_stage != RefitStage.NONE and town.slip_index(rid) == refit_slip
+	return refit_stage != RefitStage.NONE and _refit.occupies(town.slip_index(rid))
 
 
 ## How far through its current stage the refit is (0..1).
 func refit_progress() -> float:
-	match refit_stage:
-		RefitStage.ARRIVING:
-			return clampf((REFIT_ARRIVAL + refit_work + REFIT_DEPARTURE - refit_remaining) / REFIT_ARRIVAL, 0.0, 1.0)
-		RefitStage.WORKING:
-			return clampf((refit_work + REFIT_DEPARTURE - refit_remaining) / refit_work, 0.0, 1.0)
-		RefitStage.LEAVING:
-			return clampf(1.0 - refit_remaining / REFIT_DEPARTURE, 0.0, 1.0)
-	return 0.0
+	return _refit.progress()
 
 
-func _set_refit_stage(stage: RefitStage) -> void:
-	refit_stage = stage
-	refit_changed.emit()
+func _widen_slip(i: int) -> void:
+	fit_slip(i, town.slips[i].size + 1)
 
 
-func _advance_refit(delta: float) -> void:
-	if refit_stage == RefitStage.CLEARING:
-		if _refit_slip_clear():
-			_set_refit_stage(RefitStage.ARRIVING)
-		return
-	refit_remaining = maxf(0.0, refit_remaining - delta)
-	if refit_remaining == 0.0:
-		refit_slip = -1
-		refit_new = false
-		_set_refit_stage(RefitStage.NONE)
-	elif refit_remaining <= REFIT_DEPARTURE and refit_stage != RefitStage.LEAVING:
-		if not refit_new:
-			# The work is done: the slip takes the next size up, with its new guides.
-			var slip := town.slips[refit_slip]
-			slip.size += 1
-			if slip_guides[refit_slip]:
-				slip_guides[refit_slip].fit(MapData.Slip.LARGEST_BOAT[slip.size])
-		_set_refit_stage(RefitStage.LEAVING)
-		if refit_new:
-			# A new slip is built: it comes into use as the crew leaves.
-			_open_slip(refit_slip)
-	elif refit_remaining <= refit_work + REFIT_DEPARTURE and refit_stage == RefitStage.ARRIVING:
-		_set_refit_stage(RefitStage.WORKING)
+## Apply the capacity to the harbour record and its physical contacts together.
+func fit_slip(i: int, size: int) -> void:
+	town.slips[i].size = size
+	if slip_guides[i]:
+		slip_guides[i].fit(MapData.Slip.LARGEST_BOAT[size])
 
 
 ## No boat lies at the slip being refitted, and none is coming in under the closure
@@ -485,19 +499,20 @@ func extension_offset() -> float:
 func setup(s: Simulation, isl: MapData.Town) -> void:
 	sim = s
 	town = isl
+	original_slip_count = isl.slips.size()
 	name = isl.name + " Terminal"
 	transform = isl.terminal_xform()
 	flood_side = 1.0 if hash(isl.key if isl.key != "" else str(isl.id)) % 2 == 0 else -1.0
 	for i in isl.slips.size():
 		var ramp: SlipRamp = null
-		if SlipRamp.available() and not isl.slips[i].tie_up:
+		if sim.uses_transfer_spans and not isl.slips[i].tie_up:
 			ramp = SlipRamp.new(isl.slip_offset(i))
 			add_child(ramp)
 		slip_ramps.append(ramp)
 		var g: SlipGuides = null
 		# (A tie-up's dolphins are shared with its neighbours: WorldBuilder._build_tie_up.)
-		if SlipGuides.available() and not isl.slips[i].tie_up:
-			g = SlipGuides.new(isl.slip_offset(i), transform, s.terrain, s.slip_guide_parts)
+		if sim.uses_slip_guides and not isl.slips[i].tie_up:
+			g = SlipGuides.new(isl.slip_offset(i), transform)
 			add_child(g)
 			g.fit(MapData.Slip.LARGEST_BOAT[isl.slips[i].size])
 		slip_guides.append(g)
@@ -532,6 +547,7 @@ func build_lanes(dests: Array[int]) -> void:
 		for v in lane_sets[i]:
 			arr.append(Lane.new(v))
 		lanes[keys[i]] = arr
+	_queue_changed()
 
 
 ## After a schedule change: divides the lanes the lot has now (bought ones too)
@@ -556,8 +572,9 @@ func relane(dests: Array[int]) -> void:
 		arr.assign(all.slice(start, start + n))
 		lanes[keys[i]] = arr
 		start += n
-	sort_overflow()
+	_redirect_overflow()
 	_prune_unserved_passengers(dests)
+	_queue_changed()
 
 
 ## The wing walls and dolphins of the slip `rid` calls at here (null if none).
@@ -667,12 +684,6 @@ func add_drive(b: PackedVector3Array) -> void:
 	_outbound.append(_keep_right(simplify(outbound, ROAD_TOLERANCE)))
 
 
-## How far a driven road path may stray from the road's points every couple of
-## metres: few enough points that Vehicle rounds the town's corners, enough that
-## cars keep to the road's rise and fall.
-const ROAD_TOLERANCE := 0.06
-
-
 ## Douglas-Peucker: the fewest of `pts` (ends kept) that stay within `tol` of the rest.
 static func simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array:
 	if pts.size() < 3:
@@ -733,9 +744,9 @@ func lot_point(v: float, u: float) -> Vector3:
 func _approach(v: float, reverse := false) -> PackedVector3Array:
 	var pts := PackedVector3Array()
 	var u0 := town.lot_front_u()
-	var steps := maxi(1, ceili((SlipRamp.HINGE_U - u0) / 4.0))
+	var steps := maxi(1, ceili((Layout.RAMP_HINGE_U - u0) / 4.0))
 	for k in range(1, steps + 1):
-		var u := lerpf(u0, SlipRamp.HINGE_U, float(k) / steps)
+		var u := lerpf(u0, Layout.RAMP_HINGE_U, float(k) / steps)
 		pts.append(to_global(Vector3(v, town.road_y(u), u)))
 	if reverse:
 		pts.reverse()
@@ -775,7 +786,7 @@ func _process(delta: float) -> void:
 	if build_remaining > 0.0:
 		_advance_construction(dmin)
 	if refit_stage != RefitStage.NONE:
-		_advance_refit(dmin)
+		_refit.advance(dmin, refit_stage == RefitStage.CLEARING and _refit_slip_clear())
 	if _assignments != null and _assignments.has_moves():
 		_assignments.apply_when_clear()
 	_spawn_acc += sim.demand_rate(town) * dmin
@@ -805,7 +816,9 @@ func _pick_destination() -> int:
 		if not MapData.is_route(dest):
 			continue
 		var dest_town := sim.map.towns[dest]
-		weights[dest] = (dest_town.population + 600.0) * sim.town_growth.destination_pull_multiplier(dest_town)
+		weights[dest] = (
+			(dest_town.population + 600.0) * sim.town_growth.destination_pull_multiplier(dest_town)
+		)
 		total += weights[dest]
 	var pick := sim.rng.randf() * total
 	for rid in weights.keys():
@@ -831,7 +844,9 @@ func _spawn_car() -> void:
 		turned_recent += 1.0
 		car.queue_free()
 		return
-	lane.enroute += car.slots
+	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	if lane == extra_lane:
+		_queue_changed()
 	var path := _inbound[sim.rng.randi() % _inbound.size()].duplicate()
 	path.append(_local(to_local(path[-1]).x, Layout.LOT_BACK + 2.4))
 	path.append(_local(lane.v, Layout.LOT_BACK + 4.8))
@@ -844,8 +859,9 @@ func _spawn_car() -> void:
 
 
 func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> void:
+	lane.approaching.erase(car.get_instance_id())
 	if not changing_lanes:
-		car.lot_arrival = sim.minutes
+		car.lot_arrival = sim.abs_minutes()
 	# A ferry can cast off while overflow traffic is still driving to this lot.
 	if lane not in lanes.get(car.dest, []):
 		for key in lanes:
@@ -855,6 +871,7 @@ func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> v
 					lane.enroute -= car.slots
 					car.lane_v = lane.v
 					_redirect_guest(car)
+					_queue_changed()
 					return
 				break
 	var ahead := lane.queued_slots()
@@ -862,6 +879,7 @@ func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> v
 	lane.arrive(car.get_instance_id(), car.slots)
 	car.lane_v = lane.v
 	_park_in_queue(car, lane, ahead)
+	_queue_changed()
 
 
 ## Places some already-waiting cars so the lot isn't empty at the start.
@@ -882,10 +900,11 @@ func prefill() -> void:
 				car.straighten()
 				car.lane_v = lane.v
 				car.dest = rid
-				car.lot_arrival = sim.minutes - sim.rng.randf_range(0.0, 20.0)
+				car.lot_arrival = sim.abs_minutes() - sim.rng.randf_range(0.0, 20.0)
 				lane.enqueue(car.get_instance_id(), car.slots)
 				k += car.slots
 	_prefill_passengers()
+	_queue_changed()
 
 
 func _passenger_door_pos() -> Vector3:
@@ -928,7 +947,7 @@ func _spawn_passenger() -> void:
 		turned_recent += 0.5
 		return
 	var dest := _pick_destination()
-	var variant := sim.rng.randi() % Passenger.MODELS.size()
+	var variant := sim.rng.randi() % Passenger.VARIANT_COUNT
 	var node: Passenger = null
 	if _visible_passenger_count() < MAX_VISIBLE_PASSENGERS:
 		node = sim.make_passenger(variant)
@@ -937,12 +956,17 @@ func _spawn_passenger() -> void:
 		var face := atan2(town.dock_dir.x, town.dock_dir.z)
 		node.position = door
 		node.walk(PackedVector3Array([spot]), Callable(), 0.0, face)
-	passenger_queue.append({
-		"dest": dest,
-		"arrival": sim.minutes,
-		"variant": variant,
-		"node": node,
-	})
+	(
+		passenger_queue
+		. append(
+			{
+				"dest": dest,
+				"arrival": sim.abs_minutes(),
+				"variant": variant,
+				"node": node,
+			}
+		)
+	)
 
 
 func _prefill_passengers() -> void:
@@ -952,15 +976,20 @@ func _prefill_passengers() -> void:
 	var face := atan2(town.dock_dir.x, town.dock_dir.z)
 	for i in count:
 		var dest := _pick_destination()
-		var variant := sim.rng.randi() % Passenger.MODELS.size()
+		var variant := sim.rng.randi() % Passenger.VARIANT_COUNT
 		var node := sim.make_passenger(variant)
 		node.stand_at(_waiting_spot(i), face)
-		passenger_queue.append({
-			"dest": dest,
-			"arrival": sim.minutes - sim.rng.randf_range(0.0, 15.0),
-			"variant": variant,
-			"node": node,
-		})
+		(
+			passenger_queue
+			. append(
+				{
+					"dest": dest,
+					"arrival": sim.abs_minutes() - sim.rng.randf_range(0.0, 15.0),
+					"variant": variant,
+					"node": node,
+				}
+			)
+		)
 
 
 func _prune_unserved_passengers(dests: Array[int]) -> void:
@@ -980,7 +1009,7 @@ func board_next_passenger(serves: Array[int]) -> Dictionary:
 		if passenger_queue[i]["dest"] in serves:
 			var pax := passenger_queue[i]
 			passenger_queue.remove_at(i)
-			avg_wait = lerpf(avg_wait, maxf(0.0, sim.minutes - float(pax["arrival"])), 0.05)
+			avg_wait = lerpf(avg_wait, maxf(0.0, sim.abs_minutes() - float(pax["arrival"])), 0.05)
 			passengers_served_today += 1
 			_close_up_passengers()
 			return pax
@@ -1002,10 +1031,12 @@ func passengers_queued() -> int:
 func passenger_boarding_path(i: int, lateral_jitter := 0.0) -> PackedVector3Array:
 	var sv := town.slip_offset(i)
 	var walk_v := sv + WALK_V + lateral_jitter
-	var path := PackedVector3Array([
-		_local(town.lot_half_width + 2.2 + lateral_jitter, Layout.LOT_FRONT + 1.5),
-		_local(walk_v, Layout.LOT_FRONT + 1.5),
-	])
+	var path := PackedVector3Array(
+		[
+			_local(town.lot_half_width + 2.2 + lateral_jitter, Layout.LOT_FRONT + 1.5),
+			_local(walk_v, Layout.LOT_FRONT + 1.5),
+		]
+	)
 	path.append_array(_approach(walk_v))
 	if slip_ramps[i]:
 		var ramp := slip_ramps[i]
@@ -1028,11 +1059,18 @@ func passenger_exit_path(i: int) -> PackedVector3Array:
 	else:
 		path.append(to_global(Vector3(sv - 4.8, Layout.LOT_Y, Layout.PIER_END)))
 	path.append_array(_approach(walk_v, true))
-	path.append_array(PackedVector3Array([
-		_local(walk_v, Layout.LOT_FRONT + 1.5),
-		_local(town.lot_half_width + 2.0, Layout.LOT_FRONT + 1.5),
-		_passenger_door_pos(),
-	]))
+	(
+		path
+		. append_array(
+			PackedVector3Array(
+				[
+					_local(walk_v, Layout.LOT_FRONT + 1.5),
+					_local(town.lot_half_width + 2.0, Layout.LOT_FRONT + 1.5),
+					_passenger_door_pos(),
+				]
+			)
+		)
+	)
 	return path
 
 
@@ -1071,8 +1109,9 @@ func _dispatch(best: Lane) -> Vehicle:
 	var car := instance_from_id(best.take_front()) as Vehicle
 	_boarding_from[car.get_instance_id()] = best
 	_close_up(best)
-	avg_wait = lerpf(avg_wait, sim.minutes - car.lot_arrival, 0.1)
+	avg_wait = lerpf(avg_wait, sim.abs_minutes() - car.lot_arrival, 0.1)
 	served_today += 1
+	_queue_changed()
 	return car
 
 
@@ -1118,6 +1157,12 @@ func _shared_lane(dest: int, need: int) -> Lane:
 ## next boat to load that lane serves them. Otherwise they move back to a lane of
 ## their own with room, or give up and go home.
 func sort_overflow() -> void:
+	if _redirect_overflow():
+		_queue_changed()
+
+
+func _redirect_overflow() -> bool:
+	var changed := false
 	for key in lanes.keys():
 		for lane: Lane in lanes[key]:
 			var loader := next_loader(key)
@@ -1133,17 +1178,19 @@ func sort_overflow() -> void:
 				_redirect_guest(car)
 			if moved:
 				_close_up(lane)
+				changed = true
+	return changed
 
 
 func _redirect_guest(car: Vehicle) -> void:
 	car.leader = null
 	var own := _pick_lane(car.dest, car.slots)
 	if own != null:
-		own.enroute += car.slots
+		own.reserve_arrival(car.get_instance_id(), car.slots, true)
 		car.drive(_lot_path(car.lane_v, own.v), _on_car_reached_lot.bind(own, true))
 	else:
 		turned_recent += 1.0
-		car.drive(_leave_path(car.lane_v), func(c: Vehicle): c.queue_free())
+		car.drive(_leave_path(car.lane_v), car.finish_road_exit)
 
 
 ## Out of lane `from_v`, round by the exit lane and back in at the tail of `to_v`.
@@ -1181,6 +1228,24 @@ func take_car(rid: int, fits := Callable()) -> Vehicle:
 	if best == null:
 		return null
 	return _dispatch(best)
+
+
+func boarding_lane_for(car: Vehicle) -> Lane:
+	return _boarding_from.get(car.get_instance_id())
+
+
+func lane_at_offset(offset: float) -> Lane:
+	for group in lanes.values():
+		for lane: Lane in group:
+			if is_equal_approx(lane.v, offset):
+				return lane
+	return null
+
+
+## Restore an existing dispatch. Traffic counters and wait times already include it.
+func resume_boarding(car: Vehicle, lane: Lane) -> void:
+	_boarding_from[car.get_instance_id()] = lane
+	car.lane_v = lane.v
 
 
 func finish_boarding(car: Vehicle) -> void:
@@ -1228,6 +1293,34 @@ func exit_path(i: int) -> PackedVector3Array:
 	return path
 
 
+func _queue_changed() -> void:
+	_queue_summary = null
+	queue_changed.emit()
+
+
+## Read-only queue data for inspectors. Build it only when observed after a change.
+func queue_summary() -> QueueSummary:
+	if _queue_summary:
+		return _queue_summary
+	var summary := QueueSummary.new()
+	summary.waiting = total_queued()
+	for key: int in lanes:
+		if not MapData.is_route(key):
+			continue
+		var row := QueueSummary.Destination.new(key, lanes[key].size())
+		for lane: Lane in lanes[key]:
+			for waiting in lane.queue:
+				if _car(waiting).dest != key:
+					row.sharing += 1
+		summary.destinations.append(row)
+	if extra_lane:
+		summary.has_newest = true
+		summary.newest_waiting = extra_lane.queue.size()
+		summary.newest_inbound = extra_lane.enroute
+	_queue_summary = summary
+	return summary
+
+
 func queued_for(rid: int) -> int:
 	var total := 0
 	for lane: Lane in lanes[rid]:
@@ -1259,7 +1352,9 @@ func satisfaction() -> float:
 			fare_effect = -(avg_ratio - 1.1) * 14.0
 		elif avg_ratio < 1.0:
 			fare_effect = (1.0 - avg_ratio) * 5.0
-	return clampf(96.0 - maxf(avg_wait - 18.0, 0.0) * 0.9 - turned_recent * 2.0 + fare_effect, 15.0, 99.0)
+	return clampf(
+		96.0 - maxf(avg_wait - 18.0, 0.0) * 0.9 - turned_recent * 2.0 + fare_effect, 15.0, 99.0
+	)
 
 
 ## Returns [minutes until next departure, Ferry] across this terminal's routes.

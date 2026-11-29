@@ -47,7 +47,7 @@ func _init(map: MapData, t: Terrain, should_stop := Callable()) -> void:
 			for o: Vector2 in [Vector2(-7.5, -7.5), Vector2(7.5, -7.5), Vector2(-7.5, 7.5), Vector2(7.5, 7.5)]:
 				h = maxf(h, terrain.height_at(c.x + o.x, c.y + o.y))
 			land[j * n + i] = 1 if h > LAND_DEPTH else 0
-	var dist := _distance(land, should_stop)
+	var dist := LandDistanceField.compute(land, n, CELL, should_stop)
 	if dist.is_empty():
 		return
 	for g: AStarGrid2D in [small, large]:
@@ -64,8 +64,12 @@ func _init(map: MapData, t: Terrain, should_stop := Callable()) -> void:
 			var d := dist[j * n + i]
 			small.set_point_solid(Vector2i(i, j), d < SMALL_CLEAR)
 			large.set_point_solid(Vector2i(i, j), d < LARGE_CLEAR)
-			small.set_point_weight_scale(Vector2i(i, j), _shore_cost(d, SMALL_SHORE_REACH, SMALL_SHORE_COST))
-			large.set_point_weight_scale(Vector2i(i, j), _shore_cost(d, LARGE_SHORE_REACH, LARGE_SHORE_COST))
+			small.set_point_weight_scale(
+				Vector2i(i, j), _shore_cost(d, SMALL_SHORE_REACH, SMALL_SHORE_COST)
+			)
+			large.set_point_weight_scale(
+				Vector2i(i, j), _shore_cost(d, LARGE_SHORE_REACH, LARGE_SHORE_COST)
+			)
 	_mark_docks(map)
 	_mark_lanes(map)
 	_close_terminals(map)
@@ -79,52 +83,6 @@ func cell(p: Vector2) -> Vector2i:
 
 func center(c: Vector2i) -> Vector2:
 	return Vector2(-ext + (c.x + 0.5) * CELL, -ext + (c.y + 0.5) * CELL)
-
-
-func _distance(land: PackedByteArray, should_stop: Callable) -> PackedFloat32Array:
-	return distance_field(land, n, CELL, should_stop)
-
-
-## Chamfer distance (in metres) from every cell of an `n` × `n` grid of `cell`-metre
-## cells to the nearest land cell. Returns an empty array if `should_stop` says so.
-static func distance_field(land: PackedByteArray, n: int, cell: float, should_stop := Callable()) -> PackedFloat32Array:
-	var d := PackedFloat32Array()
-	d.resize(n * n)
-	for k in n * n:
-		d[k] = 0.0 if land[k] == 1 else INF
-	var o := cell
-	var dg := cell * sqrt(2.0)
-	for j in n:
-		if should_stop.is_valid() and should_stop.call():
-			return PackedFloat32Array()
-		for i in n:
-			var k := j * n + i
-			var v := d[k]
-			if i > 0:
-				v = minf(v, d[k - 1] + o)
-			if j > 0:
-				v = minf(v, d[k - n] + o)
-				if i > 0:
-					v = minf(v, d[k - n - 1] + dg)
-				if i < n - 1:
-					v = minf(v, d[k - n + 1] + dg)
-			d[k] = v
-	for j in range(n - 1, -1, -1):
-		if should_stop.is_valid() and should_stop.call():
-			return PackedFloat32Array()
-		for i in range(n - 1, -1, -1):
-			var k := j * n + i
-			var v := d[k]
-			if i < n - 1:
-				v = minf(v, d[k + 1] + o)
-			if j < n - 1:
-				v = minf(v, d[k + n] + o)
-				if i < n - 1:
-					v = minf(v, d[k + n + 1] + dg)
-				if i > 0:
-					v = minf(v, d[k + n - 1] + dg)
-			d[k] = v
-	return d
 
 
 func _cells_within(p: Vector2, radius: float) -> Array[Vector2i]:
@@ -164,9 +122,13 @@ func _mark_lanes(map: MapData) -> void:
 		for k in range(0, pts.size(), 4):
 			var p := Vector2(pts[k].x, pts[k].z)
 			for c in _cells_within(p, 42.0):
-				small.set_point_weight_scale(c, maxf(small.get_point_weight_scale(c), SMALL_LANE_COST))
+				small.set_point_weight_scale(
+					c, maxf(small.get_point_weight_scale(c), SMALL_LANE_COST)
+				)
 			for c in _cells_within(p, 66.0):
-				large.set_point_weight_scale(c, maxf(large.get_point_weight_scale(c), LARGE_LANE_COST))
+				large.set_point_weight_scale(
+					c, maxf(large.get_point_weight_scale(c), LARGE_LANE_COST)
+				)
 
 
 ## The terminal, its slips, dolphins and channel buoys.
@@ -319,7 +281,11 @@ func _sight(g: AStarGrid2D, a: Vector2, b: Vector2, max_weight := INF) -> bool:
 	var steps := ceili(a.distance_to(b) / (CELL * 0.4))
 	for k in range(1, steps):
 		var c := cell(a.lerp(b, float(k) / steps))
-		if c != ca and c != cb and (g.is_point_solid(c) or g.get_point_weight_scale(c) > max_weight):
+		if (
+			c != ca
+			and c != cb
+			and (g.is_point_solid(c) or g.get_point_weight_scale(c) > max_weight)
+		):
 			return false
 	return true
 

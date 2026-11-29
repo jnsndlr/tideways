@@ -5,35 +5,10 @@ extends Node3D
 ## Two real seconds = one game minute at 1x speed (Units.MINUTES_PER_SECOND;
 ## Engine.time_scale scales clock and movement together).
 
-const WIND_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-const SEASON_DAYS := 30
-const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
-const FERRY_NAMES := ["Cedar Star", "Orca Spirit", "Madrona Belle", "Tidewater", "Salish Dawn",
-	"Heron", "Sea Lark", "Kelp Runner", "Evergreen", "Cormorant", "Island Pride", "Driftwood Queen"]
-
-var map: MapData
-var terrain: Terrain
-var rng := RandomNumberGenerator.new()
-var minutes := 6.0 * 60.0
-var day := 12
-var slip_guide_parts := SlipGuides.MeshParts.new()
-var terminals := {}             # town id -> Terminal
-## A dock site's terminal takes this long to build once bought (TID-319: at least 12 h).
-const DOCK_BUILD_MINUTES := 12.0 * 60.0
-## Terminals being built: town id -> game minutes until they open.
-var docks_building := {}
-var ferries: Array[Ferry] = []
-## Tugs delivering boats bought, or taking sold ones away (DeliveryTow).
-var tows: Array[DeliveryTow] = []
-var fleet_market := FleetMarket.new(self)
-## How the company started; its schedules are the only links between terminals.
-var scenario: Scenario
-var moving_vehicles: Array[Vehicle] = []
-var traffic: Node3D
-var passengers: Node3D
-var wildlife: Wildlife
-var marine: MarineTraffic
-var town_growth := TownGrowth.new()
+## A terminal changed its holding queue or lane allocation.
+signal queues_changed
+## A ferry changes berth during a lay-up, return or delivery.
+signal berths_changed
 ## A dock site was bought and its terminal is being built (buy_dock).
 signal slip_sites_changed
 signal dock_bought(town: MapData.Town)
@@ -50,7 +25,54 @@ signal ferry_delivered(ferry: Ferry)
 ## A boat was sold (sell_ferry); she leaves `ferries` and the scene after this.
 signal ferry_removed(ferry: Ferry)
 
+const WIND_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+const SEASON_DAYS := 30
+const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+const FERRY_NAMES := [
+	"Cedar Star",
+	"Orca Spirit",
+	"Madrona Belle",
+	"Tidewater",
+	"Salish Dawn",
+	"Heron",
+	"Sea Lark",
+	"Kelp Runner",
+	"Evergreen",
+	"Cormorant",
+	"Island Pride",
+	"Driftwood Queen"
+]
+
+## A dock site's terminal takes this long to build once bought (TID-319: at least 12 h).
+const DOCK_BUILD_MINUTES := 12.0 * 60.0
+
+var map: MapData
+var terrain: Terrain
+var rng := RandomNumberGenerator.new()
+var minutes := 6.0 * 60.0
+var day := 12
+## Whether working slips use an operated transfer span or a fixed landing.
+var uses_transfer_spans: bool
+var uses_slip_guides: bool
+var working_slips := WorkingSlipHistory.new()
+var terminals := {}  # town id -> Terminal
+## Terminals being built: town id -> game minutes until they open.
+var docks_building := {}
+var ferries: Array[Ferry] = []
+## Tugs delivering boats bought, or taking sold ones away (DeliveryTow).
+var tows: Array[DeliveryTow] = []
+var fleet_market := FleetMarket.new(self)
+## How the company started; its schedules are the only links between terminals.
+var scenario: Scenario
+var moving_vehicles: Array[Vehicle] = []
+var traffic: Node3D
+var passengers: Node3D
+var wildlife: Wildlife
+var marine: MarineTraffic
+var town_growth := TownGrowth.new()
 var ledger := CompanyLedger.new()
+var dwell := FerryDwell.new(ProjectSettings.get_setting(FerryDwell.SETTING, {}))
+var operating_costs := FerryOperatingCosts.new(ProjectSettings.get_setting(FerryOperatingCosts.SETTING, {}))
 var available_cash: float:
 	get: return ledger.cash
 var revenue_today: float:
@@ -60,11 +82,31 @@ var revenue_total: float:
 var cars_today: int:
 	get: return ledger.cars_today
 var passengers_today: int:
-	get: return ledger.passengers_today
+	get:
+		return ledger.passengers_today
 var weather := Weather.new()
 var wind_dir := "SW"
 var wind_speed := 12
+## Research projects finished (stage 8 fills this; nothing is researched yet).
+var research_done: Array[String] = []
+
+## Builds one vehicle using this simulation's RNG. The session chooses its presentation.
+var _create_vehicle: Callable
+var _create_passenger: Callable
+
 var _tide_phase := 0.0
+
+
+func _init(
+	create_vehicle: Callable,
+	transfer_spans := true,
+	slip_guides := true,
+	create_passenger := Passenger.create
+) -> void:
+	uses_transfer_spans = transfer_spans
+	uses_slip_guides = slip_guides
+	_create_vehicle = create_vehicle
+	_create_passenger = create_passenger
 
 
 ## Starts from `sc`, or with no scenario puts a boat on every route of the map.
@@ -112,6 +154,7 @@ func _start(m: MapData, t: Terrain, network: CompanyNetwork, charts: MarineChart
 	else:
 		for hull in network.fleet:
 			_spawn_ferry(hull.key, hull.route, hull.display_name, hull.size)
+			ferries[-1].purchased = hull.purchased
 	if not await frames.can_continue():
 		return
 	_build_lanes()
@@ -134,11 +177,13 @@ func _start(m: MapData, t: Terrain, network: CompanyNetwork, charts: MarineChart
 		marine = MarineTraffic.new()
 	add_child(marine)
 	marine.setup(self, charts)
+	working_slips.remember(map)
 
 
 func _add_terminal(town: MapData.Town) -> Terminal:
 	var term := Terminal.new()
 	add_child(term)
+	term.queue_changed.connect(queues_changed.emit)
 	term.setup(self, town)
 	terminals[town.id] = term
 	return term
@@ -319,7 +364,7 @@ func reschedule(f: Ferry, ids: Array[int], times = null) -> bool:
 	if stops_problem(f, ids) != "":
 		return false
 	var new_times: Array[int] = []
-	new_times.assign(times if times != null else (f._next_timetable if not f.next_stops.is_empty() else f.timetable))
+	new_times.assign(times if times != null else f.service_times())
 	new_times.sort()
 	if not new_times.is_empty() and (new_times[0] < 0 or new_times[-1] >= Timetable.DAY):
 		return false
@@ -340,13 +385,16 @@ func reschedule(f: Ferry, ids: Array[int], times = null) -> bool:
 		stops_changed(f)
 		town_growth.refresh_metrics()
 		return true
-	var prev_stops: Array[int] = f.stops.duplicate()
-	var prev_times: Array[int] = f.timetable.duplicate()
+	var prev_stops: Array[int] = f.service_stops().duplicate() if f.manual else f.stops.duplicate()
+	var prev_times: Array[int] = (
+		f.service_times().duplicate() if f.manual else f.timetable.duplicate()
+	)
 	var stops_edited := ids != prev_stops
 	var times_edited := new_times != prev_times
-	if not stops_edited:
-		f.next_stops = []
-		f._next_legs = []
+	if f.manual:
+		f.set_manual_service_plan(ids, leg_routes, new_times)
+	elif not stops_edited:
+		f.itinerary.clear_pending()
 		if times_edited:
 			f.set_timetable(new_times)
 	elif f.berth == Ferry.Berth.TIED_UP and f.here().town.id not in ids:
@@ -391,7 +439,7 @@ func _mark_routes_in_service() -> void:
 	for f in ferries:
 		if not f.assigned:
 			continue
-		for r in f.legs + f._next_legs:
+		for r in f.legs + f.itinerary.pending.legs:
 			r.in_service = true
 	routes_changed.emit()
 
@@ -423,7 +471,7 @@ func _lane_destinations(term: Terminal) -> Array[int]:
 			continue
 		for i in f.stops.size():
 			if f.stops[i] == term.town.id:
-				for d in f._served_from(i):
+				for d in f.itinerary.served_from(i):
 					if d not in served:
 						served.append(d)
 	var dests: Array[int] = []
@@ -465,11 +513,18 @@ func sell_ferry(f: Ferry) -> bool:
 
 
 func _spawn_ferry(key: String, route: MapData.Route, display_name: String, size: int) -> void:
-	var ferry := Ferry.new()
+	ferries.append(create_ferry_actor(key, route, display_name, size))
+
+
+## A sold ferry remains a physical actor until her tug clears the region.
+func create_ferry_actor(
+	key: String, route: MapData.Route, display_name: String, size: int
+) -> Ferry:
+	var ferry := Ferry.new(operating_costs, dwell)
 	ferry.fleet_key = key
 	add_child(ferry)
 	ferry.setup(self, route, display_name, size)
-	ferries.append(ferry)
+	return ferry
 
 
 ## The size of ferry each route gets (FerryClass), by how busy it is: the mean
@@ -501,6 +556,7 @@ func _process(delta: float) -> void:
 		var to_midnight := DAY_MINUTES - minutes
 		for ferry in ferries:
 			ferry.pay_crew(to_midnight)
+		_advance_docks(to_midnight)
 		town_growth.step(to_midnight)
 		dmin -= to_midnight
 		minutes = 0.0
@@ -554,10 +610,6 @@ func _advance_docks(delta: float) -> void:
 			open_terminal(map.towns[id])
 
 
-## Research projects finished (stage 8 fills this; nothing is researched yet).
-var research_done: Array[String] = []
-
-
 ## Whether research `key` is done ("" needs none). Upgrades ask before they are bought.
 func has_research(key: String) -> bool:
 	return key == "" or key in research_done
@@ -569,15 +621,17 @@ func post_running_costs(ferry: Ferry, fuel: float, crew: float, trip: bool) -> v
 	running_costs_posted.emit(ferry, fuel, crew, trip)
 
 
-func make_vehicle(parent: Node3D = null, truck_share := VehicleFactory.TRUCK_SHARE) -> Vehicle:
-	var vehicle := VehicleFactory.create(rng, truck_share)
+func make_vehicle(
+	parent: Node3D = null, truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE
+) -> Vehicle:
+	var vehicle: Vehicle = _create_vehicle.call(rng, truck_share)
 	vehicle.moving_traffic = moving_vehicles
 	(parent if parent else traffic).add_child(vehicle)
 	return vehicle
 
 
 func make_passenger(variant: int, parent: Node3D = null) -> Passenger:
-	var pax := Passenger.create(variant)
+	var pax: Passenger = _create_passenger.call(variant)
 	(parent if parent else passengers).add_child(pax)
 	return pax
 
@@ -657,13 +711,19 @@ func demand_factor() -> float:
 
 
 func demand_rate(isl: MapData.Town) -> float:
-	return TrafficDemand.vehicle_arrivals_per_minute(isl.population, hour(), avg_vehicle_fare_at(isl)) \
+	return (
+		TrafficDemand.vehicle_arrivals_per_minute(isl.population, hour(), avg_vehicle_fare_at(isl))
 		* town_growth.vehicle_demand_multiplier(isl)
+	)
 
 
 func passenger_demand_rate(isl: MapData.Town) -> float:
-	return TrafficDemand.passenger_arrivals_per_minute(isl.population, hour(), avg_passenger_fare_at(isl)) \
+	return (
+		TrafficDemand.passenger_arrivals_per_minute(
+			isl.population, hour(), avg_passenger_fare_at(isl)
+		)
 		* town_growth.passenger_demand_multiplier(isl)
+	)
 
 
 func demand_label(isl: MapData.Town) -> String:

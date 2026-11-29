@@ -86,7 +86,7 @@ func _route_groups() -> Array:
 			rid = parent[rid]
 		return rid
 	for f in sim.ferries:
-		for plan in [[f.stops, f.legs], [f.next_stops, f._next_legs]]:
+		for plan in [[f.stops, f.legs], [f.next_stops, f.itinerary.pending.legs]]:
 			var stops: Array = plan[0]
 			var legs: Array = plan[1]
 			if legs.size() != stops.size():
@@ -110,7 +110,7 @@ func _route_groups() -> Array:
 ## Whether every boat sailing a route in `g` fits slip `i`.
 func _group_fits(g: Array, i: int) -> bool:
 	for f in sim.ferries:
-		for r in f.legs + f._next_legs:
+		for r in f.legs + f.itinerary.pending.legs:
 			if r.id in g and not town.slips[i].fits(f.fc.size):
 				return false
 	return true
@@ -155,19 +155,7 @@ func apply_when_clear() -> void:
 			continue
 		for rid in moving:
 			var to: int = _pending[rid]
-			_pending.erase(rid)
-			town.slips[town.slip_index(rid)].routes.erase(rid)
-			town.slips[to].routes.append(rid)
-			terminal.slip_v[rid] = town.slip_offset(to)
-			if terminal.slip_ramps[to]:
-				terminal.ramps[rid] = terminal.slip_ramps[to]
-			else:
-				terminal.ramps.erase(rid)
-			var r := sim.map.routes[rid]
-			r.curve = curves[rid]
-			r.length = r.curve.get_baked_length()
-			for f in sim.ferries:
-				f.route_reshaped(r)
+			_apply(rid, to, curves[rid])
 		if sim.marine:
 			sim.marine.refresh_corridors()
 		sim.routes_changed.emit()
@@ -216,6 +204,12 @@ func move_now(rid: int, to: int) -> bool:
 	var c := _reaimed_curve(sim.map.routes[rid], town.slip_offset(to) - town.slip_offset(from))
 	if c == null:
 		return false
+	_apply(rid, to, c)
+	return true
+
+
+func _apply(rid: int, to: int, curve: Curve3D) -> void:
+	var from := town.slip_index(rid)
 	_pending.erase(rid)
 	town.slips[from].routes.erase(rid)
 	town.slips[to].routes.append(rid)
@@ -224,9 +218,9 @@ func move_now(rid: int, to: int) -> bool:
 		terminal.ramps[rid] = terminal.slip_ramps[to]
 	else:
 		terminal.ramps.erase(rid)
-	var r := sim.map.routes[rid]
-	r.curve = c
-	r.length = r.curve.get_baked_length()
-	for f in sim.ferries:
-		f.route_reshaped(r)
-	return true
+	var route := sim.map.routes[rid]
+	route.curve = curve
+	route.length = curve.get_baked_length()
+	sim.working_slips.moved(town, route, from, to)
+	for ferry in sim.ferries:
+		ferry.route_reshaped(route)

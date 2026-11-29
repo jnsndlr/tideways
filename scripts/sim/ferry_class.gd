@@ -27,6 +27,7 @@ extends RefCounted
 
 const LANE_SPACING := 4.5
 const ROW_SPACING := 7.5
+const TURN_CLEARANCE := 3.0  # metres beyond the outer row for cars to turn
 # Side-house ferries' house and stack top heights.
 const OPEN_DECK_Y := 3.0
 const BULWARK_TOP := 5.7
@@ -35,35 +36,40 @@ const MAST_TOP := 27.6
 const SIDELIGHT_Y := 20.94
 
 # The mid-poly Evergreen State (size 3): modelled in real metres, shown at MID_SCALE
-# so she matches the game's cars and trucks (drawn at Models.LEGACY_SCALE, a third
-# again over real; 1.0 once they're true size), dropped MID_DROP so her car deck
+# so she matches the game's cars and trucks, dropped MID_DROP so her car deck
 # (2.85 m up in the model) lies at Layout.DECK_Y. `--classic-ferry` or a missing model keeps
 # the code-built size 3.
-const MID_GLB := "res://assets/models/ferry_mid.glb"
-const MID_SCALE := 1.26
+const MID_SCALE := FerryHullDimensions.MID_SCALE
 const MID_CAR_DECK := 2.85  # her car deck above the waterline (art/ferry_mid.py CAR_DECK)
 const MID_DROP := MID_CAR_DECK * MID_SCALE - Layout.DECK_Y
 const MID_APRON_Z := 42.45  # where her car deck's asphalt gives way to the bare steel apron
-static var mid := not "--classic-ferry" in OS.get_cmdline_user_args() and ResourceLoader.exists(MID_GLB)
+# size: walk-on passenger capacity for each ferry class.
+const PASSENGER_CAPACITY := {
+	1: 20,
+	2: 100,
+	3: 300,
+	4: 500,
+	5: 1000,
+}
+
+## How far in from the Hiyu's side (metres) her wing lanes run where she tapers.
+const HIYU_WING_INSET := 1.6
+const HIYU_NET_Z := 22.6  # the apron line, where the bulwarks stop (hiyu_mid.py NET_Z)
+
 
 # The mid-poly M/V Guemes (size 1), shown and dropped like the Evergreen State; her
 # model's freeboard is raised so her car deck meets DECK_Y (MID_SCALE x 2.5 = 3.15).
-const SMALL_GLB := "res://assets/models/guemes_mid.glb"
 const SMALL_CAR_DECK := 2.5  # art/guemes_mid.py CAR_DECK
 const SMALL_DROP := SMALL_CAR_DECK * MID_SCALE - Layout.DECK_Y
-static var small := not "--classic-ferry" in OS.get_cmdline_user_args() and ResourceLoader.exists(SMALL_GLB)
 
 # The mid-poly M/V Hiyu (size 2), shown and dropped the same way, her freeboard
 # raised to match.
-const HIYU_GLB := "res://assets/models/hiyu_mid.glb"
 const HIYU_CAR_DECK := 2.5  # art/hiyu_mid.py CAR_DECK
 const HIYU_DROP := HIYU_CAR_DECK * MID_SCALE - Layout.DECK_Y
-static var hiyu_model := not "--classic-ferry" in OS.get_cmdline_user_args() and ResourceLoader.exists(HIYU_GLB)
 
 # The mid-poly Issaquah (size 4), shown and dropped like the Evergreen State (her car
 # deck's at the same height). Her tween decks (MEZ_TOP up) hold two lanes a side over
 # |z| < ISQ_MEZ_Z, their outer lane ramping down to the main deck at ISQ_RAMP_Z.
-const ISQ_GLB := "res://assets/models/issaquah_mid.glb"
 const ISQ_CAR_DECK := 2.85     # art/issaquah_mid.py CAR_DECK
 const ISQ_DROP := ISQ_CAR_DECK * MID_SCALE - Layout.DECK_Y
 const ISQ_LIFT := 1.4          # her upper works over the Evergreen's (issaquah_mid.py LIFT)
@@ -75,22 +81,18 @@ const ISQ_RAMP_TOP_X := 9.9    # the ramp lane's centre at its top, and at its f
 const ISQ_RAMP_FOOT_X := 7.15
 const ISQ_RAMP_EDGE := Vector2(8.25, 5.65)  # its inner edge at its top and at its foot
 const ISQ_APRON_Z := 45.1 + ISQ_STRETCH_Z  # GREEN_Z - 0.3
-static var issaquah_model := not "--classic-ferry" in OS.get_cmdline_user_args() and ResourceLoader.exists(ISQ_GLB)
 
 # The mid-poly Jumbo Mk II (size 5), shown and dropped like the Evergreen State. Her
 # model is the real boat stretched JUMBO_STRETCH in length and beam so her tunnel
 # takes four lanes of the game's oversized cars (art/jumbo_mk_ii.py STRETCH);
 # _jumbo() takes points on the real boat's plans into the hull's frame.
-const JUMBO_GLB := "res://assets/models/jumbo_mk_ii.glb"
-const JUMBO_STRETCH := 1.128
+const JUMBO_STRETCH := FerryHullDimensions.JUMBO_STRETCH
 const MAX_SIZE := 5
-static var jumbo_model := not "--classic-ferry" in OS.get_cmdline_user_args() and ResourceLoader.exists(JUMBO_GLB)
 
 # The rescue boat (art/rib_mid.py -> RIB_GLB), a sub model shared by the mid-poly
-# ferries: Models._mid_ferry sets it in her cradle, sling hooked on her davit's fall.
+# ferries: FerryHullModel sets it in her cradle, sling hooked on her davit's fall.
 # Each entry is [origin in the ferry model's metres, yaw about +Y]; keep them in step
 # with RIB_AT / RIB_YAW in the ferry's script (art/ferry_mid.py, art/hiyu_mid.py).
-const RIB_GLB := "res://assets/models/rib_mid.glb"
 const MID_RIBS := [[Vector3(7.2, 7.3 + 0.78, -34.6), 0.0]]
 const HIYU_RIBS := [[Vector3(6.6, 8.1 + 0.78, -4.0), PI]]
 const ISQ_RIBS := [[Vector3(5.85, 7.3 + 1.4 + 0.78, -37.0 - ISQ_STRETCH_Z), 0.0]]
@@ -101,7 +103,7 @@ const TABLE := {
 	2: [3, 6, 31.5, 11.7, 22.5, "Small ferry"],
 	3: [4, 9, 45.0, 12.6, 27.0, "Ferry"],
 	4: [4, 12, 57.0, 12.9, 28.5, "Large ferry"],
-	5: [5, 20, 70.13 * JUMBO_STRETCH * MID_SCALE, 13.716 * JUMBO_STRETCH * MID_SCALE, 30.0, "Jumbo Mk II class"],
+	5: [5, 20, FerryHullDimensions.MAX_HALF_LENGTH, FerryHullDimensions.MAX_HALF_BEAM, 30.0, "Jumbo Mk II class"],
 }
 
 # size: [crew, gallons burnt per nautical mile at service speed]. The map's
@@ -115,14 +117,6 @@ const RUNNING := {
 	5: [15, 160.0],
 }
 
-# size: walk-on passenger capacity for each ferry class.
-const PASSENGER_CAPACITY := {
-	1: 20,
-	2: 100,
-	3: 300,
-	4: 500,
-	5: 1000,
-}
 
 # size: what she costs new from the yard (Simulation.buy_ferry). Rebalance them here.
 const PRICES := {
@@ -148,12 +142,13 @@ var crew := 9
 var burn := 11.0                   # gallons per nautical mile at service speed (RUNNING)
 var open_deck := false
 var portal := false
-var evergreen := false             # the mid-poly Evergreen State (size 3, `mid`)
-var guemes := false                # the mid-poly M/V Guemes (size 1, `small`)
-var hiyu := false                  # the mid-poly M/V Hiyu (size 2, `hiyu_model`)
-var issaquah := false              # the mid-poly Issaquah class (size 4, `issaquah_model`)
-var jumbo := false                 # the mid-poly Jumbo Mk II class (size 5, `jumbo_model`)
-var ribs: Array = []               # her rescue boats ([model-metre origin, yaw], see MID_RIBS)
+var authored_hull := false
+var evergreen := false  # the mid-poly Evergreen State (size 3)
+var guemes := false  # the mid-poly M/V Guemes (size 1)
+var hiyu := false  # the mid-poly M/V Hiyu (size 2)
+var issaquah := false  # the mid-poly Issaquah class (size 4)
+var jumbo := false  # the mid-poly Jumbo Mk II class (size 5)
+var ribs: Array = []  # her rescue boats ([model-metre origin, yaw], see MID_RIBS)
 # Slots no car may take (index row * lanes + lane): the Guemes' engine room box.
 var blocked := PackedInt32Array()
 # Lanes outboard of throat_x can't run straight out over the end: they turn in to it
@@ -279,13 +274,14 @@ func _init(s: int) -> void:
 	burn = RUNNING[s][1]
 	capacity = lanes * rows
 	passenger_capacity = PASSENGER_CAPACITY[s]
-	guemes = s == 1 and small
+	authored_hull = FerryHullAssets.available(s)
+	guemes = s == 1 and authored_hull
 	open_deck = s == 1 and not guemes
-	hiyu = s == 2 and hiyu_model
+	hiyu = s == 2 and authored_hull
 	portal = s == 2 and not hiyu
-	evergreen = s == 3 and mid
-	issaquah = s == 4 and issaquah_model
-	jumbo = s == 5 and jumbo_model
+	evergreen = s == 3 and authored_hull
+	issaquah = s == 4 and authored_hull
+	jumbo = s == 5 and authored_hull
 	if jumbo:
 		lanes = 12
 		rows = 25
@@ -416,21 +412,26 @@ func is_upper(y: float) -> bool:
 	return not upper.is_empty() and y > Layout.DECK_Y + 0.5 * (upper_y - Layout.DECK_Y)
 
 
+## The main-deck wing lanes use the passage beside the tween-deck ramp.
+## Jumbo's outer through lanes also narrow toward the apron but stay in the tunnel.
+func uses_wing_passage(x: float) -> bool:
+	if wing_via.is_empty():
+		return false
+	for lane in low:
+		if is_equal_approx(x, cols[lane]):
+			return true
+	return false
+
+
 ## Her outline at the waterline, as Vessel.wake_waterline: the mid-poly boats'
 ## from their models (their hulls up to the car deck, taking in the flare and guards
 ## overhanging the water: where the water is seen to meet them from above), the
 ## code-built ones' sides closing in over the chamfer.
 func waterline() -> PackedFloat32Array:
 	if _waterline.is_empty():
-		var n := WakeField.STATIONS
-		var glb := MID_GLB if evergreen else SMALL_GLB if guemes else HIYU_GLB if hiyu else ISQ_GLB if issaquah else JUMBO_GLB if jumbo else ""
-		if glb != "":
-			var k := MID_SCALE
-			var deck := MID_CAR_DECK if evergreen else SMALL_CAR_DECK if guemes else HIYU_CAR_DECK if hiyu else ISQ_CAR_DECK
-			var wl := Models.waterline(glb, "fixed", n, deck)
-			_waterline = PackedFloat32Array([half_length - wl[0] * k, 2.0 * wl[0] * k])
-			for i in n:
-				_waterline.append(wl[i + 1] * k)
+		var n := HullWaterline.STATIONS
+		if guemes or hiyu or evergreen or issaquah or jumbo:
+			_waterline = FerryWaterlineProfiles.profile(size, half_length)
 		else:
 			_waterline = PackedFloat32Array([0.0, 2.0 * half_length])
 			for i in n:
@@ -532,7 +533,7 @@ func _lay_out_evergreen() -> void:
 	cols = PackedFloat32Array([-8.45 * MID_SCALE, -1.9 * MID_SCALE, 1.9 * MID_SCALE, 8.45 * MID_SCALE])
 	tall = PackedInt32Array([1, 2])
 	throat_x = 3.8 * MID_SCALE
-	turn_z = row_z[0] + 1.0 * Models.LEGACY_SCALE
+	turn_z = row_z[0] + TURN_CLEARANCE
 	var k := MID_SCALE
 	for e: float in [-1.0, 1.0]:
 		# Masthead lanterns on the masts over the pilothouse roofs, sidelights on the
@@ -630,7 +631,7 @@ func _lay_out_issaquah() -> void:
 			for c in low:
 				blocked.append(r * lanes + c)
 	throat_x = 3.65 * k
-	turn_z = row_z[0] + 1.0 * Models.LEGACY_SCALE
+	turn_z = row_z[0] + TURN_CLEARANCE
 	net_z = ISQ_APRON_Z * k
 	net_half_w = (_isq_beam(ISQ_APRON_Z) - 0.36) * k
 	var cab := 11.35  # the cabin's half width (issaquah_mid.py cabin_dims)
@@ -787,9 +788,6 @@ const HIYU_BEAM := [
 ]
 
 
-## How far in from the Hiyu's side (metres) her wing lanes run where she tapers.
-const HIYU_WING_INSET := 1.6
-const HIYU_NET_Z := 22.6   # the apron line, where the bulwarks stop (hiyu_mid.py NET_Z)
 
 
 ## The Hiyu model's half beam at the deck at |z| (metres).

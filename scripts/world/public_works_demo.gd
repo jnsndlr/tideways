@@ -2,8 +2,8 @@ extends Node3D
 ## Box truck starts parked nose-out. Both parked positions clear the door sweep.
 
 func _ready() -> void:
-	$Truck.mesh = Models.vehicle("truck_box", 0)
-	$Pickup.mesh = Models.vehicle("pickup_dually", 3)
+	$Truck.mesh = RoadVehicleModel.body_mesh("truck_box", 0)
+	$Pickup.mesh = RoadVehicleModel.body_mesh("pickup_dually", 3)
 	var garage: PublicWorksGarage = $Garage
 	garage.set_bay_open(3, true)
 	var destination := 15.0

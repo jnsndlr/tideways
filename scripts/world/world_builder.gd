@@ -32,9 +32,8 @@ const DOUBLE_LINE_POP := 4000
 const TERRAIN_TILE := 50
 # Scale of the caged lamps on the ramp lift towers.
 const LIFT_LAMP := 4.8
-# Scale of the 360° lanterns on top of the lift and on the dolphins.
+# Scale of the 360° lanterns on top of the lift.
 const LIFT_LANTERN := 3.9
-const DOLPHIN_LANTERN := 3.9
 # The modelled channel buoys (art/buoys.py) are life-size; the world is drawn a bit larger.
 const BUOY_PORT_GLB := "res://assets/models/buoys/buoy_port_can.glb"
 const BUOY_STARBOARD_GLB := "res://assets/models/buoys/buoy_starboard_nun.glb"
@@ -50,63 +49,38 @@ const MULTIMESH_TILE := 192.0
 const EAGLE_SHORE := 45.0
 const EAGLE_CELL := 27.0
 
-var _frames := BuildFrameBudget.new()
-var _tie_up_piers := {}         # town id -> TieUpPier node
+const CITY_HALL := "city_hall"
+## Shell size before awnings and decks. Pair each foundation with its authored model.
+const SHOP_SHELLS := {
+	"salt_and_rye": Vector2(8, 5.8),
+	"sound_chandlery": Vector2(7, 6.6),
+	"tideline_cafe": Vector2(8.4, 6),
+	"harbor_inn": Vector2(11.6, 7),
+	"glass_hall": Vector2(11.2, 7),
+	"brick_mercantile": Vector2(9.8, 6.3),
+	"sunset_terrace": Vector2(12, 6),
+	"harbor_office": Vector2(10.5, 6),
+	"seafoam_cafe": Vector2(9.1, 5.65),
+	"tidetable_books": Vector2(6.4, 5.6),
+	"post_office": Vector2(3.3, 5.4),
+	"poppy_and_stem": Vector2(6.6, 5.8),
+	"sound_fish_market": Vector2(6.2, 5.4),
+	CITY_HALL: Vector2(11, 7),
+	GROCERY: Vector2(15.4, 10.8),
+}
 
-var map: MapData
-var terrain: Terrain
-var rng := RandomNumberGenerator.new()
-## Tree cards inside the map, on the mainland's shores (the Backdrop draws them).
-var edge_cards: Array[Vector3] = []
-# Card picks by the edge, kept apart from `rng` so the rest of the woods don't reshuffle.
-var _edge_rng := RandomNumberGenerator.new()
-## The terrain's material (its `facet` sets how faceted the ground looks).
-var terrain_material: ShaderMaterial
-var _forest_noise := FastNoiseLite.new()
-var _pasture_noise := FastNoiseLite.new()
-var root: Node3D
-## Where the bell buoys float (world, at the waterline), for Ambience to ring them.
-var bell_buoys: Array[Vector3] = []
-var route_overlay: MeshInstance3D
-var water_material: ShaderMaterial
-var night_lights: MeshInstance3D
-var glows := GlowBuilder.new()
-## Terminals not open yet: town id -> [hidden node, its lights (MeshInstance3D)].
-var _sites := {}
-## Cached town building meshes & names so runtime growth reuses exact variants.
-var house_meshes: Array[Mesh] = []
-var house_kit_names: Array[String] = []
-var shop_meshes: Array[Mesh] = []
-var shop_names_list: Array[String] = []
-var _landmark_meshes := {}
+const PIER_RESTAURANTS := ["sea_glass_grill", "red_net_kitchen"]
 
-## Places seagulls can sit (where the feet go, in world space).
-var gull_perches: Array[Seagulls.Perch] = []
+const TREE_CELL := 64.0
 var airfields: Array[AirTraffic.Field] = []
 var seaplane_docks: Array[AirTraffic.WaterDock] = []
-## The shadow-only tree copies; the sandbox sets how far they reach by zoom.
-var tree_shadows: Array[MultiMeshInstance3D] = []
-## Every tree's foot, bucketed by TREE_CELL square, for how near the camera is to one.
-var tree_cells := {}
-var _highest_tree_crown := -INF
-const TREE_CELL := 64.0
-## Eagles' lookouts: shoreline treetops, terminal dolphins, the tops of ramp lifts.
-var eagle_perches: Array[Eagles.Perch] = []
-var _blocked := {}
-var _lots_cache := {}          # TownLots key -> baked lots (map.town_lots_cache_path)
+var _lots_cache := {}  # TownLots key -> baked lots (map.town_lots_cache_path)
 var _lots_cache_dirty := false
 var _lots_used: Array[String] = []
 var _lane_glows: Array[MeshInstance3D] = []
 var junction_nodes := {}  # Vector2i(town id, plan node) -> [MeshInstance3D, plan edges]
 var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_streets)
 var _road_cells := {}  # blocked cells that only a road blocks
-## Per terrain grid vertex (row-major, terrain.n + 1 a side): the ground's colour
-## in RGB and how much grass grows there in A (Grass reads it as a texture).
-var ground_rgba := PackedByteArray()
-## The tops of the shore rocks' grassy caps, for the grass blades (Grass.gd): one byte
-## a LIFT_CELL square, 0 for none, else the cap's height as (h + 4) * 4.
-var grass_lift := PackedByteArray()
-var lift_side := 0
 const LIFT_CELL := 2.0
 # The most the ground may fall (m) across a building's plan; steeper lots are
 # left empty rather than graded.
@@ -115,6 +89,53 @@ const KIT_MAX_DROP := 3.5
 # hillside over KIT_LOT_BLEND (m).
 const KIT_LOT_MARGIN := 1.5
 const KIT_LOT_BLEND := 6.0
+
+var map: MapData
+var terrain: Terrain
+var rng := RandomNumberGenerator.new()
+## Tree cards inside the map, on the mainland's shores (the Backdrop draws them).
+var edge_cards: Array[Vector3] = []
+## The terrain's material (its `facet` sets how faceted the ground looks).
+var terrain_material: ShaderMaterial
+var root: Node3D
+## Where the bell buoys float (world, at the waterline), for Ambience to ring them.
+var landmarks := LandmarkMeshes.new()
+var bell_buoys: Array[Vector3] = []
+var route_overlay: MeshInstance3D
+var water_material: ShaderMaterial
+var night_lights: MeshInstance3D
+var glows := GlowBuilder.new()
+## Cached town building meshes & names so runtime growth reuses exact variants.
+var house_meshes: Array[Mesh] = []
+var house_kit_names: Array[String] = []
+var shop_meshes: Array[Mesh] = []
+var shop_names_list: Array[String] = []
+## Places seagulls can sit (where the feet go, in world space).
+var gull_perches: Array[Seagulls.Perch] = []
+## The shadow-only tree copies; the sandbox sets how far they reach by zoom.
+var tree_shadows: Array[MultiMeshInstance3D] = []
+## Every tree's foot, bucketed by TREE_CELL square, for how near the camera is to one.
+var tree_cells := {}
+## Eagles' lookouts: shoreline treetops, terminal dolphins, the tops of ramp lifts.
+var eagle_perches: Array[Eagles.Perch] = []
+## Per terrain grid vertex (row-major, terrain.n + 1 a side): the ground's colour
+## in RGB and how much grass grows there in A (Grass reads it as a texture).
+var ground_rgba := PackedByteArray()
+## The tops of the shore rocks' grassy caps, for the grass blades (Grass.gd): one byte
+## a LIFT_CELL square, 0 for none, else the cap's height as (h + 4) * 4.
+var grass_lift := PackedByteArray()
+var lift_side := 0
+
+var _frames := BuildFrameBudget.new()
+var _tie_up_piers := {}  # town id -> TieUpPier node
+# Card picks by the edge, kept apart from `rng` so the rest of the woods don't reshuffle.
+var _edge_rng := RandomNumberGenerator.new()
+var _forest_noise := FastNoiseLite.new()
+var _pasture_noise := FastNoiseLite.new()
+## Terminals not open yet: town id -> [hidden node, its lights (MeshInstance3D)].
+var _sites := {}
+var _highest_tree_crown := -INF
+var _blocked := {}
 
 
 func _init(m: MapData, t: Terrain) -> void:
@@ -130,9 +151,25 @@ func build(frame: Signal = Signal()) -> Node3D:
 	root = Node3D.new()
 	root.name = "World"
 	# Towns grade their lots before terrain tiles read the heights.
-	for part: Callable in [_build_water, _build_terminals, _build_marinas, _build_airstrips, _build_quays, _build_coast_guard,
-			_build_roads, _build_towns, _build_radio_towers, _build_terrain, _build_lighthouses, _build_nav_aids, _build_haul_outs,
-			_build_vegetation, _build_shore_rocks, _build_route_overlay, _clear_grass_where_blocked]:
+	for part: Callable in [
+		_build_water,
+		_build_terminals,
+		_build_marinas,
+		_build_airstrips,
+		_build_quays,
+		_build_coast_guard,
+		_build_roads,
+		_build_towns,
+		_build_radio_towers,
+		_build_terrain,
+		_build_lighthouses,
+		_build_nav_aids,
+		_build_haul_outs,
+		_build_vegetation,
+		_build_shore_rocks,
+		_build_route_overlay,
+		_clear_grass_where_blocked
+	]:
 		if not await _frames.can_continue():
 			break
 		await part.call()
@@ -140,6 +177,9 @@ func build(frame: Signal = Signal()) -> Node3D:
 	if _frames.cancelled:
 		root.free()
 		root = null
+		for gmi in _lane_glows:
+			gmi.free()  # (not yet under the night lights)
+		_lane_glows.clear()
 		return null
 	night_lights = _add_mesh(glows.commit(), "NightLights", false)
 	night_lights.visible = false
@@ -226,9 +266,9 @@ func _rebuild_tie_up_pier(town: MapData.Town, mb: MeshBuilder) -> void:
 		var lookout := TieUpPier.SMALL_CAP + Vector3.RIGHT * v
 		eagle_perches.append(Eagles.Perch.new(mb.xform * lookout, Eagles.Kind.DOLPHIN))
 		var cap := TieUpPier.LARGE_CAP + Vector3.RIGHT * v
-		var mark := GlowBuilder.GREEN if v in pier.port_rows else GlowBuilder.RED
-		Models.add_cage_lantern(mb, cap, mark, DOLPHIN_LANTERN)
-		glows.glow(Models.cage_lantern_glow_at(cap, DOLPHIN_LANTERN), mark, 0.42, 3.5, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+		var mark := Models.slip_mark(v in pier.port_rows)
+		Models.add_cage_lantern(mb, cap, mark, Models.DOLPHIN_LANTERN)
+		_add_dolphin_glow(glows, cap, mark)
 
 
 ## Paving along the front of the lot out to a slip at `v` beyond its edge (`hw`),
@@ -261,7 +301,7 @@ func _add_mesh(mesh: Mesh, node_name: String, shadows := true) -> MeshInstance3D
 ## Instances are split into MULTIMESH_TILE-sized tiles, one MultiMesh each, so the
 ## camera and every shadow cascade can cull the ones out of view (a single MultiMesh
 ## covering the map is drawn whole, everywhere).
-## Trees shared out among Models.tree_variants by where they stand, one set of tiles
+## Trees shared out among TreeModel.variants by where they stand, one set of tiles
 ## per variant.
 func _forest(variants: Array, xforms: Array[Transform3D], colors: Array[Color], node_name: String) -> void:
 	if _frames.cancelled:
@@ -272,15 +312,15 @@ func _forest(variants: Array, xforms: Array[Transform3D], colors: Array[Color], 
 		xs.append([] as Array[Transform3D])
 		cs.append([] as Array[Color])
 	for i in xforms.size():
-		var v := Models.tree_variant(xforms[i].origin, variants.size())
+		var v := TreeModel.variant_at(xforms[i].origin, variants.size())
 		xs[v].append(xforms[i])
 		cs[v].append(colors[i])
 	for v in variants.size():
 		await _multimesh(variants[v][0], xs[v], cs[v], "%s%d" % [node_name, v], variants[v])
 
 
-## Instances batched in tiles for culling. With a tree `variant` (Models.tree_variants),
-## each tile draws its levels of detail at their distances (Models.tree_lod_levels).
+## Instances batched in tiles for culling. With a tree `variant` (TreeModel.variants),
+## each tile draws its levels of detail at their distances (TreeLod.lod_levels).
 func _multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], node_name: String, variant: Array = []) -> void:
 	if _frames.cancelled or xforms.is_empty():
 		return
@@ -294,7 +334,9 @@ func _multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], no
 	var group := Node3D.new()
 	group.name = node_name
 	root.add_child(group)
-	var levels: Array = Models.tree_lod_levels(variant) if not variant.is_empty() else [[mesh, 0.0, 0.0]]
+	var levels: Array = (
+		TreeLod.lod_levels(variant) if not variant.is_empty() else [[mesh, 0.0, 0.0]]
+	)
 	for key: Vector2i in tiles:
 		if not await _frames.can_continue():
 			return
@@ -314,7 +356,14 @@ func _multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], no
 			var lv: Array = levels[l]
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = make.call(lv[0])
-			Models.dither_lod(mmi, lv[0], lv[1], lv[2], tile_slack(lv[0], idx, xforms), lv[3] if lv.size() > 3 else Vector3.ONE)
+			TreeLod.dither_lod(
+				mmi,
+				lv[0],
+				lv[1],
+				lv[2],
+				tile_slack(lv[0], idx, xforms),
+				lv[3] if lv.size() > 3 else Vector3.ONE
+			)
 			mmi.name = base if l == 0 else "%s_lod%d" % [base, l]
 			group.add_child(mmi)
 			if not variant.is_empty() and (levels.size() > 1 or levels[0][0] != variant[0]):
@@ -323,7 +372,7 @@ func _multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], no
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not variant.is_empty() and (levels.size() > 1 or levels[0][0] != variant[0]):
 			var shade := MultiMeshInstance3D.new()
-			shade.multimesh = make.call(Models.tree_shadow_mesh(variant))
+			shade.multimesh = make.call(TreeLod.shadow_mesh(variant))
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			# Far off, a tree's shadow is under a pixel but still costs a draw in every
 			# cascade; the sandbox ends them where the shadow cascades end.
@@ -379,6 +428,50 @@ func _block(p: Vector3, radius: float) -> void:
 		for dx in range(-r, r + 1):
 			_blocked[Vector2i(cx + dx, cz + dz)] = true
 			_road_cells.erase(Vector2i(cx + dx, cz + dz))
+
+
+## Mount slip glows on the fitted caps and move them when the slip is refitted.
+func add_slip_guide_lights(guide: SlipGuides) -> void:
+	guide.fitted.connect(_build_slip_guide_lights.bind(guide))
+	if not guide.outer_caps.is_empty():
+		_build_slip_guide_lights(guide)
+
+
+func _build_slip_guide_lights(guide: SlipGuides) -> void:
+	var glows := GlowBuilder.new()
+	glows.xform = guide.slip_to_world
+	for i in guide.outer_caps.size():
+		_add_dolphin_glow(glows, guide.outer_caps[i], Models.slip_mark(i == 0))
+	var lights := guide.get_node_or_null(^"Lights") as MeshInstance3D
+	if not lights:
+		lights = MeshInstance3D.new()
+		lights.name = "Lights"
+		lights.material_override = GlowBuilder.material()
+		lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lights.top_level = true  # GlowBuilder already positioned the vertices in world space.
+		lights.layers = NightLights.LAYER
+		guide.add_child(lights)
+	lights.mesh = glows.commit()
+
+
+func _add_dolphin_glow(glows: GlowBuilder, cap: Vector3, mark: Color) -> void:
+	glows.glow(Models.cage_lantern_glow_at(cap, Models.DOLPHIN_LANTERN), mark, 0.42, 3.5, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+
+
+## Fitted slip guides have room for three gulls across each deck. Only the inner
+## dolphins have space for an eagle. The outer ones carry the slip lanterns.
+func add_slip_perches(guide: SlipGuides) -> void:
+	for cap in guide.inner_caps:
+		_add_slip_gull_perches(guide.slip_to_world, cap)
+		eagle_perches.append(Eagles.Perch.new(guide.slip_to_world * cap, Eagles.Kind.DOLPHIN))
+	for cap in guide.outer_caps:
+		_add_slip_gull_perches(guide.slip_to_world, cap)
+
+
+func _add_slip_gull_perches(slip_to_world: Transform3D, cap: Vector3) -> void:
+	for k in 3:
+		var seat := slip_to_world * (cap + Vector3(0, 0, (k - 1) * 1.6))
+		gull_perches.append(Seagulls.Perch.new(seat, seat, 0.0, Seagulls.Kind.DOLPHIN))
 
 
 ## A perch along a → b, `spread` either side of it (see Seagulls.Perch).
@@ -716,7 +809,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 	var hw := isl.lot_half_width
 	var ly := Layout.LOT_Y
 	var mid_u := (Layout.LOT_FRONT + Layout.LOT_BACK) * 0.5
-	mb.box(Vector3(0, ly - 1.35, mid_u), Vector3(hw * 2.0 + 3.6, 2.4, Layout.LOT_LENGTH + 3.6), CONCRETE)
+	_build_lot_foundation(mb, hw)
 	var open := Layout.open_lanes(hw, isl.open_lanes)
 	if isl.open_lanes > 0:
 		# Only the lanes in use are paved; the rest of the site is graded gravel.
@@ -744,7 +837,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 		mb.box(Vector3(0, ly + 0.03, u), Vector3(0.42, 0.06, 3.6), LINE_YELLOW)
 		u += 7.2
 
-	if Models.mid_trestle:
+	if SlipModel.authored_trestle:
 		_lot_edge(mb, isl)
 	mb.xform = isl.terminal_xform()
 	glows.xform = mb.xform
@@ -830,10 +923,10 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	var ly := Layout.LOT_Y
 	var pe := Layout.PIER_END
 	# With the mid-poly slip a trestle runs out from the lot to the transfer span's hinge
-	# (the span, apron and counterweights are SlipRamp's, the towers are scenery here).
-	var mid := Models.mid_slip
-	var deck_end := SlipRamp.HINGE_U if mid else pe
-	if Models.mid_trestle:
+	# (the span, apron and counterweights are SlipRampView's, the towers are scenery here).
+	var mid := SlipModel.authored_span
+	var deck_end := Layout.RAMP_HINGE_U if mid else pe
+	if SlipModel.authored_trestle:
 		_build_trestle(mb, isl, v)
 	else:
 		_build_plain_trestle(mb, isl, v, deck_end, mid)
@@ -841,13 +934,21 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	var tower_x := 8.7
 	var beam_x := 8.7
 	if mid:
-		if not Models.mid_trestle:
+		if not SlipModel.authored_trestle:
 			# The hinge bent: a concrete cap on piles carrying the span's hinge pin.
 			mb.box(Vector3(v, ly - 1.9, deck_end), Vector3(15.6, 1.4, 1.5), CONCRETE)
 			for side: float in [-6.0, -2.0, 2.0, 6.0]:
-				mb.box(Vector3(v + side, -4.5, deck_end), Vector3(1.0, 9.0, 1.0), CONCRETE.darkened(0.2))
-		Models._append_part(mb, Models.slip_part("towers"), mb.xform * Transform3D(Basis.IDENTITY, Vector3(v, 0, 0)))
-		tower_x = SlipRamp.TOWER_X
+				mb.box(
+					Vector3(v + side, -4.5, deck_end),
+					Vector3(1.0, 9.0, 1.0),
+					CONCRETE.darkened(0.2)
+				)
+		Models._append_part(
+			mb,
+			SlipModel.span_part("towers"),
+			mb.xform * Transform3D(Basis.IDENTITY, Vector3(v, 0, 0))
+		)
+		tower_x = SlipRampView.TOWER_X
 		beam_x = 8.0
 	else:
 		mb.box(Vector3(v, ly - 0.36, pe - 4.5), Vector3(15.6, 1.08, 9.0), Color(0.4, 0.42, 0.45))
@@ -865,9 +966,9 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		# An eagle on top of each tower.
 		eagle_perches.append(Eagles.Perch.new(mb.xform * Vector3(v + side * tower_x, 16.95, pe - 3.0), Eagles.Kind.LIFT))
 	for side: float in [-1.0, 1.0]:
-		var mark := GlowBuilder.GREEN if side < 0 else GlowBuilder.RED
+		var mark := Models.slip_mark(side < 0)
 		# The modelled wing walls and dolphins are the slip's own live part (SlipGuides).
-		if not SlipGuides.available():
+		if not SlipModel.authored_guides:
 			var ww: Array = Layout.WING_WALL
 			for k in ww.size() - 1:
 				var w0: Vector2 = ww[k]
@@ -880,16 +981,22 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 			# The outer dolphins carry the slip's lanterns.
 			var outer := Layout.DOLPHIN_OUTER
 			var cap := _dolphin(mb, Vector3(v + side * outer.y, 0, outer.x), outer.z, 8)
-			Models.add_cage_lantern(mb, cap, mark, DOLPHIN_LANTERN)
-			glows.glow(Models.cage_lantern_glow_at(cap, DOLPHIN_LANTERN), mark, 0.42, 3.5, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+			Models.add_cage_lantern(mb, cap, mark, Models.DOLPHIN_LANTERN)
+			_add_dolphin_glow(glows, cap, mark)
 		# Channel buoy, flashing.
 		var buoy := Vector3(v + side * 25.5, 0.0, Layout.CHANNEL_BUOY_U)
 		var phase := Models.blink_phase_at(mb.xform * buoy)
-		var glow_at := _buoy_model(mb.xform, buoy, side < 0, "%s Buoy %d %s" % [isl.name, int(v), "G" if side < 0 else "R"])
+		var glow_at := _buoy_model(
+			mb.xform, buoy, side < 0, "%s Buoy %d %s" % [isl.name, int(v), "G" if side < 0 else "R"]
+		)
 		if glow_at == Vector3.INF:
-			Models.add_buoy(mb, buoy, Color(0.2, 0.55, 0.3) if side < 0 else Color(0.8, 0.2, 0.15), mark, phase)
+			Models.add_buoy(
+				mb, buoy, Color(0.2, 0.55, 0.3) if side < 0 else Color(0.8, 0.2, 0.15), mark, phase
+			)
 			glow_at = Models.buoy_glow_at(buoy)
-		glows.glow(glow_at, mark, 0.66, 7.0, true, Models.blink_of(phase), Vector3.ZERO, Models.LAMP_ON_AT)
+		glows.glow(
+			glow_at, mark, 0.66, 7.0, true, Models.blink_of(phase), Vector3.ZERO, Models.LAMP_ON_AT
+		)
 		# A caged lamp on the inside of each lift tower, lighting the ramp.
 		var lamp := Vector3(v + side * 7.95, 13.8, pe - 3.0)
 		var out := Vector3(-side, 0, 0)
@@ -908,7 +1015,9 @@ func _buoy_model(xf: Transform3D, base: Vector3, port: bool, node_name: String) 
 
 ## Instances the nav-aid model at `path` at `base` (turned by `yaw`) in the frame
 ## `xf`; returns its lantern's glow point in that frame, or Vector3.INF if missing.
-func _nav_aid(path: String, xf: Transform3D, base: Vector3, yaw: float, node_name: String) -> Vector3:
+func _nav_aid(
+	path: String, xf: Transform3D, base: Vector3, yaw: float, node_name: String
+) -> Vector3:
 	if root == null or not ResourceLoader.exists(path):
 		return Vector3.INF
 	var aid := (load(path) as PackedScene).instantiate() as Node3D
@@ -919,14 +1028,6 @@ func _nav_aid(path: String, xf: Transform3D, base: Vector3, yaw: float, node_nam
 	var beacon := aid.find_child("BeaconLight", true, false) as Node3D
 	var lamp := beacon.position if beacon else Vector3(0, 2.9, 0)
 	return base + b * (lamp + Vector3(0, 0.35, 0))
-
-
-## Camera (or any point) to the nearest bell buoy, in metres; INF if there are none.
-func nearest_bell_distance(from: Vector3) -> float:
-	var best := INF
-	for b in bell_buoys:
-		best = minf(best, from.distance_to(b))
-	return best
 
 
 ## Open-water marks: a hazard spar off the shoal edge of most islands, a bell
@@ -957,12 +1058,23 @@ func _build_nav_aids() -> void:
 					continue
 				var path := SPAR_GLB if kind == "spar" else BELL_GLB
 				var col := AMBER if kind == "spar" else GlowBuilder.LED
-				var at := _nav_aid(path, Transform3D.IDENTITY, p, rng.randf() * TAU, "Nav %s %d" % [kind, n])
+				var at := _nav_aid(
+					path, Transform3D.IDENTITY, p, rng.randf() * TAU, "Nav %s %d" % [kind, n]
+				)
 				if at != Vector3.INF:
 					if kind == "bell":
 						bell_buoys.append(p)
 					var phase := Models.blink_phase_at(p)
-					glows.glow(at, col, 0.6, 7.0, true, Models.blink_of(phase), Vector3.ZERO, Models.LAMP_ON_AT)
+					glows.glow(
+						at,
+						col,
+						0.6,
+						7.0,
+						true,
+						Models.blink_of(phase),
+						Vector3.ZERO,
+						Models.LAMP_ON_AT
+					)
 					_block(p, 12.0)
 					n += 1
 				break
@@ -977,12 +1089,40 @@ func _build_nav_aids() -> void:
 			if terrain.height_v(w) > -1.5 or _is_blocked(w.x, w.z):
 				continue
 			var path := MARKER_PORT_GLB if side < 0 else MARKER_STARBOARD_GLB
-			var at := _nav_aid(path, xf, base, 0.0, "%s Channel Marker %s" % [town.name, "G" if side < 0 else "R"])
+			var at := _nav_aid(
+				path, xf, base, 0.0, "%s Channel Marker %s" % [town.name, "G" if side < 0 else "R"]
+			)
 			if at != Vector3.INF:
 				var phase := Models.blink_phase_at(w)
-				glows.glow(xf * at, GlowBuilder.GREEN if side < 0 else GlowBuilder.RED, 0.6, 7.0, true,
-					Models.blink_of(phase), Vector3.ZERO, Models.LAMP_ON_AT)
+				glows.glow(
+					xf * at,
+					GlowBuilder.GREEN if side < 0 else GlowBuilder.RED,
+					0.6,
+					7.0,
+					true,
+					Models.blink_of(phase),
+					Vector3.ZERO,
+					Models.LAMP_ON_AT
+				)
 				_block(w, 10.0)
+
+
+## The concrete rim meets the gravel 10 cm above the graded ground. Leave its
+## center open: the gravel and asphalt already supply the surface there.
+static func _build_lot_foundation(mb: MeshBuilder, half_width: float) -> void:
+	var center := Vector3(0, Layout.LOT_Y - 0.05, (Layout.LOT_FRONT + Layout.LOT_BACK) * 0.5)
+	var inner := PackedVector3Array()
+	var outer := PackedVector3Array()
+	for corner in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+		var offset: Vector3 = corner * Vector3(half_width, 0, Layout.LOT_LENGTH * 0.5)
+		inner.append(center + offset)
+		outer.append(center + offset + corner * 1.8)
+	var down := Vector3.DOWN * 2.5
+	for i in 4:
+		var j := (i + 1) % 4
+		mb.quad(inner[i], inner[j], outer[j], outer[i], CONCRETE, Vector3.UP)
+		var outward := (outer[i] + outer[j]) * 0.5 - center
+		mb.quad(outer[i], outer[j], outer[j] + down, outer[i] + down, CONCRETE, outward)
 
 
 ## When the authored deck is unavailable, the concrete deck still follows the
@@ -997,7 +1137,7 @@ static func _build_plain_trestle(mb: MeshBuilder, isl: MapData.Town, v: float, e
 		deck.box(Vector3(0, -0.6, center), Vector3(15.0, 1.2, next - u), CONCRETE)
 		deck.box(Vector3(0, 0.03, center), Vector3(0.36, 0.06, next - u), LINE_YELLOW)
 		u = next
-	Models.append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y)
+	SlipModel.append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y)
 	u = front + 3.0
 	while u < end:
 		for side: float in [-6.6, 6.6]:
@@ -1006,7 +1146,7 @@ static func _build_plain_trestle(mb: MeshBuilder, isl: MapData.Town, v: float, e
 		u += 9.0 if not mid else 4.5
 
 
-## The trestle from the lot's edge out to slip `v`'s span hinge (Models.trestle_part):
+## The trestle from the lot's edge out to slip `v`'s span hinge (SlipModel.trestle_part):
 ## the abutment at the lot, deck bays lifted onto the road's profile (Island.road_y),
 ## the landing onto the hinge last, pile bents under the joints and light poles on the
 ## barrier every other bay. Terminal frame.
@@ -1014,15 +1154,27 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	var n := isl.approach_bays
 	var u0 := isl.lot_front_u()
 	var road := isl.road_y
-	Models._append_part(mb, Models.trestle_part("abutment"), mb.xform * Transform3D(Basis.IDENTITY, Vector3(v, isl.lot_y, u0)))
-	var lamp := Models.trestle_part("lamp")
+	Models._append_part(
+		mb,
+		SlipModel.trestle_part("abutment"),
+		mb.xform * Transform3D(Basis.IDENTITY, Vector3(v, isl.lot_y, u0))
+	)
+	var lamp := SlipModel.trestle_part("lamp")
 	for i in n:
 		var u := u0 + i * Layout.TRESTLE_BAY
-		var part := Models.trestle_part("landing" if i == n - 1 else "bay")
-		Models.append_on_profile(mb, part, mb.xform, v, u, road)
+		var part := SlipModel.trestle_part("landing" if i == n - 1 else "bay")
+		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road)
 		if i > 0:
-			Models._append_part(mb, Models.trestle_part("bent"),
-				mb.xform * Transform3D(Basis.IDENTITY, Vector3(v, isl.road_y(u) - Layout.TRESTLE_SLAB, u)))
+			Models._append_part(
+				mb,
+				SlipModel.trestle_part("bent"),
+				(
+					mb.xform
+					* Transform3D(
+						Basis.IDENTITY, Vector3(v, isl.road_y(u) - Layout.TRESTLE_SLAB, u)
+					)
+				)
+			)
 		if i % 2 == 1 or n == 1:
 			var lu := u + Layout.TRESTLE_BAY * 0.5
 			var foot := Vector3(v + Layout.TRESTLE_LAMP_V, isl.road_y(lu) + Layout.TRESTLE_LAMP_Y, lu)
@@ -1110,9 +1262,9 @@ func _build_tie_up(mb: MeshBuilder, isl: MapData.Town, i: int) -> void:
 		var inner_cap := _dolphin(mb, Vector3(dv, 0, pe + 22.0), 2.4, 6)
 		eagle_perches.append(Eagles.Perch.new(mb.xform * inner_cap, Eagles.Kind.DOLPHIN))
 		var cap := _dolphin(mb, Vector3(dv, 0, pe + 62.0), 3.15, 8)
-		var mark := GlowBuilder.GREEN if side < 0 else GlowBuilder.RED
-		Models.add_cage_lantern(mb, cap, mark, DOLPHIN_LANTERN)
-		glows.glow(Models.cage_lantern_glow_at(cap, DOLPHIN_LANTERN), mark, 0.42, 3.5, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+		var mark := Models.slip_mark(side < 0)
+		Models.add_cage_lantern(mb, cap, mark, Models.DOLPHIN_LANTERN)
+		_add_dolphin_glow(glows, cap, mark)
 
 
 ## A wing wall from `a` to `b` (u, v in the terminal frame), its fendered face on
@@ -1189,7 +1341,7 @@ func nearest_tree_distance(p: Vector3, reach: float) -> float:
 ## Eagle lookouts: the tallest conifer in each EAGLE_CELL along the shore, its top
 ## (the variant's highest point) facing out over the nearest water.
 func _eagle_trees(pines: Array[Transform3D]) -> void:
-	var variants := Models.tree_variants(false)
+	var variants := TreeModel.variants(false)
 	var tops: Array[Vector3] = []
 	for vr: Array in variants:
 		var mesh: Mesh = vr[0]
@@ -1214,7 +1366,7 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 				away = a
 		if lowest > -1.0:
 			continue
-		var top := xf * tops[Models.tree_variant(o, variants.size())]
+		var top := xf * tops[TreeModel.variant_at(o, variants.size())]
 		var key := Vector2i(floori(o.x / EAGLE_CELL), floori(o.z / EAGLE_CELL))
 		if not best.has(key) or top.y > (best[key][0] as Vector3).y:
 			best[key] = [top, atan2(cos(away), sin(away))]
@@ -1590,18 +1742,6 @@ static func street_lamp_spots(line: PackedVector3Array, crossing: Vector3) -> Ar
 	return spots
 
 
-const CITY_HALL := "city_hall"
-## Shell size before awnings and decks. Pair each foundation with its authored model.
-const SHOP_SHELLS := {
-	"salt_and_rye": Vector2(8, 5.8), "sound_chandlery": Vector2(7, 6.6),
-	"tideline_cafe": Vector2(8.4, 6), "harbor_inn": Vector2(11.6, 7),
-	"glass_hall": Vector2(11.2, 7), "brick_mercantile": Vector2(9.8, 6.3),
-	"sunset_terrace": Vector2(12, 6), "harbor_office": Vector2(10.5, 6),
-	"seafoam_cafe": Vector2(9.1, 5.65), "tidetable_books": Vector2(6.4, 5.6),
-	"post_office": Vector2(3.3, 5.4), "poppy_and_stem": Vector2(6.6, 5.8),
-	"sound_fish_market": Vector2(6.2, 5.4), CITY_HALL: Vector2(11, 7),
-	GROCERY: Vector2(15.4, 10.8),
-}
 ## Small retail store (assets/models/retail_stores): only on core lots round the square,
 ## one per town. Ordered after the regular shops, before city hall.
 const GROCERY := "saltwater_grocery"
@@ -1632,7 +1772,9 @@ func _build_towns() -> void:
 			if coats == 1:
 				mesh = Models.kit_house(kit_name)
 			else:
-				mesh = Models.kit_house(kit_name, WALLS[n % WALLS.size()], ROOFS[(n * 3 + 1) % ROOFS.size()])
+				mesh = Models.kit_house(
+					kit_name, WALLS[n % WALLS.size()], ROOFS[(n * 3 + 1) % ROOFS.size()]
+				)
 			variants.append(mesh)
 			house_meshes.append(mesh)
 			kit_names.append(kit_name)
@@ -1723,15 +1865,27 @@ func _build_towns() -> void:
 					continue  # a frontage lot already
 				if isl.has_dock and not _near_road(town_lines, p, GRID_REACH):
 					continue  # back lots stay within a short walk of a street
-				candidates.append({
-					"p": p,
-					"yaw": yaw,
-					"r": r,
-					"sort_r": r + town_rng.randf_range(-9.0, 9.0) + (GRID_AFTER if isl.has_dock else 0.0),
-					"drop": hmax - hmin,
-					"h": h,
-				})
-		candidates.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["sort_r"]) < float(y["sort_r"]))
+				(
+					candidates
+					. append(
+						{
+							"p": p,
+							"yaw": yaw,
+							"r": r,
+							"sort_r": (
+								r
+								+ town_rng.randf_range(-9.0, 9.0)
+								+ (GRID_AFTER if isl.has_dock else 0.0)
+							),
+							"drop": hmax - hmin,
+							"h": h,
+						}
+					)
+				)
+		candidates.sort_custom(
+			func(x: Dictionary, y: Dictionary) -> bool:
+				return float(x["sort_r"]) < float(y["sort_r"])
+		)
 
 		# Every lot the land gives is kept for growth: about one shop to three houses.
 		var want_houses := TownGrowth.target_houses_for(isl.population)
@@ -1800,7 +1954,12 @@ func _build_towns() -> void:
 			var yaw: float = float(c["yaw"])
 			var sc := town_rng.randf_range(0.92, 1.08)
 			var shop_idx := town_rng.randi_range(0, regular_shop_count - 1)
-			if placed_comm < want_commercial and not has_city_hall and isl.population >= 2500 and isl.community_type == "residential":
+			if (
+				placed_comm < want_commercial
+				and not has_city_hall
+				and isl.population >= 2500
+				and isl.community_type == "residential"
+			):
 				shop_idx = city_hall_variant - houses
 			elif not has_grocery and int(c.get("zone", -1)) == StreetPlan.Zone.CORE:
 				shop_idx = grocery_idx
@@ -1835,7 +1994,12 @@ func _build_towns() -> void:
 				var front_z: float = SHOP_SHELLS[shop_name].y / 2
 				if shop_name == "glass_hall":
 					front_z += 0.46
-				_entry_light(xf, Vector3(.83, 2.59, front_z + .30), Vector3(0, .34, front_z + .64), float(c["h"]) < 15.0)
+				_entry_light(
+					xf,
+					Vector3(.83, 2.59, front_z + .30),
+					Vector3(0, .34, front_z + .64),
+					float(c["h"]) < 15.0
+				)
 				_block(p, 7.8)
 				_count_street(isl, c, true)
 				placed_comm += 1
@@ -1881,13 +2045,26 @@ func _build_towns() -> void:
 			used_idx[idx] = true
 			if placed_houses < want_houses:
 				var pad := _lot_pad(c, plan, hsc)
-				terrain.level_now(Vector3(p.x, 0, p.z), basis.z.normalized(),
-					pad.position.y, pad.end.y, pad.position.x, pad.end.x, lot.z, _lot_blend(c))
+				terrain.level_now(
+					Vector3(p.x, 0, p.z),
+					basis.z.normalized(),
+					pad.position.y,
+					pad.end.y,
+					pad.position.x,
+					pad.end.x,
+					lot.z,
+					_lot_blend(c)
+				)
 				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
 				(per_variant[vi] as Array[Transform3D]).append(xf)
 				var yd := _yard_extent(c, plan, hsc)
 				add_yard(yards, Vector3(p.x, lot.z, p.z), yaw, plan, hsc, yd.x, yd.y)
-				_entry_light(xf, Models.kit_marker(kit_names[vi], "PorchLight"), Models.kit_marker(kit_names[vi], "Entry"), float(c["h"]) < 15.0)
+				_entry_light(
+					xf,
+					Models.kit_marker(kit_names[vi], "PorchLight"),
+					Models.kit_marker(kit_names[vi], "Entry"),
+					float(c["h"]) < 15.0
+				)
 				_block(p, 7.8)
 				_count_street(isl, c, true)
 				placed_houses += 1
@@ -2305,7 +2482,9 @@ func _build_radio_towers() -> void:
 					if h > best_h and h >= 10.0:
 						var hmin := h
 						var hmax := h
-						for o: Vector2 in [Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)]:
+						for o: Vector2 in [
+							Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)
+						]:
 							var hh := terrain.height_at(px + o.x, pz + o.y)
 							hmin = minf(hmin, hh)
 							hmax = maxf(hmax, hh)
@@ -2325,75 +2504,31 @@ func _build_radio_towers() -> void:
 		_block(best_pos, 8.0)
 		if isl.radio_tower_built:
 			rlot.occupied = true
-			terrain.level_now(Vector3(best_pos.x, 0.0, best_pos.z), Vector3.FORWARD,
-				-6.5, 6.5, -6.5, 6.5, best_pos.y, KIT_LOT_BLEND)
-			var mesh := build_landmark_mesh("radio_tower")
+			terrain.level_now(
+				Vector3(best_pos.x, 0.0, best_pos.z),
+				Vector3.FORWARD,
+				-6.5,
+				6.5,
+				-6.5,
+				6.5,
+				best_pos.y,
+				KIT_LOT_BLEND
+			)
+			var mesh := landmarks.mesh_for("radio_tower")
 			if mesh != null:
 				var mi := _add_mesh(mesh, "RadioTower_%s" % isl.name)
 				mi.position = best_pos
 			glows.xform = Transform3D(Basis.IDENTITY, best_pos)
-			glows.glow(Vector3(0.0, 55.2, 0.0), Color(1.0, 0.22, 0.16), 0.75, 18.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
-
-
-## Cached baked mesh + foundation plinth for milestone landmark GLBs.
-func build_landmark_mesh(model_name: String) -> ArrayMesh:
-	if _landmark_meshes.has(model_name):
-		return _landmark_meshes[model_name]
-	var path := ""
-	if SHOP_SHELLS.has(model_name):
-		path = shop_path(model_name)
-	else:
-		path = "res://assets/models/%s.glb" % model_name
-	if not ResourceLoader.exists(path):
-		return null
-	var mb := MeshBuilder.new()
-	Models._append_part(mb, ModelParts.baked(path), Transform3D.IDENTITY)
-	var temp := mb.commit()
-	var aabb := temp.get_aabb()
-	var pad_w := clampf(aabb.size.x * 0.92, 3.0, 26.0)
-	var pad_d := clampf(aabb.size.z * 0.92, 3.0, 26.0)
-	var cx := aabb.position.x + aabb.size.x * 0.5
-	var cz := aabb.position.z + aabb.size.z * 0.5
-	mb.box(Vector3(cx, -KIT_MAX_DROP * 0.5 + 0.05, cz), Vector3(pad_w, KIT_MAX_DROP, pad_d), Models.KIT_FOUNDATION)
-	var mesh := mb.commit()
-	_landmark_meshes[model_name] = mesh
-	return mesh
-
-
-## Levels a single building lot in play and updates the affected terrain tile(s).
-func level_lot_runtime(pos: Vector3, yaw: float, half_w: float, half_d: float, target_y: float) -> void:
-	if terrain == null:
-		return
-	var dir := Vector3(sin(yaw), 0.0, cos(yaw))
-	terrain.level_now(Vector3(pos.x, 0.0, pos.z), dir,
-		-half_d - KIT_LOT_MARGIN, half_d + KIT_LOT_MARGIN,
-		-half_w - KIT_LOT_MARGIN, half_w + KIT_LOT_MARGIN,
-		target_y, KIT_LOT_BLEND)
-	var reach := maxf(half_w, half_d) + KIT_LOT_MARGIN + KIT_LOT_BLEND + 2.0
-	var i0 := clampi(floori((pos.x - reach + terrain.half_size) / Terrain.CELL), 0, terrain.n)
-	var i1 := clampi(ceili((pos.x + reach + terrain.half_size) / Terrain.CELL), 0, terrain.n)
-	var j0 := clampi(floori((pos.z - reach + terrain.half_size) / Terrain.CELL), 0, terrain.n)
-	var j1 := clampi(ceili((pos.z + reach + terrain.half_size) / Terrain.CELL), 0, terrain.n)
-	rebuild_terrain(Rect2i(i0, j0, maxi(1, i1 - i0), maxi(1, j1 - j0)))
-
-
-## Adds a night glow (entry lamp or tower beacon) for a building constructed at runtime.
-func add_runtime_building_light(xf: Transform3D, local_pos: Vector3, color: Color, radius: float,
-		waterfront := false, pool_pos := Vector3.INF) -> void:
-	if night_lights == null:
-		return
-	var g := GlowBuilder.new()
-	g.xform = xf
-	g.glow(local_pos, color, radius, radius * 16.0, waterfront, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
-	if pool_pos != Vector3.INF:
-		g.pool(pool_pos, color, 4.5, 0.3)
-	var mesh := g.commit()
-	if mesh == null:
-		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	night_lights.add_child(mi)
+			glows.glow(
+				Vector3(0.0, 55.2, 0.0),
+				Color(1.0, 0.22, 0.16),
+				0.75,
+				18.0,
+				false,
+				0.0,
+				Vector3.ZERO,
+				Models.LAMP_ON_AT
+			)
 
 
 ## The highest (x), lowest (y) and mean (z) ground under `plan` (house frame x, z)
@@ -2588,10 +2723,10 @@ func _build_vegetation() -> void:
 			_add_tree_cell(xf.origin)
 	for c in edge_cards:
 		_add_tree_cell(c)
-	Models.card_material().set_shader_parameter("map_half", terrain.half_size)
-	Models.card_material(true).set_shader_parameter("map_half", terrain.half_size)
-	await _forest(Models.tree_variants(false), pines, pine_cols, "Pines")
-	await _forest(Models.tree_variants(true), rounds, round_cols, "RoundTrees")
+	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
+	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
+	await _forest(TreeModel.variants(false), pines, pine_cols, "Pines")
+	await _forest(TreeModel.variants(true), rounds, round_cols, "RoundTrees")
 	var no_colors: Array[Color] = []
 	await _multimesh(Models.rock(), rocks, no_colors, "Rocks")
 
@@ -2732,7 +2867,6 @@ func lift_image() -> Image:
 	return Image.create_from_data(lift_side, lift_side, false, Image.FORMAT_R8, grass_lift)
 
 
-const PIER_RESTAURANTS := ["sea_glass_grill", "red_net_kitchen"]
 
 
 ## Fit the authored 2.8 m gangway against the jetty between two mooring cleats.
@@ -3119,7 +3253,7 @@ func _marina_branch(m: MapData.Marina, kit: Node3D, xf: Transform3D, r: RandomNu
 				boat.transform = Transform3D(Basis(Vector3.UP, fs * PI * 0.5 + yaw), Vector3(x0 + fs * 6.5, 0.0, su))
 				if sail:
 					# (After the transform, which would reset it: the sloop is built a third size.)
-					boat.scale = Vector3.ONE * VesselTypes.MODEL_SCALE
+					boat.scale = Vector3.ONE * Models.LEGACY_SCALE
 			# Fenders over the finger edges either side of the hull.
 			for e: float in [-1.0, 1.0]:
 				for along: float in [4.0, 8.5]:
@@ -3371,8 +3505,10 @@ func _build_quays() -> void:
 		# The wharf: a heavy timber deck with a concrete cap along its face.
 		var mid := (back + face) * 0.5
 		mb.box(Vector3(0, deck - 0.6, mid), Vector3(hh * 2.0, 1.2, face - back), plank)
-		mb.box(Vector3(0, deck + 0.06, face - 1.05), Vector3(hh * 2.0, 0.42, 2.1), cap)
-		mb.box(Vector3(0, deck - 2.7, face - 0.24), Vector3(hh * 2.0, 3.6, 0.48), Models.WOOD)
+		# The cap starts on the deck and the lower facing ends at its underside.
+		# All three fronts share a plane, so their height bands must meet edge to edge.
+		mb.box(Vector3(0, deck + 0.135, face - 1.05), Vector3(hh * 2.0, 0.27, 2.1), cap)
+		mb.box(Vector3(0, deck - 2.85, face - 0.24), Vector3(hh * 2.0, 3.3, 0.48), Models.WOOD)
 		var v := -hh + 1.2
 		while v <= hh - 0.9:
 			mb.box(Vector3(v, -5.4, face - 0.6), Vector3(1.08, 16.8, 1.08), Models.WOOD)
@@ -3497,7 +3633,8 @@ func _pilot_station_props(mb: MeshBuilder, q: MapData.Wharf, _r: RandomNumberGen
 	mb.box(sc + Vector3(0, 3.6, 0), Vector3(sz.x - 2.4, 3.3, sz.z + 0.12), Models.WINDOW_LIT)
 	for wv: float in [-7.8, 7.8]:
 		mb.box(sc + Vector3(wv, -3.6, sz.z * 0.5 + 0.03), Vector3(4.2, 2.7, 0.12), Models.WINDOW)
-	mb.box(sc + Vector3(0, -5.25, sz.z * 0.5 + 0.03), Vector3(3.3, 6.3, 0.12), band.darkened(0.45))
+	# Seat the door on the projecting ground-floor band.
+	mb.box(sc + Vector3(0, -5.25, sz.z * 0.5 + 0.15), Vector3(3.3, 6.3, 0.12), band.darkened(0.45))
 	# A flat roof with a rail, the mast on it.
 	var ry := deck + sz.y
 	mb.box(Vector3(sc.x, ry + 0.24, sc.z), Vector3(sz.x + 1.5, 0.48, sz.z + 1.5), roof)
