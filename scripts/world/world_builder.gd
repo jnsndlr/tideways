@@ -2017,9 +2017,8 @@ func _build_towns() -> void:
 		Models._append_part(mb, ModelParts.baked(path), Transform3D.IDENTITY)
 		var shell: Vector2 = SHOP_SHELLS[shop_name]
 		mb.box(Vector3(0, -KIT_MAX_DROP / 2, 0), Vector3(shell.x, KIT_MAX_DROP, shell.y), Models.KIT_FOUNDATION)
-		var mesh := CoastalStorefront.finish(
-			mb, shop_name, STRIPE_COLORS.get(shop_name, Color.TRANSPARENT)
-		)
+		# Awning and sign are drawn per shop by ShopDressing.
+		var mesh := ShopDressing.finish_bare(mb, shop_name)
 		var bounds := mesh.get_aabb()
 		shop_plans.append(Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z))
 		variants.append(mesh)
@@ -2035,8 +2034,12 @@ func _build_towns() -> void:
 	var town_rng := RandomNumberGenerator.new()
 	town_rng.seed = map.map_seed * 41 + 19
 	const RESERVE_LANDMARKS := 4
+	var dressing := {}  # town id -> ShopDressing.dress() output
 
 	for isl in map.towns:
+		var town_dressing := {}
+		var recent_dress := []
+		dressing[isl.id] = town_dressing
 		isl.growth_lots.clear()
 		isl.initial_houses = 0
 		isl.initial_commercial = 0
@@ -2239,6 +2242,7 @@ func _build_towns() -> void:
 				if vi == city_hall_variant:
 					has_city_hall = true
 				var shop_name: String = shop_names[shop_idx]
+				ShopDressing.dress(shop_name, xf, town_dressing, recent_dress)
 				var front_z: float = SHOP_SHELLS[shop_name].y / 2
 				if shop_name == "glass_hall":
 					front_z += 0.46
@@ -2360,6 +2364,8 @@ func _build_towns() -> void:
 		var xforms: Array[Transform3D] = per_variant[i]
 		var group_name: String = "Houses%d" % i if i < houses else shop_names[i - houses]
 		await _multimesh(variants[i], xforms, no_colors, group_name)
+	for id in dressing:
+		ShopDressing.emit(root, dressing[id], "ShopDressing%d" % id)
 
 
 ## [half width, back z] of a house's yard in its own frame (+Z toward the street);
