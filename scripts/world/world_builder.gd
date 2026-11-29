@@ -529,6 +529,8 @@ func _build_terrain() -> void:
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2.ONE * (Mainland.FAR * 2.0 + 3000.0)
 	var floor_mat := StandardMaterial3D.new()
+	# This deep floor continues beyond the terrain tiles, below the shadow fade.
+	floor_mat.disable_receive_shadows = true
 	floor_mat.albedo_color = Color(0.4, 0.45, 0.36)
 	floor_mesh.material = floor_mat
 	var fl := _add_mesh(floor_mesh, "SeaFloor", false)
