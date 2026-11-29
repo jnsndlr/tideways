@@ -22,7 +22,7 @@ const ROAD := -1
 const WATER := -2
 
 ## Bump when the lot rules change, so baked lots (maps/town_lots/) are recomputed.
-const VERSION := 2
+const VERSION := 3
 ## Each lot: {quad: PackedVector2Array (front-left, front-right, back-right, back-left),
 ## front: Vector2 (middle of the street face), facing: Vector2 (toward street),
 ## width, depth, zone, edge, block, corner: bool, rank}
@@ -36,6 +36,7 @@ var h := 0
 
 var _plan: StreetPlan
 var _claimed := PackedByteArray()
+var _road_of := PackedInt32Array()  # per cell: the edge whose road burned it, or -1
 var _edge_box: Array[Rect2] = []  # per edge, its points' XZ bounds
 
 
@@ -120,6 +121,8 @@ func _raster(terrain: Terrain) -> void:
 	block_of.fill(-1)
 	_claimed.resize(w * h)
 	_claimed.fill(0)
+	_road_of.resize(w * h)
+	_road_of.fill(-1)
 	for y in h:
 		for x in w:
 			var p := origin + Vector2(x + 0.5, y + 0.5) * CELL
@@ -145,6 +148,7 @@ func _raster(terrain: Terrain) -> void:
 					var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 					if d <= r:
 						owner[k] = ROAD
+						_road_of[k] = ei
 	# Seed: land cells touching a road cell take the nearest edge.
 	for k in w * h:
 		if owner[k] != -3:
@@ -220,20 +224,41 @@ func _degree(n: int) -> int:
 
 
 ## Is the strip across the lot's width at this depth all owned by edge ei and free?
+## Another street's asphalt or a claimed cell anywhere across the strip fails it.
 func _row_ok(
 	f: Vector2, along: Vector2, nrm: Vector2, half_w: float, depth: float, ei: int
 ) -> bool:
-	# One stray cell per row is raster noise at bends, not a real obstacle.
+	# One stray cell of another street's land per row is raster noise at bends.
 	var bad := 0
-	var s := -half_w + 1.0
-	while s <= half_w - 1.0:
+	var s := -half_w + 0.25
+	while s <= half_w - 0.25 + 0.001:
 		var k := _idx(cell_of(f + along * s + nrm * depth))
-		if k < 0 or _claimed[k] != 0 or owner[k] == WATER or (owner[k] != ei and owner[k] != ROAD):
+		if k < 0 or _claimed[k] != 0 or owner[k] == WATER:
+			return false
+		if owner[k] == ROAD and _road_of[k] != ei:
+			return false
+		if owner[k] != ei and owner[k] != ROAD:
 			bad += 1
-			if bad > 1 or k < 0 or (k >= 0 and _claimed[k] != 0):
+			if bad > 1:
 				return false
-		s += 1.5
+		s += 1.0
 	return true
+
+
+## Overlap area (m²) of quad q with any lot already placed near it.
+func _overlaps(q: PackedVector2Array) -> bool:
+	var c := (q[0] + q[2]) * 0.5
+	for lot in lots:
+		var o: PackedVector2Array = lot.quad
+		if c.distance_to((o[0] + o[2]) * 0.5) > 120.0:
+			continue
+		for poly in Geometry2D.intersect_polygons(q, o):
+			var ar := 0.0
+			for k in poly.size():
+				ar += poly[k].cross(poly[(k + 1) % poly.size()])
+			if absf(ar) * 0.5 > 0.5:
+				return true
+	return false
 
 
 func _frontage() -> void:
@@ -310,11 +335,16 @@ func _place(
 	var depth := 0.0
 	while depth + CELL <= target and _row_ok(f, along, nrm, hw, depth + 1.0, ei):
 		depth += CELL
+	var quad := PackedVector2Array()
+	while depth >= MIN_DEPTH:
+		quad = PackedVector2Array(
+			[f - along * hw, f + along * hw, f + along * hw + nrm * depth, f - along * hw + nrm * depth]
+		)
+		if not _overlaps(quad):
+			break
+		depth -= CELL
 	if depth < MIN_DEPTH:
 		return {}
-	var quad := PackedVector2Array(
-		[f - along * hw, f + along * hw, f + along * hw + nrm * depth, f - along * hw + nrm * depth]
-	)
 	_claim(quad)
 	return {
 		quad = quad,

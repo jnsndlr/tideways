@@ -461,9 +461,16 @@ func _apply_roads(f: Dictionary) -> void:
 ## `u0..u1` along `dir` and `v0..v1` across it from `origin`, at `height`, easing
 ## back to the ground around it over `blend`.
 ## `strength` < 1 only eases the ground toward `height` (a softened yard, not a pad).
+## A full-strength pad pins its cells: later lots' blends and yards leave them be, so
+## levelling a neighbour never buries a building already standing.
 func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, height: float, blend: float, strength := 1.0) -> void:
+	if pinned.size() != h_grid.size():
+		pinned.resize(h_grid.size())
+		pinned.fill(0)
 	_apply_flat({"o": origin, "n": dir, "t": Vector3.UP.cross(dir), "u0": u0, "u1": u1,
-		"v0": v0, "v1": v1, "h": height, "blend": blend, "strength": strength})
+		"v0": v0, "v1": v1, "h": height, "blend": blend, "strength": strength, "pin": true})
+
+var pinned := PackedByteArray()  # per h_grid cell: under a building's levelled pad
 
 
 func _apply_flat(f: Dictionary) -> void:
@@ -479,6 +486,7 @@ func _apply_flat(f: Dictionary) -> void:
 	var slope: float = f.get("slope", 0.0)  # height gained per metre along u
 	var under: Callable = f.get("under", Callable())
 	var strength: float = f.get("strength", 1.0)
+	var pin: bool = f.get("pin", false) and pinned.size() == h_grid.size()
 	var reach := maxf(absf(u0), absf(u1)) + maxf(absf(v0), absf(v1)) + blend
 	var i0 := _index_of(o.x - reach)
 	var i1 := _index_of(o.x + reach)
@@ -495,6 +503,8 @@ func _apply_flat(f: Dictionary) -> void:
 			if dd >= blend:
 				continue
 			var k := j * (n + 1) + i
+			if pin and pinned[k] != 0 and (dd > 0.0 or strength < 1.0):
+				continue
 			if under.is_valid():
 				var cap: float = under.call(clampf(u, u0, u1))
 				if h_grid[k] > cap:
@@ -507,6 +517,8 @@ func _apply_flat(f: Dictionary) -> void:
 			)
 			if k < road_cap.size() and not is_nan(road_cap[k]):
 				h_grid[k] = minf(h_grid[k], road_cap[k])
+			if pin and dd == 0.0 and strength >= 1.0:
+				pinned[k] = 1
 
 
 ## Dredging (a slip bought where the water is shallow, Terminal): the ground over
