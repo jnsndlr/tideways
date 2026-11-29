@@ -22,9 +22,9 @@ func _initialize() -> void:
 		var saved := HiyuMeshes.current()
 		if (
 			not saved
-			or not _same(live.hull, saved.hull)
-			or not _same(live.thin_shadow, saved.thin_shadow)
-			or not _same(live.net, saved.net)
+			or not _same("hull", live.hull, saved.hull)
+			or not _same("thin_shadow", live.thin_shadow, saved.thin_shadow)
+			or not _same("net", live.net, saved.net)
 		):
 			push_error("Hiyu's packaged meshes are stale. Run tools/bake_hiyu.gd.")
 			quit(1)
@@ -35,16 +35,37 @@ func _initialize() -> void:
 	quit(ResourceSaver.save(live, HiyuMeshes.PATH, ResourceSaver.FLAG_COMPRESS))
 
 
-func _same(a: ArrayMesh, b: ArrayMesh) -> bool:
+func _same(part: String, a: ArrayMesh, b: ArrayMesh) -> bool:
 	if not a or not b:
 		return a == b
 	if a.get_surface_count() != b.get_surface_count():
 		return false
 	for i in a.get_surface_count():
-		if a.surface_get_arrays(i) != b.surface_get_arrays(i):
-			return false
+		var live := a.surface_get_arrays(i)
+		var saved := b.surface_get_arrays(i)
+		for channel in live.size():
+			if not _same_channel(part, channel, live[channel], saved[channel]):
+				return false
 		var ma := a.surface_get_material(i) as ShaderMaterial
 		var mb := b.surface_get_material(i) as ShaderMaterial
 		if (ma == null) != (mb == null) or (ma and ma.shader != mb.shader):
 			return false
-	return _same(a.shadow_mesh, b.shadow_mesh)
+	return _same(part + "/shadow", a.shadow_mesh, b.shadow_mesh)
+
+
+func _same_channel(part: String, channel: int, live: Variant, saved: Variant) -> bool:
+	if live == saved:
+		return true
+	if typeof(live) != typeof(saved) or live.size() != saved.size():
+		printerr(part, " channel ", channel, " has a different layout")
+		return false
+	for i in live.size():
+		if live[i] == saved[i]:
+			continue
+		# Allow sub-millimetre position rounding and one packed-normal rounding step.
+		if channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
+			if (live[i] as Vector3).distance_to(saved[i]) <= 0.0001:
+				continue
+		printerr(part, " channel ", channel, " element ", i, ": ", live[i], " versus ", saved[i])
+		return false
+	return true
