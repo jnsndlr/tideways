@@ -17,6 +17,7 @@ var _hold_at := 0.0  # where along her run she comes to a stop
 var _held_for := 0.0  # game minutes she's held
 var _manual_landed := false  # she's at manual_target and has set everyone down
 var _manual_resume_due := false  # Return to service asked for before she's there
+var resume_blocked := ""  # why Return to service couldn't send her anywhere
 var _manual_pending: Array = []  # [town id, slip] given mid-shift between slips
 var _turn_t := -1.0  # 0..1 through swinging round (_tick_turn); -1 when not
 var _turn_from := Transform3D()  # her pose as she began to swing
@@ -140,6 +141,7 @@ func order_move(town_id: int, slip: int) -> bool:
 	manual_target = town_id
 	manual_slip = slip
 	_manual_landed = false
+	resume_blocked = ""
 	_manual_resume_due = false
 	_boat._lay_up.lay_up_requested = false
 	_boat._lay_up.return_requested = false
@@ -377,8 +379,20 @@ func _manual_resume() -> void:
 	if here_id not in ids:
 		target = _boat.sim.positioning_stop(_boat, ids)
 		if target < 0:
-			_manual_resume_due = false
-			return  # (no route on from here: she stays under manual orders)
+			# None of her stops a leg away: on toward the nearest by way of others,
+			# picking this up again at each one.
+			var hop := _boat.sim.positioning_hop(_boat, ids)
+			var slip := -1
+			if hop >= 0:
+				slip = _boat.sim.fitting_slip(hop, _boat.sim.route_between(here_id, hop), _boat.fc.size)
+			if slip >= 0 and order_move(hop, slip):
+				_manual_resume_due = true
+				resume_blocked = ""
+			else:
+				_manual_resume_due = false
+				resume_blocked = "no way back to her stops from here"
+			_boat.sim.stops_changed(_boat)
+			return
 	manual = false
 	manual_target = -1
 	manual_slip = -1
@@ -453,6 +467,8 @@ func _working_status(where: String, slip_name: String, back: String) -> String:
 			"Manual · alongside at %s · waiting for %sto clear"
 			% [where, slip_name.trim_suffix("at ")]
 		)
+	if resume_blocked != "":
+		return "Manual · alongside at %s · %s" % [where, resume_blocked]
 	return "Manual · alongside at %s · Return to service when ready" % where
 
 
