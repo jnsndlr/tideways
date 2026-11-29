@@ -7,6 +7,7 @@ extends RefCounted
 ## world x, z; finish() shifts them to keep right and rounds their corners.
 
 const CELL := 18.0
+const MARGIN := 330.0
 # Centre of an open cell to the nearest land cell's centre (land is anything
 # shallower than LAND_DEPTH within a couple of metres of a cell's centre).
 const SMALL_CLEAR := 36.0
@@ -32,10 +33,22 @@ var small := AStarGrid2D.new()
 var large := AStarGrid2D.new()
 
 
-func _init(map: MapData, t: Terrain, should_stop := Callable()) -> void:
+func _init(
+	map: MapData, t: Terrain, should_stop := Callable(), bake: MarineChartBake = null
+) -> void:
 	terrain = t
-	ext = map.half_size + 330.0
+	ext = map.half_size + MARGIN
 	n = ceili(ext * 2.0 / CELL)
+	for g: AStarGrid2D in [small, large]:
+		g.region = Rect2i(0, 0, n, n)
+		g.cell_size = Vector2(CELL, CELL)
+		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		g.update()
+	if bake:
+		_restore_grid(bake, should_stop)
+		return
 	var land := PackedByteArray()
 	land.resize(n * n)
 	for j in n:
@@ -50,13 +63,6 @@ func _init(map: MapData, t: Terrain, should_stop := Callable()) -> void:
 	var dist := LandDistanceField.compute(land, n, CELL, should_stop)
 	if dist.is_empty():
 		return
-	for g: AStarGrid2D in [small, large]:
-		g.region = Rect2i(0, 0, n, n)
-		g.cell_size = Vector2(CELL, CELL)
-		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-		g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-		g.update()
 	for j in n:
 		if should_stop.is_valid() and should_stop.call():
 			return
@@ -75,6 +81,19 @@ func _init(map: MapData, t: Terrain, should_stop := Callable()) -> void:
 	_close_terminals(map)
 	_close_marinas(map)
 	_close_quays(map)
+
+
+func _restore_grid(bake: MarineChartBake, should_stop: Callable) -> void:
+	for j in n:
+		if should_stop.is_valid() and should_stop.call():
+			return
+		for i in n:
+			var id := Vector2i(i, j)
+			var k := j * n + i
+			small.set_point_solid(id, (bake.solid[k] & 1) != 0)
+			large.set_point_solid(id, (bake.solid[k] & 2) != 0)
+			small.set_point_weight_scale(id, bake.small_cost[k])
+			large.set_point_weight_scale(id, bake.large_cost[k])
 
 
 func cell(p: Vector2) -> Vector2i:

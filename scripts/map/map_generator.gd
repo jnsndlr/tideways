@@ -7,6 +7,8 @@ const NAMES := ["Pinehurst", "Northpoint", "Driftwood", "Harborview", "Seaglass 
 	"Cedar Island", "Westcove", "Southgate", "Sunset Point", "Orca Point", "Madrona", "Kelp Harbor",
 	"Heron Key", "Fox Island", "Bramble Bay", "Stillwater", "Gull Rock", "Alder Cove", "Tern Island"]
 
+## Set only for a matching authored layout and terminal plan.
+var terrain_base_key := ""
 var rng := RandomNumberGenerator.new()
 var terrain: Terrain
 var map: MapData
@@ -98,17 +100,22 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	for spec in layout.islands:
 		if spec.mainland:
 			ports.append(Vector2(spec.x, spec.z))
-	terrain.set_mainland_ports(ports, _should_stop)
+	terrain.set_mainland_ports(ports)
 	if _should_stop():
 		return
 	_place_mainland()
 	for spec in layout.islands:
 		_island_from_spec(spec)
+	var initial: Array[Terrain.Stamp] = []
 	for isl in map.islands:
-		if _should_stop():
-			return
-		terrain.stamp(stamp_of(isl), _should_stop)
-	terrain.finalize(_should_stop)
+		initial.append(stamp_of(isl))
+	var base: TerrainBaseBake
+	if not terrain_base_key.is_empty() and ResourceLoader.exists(TerrainBaseBake.PATH):
+		base = load(TerrainBaseBake.PATH) as TerrainBaseBake
+		if base and not base.matches(terrain_base_key, terrain):
+			base = null
+	terrain.build_base(initial, _should_stop, base)
+	base = null
 	if _should_stop():
 		return
 	_make_towns()

@@ -90,14 +90,31 @@ func _init(map_seed: int, half: float) -> void:
 	_world_stamp.offset = Vector2.ZERO
 
 
-## Which sides of the channel have a mainland port (points on them), then stamps
-## those shores into the grid. Call once, before any island stamps.
-func set_mainland_ports(ports: Array[Vector2], should_stop := Callable()) -> void:
+## Mark shores with a mainland port before placing the mainland masses.
+func set_mainland_ports(ports: Array[Vector2]) -> void:
 	for p in ports:
 		mainland.port_side[0 if mainland.side_of(p.x, p.y) > 0.0 else 1] = true
+
+
+## Both paths register the same editable stamps. Islets, terminal grading and
+## later editor operations continue from these base grids.
+func build_base(initial: Array[Stamp], should_stop: Callable, bake: TerrainBaseBake) -> void:
+	if bake:
+		for s in initial:
+			s.setup()
+			stamps.append(s)
+		e_grid = bake.elevation.duplicate()
+		h_grid = bake.heights.duplicate()
+		owner_grid = bake.owners.duplicate()
+		return
 	var all := Rect2i(0, 0, n + 1, n + 1)
 	_mainland_into(all, should_stop)
 	_dirty.append(all)
+	for s in initial:
+		if should_stop.call():
+			return
+		stamp(s)
+	finalize(should_stop)
 
 
 func _index_of(coord: float) -> int:

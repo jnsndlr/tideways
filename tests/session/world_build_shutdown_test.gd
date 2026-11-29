@@ -11,7 +11,7 @@ func run() -> void:
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
 	for second_load: bool in [false, true]:
-		if not await press("New company") or not await start_named_company():
+		if not await start_load(second_load):
 			quit(1)
 			return
 		await scene_changed
@@ -45,6 +45,10 @@ func run() -> void:
 				await process_frame
 	print("TEST PASSED")
 	quit()
+
+
+func start_load(_second_load: bool) -> bool:
+	return await press("New company") and await start_named_company()
 
 
 ## Identify the detached node to check for disposal on return to the menu.

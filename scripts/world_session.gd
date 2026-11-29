@@ -83,6 +83,8 @@ func start_authored(layout: MapLayout, opening: Scenario, route_cache_path: Stri
 	var scenery := (
 		OpeningScenery.for_layout(layout, plan) if not route_cache_path.is_empty() else null
 	)
+	if scenery:
+		generator.terrain_base_key = scenery.layout_key
 	await _start_region(generator, generator.generate_from.bind(layout, plan), scenery)
 
 
@@ -93,8 +95,16 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 		Engine.max_fps = MAX_FPS
 	set_process(false)
 	var t0 := Time.get_ticks_msec()
-	if not await _generate_region(gen, generate):
+	# The same worker owns both reads. A cancelled generator leaves map unset,
+	# and the main thread only touches its result after joining that worker.
+	var horizon: Array[BackdropBake] = []
+	var prepare := func() -> void:
+		generate.call()
+		if gen.map and scenery and ResourceLoader.exists(BackdropBake.PATH):
+			horizon.append(load(BackdropBake.PATH) as BackdropBake)
+	if not await _generate_region(gen, prepare):
 		return
+	var bake: BackdropBake = horizon.front() if not horizon.is_empty() else null
 	map = gen.map
 	terrain = gen.terrain
 	_setup_environment()
@@ -109,12 +119,15 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	# backdrop can now read the same final heights while the world is detached.
 	var charts := MarineCharts.new(map, terrain)
 	_building_charts = charts
-	_start_data_work(charts.build)
+	var terrain_key := builder.scenery.terrain_key if builder.scenery else ""
+	_start_data_work(charts.build.bind(terrain_key))
 	build_from = WORLD_END
 	build_to = 0.95
 	var backdrop := Backdrop.new()
 	_building_backdrop = backdrop
-	var backdrop_ready := await backdrop.setup(terrain, builder, get_tree().process_frame if async_build else Signal())
+	var backdrop_ready := await backdrop.setup(
+		terrain, builder, get_tree().process_frame if async_build else Signal(), bake
+	)
 	_building_backdrop = null
 	if not backdrop_ready:
 		world.free()
