@@ -62,10 +62,13 @@ func _same_channel(part: String, channel: int, live: Variant, saved: Variant) ->
 	for i in live.size():
 		if live[i] == saved[i]:
 			continue
-		# Allow sub-millimetre position rounding and one packed-normal rounding step.
+		# Imported positions and compressed normal/tangent directions can round
+		# differently on different platforms. Indices and other channels stay exact.
 		if channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
 			if (live[i] as Vector3).distance_to(saved[i]) <= 0.0001:
 				continue
+		if channel == Mesh.ARRAY_TANGENT and absf(live[i] - saved[i]) <= 0.0001:
+			continue
 		printerr(part, " channel ", channel, " element ", i, ": ", live[i], " versus ", saved[i])
 		return false
 	return true
