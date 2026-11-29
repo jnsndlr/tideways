@@ -87,7 +87,7 @@ func _use_charts(charts: MarineCharts) -> void:
 	anchorages = charts.anchorages
 
 
-func setup(s: Simulation, charts: MarineCharts = null) -> void:
+func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget = null) -> void:
 	sim = s
 	name = "MarineTraffic"
 	# Before the vessels move this frame.
@@ -107,7 +107,9 @@ func setup(s: Simulation, charts: MarineCharts = null) -> void:
 		var row := []
 		row.resize(Layout.MARINA_BERTHS)
 		berths[m.id] = row
-	_spawn_sailboats()
+	await _spawn_sailboats(frames)
+	if frames and not await frames.can_continue():
+		return
 	_spawn_fishing_boats()
 	pilotage = Pilotage.new(self)
 	_spawn_cargo(true)
@@ -354,7 +356,8 @@ func _route_poses(f: Ferry, r: MapData.Route, toward_b: bool, k: float) -> Array
 
 # --- Sailboats ----------------------------------------------------------------------
 
-func _spawn_sailboats() -> void:
+
+func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 	var names := SAIL_NAMES.duplicate()
 	for i in range(names.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -394,10 +397,14 @@ func _spawn_sailboats() -> void:
 			k += 1
 	# A few already out sailing, so the water isn't empty at first light.
 	for boat in sailboats:
+		if frames and not await frames.can_continue():
+			return
 		if rng.randf() < 0.3:
 			boat.depart(rng.randf_range(0.2, 0.7))
 	# A few lay at anchor in a cove overnight.
 	for y in motor_yachts:
+		if frames and not await frames.can_continue():
+			return
 		if rng.randf() < 0.3:
 			y.start_at_anchor()
 

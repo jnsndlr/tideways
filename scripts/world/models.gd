@@ -380,6 +380,13 @@ static func block(wall: Color) -> ArrayMesh:
 
 ## Hull geometry is shared by all ferries of the same class.
 static func ferry(fc: FerryClass) -> ArrayMesh:
+	if fc.hiyu and not _cache.has("ferry_2"):
+		var baked := HiyuMeshes.current()
+		if baked:
+			_cache["ferry_2"] = baked.hull
+			_cache["ferry_thin_shadow_2"] = baked.thin_shadow
+			if FerryNetModel.authored:
+				_cache["ferry_net_mid_2"] = baked.net
 	return _cached("ferry_%d" % fc.size, func(): return FerryHullModel.build(fc))
 
 
