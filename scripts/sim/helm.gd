@@ -31,6 +31,7 @@ extends RefCounted
 const DECIDE_EVERY := 0.25
 const HORIZON := 60.0
 const STEP_T := 2.0
+const SAMPLE_COUNT := int(HORIZON / STEP_T) + 1
 const SCAN := 420.0
 const REPLAN_EVERY := 8.0
 # Headings tried either side of each course, and the speeds tried when no
@@ -152,6 +153,37 @@ class Threat:
 	var centre := Vector2.ZERO  # a circle round every sample of its hull (a cheap clear-of test)
 	var bound := 0.0
 
+	var straight_direction := Vector2.ZERO
+
+	func sample_moving(vessel: Vessel, position: Vector2, speed: float) -> void:
+		var heading := vessel.heading2()
+		var crabbing := vessel.crabbing()
+		for k in SAMPLE_COUNT:
+			var d := speed * k * STEP_T
+			var c := (
+				position + straight_direction * d
+				if straight_direction != Vector2.ZERO
+				else vessel.ahead(d)
+			)
+			var f := heading
+			if not crabbing:
+				var before := maxf(d - 3.0, 0.0)
+				var g: Vector2
+				if straight_direction != Vector2.ZERO:
+					g = (
+						(position + straight_direction * (d + 3.0))
+						- (position + straight_direction * before)
+					)
+				else:
+					g = vessel.ahead(d + 3.0) - vessel.ahead(before)
+				if g.length_squared() > 1e-6:
+					var tangent := g.normalized()
+					f = tangent * signf(tangent.dot(heading) + 1e-3)
+			a.append(c - f * vessel.half_seg)
+			b.append(c + f * vessel.half_seg)
+			fwd.append(f)
+		seal()
+
 	func seal() -> void:
 		var box := Rect2(a[0], Vector2.ZERO)
 		for k in a.size():
@@ -173,7 +205,28 @@ func _decide() -> void:
 	var best_speed := 0.0
 	var best_threat: Threat = null
 	var base_yaw: float = courses[0][0]
-	blocked_land = _land_cost(p, base_yaw, v.helm_speed(base_yaw)) > 1.0
+	var base_speed := v.helm_speed(base_yaw)
+	var base_land := _land_cost(p, base_yaw, base_speed)
+	blocked_land = base_land > 1.0
+	var now_gap := traffic.hull_gap(v, p, v.heading2())
+	# For a single preferred course, every alternative adds at least the
+	# first offset's cost. A clear preferred course below that cost wins.
+	if (
+		v is MarinaBoat
+		and courses.size() == 1
+		and courses[0][1] == 0.0
+		and base_land == 0.0
+		and base_speed >= 1.2
+		and absf(angle_difference(base_yaw, _last)) * 0.5 < absf(OFFSETS[1]) * 1.2
+		and now_gap >= 6.0
+		and _clear_cruise(p, yaw, base_yaw, base_speed, my_r, threats)
+	):
+		want_yaw = base_yaw
+		want_speed = base_speed
+		_last = base_yaw
+		give_way_to = null
+		give_way_why = ""
+		return
 	# Headings to weigh up: either side of each course it could steer, and (at a
 	# price) every way round, so it can always turn away from trouble.
 	var cands: Array = []
@@ -197,7 +250,6 @@ func _decide() -> void:
 	# Hard up against another hull, it can only go where the hull check lets it
 	# (MarineTraffic: no nearer than it is); and if that one is waiting for it to
 	# get out of the way, sitting still settles nothing.
-	var now_gap := traffic.hull_gap(v, p, v.heading2())
 	var pinned := now_gap < 6.0
 	var deadlock := v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.waits_for(v)
 	for round in 2:
@@ -205,6 +257,11 @@ func _decide() -> void:
 		for c: Array in cands:
 			var h: float = c[0]
 			var o: float = c[2]
+			var turn_cost := absf(angle_difference(h, _last)) * 0.5
+			# Terrain, traffic and slowing can only add to the course and turn cost.
+			# A tie keeps the earlier heading, so skip its terrain and hull queries too.
+			if c[1] + turn_cost >= best_cost:
+				continue
 			var top := v.helm_speed(h)
 			var land := _land_cost(p, h, top)
 			if pinned:
@@ -214,7 +271,7 @@ func _decide() -> void:
 			for f: float in factors:
 				var sp := top * f
 				var cost: float = c[1] + (1.0 - f) * 1.5 + land
-				cost += absf(angle_difference(h, _last)) * 0.5
+				cost += turn_cost
 				# Barely making way (in irons, say) is no way to get anywhere, and
 				# the longer it goes on the more it is worth a big turn to get going.
 				if sp < 1.2:
@@ -265,19 +322,29 @@ func _decide() -> void:
 		give_way_why = best_threat.why
 
 
+func _clear_cruise(
+	p: Vector2, yaw: float, course: float, speed: float, radius: float, threats: Array[Threat]
+) -> bool:
+	for threat in threats:
+		if threat.what is Ferry or _pass_cost(p, yaw, course, speed, radius, threat) > 0.0:
+			return false
+	return true
+
+
 ## Everything near enough to matter, with where it will be at each sample time.
 func _threats(p: Vector2) -> Array[Threat]:
 	var out: Array[Threat] = []
-	for o in traffic.vessels:
+	for o in traffic.helm_candidates(p, SCAN):
 		if o == v or not is_instance_valid(o):
+			continue
+		var reach := SCAN + o.half_seg + o.hull_radius
+		var position := o.global_position
+		if absf(position.x - p.x) > reach or absf(position.z - p.y) > reach:
 			continue
 		# (Working alongside a ship, it is no threat to it, nor it to the ship.)
 		if Vessel.paired(v, o) and (v.road() == Vessel.Road.RESTRICTED or o.road() == Vessel.Road.RESTRICTED):
 			continue
-		var reach := SCAN + o.half_seg + o.hull_radius
-		var q := o.pos2()
-		if absf(q.x - p.x) > reach or absf(q.y - p.y) > reach:
-			continue
+		var q := Vector2(position.x, position.z)
 		var t := Threat.new()
 		t.what = o
 		t.why = v.helm_role(o)
@@ -295,30 +362,22 @@ func _threats(p: Vector2) -> Array[Threat]:
 		var moving := o.wants_to_move()
 		var osp := maxf(o.speed, o.cruise * 0.4)
 		if not moving:
-			# Lying still: the same hull at every sample time.
-			var n := int(HORIZON / STEP_T) + 1
-			var f0 := o.heading2()
-			t.a.resize(n)
-			t.a.fill(q - f0 * o.half_seg)
-			t.b.resize(n)
-			t.b.fill(q + f0 * o.half_seg)
-			t.fwd.resize(n)
-			t.fwd.fill(f0)
+			var heading := o.heading2()
+			t.a.append(q - heading * o.half_seg)
+			t.b.append(q + heading * o.half_seg)
+			t.fwd.append(heading)
 			t.seal()
 			out.append(t)
 			continue
-		for k in range(0, int(HORIZON / STEP_T) + 1):
-			var d := osp * k * STEP_T if moving else 0.0
-			var c := o.ahead(d) if moving else q
-			var f := o.heading2()
-			if moving and not o.crabbing():
-				var g := o.ahead(d + 3.0) - o.ahead(maxf(d - 3.0, 0.0))
-				if g.length_squared() > 1e-6:
-					f = g.normalized() * signf(g.normalized().dot(f) + 1e-3)
-			t.a.append(c - f * o.half_seg)
-			t.b.append(c + f * o.half_seg)
-			t.fwd.append(f)
-		t.seal()
+		t.straight_direction = o.straight_prediction_direction()
+		if t.straight_direction == Vector2.ZERO:
+			t.sample_moving(o, q, osp)
+		else:
+			# Every endpoint lies within half a hull length of this swept centre line.
+			# Allow one centimetre for rounding at map coordinates.
+			var sweep := t.straight_direction * (osp * HORIZON)
+			t.centre = q + sweep * 0.5
+			t.bound = sweep.length() * 0.5 + o.half_seg + 0.01
 		out.append(t)
 	if traffic.sim.wildlife:
 		for w: Wildlife.Visit in traffic.sim.wildlife.active_visits():
@@ -332,7 +391,7 @@ func _threats(p: Vector2) -> Array[Threat]:
 			t.keep = keep
 			t.radius = WILDLIFE_RADIUS
 			var f := Vector2(sin(w.heading), cos(w.heading))
-			for k in range(0, int(HORIZON / STEP_T) + 1):
+			for k in SAMPLE_COUNT:
 				var c := q + f * w.speed * k * STEP_T
 				t.a.append(c)
 				t.b.append(c)
@@ -369,21 +428,27 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 		)
 	):
 		return 0.0
+	if t.a.is_empty():
+		var vessel := t.what as Vessel
+		t.sample_moving(vessel, vessel.pos2(), maxf(vessel.speed, vessel.cruise * 0.4))
 	var worst := 0.0
 	var total := 0.0
 	# (Now is the same whichever way it turns, so it doesn't count towards the
 	# worst; the average still rewards getting further away when already close.)
-	for k in t.a.size():
+	# A stationary target has one hull while our own boat keeps moving.
+	var last_pose := t.a.size() - 1
+	for k in SAMPLE_COUNT:
+		var pose := mini(k, last_pose)
 		var time := k * STEP_T
 		if stand_on and time > STAND_ON_SOON and not t.moored:
 			break
 		var early := minf(time, turn_t * 0.5)
 		var me := p + d0 * sp * early + d1 * sp * (time - early)
-		var cp := Geometry2D.get_closest_point_to_segment(me, t.a[k], t.b[k])
+		var cp := Geometry2D.get_closest_point_to_segment(me, t.a[pose], t.b[pose])
 		var gap := me.distance_to(cp) - t.radius - my_r
 		var keep := STAND_ON_KEEP if stand_on and not t.moored else t.keep
 		# Crossing ahead of a ship under way needs a lot more room than astern.
-		if not stand_on and t.ahead_keep > 0.0 and (me - t.b[k]).dot(t.fwd[k]) > -2.0:
+		if not stand_on and t.ahead_keep > 0.0 and (me - t.b[pose]).dot(t.fwd[pose]) > -2.0:
 			keep += t.ahead_keep
 		if gap < keep:
 			var urgency := 1.6 - time / HORIZON
@@ -391,7 +456,7 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 			total += pen
 			if k > 0:
 				worst = maxf(worst, pen)
-	return worst + total / t.a.size()
+	return worst + total / SAMPLE_COUNT
 
 
 ## Further than this from every pose it reckons on, `t` costs nothing.

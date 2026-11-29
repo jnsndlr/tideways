@@ -17,6 +17,9 @@ extends MarinaBoat
 ## cable; at anchor it lies head to wind, swinging a little, and at night shows
 ## its anchor light.
 
+signal state_changed
+
+
 enum State { MOORED, LEAVING, CRUISING, ANCHORING, SETTING, ANCHORED, WEIGHING, WAITING, ARRIVING }
 enum Trip { COVE, MARINA, RUN }
 
@@ -42,7 +45,11 @@ const NO_WAKE_HARBOUR := 225.0
 const NO_WAKE_MOORED := 135.0
 const NO_WAKE_COVE := 210.0
 
-var state := State.MOORED
+var state := State.MOORED:
+	set(value):
+		if state != value:
+			state = value
+			state_changed.emit()
 var trip := Trip.COVE
 var dwell := 0.0
 var spot: Anchorage.Spot
@@ -78,10 +85,11 @@ func _process(delta: float) -> void:
 	match state:
 		State.MOORED:
 			dwell -= Units.game_minutes(delta)
-			var h := traffic.sim.hour()
-			if dwell <= 0.0 and h >= LEAVE_HOURS.x and h < LEAVE_HOURS.y:
+			if dwell <= 0.0 and _departure_hours(LEAVE_HOURS):
 				_maybe_go_out()
 			_pose_moored()
+			if state == State.MOORED and wake.is_empty():
+				return
 		State.LEAVING:
 			_back_out(delta)
 		State.CRUISING, State.ANCHORING, State.WAITING:
@@ -324,8 +332,8 @@ func _lie_at_anchor(delta: float) -> void:
 	var h := traffic.sim.hour()
 	var due := _now() >= _leave_at or (not overnight and h >= BACK_BY)
 	if due and h >= 6.5 and h < 21.0:
-		state = State.WEIGHING
 		_timer = 0.0
+		state = State.WEIGHING
 
 
 func _swing_yaw() -> float:
@@ -444,7 +452,7 @@ func ahead(d: float) -> Vector2:
 		return path.sample(s + d)
 	if not wants_to_move():
 		return pos2()
-	return pos2() + Vector2(sin(_yaw), cos(_yaw)) * d
+	return pos2() + _open_water_direction() * d
 
 
 func status_text() -> String:

@@ -30,8 +30,12 @@ const CONTACT_AFTER := 3.0
 # under way, and the still ones (at a berth, at anchor) bucketed by where they lie,
 # so a check against hulls nearby needn't look at every boat in every marina.
 const STILL_CELL := 64.0
+const MOVING_STRIP_WIDTH := 256.0
 var _movers: Array[Vessel] = []
+var _moving_strips := {}  # x strip -> moving vessels in their original order
 var _still := {}  # Vector2i cell -> Array[Vessel] lying (partly) in it
+## Scratch slots are refilled in fleet order each update and hold no vessel references.
+var _stationary_hulls: Array[Hull] = []
 var _still_reach := 0.0  # the most any still hull reaches from its centre
 var _grid_built := false
 
@@ -60,14 +64,30 @@ func hull_gap(vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2) -> floa
 	return best
 
 
+## Current capsule endpoints and bounds used to reject distant checks.
+## Only moving vessels extend this with a sampled path.
+class Hull:
+	var stern: Vector2
+	var bow: Vector2
+	var box: Rect2
+
+	func place(v: Vessel) -> void:
+		var centre := v.ahead(0.0)
+		var along := v.heading2() * v.half_seg
+		stern = centre - along
+		bow = centre + along
+		box = Rect2(stern, Vector2.ZERO).expand(bow)
+
+
 ## The hull at a run of poses along a vessel's path: its current pose, then every
 ## `claim_step` ahead up to `look`, each as a capsule segment (a[k] → b[k]) with
 ## the distance its centre has to go to get there.
 class Claim:
+	extends Hull
+
 	var a := PackedVector2Array()
 	var b := PackedVector2Array()
 	var ds := PackedFloat32Array()
-	var box := Rect2()
 
 	func _init(v: Vessel, look: float) -> void:
 		var pts := PackedVector2Array()
@@ -88,7 +108,9 @@ class Claim:
 					h = t.normalized() * signf(t.normalized().dot(h0) + 1e-3)
 			a.append(pts[k] - h * v.half_seg)
 			b.append(pts[k] + h * v.half_seg)
-		box = Rect2(a[0], Vector2.ZERO)
+		stern = a[0]
+		bow = b[0]
+		box = Rect2(stern, Vector2.ZERO)
 		for k in a.size():
 			box = box.expand(a[k]).expand(b[k])
 
@@ -97,9 +119,11 @@ class Claim:
 
 
 func update(vessels: Array[Vessel], dt: float) -> void:
-	var hulls := {}
+	var stationary_count := 0
+	var hulls: Dictionary[Vessel, Hull] = {}
 	var own := {}
-	var shown := {}
+	var shown_lengths: Dictionary[Vessel, float] = {}
+	var shown: Dictionary[Vessel, Claim] = {}
 	for v in vessels:
 		if v.wants_to_move():
 			var left := v.path_left()
@@ -108,9 +132,16 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 			hulls[v] = mine
 			var sl := minf(v.shown_look(), left)
 			if sl > 1.5:
-				shown[v] = Claim.new(v, sl)
+				# Clearance can change below, so freeze the distance before resolving conflicts.
+				shown_lengths[v] = sl
 		else:
-			hulls[v] = Claim.new(v, 0.0)
+			if stationary_count == _stationary_hulls.size():
+				_stationary_hulls.append(Hull.new())
+			var hull := _stationary_hulls[stationary_count]
+			hull.place(v)
+			hulls[v] = hull
+			stationary_count += 1
+	_stationary_hulls.resize(stationary_count)
 	_bucket(vessels, hulls, own)
 	for v in vessels:
 		v.clear = INF
@@ -132,19 +163,18 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 			v.stuck_t = 0.0
 		var asserting := v.go_t > 0.0
 		var mine: Claim = own[v]
-		# Still hulls only count through the hull check, so only those near enough
-		# to touch need looking at; every one under way may cross its path.
-		var others: Array = (
-			_movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
-		)
+		# The helm and the stuck breaker check only current hulls. Path-followers
+		# still need every mover for their separate path and CPA horizons.
+		var movers := _hull_movers(mine, v.hull_radius) if v.free_nav or asserting else _movers
+		var others: Array = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		for o: Vessel in others:
 			if o == v or Vessel.paired(v, o) or v.slips_past(o):
 				continue
 			var thr := v.hull_radius + o.hull_radius + MARGIN
 			var reach := mine.box.grow(thr)
-			var hull: Claim = hulls[o]
+			var hull: Hull = hulls[o]
 			if reach.intersects(hull.box):
-				var k := _first_hit(mine, hull.a[0], hull.b[0], thr)
+				var k := _first_hit(mine, hull.stern, hull.bow, thr)
 				if k > 0:
 					_limit(v, o, mine.ds[k - 1], true)
 			# Never wait on one that is waiting on you: get out of its way instead.
@@ -153,8 +183,11 @@ func update(vessels: Array[Vessel], dt: float) -> void:
 				continue
 			if o.rank > v.rank and not v.free_nav and o.wants_to_move() and not o.waits_for(v):
 				_cpa_give_way(v, o)
-			if o.rank > v.rank and not v.free_nav and shown.has(o) and not o.waits_for(v):
-				var theirs: Claim = shown[o]
+			if o.rank > v.rank and not v.free_nav and shown_lengths.has(o) and not o.waits_for(v):
+				var theirs: Claim = shown.get(o)
+				if theirs == null:
+					theirs = Claim.new(o, shown_lengths[o])
+					shown[o] = theirs
 				if (
 					not reach.grow(1.5).intersects(theirs.box)
 					or _touches(mine.a[0], mine.b[0], theirs, thr)
@@ -190,16 +223,40 @@ func _contact_breaker(v: Vessel, dt: float) -> void:
 			return
 
 
-func _bucket(vessels: Array[Vessel], hulls: Dictionary, own: Dictionary) -> void:
+## If the checking path fits in one strip, that strip contains every moving
+## hull it can touch. On a boundary, use the full list to preserve blocker ties.
+func _hull_movers(mine: Claim, radius: float) -> Array:
+	var left := floori((mine.box.position.x - radius - MARGIN) / MOVING_STRIP_WIDTH)
+	var right := floori((mine.box.end.x + radius + MARGIN) / MOVING_STRIP_WIDTH)
+	if left != right:
+		return _movers
+	return _moving_strips.get(left, [])
+
+
+func _bucket(vessels: Array[Vessel], hulls: Dictionary[Vessel, Hull], own: Dictionary) -> void:
 	_movers.clear()
+	_moving_strips.clear()
 	_still.clear()
 	_still_reach = 0.0
 	for v in vessels:
 		if own.has(v):
 			_movers.append(v)
+			var hull: Claim = own[v]
+			# Only its present capsule matters to a hull check. Round outwards
+			# before bucketing so floating-point boundaries stay conservative.
+			var left := floori(
+				floorf(minf(hull.a[0].x, hull.b[0].x) - v.hull_radius) / MOVING_STRIP_WIDTH
+			)
+			var right := floori(
+				ceilf(maxf(hull.a[0].x, hull.b[0].x) + v.hull_radius) / MOVING_STRIP_WIDTH
+			)
+			for strip in range(left, right + 1):
+				if not _moving_strips.has(strip):
+					_moving_strips[strip] = []
+				_moving_strips[strip].append(v)
 			continue
 		_still_reach = maxf(_still_reach, v.half_seg + v.hull_radius)
-		var box: Rect2 = (hulls[v] as Claim).box
+		var box := hulls[v].box
 		var c0 := Vector2i((box.position / STILL_CELL).floor())
 		var c1 := Vector2i((box.end / STILL_CELL).floor())
 		for x in range(c0.x, c1.x + 1):

@@ -36,7 +36,14 @@ func _run() -> void:
 		if with_view:
 			check_gear(yacht, view, lamps, false, true, true, "setting")
 		yacht._process(MotorYacht.SCOPE / MotorYacht.SET_SPEED)
-		expect(yacht.state == MotorYacht.State.ANCHORED, "The yacht lies at anchor once the line is paid out")
+		expect(
+			yacht.state == MotorYacht.State.ANCHORED,
+			"The yacht lies at anchor once the line is paid out"
+		)
+		expect(
+			yacht.straight_prediction_direction() == Vector2.ZERO,
+			"An anchored yacht has no straight-course prediction"
+		)
 		if with_view:
 			check_gear(yacht, view, lamps, false, true, true, "anchored")
 
@@ -65,7 +72,15 @@ func _run() -> void:
 
 
 func check_gear(yacht: MotorYacht, view: MotorYachtView, lamps: VesselNightLights, nav: bool, mast: bool, rode: bool, stage: String) -> void:
-	view.refresh()
+	if view.is_processing():
+		expect(
+			yacht.state == MotorYacht.State.WEIGHING, "Only weighing needs a per-frame gear update"
+		)
+		view._process(0.0)
+	expect(
+		view.is_processing() == (yacht.state == MotorYacht.State.WEIGHING and rode),
+		"The yacht gear sleeps once its anchor line is hidden while " + stage
+	)
 	for night: bool in [false, true]:
 		lamps.visible = night
 		var expected := {
