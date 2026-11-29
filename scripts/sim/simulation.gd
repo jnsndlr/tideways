@@ -176,7 +176,9 @@ func _start(m: MapData, t: Terrain, network: CompanyNetwork, charts: MarineChart
 	if marine == null:
 		marine = MarineTraffic.new()
 	add_child(marine)
-	marine.setup(self, charts)
+	await marine.setup(self, charts, frames)
+	if frames.cancelled:
+		return
 	working_slips.remember(map)
 
 

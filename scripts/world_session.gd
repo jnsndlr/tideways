@@ -7,6 +7,7 @@ signal world_ready
 
 const GENERATION_END := 0.30
 const WORLD_END := 0.71
+const SCENERY_BATCHES := 4
 
 ## The stage being built runs from build_from to build_to (0..1 of the whole
 ## build); the loading screen sails the ferry between them.
@@ -111,6 +112,13 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	map = gen.map
 	terrain = gen.terrain
 	_setup_environment()
+	# Render the sky and camera effects while the near shore is assembled.
+	rig = CameraRig.new()
+	rig.terrain = terrain
+	rig.bounds = map.half_size * 0.8
+	rig.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(rig)
+	_setup_dof()
 	builder = WorldBuilder.new(map, terrain, nav_aids)
 	builder.scenery = scenery
 	if async_build:
@@ -135,23 +143,12 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	if not backdrop_ready:
 		world.free()
 		return
-	add_child(world)
-	add_child(backdrop)
 	route_overlay = builder.route_overlay
 	tree_shadows = builder.tree_shadows
 	water_mat = builder.water_material
+	await _attach_scenery(world, backdrop)
 	print("Map %d built in %d ms: %d islands, %d routes" % [map.map_seed, Time.get_ticks_msec() - t0, map.islands.size(), map.routes.size()])
 
-	rig = CameraRig.new()
-	rig.terrain = terrain
-	rig.bounds = map.half_size * 0.8
-	add_child(rig)
-	_setup_dof()
-	# Submit the first 3D view under the loading screen before creating the fleet.
-	if async_build:
-		await get_tree().process_frame
-		if not is_inside_tree():
-			return
 	await _finish_data_work()
 	_building_charts = null
 	if not is_inside_tree():
@@ -168,6 +165,7 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	if _setup_frames.cancelled or not is_instance_valid(sim):
 		return
 	process_mode = previous_mode
+	rig.process_mode = Node.PROCESS_MODE_INHERIT
 	set_process(true)
 	build_from = 1.0
 	build_to = 1.0
@@ -176,6 +174,30 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _attach_scenery(world: Node3D, backdrop: Backdrop) -> void:
+	# Register the completed scene while covered, then submit nearby geometry
+	# in batches. Preserve sites, route lines and lights that start hidden.
+	var pending: Array[Node3D] = []
+	if async_build:
+		for child: Node3D in world.get_children():
+			if child.visible:
+				child.hide()
+				pending.append(child)
+		backdrop.hide()
+	add_child(world)
+	add_child(backdrop)
+	if async_build:
+		for batch in SCENERY_BATCHES:
+			for index in range(batch, pending.size(), SCENERY_BATCHES):
+				pending[index].show()
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		backdrop.show()
+		# Submit the complete map before the fleet starts to assemble.
+		await get_tree().process_frame
 
 
 ## Build the region on its worker while preparing reusable meshes on the main thread.
@@ -191,6 +213,8 @@ func _generate_region(gen: MapGenerator, generate: Callable) -> bool:
 			await _slip_guide_parts.prepare(_setup_frames)
 		if not _setup_frames.cancelled:
 			await TreeModel.prepare(_setup_frames)
+		if not _setup_frames.cancelled and CargoShipModel.authored_container:
+			await ModelParts.prepare_library(CargoShipModel.CONTAINER_ASSET, _setup_frames)
 		_setup_frames.finish()
 		if _setup_frames.cancelled:
 			return false
