@@ -215,6 +215,16 @@ func _generate_region(gen: MapGenerator, generate: Callable) -> bool:
 			await TreeModel.prepare(_setup_frames)
 		if not _setup_frames.cancelled and CargoShipModel.authored_container:
 			await ModelParts.prepare_library(CargoShipModel.CONTAINER_ASSET, _setup_frames)
+		# These house meshes use their authored colours on every map. Use spare
+		# generation time for them and stop as soon as the region is available.
+		for kit: String in Models.KIT_HOUSES:
+			if not Models.uses_authored_house_colors(kit):
+				continue
+			if not await _setup_frames.can_continue():
+				break
+			if not _data_thread or not _data_thread.is_alive():
+				break
+			Models.kit_house(kit)
 		_setup_frames.finish()
 		if _setup_frames.cancelled:
 			return false

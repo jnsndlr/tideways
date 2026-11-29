@@ -1523,7 +1523,7 @@ func _build_towns() -> void:
 	var kit_names: Array[String] = []
 	for k in Models.KIT_HOUSES.size():
 		var kit_name: String = Models.KIT_HOUSES[k]
-		var coats := 1 if kit_name.begins_with("contemporary") else 2
+		var coats := 1 if Models.uses_authored_house_colors(kit_name) else 2
 		for c in coats:
 			if not await _frames.can_continue():
 				return
