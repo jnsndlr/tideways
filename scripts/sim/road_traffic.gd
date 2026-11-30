@@ -47,8 +47,12 @@ func nearby(bumper: Vector3, squared_range: float) -> Array[Vehicle]:
 	var radius := sqrt(squared_range) + 0.01
 	if radius > CELL_SIZE or moving.size() < MIN_INDEXED_FLEET:
 		return moving
-	var lo := Vector2i(floori((bumper.x - radius) / CELL_SIZE), floori((bumper.z - radius) / CELL_SIZE))
-	var hi := Vector2i(floori((bumper.x + radius) / CELL_SIZE), floori((bumper.z + radius) / CELL_SIZE))
+	var lo := Vector2i(
+		floori((bumper.x - radius) / CELL_SIZE), floori((bumper.z - radius) / CELL_SIZE)
+	)
+	var hi := Vector2i(
+		floori((bumper.x + radius) / CELL_SIZE), floori((bumper.z + radius) / CELL_SIZE)
+	)
 	var result: Array[Vehicle] = []
 	for x in range(lo.x, hi.x + 1):
 		for z in range(lo.y, hi.y + 1):

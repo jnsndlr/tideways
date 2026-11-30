@@ -66,7 +66,8 @@ var fleet_market := FleetMarket.new(self)
 var scenario: Scenario
 var road_traffic := RoadTraffic.new()
 var moving_vehicles: Array[Vehicle]:
-	get: return road_traffic.moving
+	get:
+		return road_traffic.moving
 var traffic: Node3D
 var passengers: Node3D
 var wildlife: Wildlife

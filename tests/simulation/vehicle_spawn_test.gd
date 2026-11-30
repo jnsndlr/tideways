@@ -58,9 +58,21 @@ func check_injected_spawner() -> void:
 	sim.rng.seed = 123
 	var road_vehicle := sim.make_vehicle()
 	var deck_vehicle := sim.make_vehicle(deck)
-	expect(draws == [expected.randi(), expected.randi()] and expected.state == sim.rng.state, "Each spawn should use the simulation RNG once with this creator")
-	expect(road_vehicle.get_parent() == sim.traffic and deck_vehicle.get_parent() == deck, "Simulation should attach injected vehicles to the requested parent")
-	expect(road_vehicle.road_traffic == sim.road_traffic and deck_vehicle.road_traffic == sim.road_traffic, "Both vehicles should share their simulation's traffic registry")
+	expect(
+		draws == [expected.randi(), expected.randi()] and expected.state == sim.rng.state,
+		"Each spawn should use the simulation RNG once with this creator"
+	)
+	expect(
+		road_vehicle.get_parent() == sim.traffic and deck_vehicle.get_parent() == deck,
+		"Simulation should attach injected vehicles to the requested parent"
+	)
+	expect(
+		(
+			road_vehicle.road_traffic == sim.road_traffic
+			and deck_vehicle.road_traffic == sim.road_traffic
+		),
+		"Both vehicles should share their simulation's traffic registry"
+	)
 	sim.collect_fare(deck_vehicle)
 	expect(
 		is_equal_approx(sim.revenue_today, 18.0),
@@ -200,7 +212,10 @@ func check_busy_road_index() -> void:
 	expect(is_finite(original_room), "Fixture should follow a car across a negative cell boundary")
 	for index in RoadTraffic.MIN_INDEXED_FLEET:
 		moving_car(sim, 500 + index * 150)
-	expect(is_equal_approx(follower._room_ahead(), original_room), "Indexed traffic preserves following distance")
+	expect(
+		is_equal_approx(follower._room_ahead(), original_room),
+		"Indexed traffic preserves following distance"
+	)
 	var near := sim.road_traffic.nearby(follower._g_front, 4500.0)
 	expect(near.size() == 2 and near.has(lead), "Distant cells should be skipped")
 	lead.reparent(sim)
@@ -210,7 +225,10 @@ func check_busy_road_index() -> void:
 	expect(is_inf(follower._room_ahead()), "Crossing a cell boundary releases the previous lane")
 	lead.position.x -= 400
 	lead._cache_ends()
-	expect(is_equal_approx(follower._room_ahead(), original_room), "Returning to the lane restores clearance")
+	expect(
+		is_equal_approx(follower._room_ahead(), original_room),
+		"Returning to the lane restores clearance"
+	)
 	lead.free()
 	expect(is_inf(follower._room_ahead()), "Removed vehicles leave their last occupied cell")
 	sim.free()

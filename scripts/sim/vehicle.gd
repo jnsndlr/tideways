@@ -25,15 +25,14 @@ const MAX_HOLD := 4.0
 ## behind: traffic on the same road, whoever sent it.
 const SAME_WAY := 0.7
 
-## Vehicles under way in the same simulation. Shared before entering the scene tree.
 var fare_paid := 0.0
 
+## Vehicles under way in the same simulation. Shared before entering the scene tree.
 var road_traffic: RoadTraffic:
 	get:
 		if road_traffic == null:
 			road_traffic = RoadTraffic.new()
 		return road_traffic
-var _listed := false
 
 var path := PackedVector3Array()
 var speed := 24.0
@@ -65,6 +64,7 @@ var _parking_yaw := NAN
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
+var _listed := false
 var _g_front := Vector3.ZERO   # global bumper, tail and heading as of its last move
 var _g_tail := Vector3.ZERO
 var _g_fwd := Vector3.FORWARD
