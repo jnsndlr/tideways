@@ -12,6 +12,30 @@ const PILE_SINK := 0.6
 class MeshParts:
 	var fixed: Dictionary[String, Dictionary] = {}
 	var deformable: Dictionary[String, Dictionary] = {}
+	var _scenes: Dictionary[String, PackedScene] = {}
+
+	func instance(glb: String) -> Node3D:
+		if not _scenes.has(glb):
+			_scenes[glb] = load(glb)
+		return _scenes[glb].instantiate() as Node3D
+
+	## Paint the same reusable parts the fitted slips will use, off the live tree.
+	func prepare(frames: BuildFrameBudget) -> void:
+		for glb: String in [
+			SlipModel.WING_WALL_GLB, SlipModel.INNER_DOLPHIN_GLB, SlipModel.OUTER_DOLPHIN_GLB
+		]:
+			if not await frames.can_continue():
+				return
+			var root := instance(glb)
+			for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+				if not await frames.can_continue():
+					root.free()
+					return
+				if (mi.mesh as ArrayMesh).get_blend_shape_count() > 0:
+					live_mesh(glb, root.get_path_to(mi), mi)
+				else:
+					triangles(glb, root.get_path_to(mi), mi)
+			root.free()
 
 	func triangles(glb: String, path: NodePath, node: MeshInstance3D) -> MeshBuilder:
 		var parts: Dictionary = fixed.get_or_add(glb, {})
@@ -149,9 +173,8 @@ func _add_dolphin(mb: MeshBuilder, side: float, cap: Vector3, glb: String) -> vo
 ## down to the seabed. The model's animation is kept as the root's "anim" meta, for
 ## how far it presses its parts.
 func _place(mb: MeshBuilder, glb: String, xf: Transform3D) -> Node3D:
-	var root := (load(glb) as PackedScene).instantiate() as Node3D
+	var root := _parts.instance(glb)
 	root.transform = xf
-	add_child(root)
 	for ap: AnimationPlayer in root.find_children("*", "AnimationPlayer", true, false):
 		var names := ap.get_animation_list()
 		if not names.is_empty():
@@ -170,7 +193,7 @@ func _place(mb: MeshBuilder, glb: String, xf: Transform3D) -> Node3D:
 		if travel and travel.is_ancestor_of(mi):
 			Models._append_part(riding, part, ModelParts.relative_xform(mi, travel))
 		else:
-			var at := ModelParts.relative_xform(mi, self)
+			var at := xf * ModelParts.relative_xform(mi, root)
 			Models._append_part(mb, part, at)
 			var key := ModelParts._key(mi)
 			if key.contains("pile") and not key.contains("cap") and not key.contains("wale"):
@@ -181,6 +204,7 @@ func _place(mb: MeshBuilder, glb: String, xf: Transform3D) -> Node3D:
 		face.name = "Face"
 		face.mesh = riding.commit()
 		travel.add_child(face)
+	add_child(root)
 	return root
 
 

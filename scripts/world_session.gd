@@ -5,6 +5,15 @@ extends Node3D
 
 signal world_ready
 
+const GENERATION_END := 0.30
+const WORLD_END := 0.71
+const SCENERY_BATCHES := 4
+
+## The stage being built runs from build_from to build_to (0..1 of the whole
+## build); the loading screen sails the ferry between them.
+var build_from := 0.0
+var build_to := 0.0
+
 ## A generated region has no scenario path. Only the authored entry supplies one.
 var save_scenario := ""
 var map: MapData
@@ -52,10 +61,6 @@ var _data_thread: Thread
 var _generating: MapGenerator
 var _building_charts: MarineCharts
 var _setup_frames := BuildFrameBudget.new()
-## The stage being built runs from build_from to build_to (0..1 of the whole
-## build); the loading screen sails the ferry between them.
-var build_from := 0.0
-var build_to := 0.0
 ## The world is fully built.
 var built := false
 var _save_game := SaveGame.new()
@@ -79,62 +84,75 @@ func start_authored(
 	generator.town_lots_cache_path = town_lots_cache_path
 	scenario = opening
 	var plan := opening.region_plan() if opening else null
-	await _start_region(generator, generator.generate_from.bind(layout, plan))
+	var scenery := (
+		OpeningScenery.for_layout(layout, plan) if not route_cache_path.is_empty() else null
+	)
+	if scenery:
+		generator.terrain_base_key = scenery.layout_key
+	await _start_region(generator, generator.generate_from.bind(layout, plan), scenery)
 
 
-func _start_region(gen: MapGenerator, generate: Callable) -> void:
+func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScenery = null) -> void:
 	_resume_data = RegionEntryState.pending_save
 	RegionEntryState.pending_save = {}
 	if not uncapped and DisplayServer.get_name() != "headless":
 		Engine.max_fps = MAX_FPS
 	set_process(false)
 	var t0 := Time.get_ticks_msec()
-	# Stage ends are measured shares of the build (main map, threaded: ~4.1 s generate,
-	# ~5.6 s world, ~1.3 s sea charts, ~0.6 s simulation, ~2.1 s backdrop).
-	_generating = gen
-	await _data_stage(0.3, generate)
-	_generating = null
-	if not is_inside_tree():
+	# The main thread consumes these resources after joining the generation worker.
+	var horizon: Array[BackdropBake] = []
+	var nav_aids: Dictionary[String, PackedScene] = {}
+	var prepare_marks := async_build and scenery != null
+	var prepare := func() -> void:
+		generate.call()
+		if gen.map and scenery and ResourceLoader.exists(BackdropBake.PATH):
+			horizon.append(load(BackdropBake.PATH) as BackdropBake)
+		if gen.map and prepare_marks:
+			WorldBuilder.prepare_nav_aids(nav_aids, gen.is_cancelled)
+	if not await _generate_region(gen, prepare):
 		return
+	var bake: BackdropBake = horizon.front() if not horizon.is_empty() else null
 	map = gen.map
 	terrain = gen.terrain
 	_setup_environment()
-	# Tree stand-ins read imported mesh surfaces. Populate their shared cache
-	# before assembling the world and backdrop.
+	# Render the sky and camera effects while the near shore is assembled.
+	rig = CameraRig.new()
+	rig.terrain = terrain
+	rig.bounds = map.half_size * 0.8
+	rig.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(rig)
+	_setup_dof()
+	builder = WorldBuilder.new(map, terrain, nav_aids)
+	builder.scenery = scenery
 	if async_build:
-		TreeModel.variants(false)
-		TreeModel.variants(true)
-	builder = WorldBuilder.new(map, terrain)
-	build_from = build_to
-	build_to = 0.71
+		builder.progress_range.connect(_world_build_progress)
 	var world := await builder.build(get_tree().process_frame if async_build else Signal())
 	if world == null:
 		return
-	# Finish the backdrop while its tree meshes are still off the live render tree.
-	build_from = build_to
-	build_to = 0.855
+	# WorldBuilder has finished grading the terrain. The chart worker and the
+	# backdrop can now read the same final heights while the world is detached.
+	var charts := MarineCharts.new(map, terrain)
+	_building_charts = charts
+	var terrain_key := builder.scenery.terrain_key if builder.scenery else ""
+	_start_data_work(charts.build.bind(terrain_key))
+	build_from = WORLD_END
+	build_to = 0.95
 	var backdrop := Backdrop.new()
 	_building_backdrop = backdrop
-	var backdrop_ready := await backdrop.setup(terrain, builder, get_tree().process_frame if async_build else Signal())
+	var backdrop_ready := await backdrop.setup(
+		terrain, builder, get_tree().process_frame if async_build else Signal(), bake
+	)
 	_building_backdrop = null
 	if not backdrop_ready:
 		world.free()
 		return
-	add_child(world)
-	add_child(backdrop)
 	route_overlay = builder.route_overlay
 	tree_shadows = builder.tree_shadows
 	water_mat = builder.water_material
+	await _attach_scenery(world, backdrop)
 	print("Map %d built in %d ms: %d islands, %d routes" % [map.map_seed, Time.get_ticks_msec() - t0, map.islands.size(), map.routes.size()])
 
-	rig = CameraRig.new()
-	rig.terrain = terrain
-	rig.bounds = map.half_size * 0.8
-	add_child(rig)
-	_setup_dof()
-	var charts := MarineCharts.new(map, terrain)
-	_building_charts = charts
-	await _data_stage(0.95, charts.build)
+	await _finish_data_work()
 	_building_charts = null
 	if not is_inside_tree():
 		return
@@ -154,6 +172,7 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 	town_dev.name = "TownDevPanel"
 	add_child(town_dev)
 	town_dev.setup(sim, rig)
+	rig.process_mode = Node.PROCESS_MODE_INHERIT
 	set_process(true)
 	build_from = 1.0
 	build_to = 1.0
@@ -162,6 +181,68 @@ func _start_region(gen: MapGenerator, generate: Callable) -> void:
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _attach_scenery(world: Node3D, backdrop: Backdrop) -> void:
+	# Register the completed scene while covered, then submit nearby geometry
+	# in batches. Preserve sites, route lines and lights that start hidden.
+	var pending: Array[Node3D] = []
+	if async_build:
+		for child: Node3D in world.get_children():
+			if child.visible:
+				child.hide()
+				pending.append(child)
+		backdrop.hide()
+	add_child(world)
+	add_child(backdrop)
+	if async_build:
+		for batch in SCENERY_BATCHES:
+			for index in range(batch, pending.size(), SCENERY_BATCHES):
+				pending[index].show()
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		backdrop.show()
+		# Submit the complete map before the fleet starts to assemble.
+		await get_tree().process_frame
+
+
+## Build the region on its worker while preparing reusable meshes on the main thread.
+func _generate_region(gen: MapGenerator, generate: Callable) -> bool:
+	_generating = gen
+	build_to = GENERATION_END
+	_start_data_work(generate)
+	if async_build:
+		_setup_frames.start(get_tree().process_frame)
+		if RoadVehicleModel.authored:
+			await ModelParts.prepare_library(RoadVehicleModel.ASSET, _setup_frames)
+		if SlipModel.authored_guides and not _setup_frames.cancelled:
+			await _slip_guide_parts.prepare(_setup_frames)
+		if not _setup_frames.cancelled:
+			await TreeModel.prepare(_setup_frames)
+		if not _setup_frames.cancelled and CargoShipModel.authored_container:
+			await ModelParts.prepare_library(CargoShipModel.CONTAINER_ASSET, _setup_frames)
+		# These house meshes use their authored colours on every map. Use spare
+		# generation time for them and stop as soon as the region is available.
+		for kit: String in Models.KIT_HOUSES:
+			if not Models.uses_authored_house_colors(kit):
+				continue
+			if not await _setup_frames.can_continue():
+				break
+			if not _data_thread or not _data_thread.is_alive():
+				break
+			Models.kit_house(kit)
+		_setup_frames.finish()
+		if _setup_frames.cancelled:
+			return false
+	await _finish_data_work()
+	_generating = null
+	return is_inside_tree()
+
+
+func _world_build_progress(start: float, end: float) -> void:
+	build_from = lerpf(GENERATION_END, WORLD_END, start)
+	build_to = lerpf(GENERATION_END, WORLD_END, end)
 
 
 func _setup_simulation(charts: MarineCharts) -> void:
@@ -227,7 +308,7 @@ func _attach_simulation_views() -> void:
 			return
 	sim.ferry_added.connect(_add_ferry_view)
 	for terminal: Terminal in sim.terminals.values():
-		_dress_terminal(terminal)
+		await _dress_terminal(terminal, _setup_frames)
 		if not await _setup_frames.can_continue():
 			return
 	sim.terminal_opened.connect(_on_terminal_opened)
@@ -274,6 +355,10 @@ func _attach_simulation_views() -> void:
 	air.setup(builder.airfields, builder.seaplane_docks)
 	if not await _setup_frames.can_continue():
 		return
+	await _attach_wildlife_and_hud(gulls)
+
+
+func _attach_wildlife_and_hud(gulls: Seagulls) -> void:
 	var separation := SeparationBuoys.new()
 	separation.name = "Separation Buoys"
 	separation.setup(sim, builder.night_lights)
@@ -285,12 +370,16 @@ func _attach_simulation_views() -> void:
 	ambience.name = "Ambience"
 	ambience.setup(rig, gulls, day_cycle, builder)
 	add_child(ambience)
+	if not await _setup_frames.can_continue():
+		return
 	eagles = Eagles.new()
 	add_child(eagles)
 	eagles.setup(sim.wildlife, day_cycle, builder.eagle_perches, gulls)
 	cetaceans = Cetaceans.new()
 	add_child(cetaceans)
 	cetaceans.setup(sim.wildlife, terrain)
+	if not await _setup_frames.can_continue():
+		return
 	pinnipeds = Pinnipeds.new()
 	add_child(pinnipeds)
 	pinnipeds.setup(sim.wildlife, terrain, water_mat)
@@ -299,6 +388,8 @@ func _attach_simulation_views() -> void:
 	add_child(construction)
 	construction.setup(sim, builder)
 	day_cycle.apply(sim.hour())
+	if not await _setup_frames.can_continue():
+		return
 	hud = Hud.new()
 	add_child(hud)
 	_setup_hud()
@@ -353,17 +444,19 @@ func _setup_hud() -> void:
 
 
 ## Run data preparation on the worker during Play, or inline for direct loads.
-func _data_stage(to: float, work: Callable) -> void:
+func _start_data_work(work: Callable) -> void:
 	if not async_build:
 		work.call()
 		return
-	build_from = build_to
-	build_to = to
-	var thread := Thread.new()
-	_data_thread = thread
-	if thread.start(work) != OK:
+	_data_thread = Thread.new()
+	if _data_thread.start(work) != OK:
 		_data_thread = null
 		work.call()
+
+
+func _finish_data_work() -> void:
+	var thread := _data_thread
+	if thread == null:
 		return
 	while thread.is_alive():
 		await get_tree().process_frame
@@ -560,19 +653,29 @@ func _add_ferry_view(ferry: Ferry) -> void:
 
 
 ## The crews and lane views a terminal's purchases show with.
-func _dress_terminal(terminal: Terminal) -> void:
+func _dress_terminal(terminal: Terminal, frames: BuildFrameBudget = null) -> void:
 	for i in terminal.slip_ramps.size():
 		_dress_slip(terminal, i)
-	if RefitCrew.available():
-		var crew := RefitCrew.new()
-		terminal.add_child(crew)
-		crew.setup(terminal, water_mat)
+		if frames and not await frames.can_continue():
+			return
+	var start_crew := _start_refit_crew.bind(terminal)
+	terminal.refit_changed.connect(start_crew)
+	start_crew.call()
 	if terminal.town.lane_extension_price > 0:
 		var extension := HoldingLaneView.new()
 		terminal.add_child(extension)
 		extension.setup(terminal)
 	terminal.slip_built.connect(_on_slip_built.bind(terminal))
 	_watch_dredging(terminal)
+
+
+func _start_refit_crew(terminal: Terminal) -> void:
+	if terminal.refit_stage == Terminal.RefitStage.NONE:
+		return
+	terminal.refit_changed.disconnect(_start_refit_crew.bind(terminal))
+	var delivery := RefitCrew.Delivery.new()
+	delivery.water = water_mat
+	terminal.add_child(delivery)
 
 
 func _watch_dredging(terminal: Terminal) -> void:
