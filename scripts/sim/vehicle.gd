@@ -28,7 +28,12 @@ const SAME_WAY := 0.7
 ## Vehicles under way in the same simulation. Shared before entering the scene tree.
 var fare_paid := 0.0
 
-var moving_traffic: Array[Vehicle] = []
+var road_traffic: RoadTraffic:
+	get:
+		if road_traffic == null:
+			road_traffic = RoadTraffic.new()
+		return road_traffic
+var _listed := false
 
 var path := PackedVector3Array()
 var speed := 24.0
@@ -278,6 +283,8 @@ func _tail() -> Vector3:
 func _cache_ends() -> void:
 	_g_front = _front()
 	_g_tail = _tail()
+	if _listed:
+		road_traffic.relocate(self, _g_tail)
 	var f := global_transform.basis.z
 	f.y = 0.0
 	_g_fwd = f.normalized() if f.length_squared() > 1e-8 else Vector3.FORWARD
@@ -341,11 +348,12 @@ func _room_ahead() -> float:
 		else:
 			leader = null
 	var reach := room if room < INF else 60.0
-	for o in moving_traffic:
+	var squared_range := reach * reach + 900.0
+	for o in road_traffic.nearby(_g_front, squared_range):
 		if o == self or o == leader:
 			continue
 		var d := o._g_tail - _g_front
-		if d.x * d.x + d.z * d.z > reach * reach + 900.0:
+		if d.x * d.x + d.z * d.z > squared_range:
 			continue
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
@@ -365,12 +373,14 @@ func _set_moving(on: bool) -> void:
 
 
 func _list(on: bool) -> void:
-	var i := moving_traffic.find(self)
-	if on and i < 0:
+	if _listed == on:
+		return
+	if on:
 		_cache_ends()
-		moving_traffic.append(self)
-	elif not on and i >= 0:
-		moving_traffic.remove_at(i)
+		road_traffic.add(self, _g_tail)
+	else:
+		road_traffic.remove(self)
+	_listed = on
 
 
 # (Reparenting takes it out of the tree and back.)

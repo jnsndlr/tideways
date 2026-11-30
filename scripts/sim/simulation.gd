@@ -64,7 +64,9 @@ var tows: Array[DeliveryTow] = []
 var fleet_market := FleetMarket.new(self)
 ## How the company started; its schedules are the only links between terminals.
 var scenario: Scenario
-var moving_vehicles: Array[Vehicle] = []
+var road_traffic := RoadTraffic.new()
+var moving_vehicles: Array[Vehicle]:
+	get: return road_traffic.moving
 var traffic: Node3D
 var passengers: Node3D
 var wildlife: Wildlife
@@ -627,7 +629,7 @@ func make_vehicle(
 	parent: Node3D = null, truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE
 ) -> Vehicle:
 	var vehicle: Vehicle = _create_vehicle.call(rng, truck_share)
-	vehicle.moving_traffic = moving_vehicles
+	vehicle.road_traffic = road_traffic
 	(parent if parent else traffic).add_child(vehicle)
 	return vehicle
 
