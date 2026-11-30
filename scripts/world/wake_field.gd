@@ -72,8 +72,11 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and fleet.size() > MAX_SLOTS:
 		var c := Vector2(cam.global_position.x, cam.global_position.z)
-		fleet.sort_custom(func(a: Node3D, b: Node3D):
-			return (a.call(&"pos2") - c).length_squared() < (b.call(&"pos2") - c).length_squared())
+		var distances: Dictionary[Node3D, float] = {}
+		for vessel in fleet:
+			var pos: Vector2 = vessel.call(&"pos2")
+			distances[vessel] = pos.distance_squared_to(c)
+		fleet.sort_custom(func(a: Node3D, b: Node3D): return distances[a] < distances[b])
 	# The one-shot minimap shares the water material on its initial draw.
 	var planes: Array[Plane] = []
 	if cam and Engine.get_frames_drawn() > _setup_frame:
@@ -143,7 +146,7 @@ func _process(_delta: float) -> void:
 		_pack_segment_bounds(count, n)
 		count += 1
 	# Speeds go four to a vec4, which keeps the shader's uniforms compact.
-	for i in _spd4.size():
+	for i in count * MAX_POINTS / 4:
 		_spd4[i] = Vector4(_spd[i * 4], _spd[i * 4 + 1], _spd[i * 4 + 2], _spd[i * 4 + 3])
 	water_mat.set_shader_parameter("wake_repeat_mask", repeat_mask)
 	water_mat.set_shader_parameter("wake_count", count)
