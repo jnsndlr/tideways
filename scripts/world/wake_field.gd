@@ -23,9 +23,6 @@ const WAKE_GROUP := &"wake_sources"
 # Conservative world-space vertical range around the displaced sea surface.
 const WATER_HEIGHT_MARGIN := 50.0
 
-var revision := -1
-var wake_roster: Array[Vessel] = []
-
 var sim: Simulation
 var water_mat: ShaderMaterial
 var _setup_frame: int
@@ -66,14 +63,7 @@ func _process(_delta: float) -> void:
 	for f in sim.ferries:
 		if not f.wake.is_empty():
 			fleet.append(f)
-	if revision != sim.marine._clearance.wake_revision:
-		wake_roster.clear()
-		for vessel in sim.marine.vessels:
-			if vessel is MarinaBoat and vessel._moored() and vessel.wake and vessel.wake.is_empty():
-				continue
-			wake_roster.append(vessel)
-		revision = sim.marine._clearance.wake_revision
-	for v in wake_roster:
+	for v in sim.marine.wake_candidates():
 		if is_instance_valid(v) and v.wake and not v.wake.is_empty():
 			fleet.append(v)
 	for n in get_tree().get_nodes_in_group(WAKE_GROUP):

@@ -36,7 +36,7 @@ const MIN_TACK := 8.0
 var state := State.MOORED:
 	set(next):
 		if (state == State.MOORED) != (next == State.MOORED) and traffic:
-			traffic._clearance.invalidate_roster()
+			traffic.roster_changed()
 		state = next
 var dwell := 0.0
 var motoring := true

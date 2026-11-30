@@ -22,7 +22,6 @@ const STUCK_GO := 10.0
 # so a check against hulls nearby needn't look at every boat in every marina.
 const STILL_CELL := 64.0
 const MOVING_STRIP_WIDTH := 256.0
-var wake_revision := 0
 var _movers: Array[Vessel] = []
 var _moving_strips := {}  # x strip -> moving vessels in their original order
 var _still := {}  # Vector2i cell -> Array[Vessel] lying (partly) in it
@@ -126,7 +125,6 @@ var _slot := {}
 
 
 func invalidate_roster() -> void:
-	wake_revision += 1
 	_roster_ready = false
 	native_current = false
 

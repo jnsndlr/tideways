@@ -49,7 +49,7 @@ var state := State.MOORED:
 	set(value):
 		if state != value:
 			if (state == State.MOORED) != (value == State.MOORED) and traffic:
-				traffic._clearance.invalidate_roster()
+				traffic.roster_changed()
 			state = value
 			state_changed.emit()
 var trip := Trip.COVE

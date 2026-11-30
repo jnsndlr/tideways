@@ -71,6 +71,8 @@ var _shared := {}           # route id -> true if two or more boats sail it (eac
 var _lock := {}             # harbour -> the vessel manoeuvring there
 var _neighborhood: VesselNeighborhood
 var _clearance := MarineClearance.new()
+var _wake_sources: Array[Vessel] = []
+var _wake_sources_dirty := true
 var _queue := {}            # harbour -> the vessels waiting to go in, in the order they got there
 var _wait_spots := {}       # harbour -> where boats wait to go in (see wait_spot)
 var _cargo_timer := 0.0
@@ -139,11 +141,31 @@ func register(v: Vessel, base_rank: int) -> void:
 func _register(v: Vessel, base_rank: int) -> void:
 	v.rank = base_rank + _next
 	_next += 1
-	_clearance.invalidate_roster()
+	roster_changed()
 	vessels.append(v)
 	if _neighborhood != null:
 		_neighborhood.add(v)
 	vessel_registered.emit(v)
+
+
+func roster_changed() -> void:
+	_clearance.invalidate_roster()
+	_wake_sources_dirty = true
+
+
+## Use the live list for ordinary fleets. Once the large harbor starts using its
+## spatial index, only revisit sleeping berths when a vessel enters or leaves one.
+func wake_candidates() -> Array[Vessel]:
+	if not _neighborhood:
+		return vessels
+	if _wake_sources_dirty:
+		_wake_sources.clear()
+		for boat in vessels:
+			if boat is MarinaBoat and boat._moored() and boat.wake and boat.wake.is_empty():
+				continue
+			_wake_sources.append(boat)
+		_wake_sources_dirty = false
+	return _wake_sources
 
 
 func helm_candidates(center: Vector2, radius: float) -> Array[Vessel]:
@@ -159,7 +181,7 @@ func helm_candidates(center: Vector2, radius: float) -> Array[Vessel]:
 func remove(v: Vessel) -> void:
 	if v.neighborhood == _neighborhood and _neighborhood != null:
 		_neighborhood.remove(v)
-	_clearance.invalidate_roster()
+	roster_changed()
 	vessels.erase(v)
 	if v is Ferry:
 		# Sold: whatever water she held is free, and her routes' corridors are found afresh.
