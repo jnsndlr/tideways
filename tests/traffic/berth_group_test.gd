@@ -49,4 +49,32 @@ func run() -> void:
 			FleetKernel.sleeping_heading(id) == Vector2.ZERO,
 			"Freed berths release their cached poses"
 		)
+	check_near_and_distant_motion()
 	finish()
+
+
+func check_near_and_distant_motion() -> void:
+	var planes := PackedFloat64Array()
+	for i in 6:
+		planes.append_array(PackedFloat64Array([0, 1, 0, 1000]))
+	planes.append_array(PackedFloat64Array([0, 20, 0]))
+	FleetKernel.camera_planes(planes)
+	for distance in [20.0, 1200.0]:
+		var boat := Docked.new()
+		root.add_child(boat)
+		var id := boat.get_instance_id()
+		var center := Vector2(distance, 0)
+		FleetKernel.move_berthed(id, 0.01, 0, center)
+		var display := boat.transform
+		var heading := FleetKernel.sleeping_heading(id)
+		FleetKernel.move_berthed(id, 0.05, 0, center)
+		check(
+			heading != FleetKernel.sleeping_heading(id),
+			"Every berth updates its logical hull heading"
+		)
+		check(
+			(display != boat.transform) == (distance < 350),
+			"Close berth motion updates on every frame"
+		)
+		boat.free()
+	FleetKernel.camera_planes(PackedFloat64Array())
