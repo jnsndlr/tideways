@@ -11,7 +11,35 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _check_procedural_water() -> void:
+	var map := MapData.new()
+	map.half_size = 32.0
+	var terrain := Terrain.new(123, map.half_size)
+	terrain.h_grid.resize((terrain.n + 1) * (terrain.n + 1))
+	var builder := WorldBuilder.new(map, terrain)
+	builder.root = Node3D.new()
+	builder._build_water()
+	var surface := builder.root.get_node("Water") as MeshInstance3D
+	var horizon := builder.root.get_node("WaterRing") as MeshInstance3D
+	var valid := (
+		builder.water_material.shader == WATER
+		and surface.material_override == builder.water_material
+		and horizon.material_override == builder.water_material
+		and not builder.root.has_node("WindWaveCache")
+	)
+	builder.root.free()
+	if not valid:
+		printerr("Headless water should use the procedural shader without a cache viewport.")
+		quit(1)
+		return
+	print("TEST PASSED")
+	quit()
+
+
 func _run() -> void:
+	if "--check-fallback" in OS.get_cmdline_user_args():
+		_check_procedural_water()
+		return
 	if RenderingServer.get_rendering_device() == null:
 		printerr("A rendering device is required for the wind texture check.")
 		quit(1)
@@ -70,11 +98,16 @@ void fragment() {
 			# Both evaluations sample the same center in half precision.
 			for channel in 4:
 				if absf(actual[channel] - expected[channel]) > 0.002:
-					printerr("Wind cache disagrees at ", point, " tile ", tile, " channel ", channel)
+					printerr(
+						"Wind cache disagrees at ", point, " tile ", tile, " channel ", channel
+					)
 					quit(1)
 					return
 	root.remove_child(cache)
-	if water.get_shader_parameter("wind_cache_extent") != 0.0 or water.get_shader_parameter("wind_cache") != null:
+	if (
+		water.get_shader_parameter("wind_cache_extent") != 0.0
+		or water.get_shader_parameter("wind_cache") != null
+	):
 		printerr("The material retained the wind texture after map exit.")
 		quit(1)
 		return
