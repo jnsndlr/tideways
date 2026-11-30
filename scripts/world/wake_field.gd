@@ -36,6 +36,7 @@ var _info := PackedVector4Array()
 var _hull := PackedVector4Array()
 var _shape := PackedVector4Array()
 var _prof := PackedVector4Array()
+var _slot_waterlines: Array[PackedFloat32Array] = []
 
 
 func _ready() -> void:
@@ -50,6 +51,7 @@ func _ready() -> void:
 	_group_radius.resize(MAX_SLOTS * GROUPS_PER_SLOT / 4)
 	_info.resize(MAX_SLOTS)
 	_hull.resize(MAX_SLOTS)
+	_slot_waterlines.resize(MAX_SLOTS)
 	_shape.resize(MAX_SLOTS)
 	_prof.resize(MAX_SLOTS * STATIONS / 4)
 
@@ -123,20 +125,7 @@ func _process(_delta: float) -> void:
 		_box[count] = Vector4(lo.x, lo.y, hi.x, hi.y) / UNIT
 		_info[count] = Vector4(tr.odometer / UNIT, n, tr.life, thrust)
 		_hull[count] = Vector4(hull.x / UNIT, hull.y / UNIT, hull.z, hull.w)
-		# The waterline: where it starts and how long it is, how far back from its stem
-		# the bow fills out (to 97% of its widest) and its half-width at the stem.
-		var wl: PackedFloat32Array = v.call(&"wake_waterline")
-		var widest := 0.0
-		for i in STATIONS:
-			widest = maxf(widest, wl[2 + i])
-		var run := 0
-		while run < STATIONS - 1 and wl[2 + run] < widest * 0.97:
-			run += 1
-		var ds := wl[1] / (STATIONS - 1)
-		_shape[count] = Vector4(wl[0], wl[1], run * ds, wl[2]) / UNIT
-		for i in STATIONS / 4:
-			var j := 2 + i * 4
-			_prof[count * STATIONS / 4 + i] = Vector4(wl[j], wl[j + 1], wl[j + 2], wl[j + 3]) / UNIT
+		_pack_waterline(count, v.call(&"wake_waterline"))
 		for i in n:
 			var q := _pts[at + i]
 			_pts[at + i] = Vector4(q.x / UNIT, q.y / UNIT, q.z / UNIT, q.w)
@@ -156,6 +145,25 @@ func _process(_delta: float) -> void:
 	water_mat.set_shader_parameter("wake_prof", _prof)
 	water_mat.set_shader_parameter("wake_group_box", _group_box)
 	water_mat.set_shader_parameter("wake_group_radius", _group_radius)
+
+
+## A slot can change vessel, and a diving vessel can change its outline.
+## Compare the sampled widths so both cases refresh the water shader.
+func _pack_waterline(slot: int, wl: PackedFloat32Array) -> void:
+	if _slot_waterlines[slot] == wl:
+		return
+	_slot_waterlines[slot] = wl.duplicate()
+	var widest := 0.0
+	for i in STATIONS:
+		widest = maxf(widest, wl[2 + i])
+	var run := 0
+	while run < STATIONS - 1 and wl[2 + run] < widest * 0.97:
+		run += 1
+	var ds := wl[1] / (STATIONS - 1)
+	_shape[slot] = Vector4(wl[0], wl[1], run * ds, wl[2]) / UNIT
+	for i in STATIONS / 4:
+		var j := 2 + i * 4
+		_prof[slot * STATIONS / 4 + i] = Vector4(wl[j], wl[j + 1], wl[j + 2], wl[j + 3]) / UNIT
 
 
 ## Cull only if the entire wake (including its trailing crumbs) misses one plane.

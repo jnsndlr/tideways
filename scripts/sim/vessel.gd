@@ -31,6 +31,10 @@ var wake: WakeTrail       # its trail on the water, if it leaves one
 var free_nav := false     # steering its own way (a Helm), not along a fixed path
 var consort: Vessel = null   # the ship it is working alongside, if any (their hulls don't count against each other)
 
+var _waterline_dimensions := Vector2.ZERO
+var _waterline_shape := Vector4.ZERO
+var _generated_waterline := PackedFloat32Array()
+
 # Set by MarineTraffic each frame.
 var clear := INF
 var blocker: Vessel = null
@@ -159,7 +163,16 @@ func wake_shape() -> Vector4:
 ## half-widths evenly spaced from stem to stern (metres). By default, the outline
 ## wake_hull and wake_shape describe.
 func wake_waterline() -> PackedFloat32Array:
-	return HullWaterline.from_shape(wake_hull(), wake_shape())
+	var hull := wake_hull()
+	var dimensions := Vector2(hull.x, hull.y)
+	var shape := wake_shape()
+	# Prop wash and Kelvin strength vary with speed, while these widths depend
+	# only on the beam, length and the bow and stern shape.
+	if dimensions != _waterline_dimensions or shape != _waterline_shape or _generated_waterline.is_empty():
+		_generated_waterline = HullWaterline.from_shape(hull, shape)
+		_waterline_dimensions = dimensions
+		_waterline_shape = shape
+	return _generated_waterline.duplicate()
 
 
 ## Reverse thrust thrown out ahead of the bow, 0..1.
