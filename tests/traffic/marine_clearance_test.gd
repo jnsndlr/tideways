@@ -40,6 +40,10 @@ class Track:
 
 
 func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
 	var follower := Track.new()
 	var crossing := Track.new()
 	var peer := Track.new()
@@ -143,4 +147,54 @@ func _initialize() -> void:
 	check(follower.blocker == peer, "reassigned stationary slot identifies the current blocker")
 	for boat in [follower, crossing, peer]:
 		boat.free()
+	check_fast_ferry_turn()
 	finish()
+
+
+## A player-controlled ferry redirects across a fast motor vessel's approach,
+## then away. The native candidate list must follow the new plotted course immediately.
+func check_fast_ferry_turn() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var ferry := Ferry.new()
+	var craft := Track.new()
+	world.add_child(ferry)
+	world.add_child(craft)
+	ferry.set_process(false)
+	ferry.free_sail = true
+	ferry.state = Ferry.State.SAILING
+	ferry.speed = 20
+	ferry.cruise = 20
+	ferry.rank = 10
+	ferry.position = Vector3(100, 0, -100)
+	craft.speed = 20
+	craft.cruise = 20
+	craft.direction = Vector2.RIGHT
+	var boats: Array[Vessel] = [ferry, craft]
+	var indexed := MarineClearance.new()
+	var index := VesselNeighborhood.new(world)
+	for boat in boats:
+		index.add(boat)
+	for course in [Vector2.DOWN, Vector2.UP, Vector2.DOWN]:
+		ferry._free_path = PackedVector2Array([ferry.pos2(), ferry.pos2() + course * 600])
+		var reference := MarineClearance.new()
+		for boat in boats:
+			boat.clear = INF
+			boat.blocker = null
+		reference.update(boats, 1.0 / 30.0)
+		var cap := craft.cpa_cap
+		var room := craft.clear
+		var blocker := craft.blocker
+		for boat in boats:
+			boat.clear = INF
+			boat.blocker = null
+		indexed.update(boats, 1.0 / 30.0, index)
+		check(
+			craft.cpa_cap == cap and craft.clear == room and craft.blocker == blocker,
+			"Fast ferry course change matches the reference right of way"
+		)
+		check(
+			is_finite(cap) == (course == Vector2.DOWN),
+			"Crossing the ferry path requires yielding until it turns away"
+		)
+	world.free()
