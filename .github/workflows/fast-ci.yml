@@ -2,6 +2,14 @@ name: Fast CI
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Check suite
+        type: choice
+        default: traffic
+        options:
+          - traffic
+          - fast
   schedule:
     # Nightly traffic diagnostics, 2:17 AM Pacific standard time.
     - cron: '17 10 * * *'
@@ -20,7 +28,7 @@ concurrency:
 
 jobs:
   validate:
-    name: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'Seeded traffic diagnostics' || 'Godot fast check' }}
+    name: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'Seeded traffic diagnostics' || 'Godot fast check' }}
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -62,5 +70,5 @@ jobs:
         run: bash tests/tooling/art_free_region_test.sh
       - name: Run game checks
         env:
-          SUITE: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'traffic' || 'fast' }}
+          SUITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'traffic' || 'fast' }}
         run: bash tools/fast_ci.sh "$SUITE"
