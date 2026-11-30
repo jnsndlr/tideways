@@ -1600,7 +1600,7 @@ func _wall_for(g: SlipGuides, xf: Transform3D, side: float) -> int:
 func _wall_pens(g: SlipGuides, xf: Transform3D) -> Array[float]:
 	var to_slip := g.global_transform.affine_inverse() * xf
 	var out: Array[float] = []
-	var points := fc.fender_contact_points()
+	var points := to_slip * fc.fender_contact_points()
 	for w in g.walls:
 		var along := w.b - w.a
 		var length := along.length()
@@ -1609,8 +1609,7 @@ func _wall_pens(g: SlipGuides, xf: Transform3D) -> Array[float]:
 		if n.x * w.side > 0.0:
 			n = -n
 		var most := -INF
-		for point in points:
-			var q := to_slip * point
+		for q in points:
 			var t := (q - w.a).dot(along)
 			if t >= 0.0 and t <= length:
 				most = maxf(most, -(q - w.a).dot(n))

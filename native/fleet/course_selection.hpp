@@ -99,20 +99,41 @@ static double land(const Boat &b, double yaw, double speed, const Chart &chart,
   }
   return 0;
 }
-static double pass(const Boat &b, const Threat &t, double course,
-                   double speed) {
-  double half_turn = std::abs(angle(b.yaw, course)) / b.turn * .5;
-  Vec u = mul(direction(b.yaw), speed), v = mul(direction(course), speed);
-  Vec corner = add(b.center, mul(u, std::min(60., half_turn)));
+// Each candidate follows the same turn and straight leg for every obstacle.
+struct TrialPath {
+  Vec origin, initial_velocity, final_velocity, corner, end;
+  double half_turn;
+  Vec samples[31];
+  int filled = 0;
+
+  TrialPath(const Boat &boat, double course, double speed)
+      : origin(boat.center), initial_velocity(mul(direction(boat.yaw), speed)),
+        final_velocity(mul(direction(course), speed)),
+        half_turn(std::abs(angle(boat.yaw, course)) / boat.turn * .5) {
+    corner = add(origin, mul(initial_velocity, std::min(60., half_turn)));
+    end = add(corner, mul(final_velocity, 60));
+  }
+
+  void sample(int count) {
+    for (; filled < count; ++filled) {
+      double time = filled * 2, early = std::min(time, half_turn);
+      samples[filled] = add(add(origin, mul(initial_velocity, early)),
+                            mul(final_velocity, time - early));
+    }
+  }
+};
+
+static double pass(const Boat &b, const Threat &t, TrialPath &path) {
   double clear = t.bound + t.radius + b.radius + std::max(t.keep, 6.) + t.ahead;
-  if (point_gap(t.center, {b.center, corner}) > clear &&
-      point_gap(t.center, {corner, add(corner, mul(v, 60))}) > clear)
+  if (point_gap(t.center, {path.origin, path.corner}) > clear &&
+      point_gap(t.center, {path.corner, path.end}) > clear)
     return 0;
   int steps = t.yield || t.moored ? 31 : 5;
+  path.sample(steps);
   double worst = 0, total = 0;
   for (int k = 0; k < steps; ++k) {
-    double time = k * 2, early = std::min(time, half_turn);
-    Vec me = add(add(b.center, mul(u, early)), mul(v, time - early));
+    double time = k * 2;
+    Vec me = path.samples[k];
     const Pose &o = t.samples[std::min<size_t>(k, t.samples.size() - 1)];
     double gap = point_gap(me, {o.stern, o.bow}) - t.radius - b.radius;
     double keep = !t.yield && !t.moored ? 6 : t.keep;
@@ -159,8 +180,9 @@ static std::array<double, 4> choose(const Boat &b,
           cost += 1.5 + std::min(b.slow * .15, 4.);
         double largest = 0;
         int who = -1;
+        TrialPath path(b, c.yaw, sp);
         for (size_t t = 0; t < traffic.size() && cost < best; ++t) {
-          double penalty = pass(b, traffic[t], c.yaw, sp);
+          double penalty = pass(b, traffic[t], path);
           if (traffic[t].yield && c.offset > 0 && penalty > 0)
             penalty += .6;
           if (penalty > largest) {
@@ -183,9 +205,10 @@ static std::array<double, 4> choose(const Boat &b,
   if (std::abs(angle(yaw, preferred)) > .1 || speed < base_speed * .8) {
     blocker = -1;
     double largest = 0;
+    TrialPath preferred_path(b, preferred, base_speed);
     for (size_t i = 0; i < traffic.size(); ++i)
       if (traffic[i].yield) {
-        double score = pass(b, traffic[i], preferred, base_speed);
+        double score = pass(b, traffic[i], preferred_path);
         if (score > largest) {
           largest = score;
           blocker = int(i);

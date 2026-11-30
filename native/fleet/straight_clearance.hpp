@@ -5,13 +5,20 @@ struct Segment {
   Vec stern, bow;
 };
 
-static float point_gap(Vec p, Segment s) {
+static float point_gap_squared(Vec p, Segment s) {
   Vec along = sub(s.bow, s.stern);
   float squared = dot(along, along);
-  if (squared == 0)
-    return length(sub(p, s.stern));
+  if (squared == 0) {
+    Vec offset = sub(p, s.stern);
+    return dot(offset, offset);
+  }
   float t = std::clamp(dot(sub(p, s.stern), along) / squared, 0.f, 1.f);
-  return length(sub(p, add(s.stern, mul(along, t))));
+  Vec offset = sub(p, add(s.stern, mul(along, t)));
+  return dot(offset, offset);
+}
+
+static float point_gap(Vec p, Segment s) {
+  return std::sqrt(point_gap_squared(p, s));
 }
 
 static float cross(Vec a, Vec b) { return a.x * b.y - a.y * b.x; }
@@ -25,8 +32,10 @@ static float hull_gap(Segment a, Segment b) {
     if (u >= 0 && u <= 1 && v >= 0 && v <= 1)
       return 0;
   }
-  return std::min({point_gap(a.stern, b), point_gap(a.bow, b),
-                   point_gap(b.stern, a), point_gap(b.bow, a)});
+  return std::sqrt(std::min({point_gap_squared(a.stern, b),
+                             point_gap_squared(a.bow, b),
+                             point_gap_squared(b.stern, a),
+                             point_gap_squared(b.bow, a)}));
 }
 
 // The first pose uses the live visual heading. Following poses use the tangent
