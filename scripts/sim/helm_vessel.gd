@@ -17,6 +17,13 @@ var _yaw := 0.0
 var _bob := 0.0
 var _stuck := 0.0
 var _jammed := 0.0
+var _deep_center_bounds := Rect2()
+var _depth_threshold := INF
+var _depth_half := 0.0
+var _depth_tile := Vector2i(-1, -1)
+
+var _depth_terrain_id := 0
+var _depth_revision := -1
 
 
 ## Turns towards `want_yaw` at `turn` rad/s and makes for `target` m/s (as far as
@@ -74,6 +81,45 @@ func _coast() -> float:
 	return spec.decel
 
 
+## Every vertex in the padded tile must be deeper than the entire turning hull.
+func _deep_water(p: Vector2, terrain: Terrain) -> bool:
+	var threshold := minf(-spec.draft, TAIL_SHOAL)
+	if (
+		terrain.get_instance_id() != _depth_terrain_id
+		or terrain.height_revision != _depth_revision
+		or threshold != _depth_threshold
+		or spec.half_length != _depth_half
+	):
+		_depth_terrain_id = terrain.get_instance_id()
+		_depth_revision = terrain.height_revision
+		_depth_tile = Vector2i(-1, -1)
+		_depth_threshold = threshold
+		_depth_half = spec.half_length
+	if _deep_center_bounds.has_point(p) and _depth_tile != Vector2i(-1, -1):
+		return true
+	var tile := Vector2i(((p + Vector2.ONE * terrain.half_size) / (Terrain.CELL * 16.0)).floor())
+	if tile == _depth_tile:
+		return false
+	_depth_tile = tile
+	_deep_center_bounds = Rect2()
+	var first := tile * 16
+	var pad := ceili(spec.half_length / Terrain.CELL) + 1
+	var low := first - Vector2i.ONE * pad
+	var high := first + Vector2i.ONE * (16 + pad)
+	if low.x < 0 or low.y < 0 or high.x > terrain.n or high.y > terrain.n:
+		return false
+	for z in range(low.y, high.y + 1):
+		var row := z * (terrain.n + 1)
+		for x in range(low.x, high.x + 1):
+			if terrain.h_grid[row + x] > threshold - 0.001:
+				return false
+	_deep_center_bounds = Rect2(
+		Vector2(first) * Terrain.CELL - Vector2.ONE * terrain.half_size,
+		Vector2.ONE * 16.0 * Terrain.CELL
+	)
+	return true
+
+
 ## Whether its hull could lie at `p` heading along `d` without getting any
 ## nearer another hull than it is (`now_gap`, or 0.9 m clear), and without its
 ## leading end (`lead`, along the way it is moving), its middle or its trailing
@@ -88,6 +134,8 @@ func _safe(p: Vector2, d: Vector2, lead: Vector2, now_gap: float) -> bool:
 		if gap < minf(0.9, now_gap) - 0.003:
 			return false
 	var terrain := traffic.sim.terrain
+	if _deep_water(p, terrain):
+		return true
 	var cur := Vector2(sin(_yaw), cos(_yaw))
 	var now_lead := cur * signf(cur.dot(lead) + 1e-3)
 	var deep := -3.0 - (spec.draft - 3.0)

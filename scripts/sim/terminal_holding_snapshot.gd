@@ -447,7 +447,7 @@ func _install(r: Dictionary, term: Terminal) -> void:
 	for i in _moving.size():
 		ordered.append(_moving[i])
 	for car in ordered:
-		car.moving_traffic = term.sim.moving_vehicles
+		car.road_traffic = term.sim.road_traffic
 		term.sim.traffic.add_child(car)
 	_vehicles.clear()
 	var visible := 0

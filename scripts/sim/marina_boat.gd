@@ -21,6 +21,9 @@ var s := 0.0
 var trips := 0
 ## Kept in a finger slip: goes out less often, and always comes home to it.
 var dwell_scale := 1.0
+var berth_group: BerthGroup
+var berth_lead := false
+var berth_release_frame := -1
 var _berth_center := Vector2.ZERO
 var _leaving: MapData.Marina = null  # holds this marina's lock while getting out
 var _arriving := false  # holds the destination's lock
@@ -36,6 +39,8 @@ class BerthGroup:
 		rows.append_array(PackedFloat64Array([boat.get_instance_id(),boat._bob,boat.get("dwell"),
 			boat._swing if boat is MotorYacht else 0.0,boat._yaw,boat._berth_center.x,boat._berth_center.y]))
 		boat.berth_group = self
+		if not boat.berth_lead:
+			boat.set_process(false)
 
 	func release() -> void:
 		for i in actors.size():
@@ -46,17 +51,24 @@ class BerthGroup:
 				if boat is MotorYacht:
 					boat._swing = rows[7*i+3]
 				boat.berth_group = null
+				boat.set_process(true)
 
 	func tick(delta: float) -> bool:
-		var updated := HarborCostTrial.step_berths(rows, delta, Units.game_minutes(delta))
+		var updated := FleetKernel.step_berths(rows, delta, Units.game_minutes(delta))
 		if updated.is_empty():
 			release()
-			return false
+			for ref in actors:
+				var boat := ref.get_ref() as MarinaBoat
+				if boat:
+					boat._tick_individual(delta)
+					boat.berth_release_frame = Engine.get_process_frames()
+			return true
 		rows = updated
 		return true
 
-var berth_group: BerthGroup
-var berth_lead := false
+
+func _tick_individual(_delta: float) -> void:
+	pass
 
 # --- Hooks ----------------------------------------------------------------------------
 
@@ -125,13 +137,23 @@ func _make_fast() -> void:
 
 
 func _pose_moored() -> void:
-	HarborCostTrial.move_berthed(get_instance_id(), _bob, _yaw, _berth_center)
+	if not FleetKernel.available:
+		var center := Vector3(_berth_center.x, sin(_bob * 1.4) * 0.12, _berth_center.y)
+		var attitude := (
+			Basis(Vector3.UP, _yaw + sin(_bob * 0.37) * 0.03)
+			* Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+		)
+		transform = Transform3D(attitude, center)
+		return
+	FleetKernel.move_berthed(get_instance_id(), _bob, _yaw, _berth_center)
 
 
 # --- Out and in -----------------------------------------------------------------------
 
 ## Starts backing out of its berth (the caller holds the marina's lock).
 func _start_backing_out() -> void:
+	if FleetKernel.available:
+		FleetKernel.forget_boat(get_instance_id())
 	_leaving = marina
 	path = NavPath.new(PackedVector2Array([_berth_pos(marina, berth, Layout.MARINA_BERTH_U),
 		_berth_pos(marina, berth, Layout.MARINA_BACKOUT_U)]))
@@ -247,6 +269,14 @@ func waiting_on() -> Array[Vessel]:
 	return out
 
 
+func heading2() -> Vector2:
+	if FleetKernel.available and _moored():
+		var heading := FleetKernel.sleeping_heading(get_instance_id())
+		if heading != Vector2.ZERO:
+			return heading
+	return super()
+
+
 func wants_to_move() -> bool:
 	return not _moored()
 
@@ -275,3 +305,8 @@ func path_left() -> float:
 	if helm != null:
 		return helm.distance_left() + 30.0
 	return 0.0
+
+
+func _exit_tree() -> void:
+	if FleetKernel.available:
+		FleetKernel.forget_boat(get_instance_id())

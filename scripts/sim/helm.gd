@@ -340,8 +340,32 @@ func _compiled_course(p: Vector2, yaw: float, courses: Array, threats: Array[Thr
 	var sea := nav.terrain
 	var sail := v as Sailboat
 	var using_wind := sail != null and not sail.motoring
-	var speed := sail.cruise*sail._breeze() if using_wind else v.helm_speed(yaw)
-	var config := PackedFloat64Array([p.x,p.y,yaw,_last,_slow,radius,v.helm_turn_rate(),speed,traffic.sim.wind_yaw(),maxf(v.spec.half_length-6,0),-v.spec.draft-UNDER_KEEL,float(using_wind),sea.n,nav.n,sea.half_size,Terrain.CELL,nav.ext,NavGrid.CELL,courses.size(),threats.size()])
+	var speed := sail.cruise * sail._breeze() if using_wind else v.helm_speed(yaw)
+	var config := PackedFloat64Array(
+		[
+			p.x,
+			p.y,
+			yaw,
+			_last,
+			_slow,
+			radius,
+			v.helm_turn_rate(),
+			speed,
+			traffic.sim.wind_yaw(),
+			maxf(v.spec.half_length - 6, 0),
+			-v.spec.draft - UNDER_KEEL,
+			float(using_wind),
+			sea.n,
+			nav.n,
+			sea.half_size,
+			Terrain.CELL,
+			nav.ext,
+			NavGrid.CELL,
+			courses.size(),
+			threats.size(),
+			v.get_instance_id()
+		]
+	)
 	var geom := PackedVector2Array()
 	for course: Array in courses:
 		config.append(course[0])
@@ -362,7 +386,7 @@ func _compiled_course(p: Vector2, yaw: float, courses: Array, threats: Array[Thr
 				geom.append(t.a[k])
 				geom.append(t.b[k])
 				geom.append(t.fwd[k])
-	var choice := HarborCostTrial.steer(config,geom,sea.h_grid,nav.helm_water)
+	var choice := FleetKernel.steer(config, geom, sea.h_grid, nav.helm_water)
 	if choice.is_empty():
 		return false
 	want_yaw = choice[0]

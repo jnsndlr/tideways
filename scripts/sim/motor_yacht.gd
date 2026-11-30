@@ -82,8 +82,15 @@ func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: i
 
 
 func _process(delta: float) -> void:
-	if berth_group and (not berth_lead or berth_group.tick(delta)):
+	if (
+		berth_release_frame == Engine.get_process_frames()
+		or (berth_group and (not berth_lead or berth_group.tick(delta)))
+	):
 		return
+	_tick_individual(delta)
+
+
+func _tick_individual(delta: float) -> void:
 	_bob += delta
 	_swing += delta
 	match state:

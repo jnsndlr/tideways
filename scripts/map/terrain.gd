@@ -42,6 +42,8 @@ class Stamp:
 var half_size: float
 var n: int  # cells per side
 var e_grid := PackedFloat32Array()  # raw island "elevation" 0..~4.5
+## Changes whenever an operation can alter the sampled seabed.
+var height_revision := 0
 var h_grid := PackedFloat32Array()  # final heights
 ## Which stamp shaped each grid point (index into `stamps`), -1 for open sea.
 var owner_grid := PackedInt32Array()
@@ -102,6 +104,7 @@ func set_mainland_ports(ports: Array[Vector2]) -> void:
 ## Both paths register the same editable stamps. Islets, terminal grading and
 ## later editor operations continue from these base grids.
 func build_base(initial: Array[Stamp], should_stop: Callable, bake: TerrainBaseBake) -> void:
+	height_revision += 1
 	if bake:
 		for s in initial:
 			s.setup()
@@ -161,6 +164,7 @@ func stamp_rect(s: Stamp) -> Rect2i:
 ## stamps the ground they cover again. Flats and beaches there are lost until the
 ## map is generated again. Returns the grid rect that changed.
 func replace_stamp(idx: int, s: Stamp) -> Rect2i:
+	height_revision += 1
 	s.setup()
 	var old := stamps[idx]
 	var r := stamp_rect(old).merge(stamp_rect(s))
@@ -276,6 +280,7 @@ func _mainland_into(r: Rect2i, should_stop := Callable()) -> void:
 ## rest is open sea, or already done). The grid's edge needs no fade: the Backdrop
 ## carries the land on from it (outer_height), so the mainland runs on past it.
 func finalize(should_stop := Callable()) -> void:
+	height_revision += 1
 	if h_grid.is_empty():
 		h_grid.resize(e_grid.size())
 		h_grid.fill(SEA_FLOOR)
@@ -398,6 +403,7 @@ func add_roads(lines: Array[PackedVector3Array], core: float, blend: float) -> v
 
 
 func _apply_roads(f: Dictionary) -> void:
+	height_revision += 1
 	var lines: Array[PackedVector3Array] = f.roads
 	var core: float = f.core
 	var blend: float = f.blend
@@ -487,6 +493,7 @@ func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v
 
 
 func _apply_flat(f: Dictionary) -> void:
+	height_revision += 1
 	var o: Vector3 = f.o
 	var nd: Vector3 = f.n
 	var td: Vector3 = f.t
@@ -573,6 +580,8 @@ func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, de
 				lo = Vector2i(mini(lo.x, i), mini(lo.y, j))
 				hi = Vector2i(maxi(hi.x, i), maxi(hi.y, j))
 	if apply:
+		if not cells.is_empty():
+			height_revision += 1
 		for c in cells.size():
 			h_grid[cells[c]] = heights[c]
 		touched = Rect2i(lo, hi - lo + Vector2i.ONE) if hi.x >= lo.x else Rect2i()
@@ -586,6 +595,7 @@ func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, de
 ## ferry lot) keeps its shape.
 const TOWN_BLUR := 6
 func smooth_town(center: Vector3, radius: float, fade: float) -> void:
+	height_revision += 1
 	var reach := radius + fade
 	var pad := TOWN_BLUR * 2
 	var i0 := maxi(_index_of(center.x - reach) - pad, 0)
@@ -642,6 +652,7 @@ func _box_blur(g: PackedFloat32Array, w: int, h: int, along_x: bool) -> PackedFl
 ## `fade`. Only ever cuts down, so lower ground stays as it is.
 func carve_landing(origin: Vector3, dir: Vector3, v0: float, v1: float, length: float, low: float,
 		grade: float, fade: float) -> void:
+	height_revision += 1
 	var td := Vector3.UP.cross(dir)
 	var reach := length + maxf(absf(v0), absf(v1)) + fade
 	for j in range(_index_of(origin.z - reach), _index_of(origin.z + reach) + 1):
@@ -664,6 +675,7 @@ func carve_landing(origin: Vector3, dir: Vector3, v0: float, v1: float, length: 
 ## along `dir`: a gentle slope from `back` inland, curving deeper in at the middle,
 ## down to `front` out to sea, `half_w` either side, blending into the banks.
 func carve_beach(origin: Vector3, dir: Vector3, half_w: float, back: float, front: float) -> void:
+	height_revision += 1
 	var td := Vector3.UP.cross(dir)
 	var reach := half_w + back + front + 12.0
 	for j in range(_index_of(origin.z - reach), _index_of(origin.z + reach) + 1):

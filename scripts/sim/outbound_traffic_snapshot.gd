@@ -69,7 +69,7 @@ static func restore(rows: Array, sim: Simulation, make_vehicle: Callable) -> boo
 		if row.leader >= 0:
 			car.leader = restored[int(row.leader)]
 		car.resume_drive(car.finish_road_exit)
-		car.moving_traffic = sim.moving_vehicles
+		car.road_traffic = sim.road_traffic
 		sim.traffic.add_child(car)
 		previous = int(row.road_ahead)
 		if previous < moving.size():

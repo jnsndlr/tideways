@@ -151,6 +151,9 @@ check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox smoke --fixed-fps 30 --quit-after 120 res://scenes/sandbox.tscn -- --seed=123
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
+check berth-group test --script tests/traffic/berth_group_test.gd
+check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
+check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd
 check wake-bounds test --script tests/world/wake_bounds_test.gd
 check frame-budget test --fixed-fps 30 --script tests/world/frame_budget_test.gd -- --seed=123
 check vehicle-journey test --fixed-fps 30 --script tests/simulation/vehicle_journey_test.gd -- --seed=123

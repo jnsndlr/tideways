@@ -64,7 +64,10 @@ var tows: Array[DeliveryTow] = []
 var fleet_market := FleetMarket.new(self)
 ## How the company started; its schedules are the only links between terminals.
 var scenario: Scenario
-var moving_vehicles: Array[Vehicle] = []
+var road_traffic := RoadTraffic.new()
+var moving_vehicles: Array[Vehicle]:
+	get:
+		return road_traffic.moving
 var traffic: Node3D
 var passengers: Node3D
 var wildlife: Wildlife
@@ -91,6 +94,9 @@ var wind_speed := 12
 var research_done: Array[String] = []
 
 ## Builds one vehicle using this simulation's RNG. The session chooses its presentation.
+var _wind_source := ""
+var _wind_heading := 0.0
+var _wind_vector := Vector2.ZERO
 var _create_vehicle: Callable
 var _create_passenger: Callable
 
@@ -632,7 +638,7 @@ func make_vehicle(
 	parent: Node3D = null, truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE
 ) -> Vehicle:
 	var vehicle: Vehicle = _create_vehicle.call(rng, truck_share)
-	vehicle.moving_traffic = moving_vehicles
+	vehicle.road_traffic = road_traffic
 	(parent if parent else traffic).add_child(vehicle)
 	return vehicle
 
@@ -702,14 +708,19 @@ func hour() -> float:
 ## Unit vector (x, z) pointing to where the wind blows from (it is named for that;
 ## -Z is north).
 func wind_from() -> Vector2:
-	var a := WIND_DIRECTIONS.find(wind_dir) * TAU / WIND_DIRECTIONS.size()
-	return Vector2(sin(a), -cos(a))
+	if _wind_source != wind_dir:
+		_wind_source = wind_dir
+		var a := WIND_DIRECTIONS.find(wind_dir) * TAU / WIND_DIRECTIONS.size()
+		_wind_vector = Vector2(sin(a), -cos(a))
+		_wind_heading = atan2(_wind_vector.x, _wind_vector.y)
+	return _wind_vector
 
 
 ## Rotation about Y for animals or vessels facing into the wind (+Z forward).
 func wind_yaw() -> float:
-	var direction := wind_from()
-	return atan2(direction.x, direction.y)
+	if _wind_source != wind_dir:
+		wind_from()
+	return _wind_heading
 
 
 ## Commuter-shaped demand: morning and evening peaks, quiet nights.

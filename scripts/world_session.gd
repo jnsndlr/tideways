@@ -42,6 +42,10 @@ var eagles: Eagles
 var cam_attr: CameraAttributesPractical
 var tree_shadows: Array[MultiMeshInstance3D] = []
 var _tree_shadow_reach := -1.0
+var _ipad_render_scale: IpadRenderScale
+var _previous_frame_usec := 0
+var _previous_3d_scale := 1.0
+var _previous_aa := Viewport.SCREEN_SPACE_AA_DISABLED
 
 ## Frame caps: the sim is slow-paced, so 60 fps is plenty, and nobody is watching
 ## when the window is in the background. Headless runs (soak tests) stay uncapped.
@@ -121,7 +125,7 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	rig.bounds = map.half_size * 0.8
 	rig.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(rig)
-	_setup_dof()
+	_setup_camera_rendering()
 	builder = WorldBuilder.new(map, terrain, nav_aids)
 	builder.scenery = scenery
 	if async_build:
@@ -466,6 +470,9 @@ func _finish_data_work() -> void:
 
 
 func _exit_tree() -> void:
+	if _ipad_render_scale:
+		get_viewport().scaling_3d_scale = _previous_3d_scale
+		get_viewport().screen_space_aa = _previous_aa
 	_setup_frames.cancel()
 	if _building_backdrop != null:
 		# Let setup unwind before disposing of the node receiving cancel_build.
@@ -553,6 +560,9 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Engine.max_fps = BACKGROUND_FPS
+		_previous_frame_usec = 0
+		if _ipad_render_scale:
+			_ipad_render_scale.reset_samples()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		Engine.max_fps = MAX_FPS
 
@@ -570,7 +580,30 @@ func _advance_waves(delta: float) -> void:
 	water_mat.set_shader_parameter("wave_time", _wave_time)
 
 
+func _update_berth_view() -> void:
+	if not FleetKernel.available or not rig or not rig.camera or not sim or not sim.marine:
+		return
+	var planes := PackedFloat64Array()
+	if sim.global_transform == Transform3D.IDENTITY:
+		for plane in rig.camera.get_frustum():
+			planes.append_array(
+				PackedFloat64Array([plane.normal.x, plane.normal.y, plane.normal.z, plane.d])
+			)
+		var eye := rig.camera.global_position
+		planes.append_array(PackedFloat64Array([eye.x, eye.y, eye.z]))
+	FleetKernel.camera_planes(planes)
+
+
 func _process(delta: float) -> void:
+	_update_berth_view()
+	if _ipad_render_scale and Engine.max_fps == MAX_FPS:
+		var now := Time.get_ticks_usec()
+		if _previous_frame_usec > 0:
+			var before := _ipad_render_scale.scale
+			_ipad_render_scale.record(now - _previous_frame_usec)
+			if _ipad_render_scale.scale != before:
+				get_viewport().scaling_3d_scale = _ipad_render_scale.scale
+		_previous_frame_usec = now
 	_advance_waves(delta)
 	# Keep shadows crisp and fog sensible at every zoom level. Zoomed in, the first
 	# cascade reaches just past the point looked at, so whatever the player is looking
@@ -609,10 +642,18 @@ func _process(delta: float) -> void:
 
 ## Miniature-style depth of field: the point the camera looks at is sharp, the
 ## foreground at the bottom of the screen and the far islands soften a little.
-func _setup_dof() -> void:
+func _setup_camera_rendering() -> void:
 	cam_attr = CameraAttributesPractical.new()
 	cam_attr.dof_blur_amount = 0.06
-	var on := str(Scenes.launch_options.values.get("dof", "1")) != "0"
+	# Keep HUD rendering native while reducing the cost of the 3D docking view.
+	var ipad := OS.has_feature("ios") and OS.get_model_name().begins_with("iPad")
+	if ipad:
+		_previous_3d_scale = get_viewport().scaling_3d_scale
+		_previous_aa = get_viewport().screen_space_aa
+		_ipad_render_scale = IpadRenderScale.new()
+		get_viewport().scaling_3d_scale = _ipad_render_scale.scale
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	var on := str(Scenes.launch_options.values.get("dof", "0" if ipad else "1")) != "0"
 	cam_attr.dof_blur_near_enabled = on
 	cam_attr.dof_blur_far_enabled = on
 	rig.camera.attributes = cam_attr

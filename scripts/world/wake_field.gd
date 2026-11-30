@@ -23,6 +23,9 @@ const WAKE_GROUP := &"wake_sources"
 # Conservative world-space vertical range around the displaced sea surface.
 const WATER_HEIGHT_MARGIN := 50.0
 
+var revision := -1
+var wake_roster: Array[Vessel] = []
+
 var sim: Simulation
 var water_mat: ShaderMaterial
 var _setup_frame: int
@@ -36,12 +39,14 @@ var _info := PackedVector4Array()
 var _hull := PackedVector4Array()
 var _shape := PackedVector4Array()
 var _prof := PackedVector4Array()
+var _slot_waterlines: Array[PackedFloat32Array] = []
 
 
 func _ready() -> void:
 	# After the vessels have moved this frame.
 	process_priority = 10
 	_setup_frame = Engine.get_frames_drawn()
+	_slot_waterlines.resize(MAX_SLOTS)
 	_pts.resize(MAX_SLOTS * MAX_POINTS)
 	_spd.resize(MAX_SLOTS * MAX_POINTS)
 	_spd4.resize(MAX_SLOTS * MAX_POINTS / 4)
@@ -61,7 +66,14 @@ func _process(_delta: float) -> void:
 	for f in sim.ferries:
 		if not f.wake.is_empty():
 			fleet.append(f)
-	for v in sim.marine.vessels:
+	if revision != sim.marine._clearance.wake_revision:
+		wake_roster.clear()
+		for vessel in sim.marine.vessels:
+			if vessel is MarinaBoat and vessel._moored() and vessel.wake and vessel.wake.is_empty():
+				continue
+			wake_roster.append(vessel)
+		revision = sim.marine._clearance.wake_revision
+	for v in wake_roster:
 		if is_instance_valid(v) and v.wake and not v.wake.is_empty():
 			fleet.append(v)
 	for n in get_tree().get_nodes_in_group(WAKE_GROUP):
@@ -72,8 +84,11 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and fleet.size() > MAX_SLOTS:
 		var c := Vector2(cam.global_position.x, cam.global_position.z)
-		fleet.sort_custom(func(a: Node3D, b: Node3D):
-			return (a.call(&"pos2") - c).length_squared() < (b.call(&"pos2") - c).length_squared())
+		var distances := {}
+		for vessel in fleet:
+			var pos: Vector2 = vessel.call(&"pos2")
+			distances[vessel] = pos.distance_squared_to(c)
+		fleet.sort_custom(func(a: Node3D, b: Node3D): return distances[a] < distances[b])
 	# The one-shot minimap shares the water material on its initial draw.
 	var planes: Array[Plane] = []
 	if cam and Engine.get_frames_drawn() > _setup_frame:
@@ -126,24 +141,14 @@ func _process(_delta: float) -> void:
 		# The waterline: where it starts and how long it is, how far back from its stem
 		# the bow fills out (to 97% of its widest) and its half-width at the stem.
 		var wl: PackedFloat32Array = v.call(&"wake_waterline")
-		var widest := 0.0
-		for i in STATIONS:
-			widest = maxf(widest, wl[2 + i])
-		var run := 0
-		while run < STATIONS - 1 and wl[2 + run] < widest * 0.97:
-			run += 1
-		var ds := wl[1] / (STATIONS - 1)
-		_shape[count] = Vector4(wl[0], wl[1], run * ds, wl[2]) / UNIT
-		for i in STATIONS / 4:
-			var j := 2 + i * 4
-			_prof[count * STATIONS / 4 + i] = Vector4(wl[j], wl[j + 1], wl[j + 2], wl[j + 3]) / UNIT
+		_pack_waterline(count, wl)
 		for i in n:
 			var q := _pts[at + i]
 			_pts[at + i] = Vector4(q.x / UNIT, q.y / UNIT, q.z / UNIT, q.w)
 		_pack_segment_bounds(count, n)
 		count += 1
 	# Speeds go four to a vec4, which keeps the shader's uniforms compact.
-	for i in _spd4.size():
+	for i in count * MAX_POINTS / 4:
 		_spd4[i] = Vector4(_spd[i * 4], _spd[i * 4 + 1], _spd[i * 4 + 2], _spd[i * 4 + 3])
 	water_mat.set_shader_parameter("wake_repeat_mask", repeat_mask)
 	water_mat.set_shader_parameter("wake_count", count)
@@ -156,6 +161,23 @@ func _process(_delta: float) -> void:
 	water_mat.set_shader_parameter("wake_prof", _prof)
 	water_mat.set_shader_parameter("wake_group_box", _group_box)
 	water_mat.set_shader_parameter("wake_group_radius", _group_radius)
+
+
+func _pack_waterline(slot: int, wl: PackedFloat32Array) -> void:
+	if _slot_waterlines[slot] == wl:
+		return
+	_slot_waterlines[slot] = wl.duplicate()
+	var widest := 0.0
+	for i in STATIONS:
+		widest = maxf(widest, wl[2 + i])
+	var run := 0
+	while run < STATIONS - 1 and wl[2 + run] < widest * 0.97:
+		run += 1
+	var ds := wl[1] / (STATIONS - 1)
+	_shape[slot] = Vector4(wl[0], wl[1], run * ds, wl[2]) / UNIT
+	for i in STATIONS / 4:
+		var j := 2 + i * 4
+		_prof[slot * STATIONS / 4 + i] = Vector4(wl[j], wl[j + 1], wl[j + 2], wl[j + 3]) / UNIT
 
 
 ## Cull only if the entire wake (including its trailing crumbs) misses one plane.

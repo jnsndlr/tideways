@@ -907,7 +907,7 @@ func _process(delta: float) -> void:
 	# Paused: nothing moves.
 	if delta <= 0.0:
 		return
-	if not _grouped_berths:
+	if not _grouped_berths and FleetKernel.available:
 		_grouped_berths = true
 		_group_berths()
 	_cargo_timer -= Units.game_minutes(delta)

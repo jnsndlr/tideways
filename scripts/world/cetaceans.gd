@@ -88,6 +88,8 @@ class Animal:
 
 
 class Pod:
+	var animation_debt := 0.0
+	var outside_view := false
 	var visit: Wildlife.Visit
 	var kind: Kind
 	var animals: Array[Animal] = []
@@ -243,10 +245,28 @@ func _on_visit(v: Wildlife.Visit) -> void:
 	_pods.append(p)
 
 
+func _distant(center: Vector3, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		if plane.distance_to(center) > 350.0:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
+	var planes: Array[Plane] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		planes = camera.get_frustum()
 	if delta > 0.0:
 		for i in range(_pods.size() - 1, -1, -1):
-			if not _tick_pod(_pods[i], delta):
+			var p := _pods[i]
+			p.outside_view = _distant(p.visit.pos, planes)
+			p.animation_debt += delta
+			if p.outside_view and p.animation_debt < 0.2:
+				continue
+			var step := p.animation_debt
+			p.animation_debt = 0.0
+			if not _tick_pod(p, step):
 				_pods.remove_at(i)
 		for i in range(_puffs.size() - 1, -1, -1):
 			_puffs[i].t += delta
@@ -509,6 +529,8 @@ func pick(screen: Vector2, cam: Camera3D) -> Wildlife.Visit:
 func _render() -> void:
 	var counts := {}
 	for p in _pods:
+		if p.outside_view:
+			continue
 		var kd := p.kind
 		var n: int = counts.get(kd.id, 0)
 		for o in p.animals:

@@ -22,6 +22,7 @@ const STUCK_GO := 10.0
 # so a check against hulls nearby needn't look at every boat in every marina.
 const STILL_CELL := 64.0
 const MOVING_STRIP_WIDTH := 256.0
+var wake_revision := 0
 var _movers: Array[Vessel] = []
 var _moving_strips := {}  # x strip -> moving vessels in their original order
 var _still := {}  # Vector2i cell -> Array[Vessel] lying (partly) in it
@@ -39,7 +40,7 @@ func hull_gap(
 	vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2, neighborhood: VesselNeighborhood = null
 ) -> float:
 	if neighborhood and native_current:
-		var gap := HarborCostTrial.hull_gap(v.get_instance_id(),p,h,v.half_seg,v.hull_radius)
+		var gap := FleetKernel.hull_gap(v.get_instance_id(), p, h, v.half_seg, v.hull_radius)
 		if not is_nan(gap):
 			return gap
 	var a := p - h * v.half_seg
@@ -123,7 +124,9 @@ var _roster_ready := false
 var _working: Array[Vessel] = []
 var _slot := {}
 
+
 func invalidate_roster() -> void:
+	wake_revision += 1
 	_roster_ready = false
 	native_current = false
 
@@ -152,6 +155,8 @@ func _prepare_roster(vessels: Array[Vessel]) -> void:
 	_roster_ready = true
 
 func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood = null) -> void:
+	if not FleetKernel.available:
+		neighborhood = null
 	var working := vessels
 	if neighborhood:
 		_prepare_roster(vessels)
@@ -168,12 +173,35 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			var look := minf(v.self_look(), left)
 			# Open-water helms test current hulls only. When their entire
 			# stopping corridor is empty, other vessels only need their current pose.
-			if neighborhood and v.free_nav and v.straight_prediction_direction() != Vector2.ZERO:
+			var direction := (
+				v.straight_prediction_direction() if neighborhood and v.free_nav else Vector2.ZERO
+			)
+			if direction != Vector2.ZERO:
+				var start := v.ahead(0.0)
+				var heading := v.heading2()
+				var along := heading * v.half_seg
+				var i: int = _slot[v] * 11
+				var box := Rect2(start, Vector2.ZERO).expand(start + direction * look).grow(
+					v.half_seg + 0.05
+				)
+				_batch_rows[i] = start - along
+				_batch_rows[i + 1] = start + along
+				_batch_rows[i + 2] = box.position
+				_batch_rows[i + 3] = box.end
+				_batch_rows[i + 4] = Vector2(v.hull_radius, 3)
+				_batch_rows[i + 5] = start
+				_batch_rows[i + 6] = direction
+				_batch_rows[i + 7] = Vector2(look, v.claim_step)
+				_batch_rows[i + 8] = Vector2(
+					v.half_seg, _slot[v.consort] if v.consort and _slot.has(v.consort) else -1
+				)
+				_batch_rows[i + 9] = heading
 				pending[v] = look
-				look = 0.0
-			var mine := Claim.new(v, look)
-			own[v] = mine
-			hulls[v] = mine
+				own[v] = null
+			else:
+				var mine := Claim.new(v, look)
+				own[v] = mine
+				hulls[v] = mine
 			var sl := minf(v.shown_look(), left)
 			if sl > 1.5:
 				# Clearance can change below, so freeze the distance before resolving conflicts.
@@ -191,13 +219,11 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 	if neighborhood:
 		_grid_built = false
 		for v in working:
+			if pending.has(v):
+				continue
 			var i: int = _slot[v]
 			var h := hulls[v]
 			var box := h.box
-			if pending.has(v):
-				var start := v.ahead(0.0)
-				var end := start + v.straight_prediction_direction() * float(pending[v])
-				box = Rect2(start,Vector2.ZERO).expand(end).grow(v.half_seg + 0.05)
 			if own.has(v):
 				neighbors[v] = []
 			_batch_rows[i*11] = h.stern
@@ -205,14 +231,8 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			_batch_rows[i*11+2] = box.position
 			_batch_rows[i*11+3] = box.end
 			_batch_rows[i*11+4] = Vector2(v.hull_radius, (2 if v.free_nav else 1) if own.has(v) else 0)
-			if pending.has(v):
-				_batch_rows[i*11+4].y = 3
-				_batch_rows[i*11+5] = v.ahead(0.0)
-				_batch_rows[i*11+6] = v.straight_prediction_direction()
-				_batch_rows[i*11+7] = Vector2(pending[v], v.claim_step)
-				_batch_rows[i*11+9] = v.heading2()
 			_batch_rows[i*11+8] = Vector2(v.half_seg, vessels.find(v.consort) if v.consort else -1)
-		var results := HarborCostTrial.candidates(_batch_rows)
+		var results := FleetKernel.candidates(_batch_rows)
 		native_current = true
 		var j := 0
 		while j < results.size():
