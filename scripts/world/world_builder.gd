@@ -763,6 +763,8 @@ func _build_water() -> void:
 	var inner := map.half_size + 300.0
 	mat.set_shader_parameter("swell_extent", inner)
 	water_material = mat
+	if RenderingServer.get_rendering_device() != null:
+		root.add_child(WindWaveCache.new(mat))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(inner * 2.0, inner * 2.0)
 	plane.subdivide_width = 300
