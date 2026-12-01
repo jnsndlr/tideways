@@ -241,6 +241,7 @@ static func apply_spec(isl: MapData.Island, spec: MapLayout.IslandSpec) -> void:
 		site.tier = d.tier
 		site.town = d.town
 		site.community_type = d.community_type
+		site.beach_half_width = d.beach_half_width
 		isl.dock_sites.append(site)
 
 
@@ -1586,6 +1587,11 @@ func _place_beaches(map_seed: int) -> void:
 			sides.append(-1.0)
 		for side in sides:
 			var half_w := r.randf_range(48.0, 66.0)
+			var sites := map.islands[isl.island].dock_sites
+			if side > 0.0 and isl.site >= 0 and isl.site < sites.size():
+				var width := sites[isl.site].beach_half_width
+				if width > 0.0:
+					half_w = width
 			# Past the lot's flat and its blend (Layout: +33 / -11.7, 21 m blend).
 			var edge := hw + 33.0 if side > 0.0 else hw + Layout.LANE_WIDTH + 4.5
 			# Stepping further along if the shore just past the lot won't take one.

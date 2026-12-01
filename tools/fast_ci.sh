@@ -148,7 +148,7 @@ check opening-economy-ui test --fixed-fps 30 --script tests/ui/opening_economy_u
 check menu smoke --fixed-fps 30 --quit-after 30 res://scenes/menu.tscn
 check hud test --fixed-fps 30 --script tests/ui/ferry_ui_test.gd
 check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
-check sandbox smoke --fixed-fps 30 --quit-after 120 res://scenes/sandbox.tscn -- --seed=123
+check sandbox test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=120 --verify-opening
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
 check berth-group test --script tests/traffic/berth_group_test.gd

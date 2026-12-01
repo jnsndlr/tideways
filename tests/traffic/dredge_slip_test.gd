@@ -81,6 +81,12 @@ func _process(_delta: float) -> bool:
 		for t: Terminal in [target]:
 			for u in t.upgrades():
 				if u.dredge_price > 0 and u.blocked == "":
+					if (
+						u.kind != TerminalUpgrade.Kind.TIE_UP
+						or not is_equal_approx(u.v, 2.0 * Layout.SLIP_SPACING)
+						or u.dredge_price != 2000
+					):
+						return _fail("Expected Cordova’s southwest tie-up with $2,000 of dredging")
 					term = t
 					offer = u
 					print("%s: %s · $%d · %s" % [t.town.name, u.title, u.price, u.detail()])

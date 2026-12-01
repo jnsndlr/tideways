@@ -142,6 +142,8 @@ class DockSpec:
 	## The town this dock serves; its terminal takes the town's name (TID-319).
 	var town := ""
 	var community_type := ""
+	## Half-width of the beach on the positive lateral side of the terminal.
+	var beach_half_width := 0.0
 
 	func to_dict() -> Dictionary:
 		var d := {"u": snappedf(u, 0.001), "v": snappedf(v, 0.001), "facing": snappedf(facing, 0.0001), "tier": tier}
@@ -149,11 +151,13 @@ class DockSpec:
 			d["town"] = town
 		if not community_type.is_empty():
 			d["community_type"] = community_type
+		if beach_half_width > 0.0:
+			d["beach_half_width"] = beach_half_width
 		return d
 
 	static func from_dict(d: Dictionary) -> DockSpec:
 		var s := DockSpec.new()
-		for key in ["u", "v", "facing", "tier", "town", "community_type"]:
+		for key in ["u", "v", "facing", "tier", "town", "community_type", "beach_half_width"]:
 			if d.has(key):
 				if not MapLayout._matches(d[key], s.get(key)):
 					return null

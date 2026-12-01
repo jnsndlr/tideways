@@ -3360,6 +3360,7 @@ func _marina_docks(m: MapData.Marina) -> void:
 				break
 			sp.count -= 1
 		reach.append(at)
+	_place_marina_branches(m, plan, reach)
 	var h := Vector3(-reach[0], DockKit.LOW, MARINA_HEAD_C)
 	for k in roundi((reach[0] + reach[1]) / DockKit.RUN):
 		h = kit.add_deck(DockKit.Width.MAIN, h, Vector2(1, 0), DockKit.Support.FLOATS)
@@ -3381,6 +3382,60 @@ func _marina_docks(m: MapData.Marina) -> void:
 
 static func _xz(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
+
+
+## Keep the occupied fingers out of ferry berths. When the opposite end of
+## the head has room, move the whole branch with its slips and fairway.
+func _place_marina_branches(
+	m: MapData.Marina, plan: Array[Dictionary], reach: Array[float]
+) -> void:
+	var xf := m.xform().affine_inverse()
+	var berths: Array[PackedVector2Array] = []
+	for town in map.dock_towns():
+		for i in town.slips.size():
+			var centre := xf * town.berth_center(i)
+			var half := xf.basis * town.dock_dir * Layout.FERRY_HALF
+			berths.append(PackedVector2Array([_xz(centre - half), _xz(centre + half)]))
+	for si in 2:
+		var side := -1.0 if si == 0 else 1.0
+		var sp: Dictionary = plan[si]
+		sp.positions = []
+		for k in sp.count:
+			var bv: float = side * (21.0 + sp.shift + sp.pitch * (k + 0.5))
+			if _branch_at_terminal(bv, berths):
+				var other := 1 - si
+				var alternative: float = -side * (reach[other] + sp.pitch)
+				if (
+					not _branch_at_terminal(alternative, berths)
+					and _marina_head_clear(m, -side, absf(alternative))
+				):
+					bv = alternative
+					reach[other] = _head_reach(bv)
+			sp.positions.append(bv)
+	reach.fill(21.0)
+	for sp in plan:
+		for bv: float in sp.positions:
+			var si := int(bv > 0.0)
+			reach[si] = maxf(reach[si], _head_reach(bv))
+
+
+func _head_reach(bv: float) -> float:
+	var span := absf(bv) + DockKit.MAIN_WIDTH * 0.5 - 21.0
+	return 21.0 + ceilf(span / DockKit.RUN) * DockKit.RUN
+
+
+func _branch_at_terminal(bv: float, berths: Array[PackedVector2Array]) -> bool:
+	# At most 13 six-metre runs plus the finger at the tip. Allow the 14 m
+	# occupied finger and the beam of the widest ferry at the berth.
+	var start := Vector2(bv, MARINA_HEAD_C)
+	var end := start + Vector2.DOWN * (14.0 * DockKit.RUN)
+	for berth in berths:
+		var closest := Geometry2D.get_closest_points_between_segments(
+			start, end, berth[0], berth[1]
+		)
+		if closest[0].distance_to(closest[1]) < 36.0:
+			return true
+	return false
 
 
 ## Deep water all along the head out to `to` on one side, with room for slips
@@ -3433,20 +3488,22 @@ func _marina_branches(m: MapData.Marina, kit: Node3D, plan: Array[Dictionary], e
 	var mb := MeshBuilder.new()
 	mb.xform = xf
 	glows.xform = xf
-	var outer: Array = []  # [bv, side, runs] of each side's outermost seaward arm
+	var outer: Array = [[], []]
 	for si in 2:
-		var side := -1.0 if si == 0 else 1.0
 		var sp: Dictionary = plan[si]
 		var r := RandomNumberGenerator.new()
 		r.seed = sp.seed
-		for k in sp.count:
-			var bv: float = side * (21.0 + sp.shift + sp.pitch * (k + 0.5))
+		for bv: float in sp.positions:
+			# Retain this branch's original occupied and covered slips when moved.
+			var side := -1.0 if si == 0 else 1.0
 			var sea: int = 5 + r.randi_range(0, 4) + sp.count
 			var land := r.randi_range(1, 4)
 			var reach_n := _marina_branch(m, kit, r, bv, edge, 1.0, sea, side, mb, sp.pitch)
 			_marina_branch(m, kit, r, bv, back, -1.0, land, side, mb, sp.pitch)
-			if k == sp.count - 1 and reach_n > 0:
-				outer.append([bv, side, reach_n])
+			var end := int(bv > 0.0)
+			if reach_n > 0 and (outer[end].is_empty() or absf(bv) > absf(outer[end][0])):
+				outer[end] = [bv, signf(bv), reach_n]
+	outer = outer.filter(func(arm: Array): return not arm.is_empty())
 	_marina_seaplane_dock(m, kit, outer, edge, mb)
 	if not mb.is_empty():
 		_add_mesh(mb.commit(), map.islands[m.island].name + " MarinaFurniture")

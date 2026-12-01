@@ -204,6 +204,7 @@ class DockSite:
 	var key := ""  # "<island key>/<index>", as scenarios name it
 	var town := ""  # its town's name, as Jon wrote it ("": the island's)
 	var community_type := ""  # optional per-town override
+	var beach_half_width := 0.0
 	var shore := Vector3.ZERO
 	var dir := Vector3.FORWARD
 	var tier := "standard"
