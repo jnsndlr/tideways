@@ -8,7 +8,9 @@ func _initialize() -> void:
 
 func run() -> void:
 	root.size = Vector2i(1366, 1024)
-	var path := "user://quick-save-ui-%d.json" % OS.get_process_id()
+	var folder := "user://quick-save-ui-%d" % OS.get_process_id()
+	DirAccess.make_dir_absolute(folder)
+	var path := folder.path_join("company.json")
 	SaveGame._path = path
 	var passed := await exercise_slot(path)
 	if passed:
@@ -18,7 +20,9 @@ func run() -> void:
 	if passed:
 		passed = await check_generated_slot()
 	SaveGame._path = SaveGame.PATH
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
 	if passed:
@@ -89,10 +93,20 @@ func check_invalid_slot(path: String) -> bool:
 			and current_scene.scene_file_path == Scenes.MENU
 			and current_scene.get_node("LoadError").visible
 		):
+			if FileAccess.get_file_as_string(path) != contents:
+				return fail("Load failure overwrote the damaged slot")
+			if not await enter_game("Recover save", Scenes.MAIN_MAP):
+				return false
+			var sim: Simulation = current_scene.sim
 			return (
-				FileAccess.get_file_as_string(path) == contents
-				or fail("Load failure overwrote the damaged slot")
+				(
+					sim.day == 23
+					and sim.ledger.today.purchases == 150
+					and FileAccess.get_file_as_string(path) == contents
+				)
+				or fail("Recovery changed the original file or lost the paid lane")
 			)
+
 	return fail("Continue did not return to the departure board with a load error")
 
 

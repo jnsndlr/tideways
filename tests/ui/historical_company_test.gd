@@ -1,0 +1,87 @@
+extends "res://tests/support/ui_test_driver.gd"
+## Player-slot fixture written by the normal opening Save on 496e79c.
+## Reference receipts come from continuing that same company without reopening.
+
+const FIXTURE := "res://tests/fixtures/company/opening-496e79c.json"
+var _checkpoint: Dictionary
+var _matched := false
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.size = Vector2i(1366, 1024)
+	var folder := "user://historical-company-%d" % OS.get_process_id()
+	DirAccess.make_dir_absolute(folder)
+	SaveGame._path = folder.path_join("company.json")
+	var bytes := FileAccess.get_file_as_string(FIXTURE)
+	_checkpoint = JSON.parse_string(bytes).snapshot
+	var ok := SavedText.replace(SaveGame._path, bytes) == OK
+	if ok:
+		node_added.connect(_watch)
+		change_scene_to_file(Scenes.MENU)
+		await scene_changed
+		ok = await enter_game("Continue", Scenes.MAIN_MAP) and _matched
+	if ok:
+		var session := current_scene as WorldSession
+		session.sim.process_mode = Node.PROCESS_MODE_INHERIT
+		ok = await _receipts(session.sim)
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+	SaveGame._path = SaveGame.PATH
+	if ok:
+		print("TEST PASSED")
+	else:
+		fail("Historical company or its next receipt changed")
+	quit(0 if ok else 1)
+
+
+func _watch(node: Node) -> void:
+	if node is WorldSession:
+		node.world_ready.connect(_before_first_tick.bind(node), CONNECT_ONE_SHOT)
+
+
+func _before_first_tick(session: WorldSession) -> void:
+	var sim := session.sim
+	sim.process_mode = Node.PROCESS_MODE_DISABLED
+	session.hud.set_speed(2)
+	var live: Dictionary = JSON.parse_string(
+		JSON.stringify(CompanySnapshot.capture(sim), "", true, true)
+	)
+	var voyage: Dictionary = live.voyages["hull-0"]
+	var saved: Dictionary = _checkpoint.voyages["hull-0"]
+	_matched = (
+		live.ledger == _checkpoint.ledger
+		and live.clock == _checkpoint.clock
+		and voyage.service == saved.service
+		and voyage.distance == saved.distance
+		and voyage.vehicles == saved.vehicles
+		and voyage.passengers == saved.passengers
+	)
+
+
+func _receipts(sim: Simulation) -> bool:
+	var original: Dictionary = _checkpoint.ledger
+	var first := false
+	var deadline := Time.get_ticks_msec() + 90000
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var ledger := sim.ledger
+		if not first and ledger.today != original.today:
+			if (
+				roundi((ledger.today.crew - original.today.crew) * 100) != 3991
+				or roundi((ledger.today.fuel - original.today.fuel) * 100) != 7183
+			):
+				return false
+			first = true
+		if ledger.revenue_total != original.revenue_total:
+			return (
+				first
+				and roundi((ledger.revenue_total - original.revenue_total) * 100) == 600
+				and ledger.cars_total == original.cars_total
+				and ledger.passengers_total == original.passengers_total + 1
+			)
+	return false
