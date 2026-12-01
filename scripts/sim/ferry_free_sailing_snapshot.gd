@@ -41,8 +41,8 @@ static func capture(f: Ferry) -> Dictionary:
 static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 	if not r is Dictionary or not service is Dictionary or service.get("departures") != []:
 		return false
-	var stops := _stops(service.get("stops"), f)
-	var original := _stops(r.get("stops"), f)
+	var stops := FerryCircuitSnapshot.read_stops(service.get("stops"), f)
+	var original := FerryCircuitSnapshot.read_stops(r.get("stops"), f)
 	if stops.is_empty() or original.is_empty() or not r.get("departures") is Array:
 		return false
 	var times: Array[int] = []
@@ -50,8 +50,8 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 		if not CompanySnapshot._integer_in(minute, 0, Timetable.DAY - 1):
 			return false
 		times.append(int(minute))
-	var legs := _legs(original, f)
-	var active_legs := _legs(stops, f)
+	var legs := FerryCircuitSnapshot.resolve_legs(original, f)
+	var active_legs := FerryCircuitSnapshot.resolve_legs(stops, f)
 	if legs.is_empty() or active_legs.is_empty():
 		return false
 	if not _restore_navigation(r, f):
@@ -61,30 +61,6 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 	f._orders.manual = true
 	f.free_sail = true
 	return true
-
-
-static func _stops(values: Variant, f: Ferry) -> Array[int]:
-	var out: Array[int] = []
-	if not values is Array or values.size() < 2:
-		return out
-	for key in values:
-		if not key is String:
-			return []
-		var town := f.sim.map.town_by_key(key)
-		if town == null or not f.sim.terminals.has(town.id):
-			return []
-		out.append(town.id)
-	return out
-
-
-static func _legs(stops: Array[int], f: Ferry) -> Array[MapData.Route]:
-	var routes: Array[MapData.Route] = []
-	for i in stops.size():
-		var route := f.sim.route_between(stops[i], stops[(i + 1) % stops.size()])
-		if route == null:
-			return []
-		routes.append(route)
-	return routes
 
 
 static func _restore_navigation(r: Dictionary, f: Ferry) -> bool:

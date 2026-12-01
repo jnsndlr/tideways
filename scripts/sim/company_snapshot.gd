@@ -3,7 +3,7 @@ extends RefCounted
 ## Compose verified company records over a freshly rebuilt network. The caller
 ## supplies a private simulation with its own map and terrain. Only a completely
 ## restored simulation is returned. No current game or save slot is replaced.
-const VERSION := 8
+const VERSION := 9
 
 
 static func capture(sim: Simulation) -> Dictionary:
@@ -68,11 +68,14 @@ static func capture(sim: Simulation) -> Dictionary:
 	if not sim.working_slips.moves.is_empty():
 		record.version = 7
 		record.working_slips = sim.working_slips.capture(sim.map)
-	if (
+	if voyages.values().any(func(v: Dictionary): return v.has("circuit")):
+		record.version = VERSION
+	elif (
 		not sim.fleet_market.sold_opening.is_empty()
 		or sales.any(func(sale: Dictionary): return sale.has("pickup"))
 	):
-		record.version = VERSION
+		record.version = 8
+	if record.version >= 8:
 		record.sold_opening = sim.fleet_market.sold_opening.duplicate()
 	return record
 
@@ -145,6 +148,9 @@ static func _install(data: Dictionary, sim: Simulation, make_vehicle: Callable) 
 	var network := CompanyNetwork.new()
 	if not network.read(data.network, sim.map).is_empty():
 		return false
+	for voyage in data.voyages.values():
+		if not voyage is Dictionary or (voyage.has("circuit") and data.version < 9):
+			return false
 	if not PurchasedFleetSnapshot.rebuild(
 		network.fleet, data.voyages, sim, int(data.version), data.get("sold_opening", {})
 	):
