@@ -43,6 +43,7 @@ if [[ $suite == traffic ]]; then
   check tie-up-refit test --fixed-fps 30 --script tests/traffic/tie_up_refit_test.gd -- --scenario=shared_slip
   check flex-slip test --fixed-fps 30 --script tests/traffic/flex_slip_test.gd -- --scenario=shared_slip
   check dredge-slip test --fixed-fps 30 --script tests/traffic/dredge_slip_test.gd -- --scenario=opening
+  MIXED_REGIONS=1 check mixed-region-returns test --fixed-fps 30 --script tests/session/scene_cycle_test.gd
   check marine-traffic test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --verify --seed=123 --frames=20000
   exit 0
 fi
