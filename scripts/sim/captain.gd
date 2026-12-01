@@ -29,6 +29,15 @@ static func roster() -> Array[Captain]:
 	return _roster
 
 
+## Resolve the stable ID stored in a company file.
+static func by_id(value: Variant) -> Captain:
+	if value is String:
+		for person in roster():
+			if person.id == value:
+				return person
+	return null
+
+
 static func _make(i: String, n: String, s: String, sea_f: float, harbour_f: float, land_f: float) -> Captain:
 	var c := Captain.new()
 	c.id = i

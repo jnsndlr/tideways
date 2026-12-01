@@ -1,10 +1,10 @@
 class_name FerryCrossingSnapshot
 extends RefCounted
-## One working, two-stop ferry, during boarding or its crossing. Restore into
+## Service progress for one hull, including its current crossing and berth. Restore into
 ## an empty hull after rebuilding the same network, timetable, captain and class.
 ## The company owns the clock, ledger and waiting queues separately. Restore the
 ## network's corridor reservations after installing every hull's position.
-const VERSION := 8
+const VERSION := 9
 const NUMBERS := [
 	"distance",
 	"speed",
@@ -59,7 +59,6 @@ static func capture(ferry: Ferry) -> Dictionary:
 	var vehicles = FerryVehicleManifest.capture(ferry)
 	if vehicles == null:
 		return {}
-	var command := ferry._command
 	var record := {
 		"version": 5,
 		"service": service_record(ferry),
@@ -73,11 +72,6 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"state_minutes": ferry.voyage.state_time,
 		"loading_since": ferry._loading_since,
 		"dispatch": ferry._dispatch_timer,
-		"elapsed": command._elapsed,
-		"last_crossing": command.last_crossing,
-		"previous_crossing": command.previous_crossing,
-		"last_captain": _captain_id(command.last_crossing_captain),
-		"previous_captain": _captain_id(command.previous_crossing_captain),
 		"last_departure": ferry.itinerary.clock.last_departure,
 		"round_start": ferry.itinerary.clock._round_start,
 		"crossing_fuel": ferry._crossing_fuel,
@@ -97,14 +91,17 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
 		"homeward_walkers": FerryWalkOnSnapshot.capture_walkers(ferry._homeward_walkers),
 	}
+	ferry.captain_assignment.write_crossing_history(record)
 	if not lay_up.is_empty():
-		record.version = 6
+		record.version = VERSION if lay_up.has("departure_due") else 6
 		record.lay_up = lay_up
+		if ferry.itinerary.edited and ferry.between_sailings():
+			record.circuit = FerryCircuitSnapshot.capture(ferry)
 	elif not free_sailing.is_empty():
 		record.version = 7
 		record.free_sailing = free_sailing
 	elif ferry.itinerary.edited:
-		record.version = VERSION
+		record.version = 8
 		record.circuit = FerryCircuitSnapshot.capture(ferry)
 	if ferry.state == Ferry.State.SAILING:
 		# _update_lie eases the simulation angle after place_underway applies this frame.
@@ -162,10 +159,6 @@ static func _ordinary_service(ferry: Ferry) -> bool:
 		and ferry.term_a != ferry.term_b
 		and (ferry.itinerary.edited or ferry._end_slip == [-1, -1])
 	)
-
-
-static func _captain_id(person: Captain) -> String:
-	return "" if person == null else person.id
 
 
 static func service_record(ferry: Ferry) -> Dictionary:
@@ -258,7 +251,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry._rev = record.reversed
 	ferry._load_phase = Ferry.LoadPhase.VEHICLES
 	ferry.voyage.state_time = record.state_minutes
-	ferry.traveled = record.distance
+	ferry.traveled = minf(record.distance, ferry.run_length())
 	ferry.speed = record.speed
 	ferry.itinerary.call = int(record.call)
 	ferry.trips = int(record.trips)
@@ -272,12 +265,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry.late_by = record.late_by
 	ferry.itinerary.clock.last_departure = record.last_departure
 	ferry.itinerary.clock._round_start = record.round_start
-	var command := ferry._command
-	command._elapsed = record.elapsed
-	command.last_crossing = record.last_crossing
-	command.previous_crossing = record.previous_crossing
-	command.last_crossing_captain = _captain(record.last_captain)
-	command.previous_crossing_captain = _captain(record.previous_captain)
+	ferry.captain_assignment.restore_crossing_history(record)
 	ferry._bob_time = record.bob
 	ferry._lane_k = record.lane_fraction
 	ferry._lie = record.lie
@@ -324,14 +312,18 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 	if (
 		not _integer(r.get("version"), VERSION)
 		or r.version < 1
-		or r.has("lay_up") != (r.version == 6)
+		or r.has("lay_up") != (r.version == 6 or r.version == VERSION)
 		or r.has("free_sailing") != (r.version == 7)
-		or r.has("circuit") != (r.version == VERSION)
+		or (r.version < VERSION and r.has("circuit") != (r.version == 8))
 		or r.has("free_sailing") != ferry.free_sail
 		or (ferry.free_sail and r.get("phase") != "crossing")
 		or (
 			r.has("lay_up")
-			and (not r.lay_up is Dictionary or r.lay_up.has("order") != ferry.manual)
+			and (
+				not r.lay_up is Dictionary
+				or r.lay_up.has("order") != ferry.manual
+				or r.lay_up.has("departure_due") != (r.version == VERSION)
+			)
 		)
 		or (r.has("walk_ons") != (r.get("phase") == "walk_ons"))
 		or (r.has("walk_ons") and r.version < 2)
@@ -359,11 +351,12 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 	if r.has("sailing_pose") and not _valid_sailing_pose(r, ferry):
 		return false
 	for key in ["last_captain", "previous_captain"]:
-		if not r.get(key) is String or (r[key] != "" and _captain(r[key]) == null):
+		if not r.get(key) is String or (r[key] != "" and Captain.by_id(r[key]) == null):
 			return false
 	return (
 		r.distance >= 0
-		and r.distance <= ferry.run_length()
+		# JSON can round an exact dock endpoint a few decimal places upward.
+		and r.distance <= ferry.run_length() + 0.000001
 		and r.speed >= 0
 		and r.state_minutes >= 0
 		and r.crossing_fuel >= 0
@@ -443,13 +436,6 @@ static func _valid_lift(pose: Variant, ramp: SlipRamp) -> bool:
 			return false
 	# The span cannot start rising before the apron finishes folding.
 	return pose[0] == 0 or pose[1] == 1
-
-
-static func _captain(id: String) -> Captain:
-	for person in Captain.roster():
-		if id == person.id:
-			return person
-	return null
 
 
 static func _read_passengers(saved: Variant, ferry: Ferry, out: Array[Dictionary]) -> bool:

@@ -2,7 +2,7 @@
 
 ## Pull request verification
 
-Run `bash tools/fast_ci.sh` at the repository root with Godot 4.7.2 on PATH, or set GODOT_BIN to the editor executable. The script imports the project, runs focused rules tests and launches the game headlessly. Its exit status includes script and resource errors from Godot's output. GitHub Actions runs this same command on a ready PR targeting main and again on merged main. Drafts skip the job. **Run workflow** starts the longer traffic checks. Check **Godot fast check** on the commit you intend to merge.
+Run `bash tools/fast_ci.sh` at the repository root with Godot 4.7.2 on PATH, or set GODOT_BIN to the editor executable. The script imports the project, runs focused rules tests and launches the game headlessly. Its exit status includes script and resource errors from Godot's output. GitHub Actions runs this same command on ready PRs, including stacked PRs, and again on merged main. Drafts skip the job. **Run workflow** starts the longer traffic checks. Check **Godot fast check** on the commit you intend to merge.
 
 For changes to boarding or navigation, run the relevant diagnostics on the same commit and seed.
 
@@ -12,6 +12,37 @@ For changes to boarding or navigation, run the relevant diagnostics on the same 
 The road check allows ten minutes and 8 MiB per log. Use its `--script PATH` option for a comparison probe that prints the same test pass marker.
 
 Record overlap, grounding and stall results and compare with main. For touch, frame pacing or device-specific changes, record the physical iPad, build and observed behavior on the PR. See the [team workflow](workflow.md) for merge decisions.
+
+## Cold-reopen evidence for a release
+
+When a candidate changes company saves, loading, or the ferry and terminal states a save must preserve, attach a physical-iPad cold-reopen result to the release ticket before distribution. For other changes, keep the usual installed-build launch check. Use the same commit as the archive. The normal TestFlight build uses its ordinary game entry point.
+
+Run `bash tools/stage_reopen_review.sh COMMIT company` to create a temporary project from that exact Git tree. Import the printed project with the release Godot version and export **iPad Playtest** as a Release build. The temporary project contains only the playtest preset. Use the existing playtest slot. Retain the ordinary player build for restoration, and back up its save and settings if present before installing the review build. The probes use a separate company slot.
+
+| Changed behavior | Staging argument | Environment for the case | Launch phases |
+| --- | --- | --- | --- |
+| Crossing or paid onboard traffic | `company` | Opening map | record, resume |
+| Edited three-stop route | `company` | `TIDEWAYS_REOPEN_ADD_GULLROCK=1` | record, resume |
+| Second ferry operating | `company` | `TIDEWAYS_REOPEN_BUY_FERRY=1` | record, resume |
+| Purchased ferry under tow | `company` | `TIDEWAYS_REOPEN_INBOUND_TOW=1` | record, resume, delivered |
+| Ferry sold under tow | `outbound-sale` | `TIDEWAYS_REOPEN_OUTBOUND_SALE=1` | record, resume, departed |
+| Lay Up ordered through ferry Operations | `lay-up` | `TIDEWAYS_REOPEN_LAY_UP=1` | record, resume, tied |
+| Automatic tie-up between scheduled sailings (candidates containing the scheduled probe) | `scheduled-lay-up` | Opening map | record, resume |
+| Shared-slip reassignment | `slip-reassignment` | Opening map | record, resume |
+
+Set `TIDEWAYS_REOPEN_MAP=opening` for each row. Choose a fresh identifier for `TIDEWAYS_REOPEN_RUN` and keep it across all phases of that case. Launch with `--fixed-fps 30` and the listed `TIDEWAYS_REOPEN_PHASE`. For example, the first crossing launch on the release Mac is:
+
+    xcrun devicectl device process launch --device "$DEVICE" --terminate-existing \
+      --environment-variables '{"TIDEWAYS_REOPEN_RUN":"release_example","TIDEWAYS_REOPEN_MAP":"opening","TIDEWAYS_REOPEN_PHASE":"record"}' \
+      com.paulhise.tideways.godot.playtest -- --fixed-fps 30
+
+Before starting the next process, retrieve its report from the playtest app's data container. For the example recording:
+
+    xcrun devicectl device copy from --device "$DEVICE" --domain-type appDataContainer \
+      --domain-identifier com.paulhise.tideways.godot.playtest \
+      --source Documents/reopen-release_example-opening-record.json --destination record.json
+
+A completed report has `status` equal to `passed`. Match the run, map and phase, and check that each launch has a different process ID. Record the candidate SHA, iPad model and OS, phases, and observed ferry, traffic and ledger outcomes on the release ticket. Keep full player data local. Restore the ordinary playtest and compare the player's save and settings with the backup. The installed TestFlight launch check below still applies to the distributed build.
 
 ## Manual TestFlight delivery
 

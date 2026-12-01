@@ -1060,17 +1060,19 @@ func _refresh_panels() -> void:
 		var isl := selected_town
 		var term: Terminal = sim.terminals.get(isl.id)
 		var building := sim.dock_building(isl)
-		_info_title.text = isl.name.to_upper()
-		var served := isl.route_ids().filter(func(rid): return sim.map.routes[rid].in_service).size()
-		_info_sub.text = ("Terminal under construction" if building >= 0.0 else
-			"No ferry service yet" if not term else
-			"Ferry terminal · idle slip" if served == 0 else
-			"Ferry terminal · %d route%s" % [served, "" if served == 1 else "s"])
-		if _terminal_rows == null or _terminal_rows.term != term:
-			_terminal_rows = TerminalInspectorRows.new(isl, term, sim, wildlife, _offers_dock_sites)
-			_terminal_rows.layout_changed.connect(_set_rows)
-			_terminal_rows.value_changed.connect(_set_row_value)
-		_terminal_rows.refresh()
+		if not term:
+			_info_title.text = isl.name.to_upper()
+			_info_sub.text = (
+				"Terminal under construction" if building >= 0.0 else "No ferry service yet"
+			)
+		if _info_grid.visible:
+			if _terminal_rows == null or _terminal_rows.term != term:
+				_terminal_rows = TerminalInspectorRows.new(
+					isl, term, sim, wildlife, _offers_dock_sites
+				)
+				_terminal_rows.layout_changed.connect(_set_rows)
+				_terminal_rows.value_changed.connect(_set_row_value)
+			_terminal_rows.refresh()
 		if not term and _offers_dock_sites and isl.has_dock and building < 0.0:
 			var price := sim.dock_price(isl)
 			if price > 0:
@@ -1080,9 +1082,10 @@ func _refresh_panels() -> void:
 		_info_button.text = "Center view"
 		if term:
 			_update_terminal_bar(term)
-			_upgrades_box.refresh(term)
-			offer_upgrades = true
-	_upgrades_box.visible = offer_upgrades and _port_page == "Upgrades"
+			if _port_page == "Upgrades":
+				_upgrades_box.refresh(term)
+				offer_upgrades = true
+	_upgrades_box.visible = offer_upgrades
 	_dock_button.visible = offer_dock
 	if _offers_dock_sites:
 		dock_site_selected.emit(selected_town if selected_town and selected_town.has_dock and not selected_town.built else null)
