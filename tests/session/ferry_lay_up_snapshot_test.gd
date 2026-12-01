@@ -6,8 +6,10 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _ports() -> Simulation:
+func _ports(both := false) -> Simulation:
 	var region := TinyRegion.build()
+	if both:
+		region.map.towns[0].slips.append(MapData.Slip.new(3, true))
 	region.map.towns[1].slips.append(MapData.Slip.new(3, true))
 	var scenario := Scenario.from_network(region.map, ["Working ferry"], [3])
 	var sim := Simulation.new(VehicleFactory.create, true, false)
@@ -145,4 +147,112 @@ func _run() -> void:
 	)
 	_check_point(empty, "sailing empty to lay-up")
 	empty.free()
+	_check_scheduled_return()
 	finish()
+
+
+func _check_scheduled_return() -> void:
+	var make_world := _ports.bind(true)
+	var live: Simulation = make_world.call()
+	_empty_queues(live)
+	var f := live.ferries[0]
+	var slot := SaveGame.new()
+	slot.remember_region(live)
+	_enqueue(f.here(), 2)
+	# Switch to a long interval after the return leg has started.
+	for tick in 30000:
+		_step(f)
+		if f.state == Ferry.State.SAILING and f.destination().town.id == f.stops[0]:
+			break
+	var minute := posmod(ceili(live.abs_minutes()) + 600, Timetable.DAY)
+	var saw_outward_shift := false
+	f.set_timetable([minute])
+	for tick in 30000:
+		_step(f)
+		if not saw_outward_shift and f.berth == Ferry.Berth.TO_TIE_UP and f.shifting():
+			_check_gap_motion(live, make_world)
+			saw_outward_shift = true
+		if f.berth == Ferry.Berth.TIED_UP:
+			break
+	check(saw_outward_shift, "Observe the automatic shift away from the ramp")
+	check(
+		f.between_sailings() and f.berth == Ferry.Berth.TIED_UP,
+		"Timetable automatically parks the ferry"
+	)
+	var previous := SaveGame._path
+	SaveGame._path = "user://scheduled-return-%d.json" % OS.get_process_id()
+	var result := slot.save_company(live, "", "Test", false)
+	check(result == OK, "Save while the ferry is tied up between sailings")
+	if result == OK:
+		var saved: Dictionary = SaveGame.read().snapshot
+		var damaged := saved.duplicate(true)
+		damaged.voyages[f.fleet_key].lay_up.departure_due = -12
+		check(
+			CompanySnapshot.restore(damaged, make_world, VehicleFactory.from_parts) == null,
+			"Reject a damaged scheduled departure"
+		)
+		var cold := CompanySnapshot.restore(saved, make_world, VehicleFactory.from_parts)
+		check(cold != null, "Continue the scheduled lay-up")
+		if cold:
+			var other := cold.ferries[0]
+			check(
+				(
+					other.between_sailings()
+					and not other.can_sell()
+					and other._lay_up.gap_due == f._lay_up.gap_due
+				),
+				"Keep the service reservation and due time"
+			)
+			var saw_return := false
+			for tick in 50000:
+				_step(f)
+				_step(other)
+				if not saw_return and f.berth == Ferry.Berth.TO_WORKING and f.shifting():
+					_check_gap_motion(live, make_world)
+					saw_return = true
+				if (
+					other.berth != f.berth
+					or other.state != f.state
+					or f.state == Ferry.State.SAILING
+				):
+					break
+			check(saw_return, "Observe the automatic return shift")
+			check(
+				(
+					f.state == Ferry.State.SAILING
+					and other.state == f.state
+					and other.berth == f.berth
+				),
+				"Return to the working slip and depart on the same tick"
+			)
+			check(
+				cold.ledger.snapshot(cold.map.routes) == live.ledger.snapshot(live.map.routes),
+				"Crew, fuel and fares match at departure"
+			)
+			cold.free()
+	if FileAccess.file_exists(SaveGame._path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame._path))
+	SaveGame._path = previous
+	live.free()
+
+
+func _check_gap_motion(live: Simulation, make_world: Callable) -> void:
+	var saved := _save(live)
+	var copy := CompanySnapshot.restore(saved, make_world, VehicleFactory.from_parts)
+	check(copy != null, "Reopen during scheduled berth movement")
+	if copy:
+		var actual := _save(copy)
+		var key := live.ferries[0].fleet_key
+		check(
+			actual.voyages[key].lay_up == saved.voyages[key].lay_up,
+			"Restore the moving pose, shift and scheduled return"
+		)
+		check(
+			(
+				actual.voyages[key].vehicles == saved.voyages[key].vehicles
+				and actual.terminals == saved.terminals
+				and actual.ledger == saved.ledger
+			),
+			"Preserve traffic, terminal queues and posted money"
+		)
+		copy.free()

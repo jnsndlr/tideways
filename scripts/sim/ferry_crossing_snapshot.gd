@@ -4,7 +4,7 @@ extends RefCounted
 ## an empty hull after rebuilding the same network, timetable, captain and class.
 ## The company owns the clock, ledger and waiting queues separately. Restore the
 ## network's corridor reservations after installing every hull's position.
-const VERSION := 8
+const VERSION := 9
 const NUMBERS := [
 	"distance",
 	"speed",
@@ -98,13 +98,15 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"homeward_walkers": FerryWalkOnSnapshot.capture_walkers(ferry._homeward_walkers),
 	}
 	if not lay_up.is_empty():
-		record.version = 6
+		record.version = VERSION if lay_up.has("departure_due") else 6
 		record.lay_up = lay_up
+		if ferry.itinerary.edited and ferry.between_sailings():
+			record.circuit = FerryCircuitSnapshot.capture(ferry)
 	elif not free_sailing.is_empty():
 		record.version = 7
 		record.free_sailing = free_sailing
 	elif ferry.itinerary.edited:
-		record.version = VERSION
+		record.version = 8
 		record.circuit = FerryCircuitSnapshot.capture(ferry)
 	if ferry.state == Ferry.State.SAILING:
 		# _update_lie eases the simulation angle after place_underway applies this frame.
@@ -324,14 +326,18 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 	if (
 		not _integer(r.get("version"), VERSION)
 		or r.version < 1
-		or r.has("lay_up") != (r.version == 6)
+		or r.has("lay_up") != (r.version == 6 or r.version == VERSION)
 		or r.has("free_sailing") != (r.version == 7)
-		or r.has("circuit") != (r.version == VERSION)
+		or (r.version < VERSION and r.has("circuit") != (r.version == 8))
 		or r.has("free_sailing") != ferry.free_sail
 		or (ferry.free_sail and r.get("phase") != "crossing")
 		or (
 			r.has("lay_up")
-			and (not r.lay_up is Dictionary or r.lay_up.has("order") != ferry.manual)
+			and (
+				not r.lay_up is Dictionary
+				or r.lay_up.has("order") != ferry.manual
+				or r.lay_up.has("departure_due") != (r.version == VERSION)
+			)
 		)
 		or (r.has("walk_ons") != (r.get("phase") == "walk_ons"))
 		or (r.has("walk_ons") and r.version < 2)
