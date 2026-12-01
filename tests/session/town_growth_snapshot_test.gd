@@ -123,6 +123,7 @@ func _run() -> void:
 		legacy.free()
 	sim.free()
 	_check_landmarks()
+	_check_big_box()
 	finish()
 
 
@@ -225,4 +226,41 @@ func _check_landmarks() -> void:
 			"Restoration never awards the tower twice"
 		)
 		reopened.free()
+	sim.free()
+
+
+func _with_store_site() -> Simulation:
+	var sim := _world()
+	var lot := MapData.TownLot.new()
+	lot.kind = MapData.TownLot.Kind.BIG_BOX
+	lot.pos = Vector3(39, 2, 54)
+	sim.map.towns[0].growth_lots.append(lot)
+	return sim
+
+
+func _check_big_box() -> void:
+	var sim := _with_store_site()
+	sim.town_growth.step(1.0)
+	var builds := sim.town_growth.state_for_town(sim.map.towns[0]).active_builds
+	check(
+		builds.size() == 1 and builds[0].kind == MapData.TownLot.Kind.BIG_BOX,
+		"Start store construction"
+	)
+	if builds.size() == 1:
+		for minutes: float in [1.5, TownGrowth.BIG_BOX_BUILD_MINUTES]:
+			sim.town_growth.step(minutes)
+			var saved := _save(sim)
+			var copy := CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts)
+			check(copy != null, "Reopen active and completed store construction")
+			if copy:
+				check(
+					TownBuildSnapshot.capture(copy) == TownBuildSnapshot.capture(sim),
+					"Keep the store site and construction progress"
+				)
+				copy.free()
+			saved.progression.jobs[0].kind = 999
+			check(
+				CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts) == null,
+				"Reject unknown construction kinds"
+			)
 	sim.free()
