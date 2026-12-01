@@ -44,6 +44,9 @@ uniform float gust_strength = 0.55;
 // a gentle large-scale warp (UNITs of size, UNITs of push; keep push well under
 // a tenth of size or fine ripples smear) and patchy per-octave strength.
 uniform float macro_size = 80.0;
+// Bounds in noise coordinates. Zero until the map has drawn its wind cache.
+uniform float wind_cache_extent = 0.0;
+uniform sampler2D wind_cache : filter_linear, repeat_disable;
 uniform float macro_warp = 4.0;
 uniform float macro_patchiness = 0.6;
 
@@ -113,25 +116,9 @@ varying vec3 flat_normal;
 varying float cloud_lit;
 varying float glint_vis;
 varying float foam_amt;
+varying float sun_shadow_weight;
 
-vec2 grad(vec2 i) {
-	vec3 p3 = fract(vec3(i.xyx) * vec3(0.1031, 0.1030, 0.0973));
-	p3 += dot(p3, p3.yzx + 33.33);
-	vec2 g = fract((p3.xx + p3.yz) * p3.zy) * 2.0 - 1.0;
-	return g * inversesqrt(max(dot(g, g), 1e-4));
-}
-
-// Gradient noise, about -1..1.
-float gnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	float n0 = dot(grad(i), f);
-	float n1 = dot(grad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
-	float n2 = dot(grad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
-	float n3 = dot(grad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
-	return mix(mix(n0, n1, u.x), mix(n2, n3, u.x), u.y) * 1.5;
-}
+#include "wind_noise.gdshaderinc"
 
 // gnoise() and its gradient `d`.
 float gnoise_d(vec2 p, out vec2 d) {
@@ -195,8 +182,22 @@ float waves(vec2 p, vec2 wind, float t, float fp, float gust, out float crest, o
 	// so wide views stop showing a repeating pattern. (Never turn the wind per
 	// pixel here: that rotates about the world origin and tears the field.)
 	vec2 mp = p / macro_size;
-	vec2 mw = vec2(gnoise(mp + vec2(17.1, 3.4)), gnoise(mp * 1.3 + vec2(-8.2, 21.7)))
-			+ 0.5 * vec2(gnoise(mp * 2.7 + 40.0), gnoise(mp * 2.7 - 40.0));
+	vec2 mw;
+	vec4 coarse = vec4(0.0);
+	vec4 fine = vec4(0.0);
+	bool cached = wind_cache_extent > 0.0 && max(abs(mp.x), abs(mp.y)) < wind_cache_extent;
+	if (cached) {
+		// An extra texel on each edge keeps filtering within the selected half.
+		vec2 uv = (mp / wind_cache_extent + 1.0) * 0.5;
+		float width = float(textureSize(wind_cache, 0).y);
+		uv = (uv * (width - 2.0) + 1.0) / width;
+		uv.x *= 0.5;
+		coarse = (textureLod(wind_cache, uv, 0.0) - 0.5) * 5.0;
+		fine = (textureLod(wind_cache, uv + vec2(0.5, 0.0), 0.0) - 0.5) * 5.0;
+		mw = coarse.xy;
+	} else {
+		mw = wave_warp(mp);
+	}
 	p += mw * macro_warp;
 	// Wind frame: x downwind, y across.
 	vec2 q0 = vec2(dot(p, wind), dot(p, vec2(-wind.y, wind.x)));
@@ -214,7 +215,13 @@ float waves(vec2 p, vec2 wind, float t, float fp, float gust, out float crest, o
 		float g = mix(1.0 - gust_strength, 1.0 + gust_strength, gust);
 		float a = amp * (i == 0 ? mix(1.0, g, 0.4) : g);
 		// Each octave waxes and wanes in its own patches.
-		a *= max(1.0 + macro_patchiness * gnoise(mp * (1.6 + 0.4 * float(i)) + float(i) * 13.7), 0.25);
+		float patch;
+		if (cached) {
+			patch = i < 2 ? coarse[2 + min(i, 1)] : fine[max(i - 2, 0)];
+		} else {
+			patch = wave_patch(mp, i);
+		}
+		a *= max(1.0 + macro_patchiness * patch, 0.25);
 		lost += (1.0 - lod) * a / len;
 		if (lod > 0.0) {
 			float ang = OCT_ANGLE[i];
@@ -854,6 +861,9 @@ void fragment() {
 	SPECULAR = 0.5 * (1.0 - foam) * (1.0 - ortho);
 	cloud_lit = 1.0 - cloud * 0.8;
 	foam_amt = foam;
+	// Scattered light fills the hull silhouette in deeper water. Foam still
+	// receives the sun shadow, and glints below use its full attenuation.
+	sun_shadow_weight = mix(mix(0.55, 0.16, scatter), 1.0, foam);
 	glint_vis = clamp(1.0 - cloud * 1.2, 0.0, 1.0) * (1.0 - foam) * (1.0 - ortho);
 }
 
@@ -863,7 +873,10 @@ void light() {
 	// makes a liquid read as plastic. Foam sits on the surface, so it does catch
 	// the light on its lumps and the slopes of the waves it rides.
 	vec3 dn = normalize(mix(flat_normal, NORMAL, foam_amt * 0.8));
-	DIFFUSE_LIGHT += clamp(dot(dn, LIGHT), 0.0, 1.0) * lit * cloud_lit / PI;
+	vec3 diffuse_lit = LIGHT_IS_DIRECTIONAL
+			? LIGHT_COLOR * mix(1.0, ATTENUATION, sun_shadow_weight)
+			: lit;
+	DIFFUSE_LIGHT += clamp(dot(dn, LIGHT), 0.0, 1.0) * diffuse_lit * cloud_lit / PI;
 	// Sun glints: GGX on the rippled normal.
 	vec3 hv = normalize(LIGHT + VIEW);
 	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);

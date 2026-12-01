@@ -45,7 +45,7 @@ func _enqueue(term: Terminal, paint: int) -> Vehicle:
 func _enqueue_vehicle(term: Terminal, car: Vehicle) -> Vehicle:
 	var dest := term.lane_keys()[0]
 	var lane: TerminalLane = term.lanes[dest][0]
-	car.moving_traffic = term.sim.moving_vehicles
+	car.road_traffic = term.sim.road_traffic
 	term.sim.traffic.add_child(car)
 	car.dest = dest
 	car.lane_v = lane.v

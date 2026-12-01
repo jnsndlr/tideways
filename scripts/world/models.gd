@@ -264,40 +264,52 @@ const KIT_FOUNDATION := Color(0.46, 0.45, 0.42)
 const KIT_FOUNDATION_DEPTH := 6.0
 
 
+static func uses_authored_house_colors(kit_name: String) -> bool:
+	return kit_name.begins_with("contemporary")
+
+
 ## A kit house flattened to one mesh. `wall` / `roof` (when given) repaint the
 ## Siding and RoofFinish surfaces, keeping each board's shade; the contemporary
 ## houses keep their authored two-tone cladding. A stone foundation runs down from
 ## under the shell.
 static func kit_house(name: String, wall := Color(-1, 0, 0), roof := Color(-1, 0, 0)) -> ArrayMesh:
 	var key := "kit_%s_%s_%s" % [name, wall.to_html(), roof.to_html()]
-	return _cached(key, func():
-		var mb := MeshBuilder.new()
-		var root := (load(KIT_HOUSES_DIR + name + ".tscn") as PackedScene).instantiate()
-		var repaint_walls := not name.begins_with("contemporary")
-		var shell := AABB()
-		var have_shell := false
-		for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			var part := ModelParts.painted(node)
-			var xf := ModelParts.relative_xform(node, root)
-			var n := String(node.name)
-			var paint := Color(-1, 0, 0)
-			if n.ends_with("Siding") and repaint_walls:
-				paint = wall
-			elif n.ends_with("RoofFinish"):
-				paint = roof
-			if paint.r >= 0.0:
-				part = _repainted(part, paint)
-			_append_part(mb, part, xf)
-			if n.ends_with("Siding") and node.get_parent().name == "Shell":
-				var box := xf * node.mesh.get_aabb()
-				shell = box if not have_shell else shell.merge(box)
-				have_shell = true
-		root.free()
-		if have_shell:
-			var c := shell.get_center()
-			mb.box(Vector3(c.x, 0.45 - KIT_FOUNDATION_DEPTH * 0.5, c.z),
-				Vector3(shell.size.x - 0.1, KIT_FOUNDATION_DEPTH, shell.size.z - 0.1), KIT_FOUNDATION)
-		return mb.commit())
+	return _cached(
+		key,
+		func():
+			var mb := MeshBuilder.new()
+			var root := (load(KIT_HOUSES_DIR + name + ".tscn") as PackedScene).instantiate()
+			# Placement later needs the same scene's bounds and porch markers.
+			_cache_kit_placement(name, root)
+			var repaint_walls := not uses_authored_house_colors(name)
+			var shell := AABB()
+			var have_shell := false
+			for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+				var part := ModelParts.painted(node)
+				var xf := ModelParts.relative_xform(node, root)
+				var n := String(node.name)
+				var paint := Color(-1, 0, 0)
+				if n.ends_with("Siding") and repaint_walls:
+					paint = wall
+				elif n.ends_with("RoofFinish"):
+					paint = roof
+				if paint.r >= 0.0:
+					part = _repainted(part, paint)
+				_append_part(mb, part, xf)
+				if n.ends_with("Siding") and node.get_parent().name == "Shell":
+					var box := xf * node.mesh.get_aabb()
+					shell = box if not have_shell else shell.merge(box)
+					have_shell = true
+			root.free()
+			if have_shell:
+				var c := shell.get_center()
+				mb.box(
+					Vector3(c.x, 0.45 - KIT_FOUNDATION_DEPTH * 0.5, c.z),
+					Vector3(shell.size.x - 0.1, KIT_FOUNDATION_DEPTH, shell.size.z - 0.1),
+					KIT_FOUNDATION
+				)
+			return mb.commit()
+	)
 
 
 ## `part` with every colour replaced by `paint`, shaded by how far that vertex sat
@@ -334,17 +346,26 @@ static var _kit_markers := {}
 static func kit_footprint(name: String) -> Rect2:
 	if not _kit_footprints.has(name):
 		var root := (load(KIT_HOUSES_DIR + name + ".tscn") as PackedScene).instantiate()
-		var box := AABB()
-		var first := true
-		for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			var b := ModelParts.relative_xform(node, root) * node.mesh.get_aabb()
-			box = b if first else box.merge(b)
-			first = false
+		_cache_kit_placement(name, root)
 		root.free()
-		_kit_footprints[name] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 	return _kit_footprints[name]
 
 static var _kit_footprints := {}
+
+
+static func _cache_kit_placement(name: String, root: Node) -> void:
+	if _kit_footprints.has(name):
+		return
+	var box := AABB()
+	var first := true
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var bounds := ModelParts.relative_xform(node, root) * node.mesh.get_aabb()
+		box = bounds if first else box.merge(bounds)
+		first = false
+	_kit_footprints[name] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+	for marker: String in ["PorchLight", "Entry"]:
+		var point := root.get_node_or_null(marker) as Node3D
+		_kit_markers[name + ":" + marker] = point.position if point else Vector3.ZERO
 
 
 ## One slope of a gable roof, eave to ridge (both at -z), running to +z and
@@ -380,6 +401,13 @@ static func block(wall: Color) -> ArrayMesh:
 
 ## Hull geometry is shared by all ferries of the same class.
 static func ferry(fc: FerryClass) -> ArrayMesh:
+	if fc.hiyu and not _cache.has("ferry_2"):
+		var baked := HiyuMeshes.current()
+		if baked:
+			_cache["ferry_2"] = baked.hull
+			_cache["ferry_thin_shadow_2"] = baked.thin_shadow
+			if FerryNetModel.authored:
+				_cache["ferry_net_mid_2"] = baked.net
 	return _cached("ferry_%d" % fc.size, func(): return FerryHullModel.build(fc))
 
 

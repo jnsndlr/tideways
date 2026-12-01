@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol="harbor_init"
+compatibility_minimum="4.7"
+
+[libraries]
+macos="res://native/fleet/bin/libharbor.dylib"
+ios="res://native/fleet/bin/libharbor.xcframework"
+linux.x86_64="res://native/fleet/bin/libharbor.so"
+windows.x86_64="res://native/fleet/bin/harbor.dll"

@@ -28,6 +28,8 @@ var _still := {}  # Vector2i cell -> Array[Vessel] lying (partly) in it
 ## Scratch slots are refilled in fleet order each update and hold no vessel references.
 var _stationary_hulls: Array[Hull] = []
 var _still_reach := 0.0  # the most any still hull reaches from its centre
+var native_current := false
+var _batch_rows := PackedVector2Array()
 var _grid_built := false
 
 
@@ -36,6 +38,10 @@ var _grid_built := false
 func hull_gap(
 	vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2, neighborhood: VesselNeighborhood = null
 ) -> float:
+	if neighborhood and native_current:
+		var gap := FleetKernel.hull_gap(v.get_instance_id(), p, h, v.half_seg, v.hull_radius)
+		if not is_nan(gap):
+			return gap
 	var a := p - h * v.half_seg
 	var b := p + h * v.half_seg
 	var best := INF
@@ -113,25 +119,87 @@ class Claim:
 		return a.size()
 
 
+var _roster_ready := false
+var _working: Array[Vessel] = []
+var _slot := {}
+
+
+func invalidate_roster() -> void:
+	_roster_ready = false
+	native_current = false
+
+func _prepare_roster(vessels: Array[Vessel]) -> void:
+	if _roster_ready:
+		return
+	_working.clear()
+	_slot.clear()
+	_batch_rows.resize(vessels.size()*11)
+	for i in vessels.size():
+		var v := vessels[i]
+		_slot[v] = i
+		var id := v.get_instance_id()
+		_batch_rows[i*11+10] = Vector2(id>>22,id&0x3fffff)
+		if v is MarinaBoat and v._moored() and v.path == null:
+			_batch_rows[i*11+4] = Vector2(v.hull_radius, -1)
+			_batch_rows[i*11+5] = _batch_rows[i*11+10]
+			_batch_rows[i*11+8] = Vector2(v.half_seg, vessels.find(v.consort) if v.consort else -1)
+			v.clear = INF
+			v.cpa_cap = INF
+			v.blocker = null
+			v.blocked_by_hull = false
+			v.stuck_t = 0.0
+		else:
+			_working.append(v)
+	_roster_ready = true
+
 func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood = null) -> void:
+	if not FleetKernel.available:
+		neighborhood = null
+	var working := vessels
+	if neighborhood:
+		_prepare_roster(vessels)
+		working = _working
 	var stationary_count := 0
 	var pending: Dictionary[Vessel,float] = {}
 	var hulls: Dictionary[Vessel, Hull] = {}
 	var own := {}
 	var shown_lengths: Dictionary[Vessel, float] = {}
 	var shown: Dictionary[Vessel, Claim] = {}
-	for v in vessels:
+	for v in working:
 		if v.wants_to_move():
 			var left := v.path_left()
 			var look := minf(v.self_look(), left)
 			# Open-water helms test current hulls only. When their entire
 			# stopping corridor is empty, other vessels only need their current pose.
-			if neighborhood and v.free_nav and v.straight_prediction_direction() != Vector2.ZERO:
+			var direction := (
+				v.straight_prediction_direction() if neighborhood and v.free_nav else Vector2.ZERO
+			)
+			if direction != Vector2.ZERO:
+				var start := v.ahead(0.0)
+				var heading := v.heading2()
+				var along := heading * v.half_seg
+				var i: int = _slot[v] * 11
+				var box := Rect2(start, Vector2.ZERO).expand(start + direction * look).grow(
+					v.half_seg + 0.05
+				)
+				_batch_rows[i] = start - along
+				_batch_rows[i + 1] = start + along
+				_batch_rows[i + 2] = box.position
+				_batch_rows[i + 3] = box.end
+				_batch_rows[i + 4] = Vector2(v.hull_radius, 3)
+				_batch_rows[i + 5] = start
+				_batch_rows[i + 6] = direction
+				_batch_rows[i + 7] = Vector2(look, v.claim_step)
+				_batch_rows[i + 8] = Vector2(
+					v.half_seg, _slot[v.consort] if v.consort and _slot.has(v.consort) else -1
+				)
+				_batch_rows[i + 9] = heading
 				pending[v] = look
-				look = 0.0
-			var mine := Claim.new(v, look)
-			own[v] = mine
-			hulls[v] = mine
+				own[v] = null
+			else:
+				var mine := Claim.new(v, look)
+				own[v] = mine
+				hulls[v] = mine
 			var sl := minf(v.shown_look(), left)
 			if sl > 1.5:
 				# Clearance can change below, so freeze the distance before resolving conflicts.
@@ -144,8 +212,38 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			hulls[v] = hull
 			stationary_count += 1
 	_stationary_hulls.resize(stationary_count)
-	_bucket(vessels, hulls, own)
-	for v in vessels:
+	var neighbors := {}
+	var limits := {}
+	if neighborhood:
+		_grid_built = false
+		for v in working:
+			if pending.has(v):
+				continue
+			var i: int = _slot[v]
+			var h := hulls[v]
+			var box := h.box
+			if own.has(v):
+				neighbors[v] = []
+			_batch_rows[i*11] = h.stern
+			_batch_rows[i*11+1] = h.bow
+			_batch_rows[i*11+2] = box.position
+			_batch_rows[i*11+3] = box.end
+			_batch_rows[i*11+4] = Vector2(v.hull_radius, (2 if v.free_nav else 1) if own.has(v) else 0)
+			_batch_rows[i*11+8] = Vector2(v.half_seg, vessels.find(v.consort) if v.consort else -1)
+		var results := FleetKernel.candidates(_batch_rows)
+		native_current = true
+		var j := 0
+		while j < results.size():
+			var pair := results[j]
+			if pair.x < 0:
+				j += 1
+				limits[vessels[int(-pair.x)-1]] = [vessels[int(pair.y)], results[j].y]
+			else:
+				neighbors[vessels[int(pair.x)]].append(vessels[int(pair.y)])
+			j += 1
+	else:
+		_bucket(vessels, hulls, own)
+	for v in working:
 		v.clear = INF
 		v.cpa_cap = INF
 		v.blocker = null
@@ -168,21 +266,26 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 		# The helm and the stuck breaker check only current hulls. Path-followers
 		# still need every mover for their separate path and CPA horizons.
 		if pending.has(v):
-			var look: float = pending[v]
-			var start := v.ahead(0.0)
-			var end := start + v.straight_prediction_direction() * look
-			var corridor := Rect2(start, Vector2.ZERO).expand(end).grow(v.half_seg + 0.05)
-			if not _occupied_corridor(v, corridor, hulls):
-				continue
-			mine = Claim.new(v, look)
-		var movers := _hull_movers(mine.box, v.hull_radius) if v.free_nav or asserting else _movers
-		var others: Array = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
+			if limits.has(v):
+				var hit: Array = limits[v]
+				_limit(v, hit[0], hit[1], true)
+			continue
+		var others: Array
+		if neighborhood:
+			others = neighbors[v]
+		else:
+			var movers := _hull_movers(mine.box, v.hull_radius) if v.free_nav or asserting else _movers
+			others = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		for o: Vessel in others:
 			if o == v or Vessel.paired(v, o):
 				continue
 			var thr := v.hull_radius + o.hull_radius + MARGIN
 			var reach := mine.box.grow(thr)
-			var hull: Hull = hulls[o]
+			var hull: Hull = hulls.get(o)
+			if hull == null:
+				hull = Hull.new()
+				hull.place(o)
+				hulls[o] = hull
 			if reach.intersects(hull.box):
 				var k := _first_hit(mine, hull.stern, hull.bow, thr)
 				if k > 0:

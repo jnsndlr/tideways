@@ -80,6 +80,8 @@ class BuildJob:
 
 
 class TownState:
+	var last_lot_count := -1
+	var build_check := Vector4i(-1, -1, -1, -1)
 	var town_id := 0
 	var population_exact := 0.0
 	var economic_activity := 40.0
@@ -844,6 +846,11 @@ func _advance_island_builds(dmin: float) -> void:
 
 
 func _queue_needed_builds(town: MapData.Town, st: TownState) -> void:
+	var inputs := Vector4i(
+		town.population, st.active_builds.size(), st.pending_milestones.size(), dev_max_builds
+	)
+	if inputs == st.build_check and st.last_lot_count == town.growth_lots.size():
+		return
 	while st.active_builds.size() < dev_max_builds:
 		# 1. Priority: milestone landmarks.
 		if not st.pending_milestones.is_empty():
@@ -889,6 +896,11 @@ func _queue_needed_builds(town: MapData.Town, st: TownState) -> void:
 				_start_build(town, st, lot, MapData.TownLot.Kind.HOUSE, HOUSE_BUILD_MINUTES)
 				continue
 		break
+
+	st.last_lot_count = town.growth_lots.size()
+	st.build_check = Vector4i(
+		town.population, st.active_builds.size(), st.pending_milestones.size(), dev_max_builds
+	)
 
 
 func _count_active(st: TownState, kind: int) -> int:

@@ -887,7 +887,7 @@ func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> v
 
 
 ## Places some already-waiting cars so the lot isn't empty at the start.
-func prefill() -> void:
+func prefill(frames: BuildFrameBudget = null) -> void:
 	for rid in lanes.keys():
 		if not MapData.is_route(rid):
 			continue
@@ -895,6 +895,8 @@ func prefill() -> void:
 			var want := sim.rng.randi_range(1, slots_per_lane - 2)
 			var k := 0
 			while k < want:
+				if frames and not await frames.can_continue():
+					return
 				var car := sim.make_vehicle()
 				if k + car.slots > slots_per_lane:
 					car.queue_free()
