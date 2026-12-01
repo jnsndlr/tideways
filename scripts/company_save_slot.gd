@@ -17,7 +17,7 @@ func read_for_continue() -> Dictionary:
 		if file == null:
 			continue
 		var bytes := file.get_buffer(file.get_length())
-		var data := SaveGame.decode(bytes.get_string_from_utf8())
+		var data := SaveGame.decode_bytes(bytes)
 		if data.is_empty():
 			continue
 		var hash := HashingContext.new()
