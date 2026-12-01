@@ -25,6 +25,7 @@ const WILD := Color(0.98, 0.78, 0.42)
 
 const COST_TAG_SECONDS := 2.6
 var selected_plane: AirTraffic.Craft
+var _leave_dialog: ConfirmationDialog
 var _game_menu: PopupMenu
 var _layout_editor := preload("res://scripts/ui/hud_layout_editor.gd").new()
 var _menu_button: Button
@@ -350,9 +351,37 @@ func _on_game_menu(id: int) -> void:
 		1:
 			SettingsPanel.open(get_tree())
 		2:
-			Scenes.go(get_tree(), Scenes.MENU)
+			_return_to_menu()
 		3:
 			_layout_editor.begin()
+
+
+func _return_to_menu() -> void:
+	if is_instance_valid(_leave_dialog):
+		return
+	if not RegionEntryState.player_company or not _session.built or not _session.can_quick_save():
+		Scenes.go(get_tree(), Scenes.MENU)
+		return
+	var result := _session.save_company()
+	if result == OK:
+		Scenes.go(get_tree(), Scenes.MENU)
+		return
+	var dialog := ConfirmationDialog.new()
+	_leave_dialog = dialog
+	dialog.title = "Leave without saving?"
+	dialog.dialog_text = (
+		"This service state can’t be saved yet."
+		if result == ERR_UNAVAILABLE
+		else "The company save could not be written."
+	)
+	dialog.ok_button_text = "Leave without saving"
+	dialog.cancel_button_text = "Keep playing"
+	dialog.exclusive = true
+	dialog.confirmed.connect(func(): Scenes.go(get_tree(), Scenes.MENU))
+	dialog.canceled.connect(dialog.queue_free)
+	root.add_child(dialog)
+	dialog.popup_centered()
+	dialog.get_cancel_button().grab_focus()
 
 
 func _build_help() -> void:
@@ -632,7 +661,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _session.can_quick_save():
 			_session.quick_save()
 	elif event.is_action(&"hud_return_to_menu"):
-		Scenes.go(get_tree(), Scenes.MENU)
+		_return_to_menu()
 	elif event.is_action(&"hud_light_previous_hour"):
 		_step_light_hour(-1.0)
 	elif event.is_action(&"hud_light_next_hour"):

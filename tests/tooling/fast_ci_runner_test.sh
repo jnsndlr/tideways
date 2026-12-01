@@ -19,6 +19,7 @@ for arg in "$@"; do
   esac
 done
 case "$OUTCOME" in
+  hang) sleep 30 & wait ;;
   unrelated-load-error)
     if [[ " $* " == *" tests/session/region_load_recovery_test.gd "* ]]; then
       echo 'ERROR: Failed loading resource: res://scenes/main_map.tscn.'
@@ -49,6 +50,14 @@ if ! diff -u <(find tests tools -type f -name '*_test.gd' | LC_ALL=C sort) <(LC_
   echo "Every *_test.gd should be under tests/ and run in the fast or traffic suite." >&2
   exit 1
 fi
+if OUTCOME=hang TIDEWAYS_CI_PHASE_SECONDS=1 GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh > "$fixture/result" 2>&1; then
+  echo "Runner accepted a hung test" >&2
+  exit 1
+else
+  status=$?
+fi
+test "$status" -eq 124
+grep -F 'daily-cost timed out after 1s' "$fixture/result" >/dev/null
 for outcome in unrelated-load-error recovery-error-other-phase early-exit script-error one-leak multiple-leaks process-failure; do
   if OUTCOME="$outcome" GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh > "$fixture/result" 2>&1; then
     echo "Runner accepted $outcome" >&2

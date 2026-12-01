@@ -13,6 +13,10 @@ var _name_dialog: ColorRect
 
 
 func _ready() -> void:
+	RegionEntryState.player_company = false
+	if not RegionEntryState.load_error.is_empty():
+		_build()
+		return
 	match Scenes.launch_options.entry:
 		SessionLaunchOptions.Entry.MAIN_MAP:
 			Scenes.go.call_deferred(get_tree(), Scenes.MAIN_MAP)
@@ -177,6 +181,7 @@ func _start(path: String, caption: String) -> bool:
 	var screen := LoadingScreen.open(get_tree(), path, caption)
 	if not screen:
 		return false
+	RegionEntryState.player_company = true
 	RegionEntryState.pending_save = {}
 	_load_error.hide()
 	screen.load_failed.connect(_on_load_failed, CONNECT_ONE_SHOT)

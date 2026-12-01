@@ -25,7 +25,9 @@ var _played_scenario := ""
 
 
 static func start_session(path: String, unlimited := false, company := "") -> void:
-	RegionEntryState.scenario_path = path
+	RegionEntryState.layout = null
+	RegionEntryState.unsaved = false
+	RegionEntryState.scenario_path = Scenario.OPENING if path.is_empty() else path
 	RegionEntryState.editor_restore.clear()
 	RegionEntryState.unlimited_cash = unlimited
 	RegionEntryState.company_name = company
@@ -48,12 +50,21 @@ func _ready() -> void:
 	# --scenario=shared_slip: maps/shared_slip.json instead of the opening.
 	var opening: Scenario
 	var plan := "full-network"
-	if not options.has("full-network"):
-		var file: String = "res://maps/%s.json" % options["scenario"] if options.has("scenario") else (
-			RegionEntryState.scenario_path if RegionEntryState.scenario_path != "" else Scenario.OPENING)
-		opening = Scenario.load_file(file)
+	if not options.has("full-network") or not RegionEntryState.scenario_path.is_empty():
+		var file := RegionEntryState.scenario_path
+		if file.is_empty():
+			file = (
+				"res://maps/%s.json" % options["scenario"]
+				if options.has("scenario")
+				else Scenario.OPENING
+			)
+		if FileAccess.file_exists(file):
+			opening = Scenario.load_file(file)
+		if opening == null:
+			_fail_start.call_deferred("Couldn’t open this scenario. Choose another region.")
+			return
 		_played_scenario = file
-		if opening and RegionEntryState.unlimited_cash:
+		if RegionEntryState.unlimited_cash:
 			opening.cash = CompanyLedger.UNLIMITED_CASH
 		plan = file.get_file().get_basename()
 	# The authored islands' routes are planned once and kept (MapGenerator.route_cache_path).

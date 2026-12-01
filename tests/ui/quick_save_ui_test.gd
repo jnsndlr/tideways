@@ -56,7 +56,32 @@ func exercise_slot(path: String) -> bool:
 	key.pressed = true
 	session.sim.minutes = 721.5
 	root.push_input(key)
-	return check_slot(session) and await try_failed_save(session, menu, path)
+	return (
+		check_slot(session)
+		and await check_periodic_save(session, path)
+		and await try_failed_save(session, menu, path)
+	)
+
+
+func check_periodic_save(session: WorldSession, path: String) -> bool:
+	var timer := session._autosave_timer
+	if not timer or not timer.ignore_time_scale or timer.wait_time != WorldSession.AUTOSAVE_SECONDS:
+		return fail("Periodic saving must use the real-time interval")
+	var previous := FileAccess.get_file_as_bytes(path)
+	session.sim.minutes = 730
+	timer.start(0.05)
+	await timer.timeout
+	if FileAccess.get_file_as_bytes(path) != previous:
+		return fail("Paused play rewrote the slot")
+	session.hud.set_speed(2)
+	await timer.timeout
+	session.hud.set_speed(0)
+	timer.start(WorldSession.AUTOSAVE_SECONDS)
+	var saved := SaveGame.read()
+	return (
+		(saved.minutes >= 730 and saved.snapshot.ledger.today.purchases == 150)
+		or fail("Periodic save lost the clock or the paid lane")
+	)
 
 
 func check_empty_board() -> bool:
@@ -127,7 +152,12 @@ func check_generated_slot() -> bool:
 	var saved := SaveGame.read()
 	if saved.get("region") != "generated" or saved.snapshot.network.seed != "123":
 		return fail("Backgrounding did not save the generated region")
-	game.hud._game_menu.id_pressed.emit(2)
+	ferry.ferry_name = "Rainier II"
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_M
+	key.keycode = KEY_M
+	key.pressed = true
+	root.push_input(key)
 	await scene_changed
 	RegionEntryState.sandbox_seed = 999
 	if not await enter_game("Continue", Scenes.SANDBOX):
@@ -136,7 +166,7 @@ func check_generated_slot() -> bool:
 	return (
 		(
 			current_scene.map.map_seed == 123
-			and restored.ferry_name == "Rainier"
+			and restored.ferry_name == "Rainier II"
 			and restored.timetable == [540]
 			and restored.pace == FerryPace.ECONOMY
 		)
@@ -164,7 +194,29 @@ func check_long_company() -> bool:
 		return false
 	if not await enter_game("Continue", Scenes.MAIN_MAP):
 		return false
-	return current_scene.sim.day == 123 or fail("An older date-only company did not reopen")
+	if current_scene.sim.day != 123:
+		return fail("An older date-only company did not reopen")
+	return await leave_after_write_failure(current_scene)
+
+
+func leave_after_write_failure(session: WorldSession) -> bool:
+	var path := SaveGame._path
+	var original := FileAccess.get_file_as_bytes(path)
+	SaveGame._path = path.path_join("cannot-write")
+	session.hud._game_menu.id_pressed.emit(2)
+	SaveGame._path = path
+	var dialog := session.hud._leave_dialog
+	if not is_instance_valid(dialog) or not dialog.visible:
+		return fail("An unwritable slot must offer the option to stay")
+	dialog.get_ok_button().pressed.emit()
+	await scene_changed
+	return (
+		(
+			current_scene.scene_file_path == Scenes.MENU
+			and FileAccess.get_file_as_bytes(path) == original
+		)
+		or fail("Leave without saving must preserve the previous company")
+	)
 
 
 func check_name_dialog() -> bool:
@@ -226,6 +278,22 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 		or FileAccess.get_file_as_bytes(path) != bytes
 	):
 		return fail("A failed save must report failure and preserve the previous slot")
+	ferry._orders.holding = true
+	menu.id_pressed.emit(2)
+	var dialog := session.hud._leave_dialog
+	if (
+		not is_instance_valid(dialog)
+		or not dialog.visible
+		or FileAccess.get_file_as_bytes(path) != bytes
+	):
+		return fail("Leaving during unsupported service must offer a choice and preserve the slot")
+	dialog.get_cancel_button().pressed.emit()
+	await process_frame
+	await process_frame
+	if current_scene != session or is_instance_valid(session.hud._leave_dialog):
+		return fail("Keep playing must return to the same company")
+	ferry._orders.holding = false
+	session.sim.minutes = 740.5
 	menu.id_pressed.emit(2)
 	await scene_changed
 	return await reopen_slot()
@@ -247,7 +315,7 @@ func reopen_slot() -> bool:
 	var loaded: WorldSession = current_scene
 	if loaded.sim.ledger.today.purchases != 150.0:
 		return fail("Continue lost or duplicated the paid holding lane")
-	if loaded.sim.day != 23 or absf(loaded.sim.minutes - 721.5) > 2.0:
+	if loaded.sim.day != 23 or absf(loaded.sim.minutes - 740.5) > 2.0:
 		return fail("Loading the slot did not restore the saved clock")
 	if (
 		loaded.scenario.cash != CompanyLedger.UNLIMITED_CASH
