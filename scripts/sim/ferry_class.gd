@@ -182,6 +182,7 @@ var net_half_w := 0.0
 var chamfer := 9.0
 var end_in := 4.8
 var hull_radius := 12.9             # capsule round the hull (corners just touching)
+var _fender_contact_points := PackedVector3Array()
 var _waterline := PackedFloat32Array()  # see waterline()
 var sidelight_scale := 3.9
 var lantern_scale := 3.6
@@ -449,6 +450,20 @@ func half_width_at(z: float) -> float:
 		return 0.0
 	var i := mini(int(f), n - 2)
 	return lerpf(wl[2 + i], wl[3 + i], f - i)
+
+
+## Hull-local points tested against each fender as the ferry turns into the slip.
+func fender_contact_points() -> PackedVector3Array:
+	if _fender_contact_points.is_empty():
+		var steps := maxi(12, ceili(half_length))
+		var span := half_length - 0.3
+		for i in steps + 1:
+			var z := lerpf(-span, span, float(i) / float(steps))
+			var width := half_width_at(z)
+			if width > 0.0:
+				_fender_contact_points.append(Vector3(-width, 0, z))
+				_fender_contact_points.append(Vector3(width, 0, z))
+	return _fender_contact_points
 
 
 func half_seg() -> float:
