@@ -60,6 +60,8 @@ func _process(_delta: float) -> bool:
 		var times: Array[int] = [400, 400 + ceili(round_min)]
 		if not sim.reschedule(hiyu, ids, times):
 			return _fail("Refused a timetable a round apart")
+		if not hiyu.daily_cost([], times).is_empty() or not hiyu.daily_cost(ids, []).is_empty():
+			return _fail("An incomplete timetable should have no daily quote")
 		_plan = hiyu.daily_cost(ids, times)
 		var slow := hiyu.daily_cost(ids, times, 0)
 		print("Projected: fuel $%.2f, crew $%.2f (%.2f h), economy fuel $%.2f, at %s" % [

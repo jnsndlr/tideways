@@ -201,7 +201,7 @@ func _moored() -> bool:
 	return state == State.MOORED
 
 
-func _waiting_in() -> bool:
+func waiting_for_berth() -> bool:
 	return state == State.WAITING
 
 

@@ -10,8 +10,7 @@ static var _path := PATH
 var _opening_service := {}
 
 
-## Current restore builds the original hulls and stops.
-## Decline changed topology before replacing the last usable player save.
+## Remember the initial service so a paid sale can be distinguished from a missing hull.
 func remember_region(sim: Simulation) -> void:
 	_opening_service = _fleet_service(sim)
 
@@ -26,11 +25,26 @@ static func _fleet_service(sim: Simulation) -> Dictionary:
 	return service
 
 
+func _accounts_for_opening_fleet(sim: Simulation, snapshot: Dictionary) -> bool:
+	var remaining := _opening_service.duplicate()
+	for key in sim.fleet_market.sold_opening:
+		if not remaining.has(key) or remaining[key][1] != sim.fleet_market.sold_opening[key]:
+			return false
+		remaining.erase(key)
+	var current := _fleet_service(sim)
+	if current.size() != remaining.size():
+		return false
+	for key in current:
+		if not remaining.has(key) or current[key][1] != remaining[key][1]:
+			return false
+		if current[key] != remaining[key] and not snapshot.voyages[key].has("circuit"):
+			return false
+	return true
+
+
 func save_company(sim: Simulation, scenario: String, company: String, unlimited: bool) -> Error:
-	if _fleet_service(sim) != _opening_service:
-		return ERR_UNAVAILABLE
 	var snapshot := CompanySnapshot.capture(sim)
-	if snapshot.is_empty():
+	if snapshot.is_empty() or not _accounts_for_opening_fleet(sim, snapshot):
 		return ERR_UNAVAILABLE
 	var data := {
 		"version": VERSION,
@@ -46,18 +60,33 @@ func save_company(sim: Simulation, scenario: String, company: String, unlimited:
 	}
 	if not _valid(data):
 		return ERR_INVALID_DATA
-	return SavedText.replace(_path, JSON.stringify(data, "", true, true))
+	return CompanySaveSlot.new(_path).replace(JSON.stringify(data, "", true, true))
 
 
 static func read() -> Dictionary:
-	var file := FileAccess.open(_path, FileAccess.READ)
+	return read_at(_path)
+
+
+static func read_at(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		return {}
+	return decode(file.get_as_text())
+
+
+static func decode(contents: String) -> Dictionary:
 	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+	if json.parse(contents) != OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
-	return data if _valid(data) else {}
+	if not _valid(data):
+		return {}
+	if not data.has("version"):
+		# Original saves carry the authored region and date only. Migrate in
+		# memory so Continue can still preserve the exact historical file.
+		data.region = "authored"
+		data.company = data.get("company", "")
+	return data
 
 
 static func _valid(data: Dictionary) -> bool:

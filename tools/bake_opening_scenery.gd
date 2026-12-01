@@ -40,6 +40,7 @@ func _initialize() -> void:
 	var plan := Scenario.load_file(Scenario.OPENING).region_plan()
 	var gen := MapGenerator.new()
 	gen.route_cache_path = "res://maps/routes/main_story-opening.json"
+	gen.town_lots_cache_path = "res://maps/town_lots/main_story-opening.bin"
 	var key := OpeningScenery.layout_signature(layout, plan)
 	var map := gen.generate_from(layout, plan)
 	var baker := Baker.new(map, gen.terrain)

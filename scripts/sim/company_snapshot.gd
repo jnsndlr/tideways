@@ -3,7 +3,7 @@ extends RefCounted
 ## Compose verified company records over a freshly rebuilt network. The caller
 ## supplies a private simulation with its own map and terrain. Only a completely
 ## restored simulation is returned. No current game or save slot is replaced.
-const VERSION := 7
+const VERSION := 9
 
 
 static func capture(sim: Simulation) -> Dictionary:
@@ -66,8 +66,17 @@ static func capture(sim: Simulation) -> Dictionary:
 		"progression": TownGrowthSnapshot.capture(sim),
 	}
 	if not sim.working_slips.moves.is_empty():
-		record.version = VERSION
+		record.version = 7
 		record.working_slips = sim.working_slips.capture(sim.map)
+	if voyages.values().any(func(v: Dictionary): return v.has("circuit")):
+		record.version = VERSION
+	elif (
+		not sim.fleet_market.sold_opening.is_empty()
+		or sales.any(func(sale: Dictionary): return sale.has("pickup"))
+	):
+		record.version = 8
+	if record.version >= 8:
+		record.sold_opening = sim.fleet_market.sold_opening.duplicate()
 	return record
 
 
@@ -104,7 +113,11 @@ static func restore(
 static func supports(data: Variant) -> bool:
 	if not data is Dictionary or not _integer_in(data.get("version"), 1, VERSION):
 		return false
-	if data.has("working_slips") != (data.version >= 7):
+	if data.has("sold_opening") != (data.version >= 8):
+		return false
+	if data.has("sold_opening") and not data.sold_opening is Dictionary:
+		return false
+	if data.version < 8 and data.has("working_slips") != (data.version == 7):
 		return false
 	if data.has("working_slips") and not WorkingSlipHistory.supports(data.working_slips):
 		return false
@@ -135,7 +148,12 @@ static func _install(data: Dictionary, sim: Simulation, make_vehicle: Callable) 
 	var network := CompanyNetwork.new()
 	if not network.read(data.network, sim.map).is_empty():
 		return false
-	if not PurchasedFleetSnapshot.rebuild(network.fleet, data.voyages, sim, int(data.version)):
+	for voyage in data.voyages.values():
+		if not voyage is Dictionary or (voyage.has("circuit") and data.version < 9):
+			return false
+	if not PurchasedFleetSnapshot.rebuild(
+		network.fleet, data.voyages, sim, int(data.version), data.get("sold_opening", {})
+	):
 		return false
 	for term: Terminal in sim.terminals.values():
 		var site: Dictionary = data.terminals[term.town.key]
@@ -148,6 +166,8 @@ static func _install(data: Dictionary, sim: Simulation, make_vehicle: Callable) 
 	if not _install_fleet(network, data, sim, make_vehicle):
 		return false
 	for sale in data.get("sale_tows", []):
+		if not sale is Dictionary or (sale.has("pickup") and data.version < 8):
+			return false
 		if not SaleTowSnapshot.restore(sale, sim):
 			return false
 	if not OutboundTrafficSnapshot.restore(data.get("outbound", []), sim, make_vehicle):
@@ -244,15 +264,10 @@ static func _restore_service(service: Variant, ferry: Ferry) -> bool:
 		if not _integer_in(minute, 0, Timetable.DAY - 1):
 			return false
 		departures.append(int(minute))
-	var roster := {}
-	for person in Captain.roster():
-		roster[person.id] = person
-	var current: Captain = roster.get(service.get("captain"))
-	var next: Captain = roster.get(service.get("next_captain"))
-	if current == null or next == null:
+	if not ferry.captain_assignment.restore_assignment(
+		service.get("captain"), service.get("next_captain")
+	):
 		return false
-	ferry._command.assign(current, false)
-	ferry._command.assign(next, true)
 	ferry.set_pace(int(pace))
 	ferry.set_timetable(departures)
 	return true

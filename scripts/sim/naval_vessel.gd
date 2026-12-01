@@ -18,6 +18,7 @@ var lead: NavalVessel  # null for the lead
 var offset := Vector2.ZERO  # (across to starboard, back) from the lead's track
 var _bob := 0.0
 var _drift := Vector3.ZERO  # phases of its slow wander about its station
+var _formation_blocker: Vessel
 var _yaw := INF  # its heading, easing after the track's (flankers lag a little in turns)
 var _waterline := PackedFloat32Array()
 
@@ -119,11 +120,19 @@ func _process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, cruise, (spec.accel if cruise > speed else spec.decel) * delta)
 		speed = minf(speed, yield_speed())
-		# The flankers advance with the leader. A blocked flank constrains
-		# the whole formation, just as contact directly ahead of the lead does.
+		# The escorts follow this vessel's progress along the shared route.
+		# A clearance limit on either flank must therefore slow the formation.
+		_formation_blocker = null
 		for escort in traffic.convoy:
-			if escort.lead == self:
-				speed = minf(speed, escort.yield_speed())
+			var obstacle := escort.blocker
+			if escort.lead != self or not is_instance_valid(obstacle) or obstacle == self:
+				continue
+			if obstacle is NavalVessel and obstacle.lead == self:
+				continue
+			var cap := escort.yield_speed()
+			if cap < speed:
+				speed = cap
+				_formation_blocker = obstacle
 		s += speed * delta
 		step_dodge(delta)
 	# Out at the end of its path (and never run past it: pinned there, its wake would
@@ -199,6 +208,13 @@ func _place(delta := 0.0) -> void:
 
 func wants_to_move() -> bool:
 	return true
+
+
+func waiting_on() -> Array[Vessel]:
+	var out := super()
+	if is_instance_valid(_formation_blocker) and _formation_blocker not in out:
+		out.append(_formation_blocker)
+	return out
 
 
 func ahead(d: float) -> Vector2:

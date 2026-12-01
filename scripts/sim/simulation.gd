@@ -410,6 +410,7 @@ func reschedule(f: Ferry, ids: Array[int], times = null) -> bool:
 	if not f.assigned:
 		# Bought in play: these are her first stops, from where she lies.
 		f.take_first_stops(ids, leg_routes, new_times)
+		f.itinerary.edited = true
 		if f.schedule:
 			f.schedule.stops.assign(ids.map(func(id): return map.towns[id].key))
 			f.schedule.departures = new_times
@@ -422,6 +423,8 @@ func reschedule(f: Ferry, ids: Array[int], times = null) -> bool:
 	)
 	var stops_edited := ids != prev_stops
 	var times_edited := new_times != prev_times
+	if stops_edited:
+		f.itinerary.edited = true
 	if f.manual:
 		f.set_manual_service_plan(ids, leg_routes, new_times)
 	elif not stops_edited:

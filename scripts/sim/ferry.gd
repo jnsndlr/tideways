@@ -76,12 +76,6 @@ const LANE_GAP := 50.0  # m, kept between two of the biggest hulls on opposite l
 const LANE_OUT := 60.0  # m out of the slip on the centreline before she eases over
 const LANE_EASE := 320.0  # m over which she eases onto her lane
 const LANE_SHIFT := 1.0 / 30.0  # fraction per game minute as a route becomes shared or clears
-## Speed moving between slips at one terminal, as a share of her cruise.
-const SHIFT_PACE := 0.6
-## Her top speed going astern between slips, as a share of her cruise.
-const SHIFT_ASTERN := 0.45
-## How fast she gathers and loses way between slips (share of cruise per second).
-const SHIFT_ACCEL := 0.07
 ## Another ferry sailing this close to the terminal keeps her from moving slips.
 const SHIFT_CLEAR := 450.0
 ## Ferries this close to one moving between slips hold off until she's done.
@@ -97,6 +91,9 @@ static var _lane_w := -1.0
 var deck: FerryDeck
 ## Hulls bought through the fleet market must be reconstructed on Continue.
 var purchased := false
+# Her master sets how she is handled (Captain.speed_limit). A new one takes the
+# helm when she next casts off, so a crossing is made under one captain.
+var captain_assignment := CaptainAssignment.new(Captain.roster()[0])
 ## The island ids she calls at in turn, round and round, and the route of each
 ## leg: legs[i] runs from stops[i] to the next stop. A shuttle has two of each.
 var itinerary := FerryItinerary.new()
@@ -181,21 +178,24 @@ var crew_today := 0.0
 var last_crossing_fuel := 0.0
 var _crossing_fuel := 0.0   # metered since she last posted
 var _crew_owed := 0.0
-# Her master sets how she is handled (Captain.speed_limit). A new one takes the
-# helm when she next casts off, so a crossing is made under one captain.
-var _command := CaptainAssignment.new(Captain.roster()[0])
 var captain: Captain:
-	get: return _command.current
+	get:
+		return captain_assignment.current
 var next_captain: Captain:
-	get: return _command.scheduled
+	get:
+		return captain_assignment.scheduled
 var last_crossing: float:
-	get: return _command.last_crossing
+	get:
+		return captain_assignment.last_crossing
 var last_crossing_captain: Captain:
-	get: return _command.last_crossing_captain
+	get:
+		return captain_assignment.last_crossing_captain
 var previous_crossing: float:
-	get: return _command.previous_crossing
+	get:
+		return captain_assignment.previous_crossing
 var previous_crossing_captain: Captain:
-	get: return _command.previous_crossing_captain
+	get:
+		return captain_assignment.previous_crossing_captain
 var _forecasts := {}              # captain id -> unhindered crossing minutes on this route
 var aboard: Array[Vehicle] = []
 ## In service at her working slip, or laid up: moving to, lying at, or coming
@@ -312,7 +312,7 @@ func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	ferry_name = nm
 	vessel_name = nm
 	name = nm
-	_command.assign(Captain.roster()[r.id % Captain.roster().size()], false)
+	captain_assignment.assign(Captain.roster()[r.id % Captain.roster().size()], false)
 	cruise = captain.cruise(paced_cruise())
 	yield_decel = YIELD_DECEL
 	_inset = Layout.FERRY_HALF - fc.half_length
@@ -494,10 +494,7 @@ func _take_leg() -> void:
 	var term := here()
 	var minus := _minus
 	# Whatever water she held round the slip on the old route is free.
-	for run in _corridor_runs():
-		for e in run[2]:
-			if e[1].owner == self:
-				e[1].owner = null
+	release_corridors()
 	var old := route
 	var lying := slip_at(term)
 	route = next
@@ -517,10 +514,8 @@ func _take_leg() -> void:
 		sim.marine.refresh_corridors()
 	# And she holds the new route's water round it, as she would have docking.
 	for run in _corridor_runs():
-		if run[0] <= 3.0 and _run_blocks_dock(run, at_a):
-			for e in run[2]:
-				if e[1].owner == null:
-					e[1].owner = self
+		if run.entry <= 3.0 and run.blocks_dock(route.id, at_a):
+			run.claim_available_from(self, -INF)
 
 
 func here() -> Terminal:
@@ -1085,7 +1080,7 @@ func _tick_loading(delta: float) -> void:
 		late_by = maxf(now - due_at, 0.0) if timed else 0.0
 		if timed and call == 0:
 			itinerary.clock.leave_first_stop()
-		_command.depart()
+		captain_assignment.depart()
 		_take_leg()
 		itinerary.advance()
 		cruise = captain.cruise(paced_cruise())
@@ -1156,7 +1151,7 @@ func _set_parked(car: Vehicle, park: Transform3D) -> void:
 func _tick_sailing(delta: float) -> void:
 	if _orders._turn_t >= 0.0 and _orders._tick_turn(delta):
 		return
-	_command.advance(Units.game_minutes(delta))
+	captain_assignment.advance(Units.game_minutes(delta))
 	var remaining := run_length() - traveled
 	var zone := FerryVoyage.DOCKING_ZONE
 	var rem := maxf(remaining, 0.0)
@@ -1196,7 +1191,7 @@ func _tick_sailing(delta: float) -> void:
 		speed = 0.0
 		position.y = 0.0
 		voyage.arrive()
-		_command.arrive()
+		captain_assignment.arrive()
 		last_crossing_fuel = _crossing_fuel
 		post_costs(true)
 		if here().town.slips[slip_at(here())].tie_up:
@@ -1210,7 +1205,7 @@ func _tick_sailing(delta: float) -> void:
 ## (distances along the crossing, as `traveled`). A ferry takes a whole run at once, so under
 ## way it never sits holding one corridor while it waits for the next, and no
 ## ring of ferries can each be waiting on the one ahead.
-func _corridor_runs() -> Array:
+func _corridor_runs() -> Array[FerryCorridorRun]:
 	var all := _route_runs()
 	var into := _end_slip[1 if at_a else 0] >= 0
 	var out := _end_slip[0 if at_a else 1] >= 0
@@ -1219,27 +1214,19 @@ func _corridor_runs() -> Array:
 	# At a slip not the route's own she keeps off its water round that end, and the
 	# routes sharing it don't wait for her there (she isn't in their way).
 	var reach := _flex_reach() + fc.half_length + _inset
-	return all.filter(func(run): return not (into and run[1] > run_length() - reach) and not (out and run[0] < reach))
+	return all.filter(
+		func(run):
+			return (
+				not (into and run.exit > run_length() - reach) and not (out and run.entry < reach)
+			)
+	)
 
 
-func _route_runs() -> Array:
+func _route_runs() -> Array[FerryCorridorRun]:
 	var key := "%d|%s" % [route.id, at_a]
 	if _runs.has(key):
 		return _runs[key]
-	var list := []
-	for c: MarineTraffic.Corridor in sim.marine.corridors[route.id]:
-		var span: Vector2 = c.span[route.id]
-		var t0 := span.x + _inset if at_a else route.length + _inset - span.y
-		var t1 := span.y + _inset if at_a else route.length + _inset - span.x
-		list.append([t0, t1, c])
-	list.sort_custom(func(a, b): return a[0] < b[0])
-	var runs := []
-	for e in list:
-		if not runs.is_empty() and e[0] <= runs[-1][1] + 3.0:
-			runs[-1][1] = maxf(runs[-1][1], e[1])
-			runs[-1][2].append([e[1], e[2]])
-		else:
-			runs.append([e[0], e[1], [[e[1], e[2]]]])
+	var runs := FerryCorridorRun.for_route(route, at_a, _inset, sim.marine.corridors[route.id])
 	_runs[key] = runs
 	return runs
 
@@ -1306,21 +1293,16 @@ func _corridor_wait() -> float:
 		# (Not the water round the slip she is coming in to, if lying there she will
 		# be in another route's way: she keeps that when she docks, _dock_corridors.)
 		var keep := _kept_docked(run)
-		for e in run[2]:
-			if traveled > e[0] and e[1].owner == self and not keep:
-				e[1].owner = null
-		if traveled > run[1]:
+		if not keep:
+			run.release_before(self, traveled)
+		if traveled > run.exit:
 			continue
-		if run[0] - traveled > self_look() + 30.0:
+		if run.entry - traveled > self_look() + 30.0:
 			break
-		var holder := _run_holder(run, traveled)
-		if holder == null:
-			for e in run[2]:
-				if traveled <= e[0]:
-					e[1].owner = self
-		else:
+		var holder := run.reserve(self, traveled)
+		if holder != null:
 			_waiting_for = holder
-			return run[0] - traveled
+			return run.entry - traveled
 		break
 	return INF
 
@@ -1337,14 +1319,14 @@ func _blocked_at_dock() -> bool:
 			_waiting_for = f
 			return true
 	for run in _corridor_runs():
-		if run[0] - traveled > ARRIVAL_PRIORITY:
+		if run.entry - traveled > ARRIVAL_PRIORITY:
 			break
-		var holder := _run_holder(run, traveled)
+		var holder := run.holder(self, traveled)
 		# The water round her destination slip, kept by the boat lying there, doesn't
 		# hold her in: she leaves and holds off outside it (freeing this slip).
 		var at_far_slip: bool = (
-			run[0] > 3.0
-			and run[1] >= run_length() - 3.0
+			run.entry > 3.0
+			and run.exit >= run_length() - 3.0
 			and holder != null
 			and holder.state != State.SAILING
 		)
@@ -1362,9 +1344,9 @@ func _blocked_at_dock() -> bool:
 ## Another ferry coming in to the terminal this one is leaving that has a corridor
 ## of `run` still to pass and is nearly there: the arrival goes first. (Not one
 ## already waiting on this ferry, which may be lying in its way.)
-func _arriving_through(run: Array) -> Ferry:
-	for e in run[2]:
-		var c: MarineTraffic.Corridor = e[1]
+func _arriving_through(run: FerryCorridorRun) -> Ferry:
+	for passage in run.passages:
+		var c := passage.corridor
 		for f: Ferry in c.boats:
 			if (
 				f == self
@@ -1388,32 +1370,17 @@ func distance_to(c: MarineTraffic.Corridor) -> float:
 	if state != State.SAILING:
 		return -1.0
 	for run in _corridor_runs():
-		for e in run[2]:
-			if e[1] == c:
-				if traveled > e[0]:
+		for passage in run.passages:
+			if passage.corridor == c:
+				if traveled > passage.exit:
 					return -1.0
-				return maxf(run[0] - traveled, 0.0)
+				return maxf(run.entry - traveled, 0.0)
 	return -1.0
 
 
-## Whether a ferry docked at the A end (`end_a`) or B end of the route is in the
-## way of another route in `run`.
-func _run_blocks_dock(run: Array, end_a: bool) -> bool:
-	for e in run[2]:
-		var d: Vector2i = e[1].docked[route.id]
-		if (d.x if end_a else d.y) == 1:
-			return true
-	return false
-
-
-## Another ferry (under way, or docked by it) holding a corridor of `run` this one
-## has still to pass, `at` along its crossing.
-func _run_holder(run: Array, at: float) -> Ferry:
-	for e in run[2]:
-		var c: MarineTraffic.Corridor = e[1]
-		if at <= e[0] and c.owner != null and c.owner != self:
-			return c.owner
-	return null
+func release_corridors() -> void:
+	for run in _corridor_runs():
+		run.release_before(self, INF)
 
 
 ## At the start of the game: a ferry docked at a slip some other route runs
@@ -1425,15 +1392,12 @@ func claim_corridors_at_start() -> void:
 		return
 	var at := 0.0 if state != State.SAILING else traveled
 	for run in _corridor_runs():
-		if at < run[0] or at > run[1]:
+		if at < run.entry or at > run.exit:
 			continue
 		# Docked where it is in nobody's way: it takes the run when it leaves.
-		if state != State.SAILING and not _run_blocks_dock(run, at_a):
+		if state != State.SAILING and not run.blocks_dock(route.id, at_a):
 			return
-		if _run_holder(run, at) == null:
-			for e in run[2]:
-				if at <= e[0]:
-					e[1].owner = self
+		if run.reserve(self, at) == null:
 			return
 		var was := traveled
 		var turned := state != State.SAILING
@@ -1442,10 +1406,10 @@ func claim_corridors_at_start() -> void:
 			state = State.SAILING
 			_state_time = 0.0
 			for r in _corridor_runs():
-				if r[1] >= run_length() - 3.0:
-					at = r[0]
+				if r.exit >= run_length() - 3.0:
+					at = r.entry
 		else:
-			at = run[0]
+			at = run.entry
 		traveled = maxf(at - fc.half_length, 0.0)
 		speed = 0.0
 		_place(_route_s(traveled))
@@ -1467,20 +1431,20 @@ func reclaim_corridors() -> void:
 		return
 	for run in _corridor_runs():
 		if state != State.SAILING:
-			if run[0] <= 3.0 and _run_blocks_dock(run, at_a) and _run_holder(run, 0.0) == null:
-				for e in run[2]:
-					if e[1].owner == null:
-						e[1].owner = self
-		elif traveled >= run[0] and traveled <= run[1] and _run_holder(run, traveled) == null:
-			for e in run[2]:
-				if traveled <= e[0]:
-					e[1].owner = self
+			if (
+				run.entry <= 3.0
+				and run.blocks_dock(route.id, at_a)
+				and run.holder(self, 0.0) == null
+			):
+				run.claim_available_from(self, -INF)
+		elif traveled >= run.entry and traveled <= run.exit:
+			run.reserve(self, traveled)
 
 
 ## Whether `run` reaches the slip she is sailing to and, lying there, she will be
 ## in another route's way: she keeps it from coming in until she leaves again.
-func _kept_docked(run: Array) -> bool:
-	return run[1] >= run_length() - 3.0 and _run_blocks_dock(run, not at_a)
+func _kept_docked(run: FerryCorridorRun) -> bool:
+	return run.exit >= run_length() - 3.0 and run.blocks_dock(route.id, not at_a)
 
 
 ## Docking: if another route runs so close past this slip that the docked ferry
@@ -1489,19 +1453,21 @@ func _kept_docked(run: Array) -> bool:
 ## again. Frees the rest.
 func _dock_corridors() -> void:
 	for run in _corridor_runs():
-		var keep := _kept_docked(run)
-		for e in run[2]:
-			if keep:
-				# (Never from another ferry: one that has taken a corridor this one
-				# already passed keeps it.)
-				if e[1].owner == null:
-					e[1].owner = self
-			elif e[1].owner == self:
-				e[1].owner = null
+		if _kept_docked(run):
+			run.claim_available_from(self, -INF)
+		else:
+			run.release_before(self, INF)
 
 
 func wants_to_move() -> bool:
 	return state == State.SAILING
+
+
+## The ferry ahead holding the channel. Giving an arriving boat priority is a separate hold.
+func channel_blocker() -> Ferry:
+	if state == State.SAILING and not _giving_way and is_instance_valid(_waiting_for):
+		return _waiting_for
+	return null
 
 
 func waiting_on() -> Array[Vessel]:
@@ -1602,10 +1568,7 @@ func _tie_up_held() -> void:
 	_begin_loading()
 	_lay_up.tie_up = i
 	berth = Berth.TIED_UP
-	for run in _corridor_runs():
-		for e in run[2]:
-			if e[1].owner == self:
-				e[1].owner = null
+	release_corridors()
 
 
 func _tick_held(delta: float) -> void:
@@ -1962,10 +1925,8 @@ func _choose_slip() -> void:
 		_end_slip[e] = best
 		# Whatever water round her own slip she had taken is free for its other boats.
 		for run in _route_runs():
-			if run[1] > run_length() - _flex_reach() - fc.half_length - _inset:
-				for c in run[2]:
-					if c[1].owner == self:
-						c[1].owner = null
+			if run.exit > run_length() - _flex_reach() - fc.half_length - _inset:
+				run.release_before(self, INF)
 
 
 ## Failsafe on top of every other rule: whatever boat is physically lying in, or
@@ -2263,10 +2224,11 @@ func _service_text() -> String:
 		return "Holding off %s · %s lies in her slip" % [destination().town.name, _lying_in_slip.ferry_name]
 	if state == State.SAILING and speed < 0.6 and _refit_wait() < 30.0:
 		return "Holding off %s while her slip is refitted" % destination().town.name
-	if state == State.SAILING and speed < 0.6 and _waiting_for:
-		if _giving_way:
-			return "Holding in for %s to come in" % _waiting_for.ferry_name
-		return "Waiting for %s to clear the channel" % _waiting_for.ferry_name
+	if state == State.SAILING and speed < 0.6 and _giving_way and _waiting_for:
+		return "Holding in for %s to come in" % _waiting_for.ferry_name
+	var channel_owner := channel_blocker()
+	if speed < 0.6 and channel_owner != null:
+		return "Waiting for %s to clear the channel" % channel_owner.ferry_name
 	var wait_reason := holding_text()
 	if wait_reason != "":
 		return wait_reason
@@ -2300,7 +2262,7 @@ func eta_minutes() -> float:
 ## Puts `c` in command from her next sailing (at once if she is alongside; a
 ## crossing under way is finished by the captain who began it).
 func assign_captain(c: Captain) -> void:
-	_command.assign(c, state == State.SAILING)
+	captain_assignment.assign(c, state == State.SAILING)
 	_offsets.clear()
 	if state != State.SAILING:
 		cruise = captain.cruise(paced_cruise())
@@ -2361,30 +2323,41 @@ func planned_unload() -> float:
 	return dwell.planned_unload(fc.capacity)
 
 
+func _service_forecast(p: int) -> FerryServiceForecast:
+	return FerryServiceForecast.new(
+		fc, next_captain, paced_cruise(p), _inset, _operating_costs, dwell
+	)
+
+
+func _planned_legs(ids: Array[int]) -> Array[MapData.Route]:
+	var routes: Array[MapData.Route] = []
+	for i in ids.size():
+		var route := sim.route_between(ids[i], ids[(i + 1) % ids.size()])
+		if route == null:
+			return []
+		routes.append(route)
+	return routes
+
+
 ## Unhindered minutes for a leg on route `r`, at pace `p` under her next captain.
 func leg_minutes(r: MapData.Route, p := pace) -> float:
-	return next_captain.crossing_minutes(r.length + 2.0 * _inset, paced_cruise(p))
+	return _service_forecast(p).leg_minutes(r)
 
 
 ## Fuel ($) for an unhindered leg on route `r` at pace `p` under her next captain,
 ## burnt as she sails it (_burn), easing off into the slip included.
 func leg_fuel(r: MapData.Route, p := pace) -> float:
-	var burn := next_captain.crossing_burn(r.length + 2.0 * _inset, paced_cruise(p))
-	return _operating_costs.forecast_fuel(fc, burn)
+	return _service_forecast(p).leg_fuel(r)
 
 
 ## For a round of `ids` (island ids in turn): offsets[i] is how many minutes after
 ## she leaves ids[0] she can leave ids[i], and offsets[n] when she can next leave
 ## ids[0] (the shortest gap between two departures). Empty if a leg has no route.
 func plan_offsets(ids: Array[int], p := pace) -> Array[float]:
-	var out: Array[float] = [0.0]
-	var n := ids.size()
-	for i in n:
-		var r := sim.route_between(ids[i], ids[(i + 1) % n])
-		if r == null:
-			return []
-		out.append(out[i] + leg_minutes(r, p) + planned_dwell())
-	return out
+	var routes := _planned_legs(ids)
+	if routes.is_empty() and not ids.is_empty():
+		return []
+	return _service_forecast(p).offsets(routes)
 
 
 ## How long after she leaves ids[0] on a round she is due back there and
@@ -2396,10 +2369,7 @@ func shift_tail(offsets: Array[float]) -> float:
 
 ## Fuel for one complete round of a validated stop list.
 func round_fuel(ids: Array[int], p := pace) -> float:
-	var fuel := 0.0
-	for i in ids.size():
-		fuel += leg_fuel(sim.route_between(ids[i], ids[(i + 1) % ids.size()]), p)
-	return fuel
+	return _service_forecast(p).round_fuel(_planned_legs(ids))
 
 
 ## What a day on `times` (Timetable) round `ids` at pace `p` should cost her, on
@@ -2408,20 +2378,16 @@ func round_fuel(ids: Array[int], p := pace) -> float:
 ## sailing until she is due back and unloaded after the last (off_shift).
 ## {fuel, crew, hours (crew), sailings}; empty with no times or a leg with no route.
 func daily_cost(ids: Array[int], times: Array[int], p := pace) -> Dictionary:
-	var o := plan_offsets(ids, p)
-	if o.is_empty() or times.is_empty():
+	if ids.size() < 2 or times.is_empty():
 		return {}
-	var span := float(times.max() - times.min()) + dwell.crew_call + shift_tail(o)
-	# Overnight at a tie-up (FerryLayUp.GAP_TIE_UP): her crew move her over after the last
-	# sailing, and come on early enough to bring her back before the first.
-	var distance := _overnight_distance(ids, times, o)
-	var night := shift_minutes(distance, p)
-	var move_fuel := _shift_fuel(distance, p)
-	var morning := maxf(0.0, dwell.maximum_loading + FerryLayUp.GAP_MARGIN + night - dwell.crew_call) if night > 0.0 else 0.0
-	span += night + morning
-	var hours := minf(span, Timetable.DAY) / 60.0
-	return {"fuel": round_fuel(ids, p) * times.size() + 2.0 * move_fuel, "morning_fuel": move_fuel, "crew": hours * crew_per_hour(), "hours": hours, "sailings": times.size(),
-			"morning_crew": morning / 60.0 * crew_per_hour()}
+	var routes := _planned_legs(ids)
+	if routes.is_empty():
+		return {}
+	var forecast := _service_forecast(p)
+	var offsets := forecast.offsets(routes)
+	return forecast.daily_cost(
+		routes, times, shift_tail(offsets), _overnight_distance(ids, times, offsets)
+	)
 
 
 ## Metres moving to the tie-up at her first stop after the day's last sailing,
@@ -2718,10 +2684,7 @@ func order_sail_to(p: Vector3) -> bool:
 		# (alongside), or rides along (under way) until she's sent to a dock.
 		if state != State.SAILING and berth == Berth.WORKING:
 			_orders._manual_set_down()
-		for run in _corridor_runs():
-			for e in run[2]:
-				if e[1].owner == self:
-					e[1].owner = null
+		release_corridors()
 		if _ramp(here()):
 			_ramp(here()).lift()
 		_free_yaw = global_transform.basis.get_euler().y
@@ -3050,10 +3013,7 @@ func take_first_stops(stop_ids: Array[int], leg_routes: Array[MapData.Route], ti
 	_offsets.clear()
 	_take_leg()
 	# (_take_leg puts her at the working slip of her new first leg; she still lies here)
-	for run in _corridor_runs():
-		for e in run[2]:
-			if e[1].owner == self:
-				e[1].owner = null
+	release_corridors()
 	global_position = _tie_up_point(tie_up)
 	if berth == Berth.TIED_UP:
 		request_return()
@@ -3077,10 +3037,7 @@ func reposition(
 	_offsets.clear()
 	_take_leg()
 	# (_take_leg puts her at the working slip of the new leg; she still lies here)
-	for run in _corridor_runs():
-		for e in run[2]:
-			if e[1].owner == self:
-				e[1].owner = null
+	release_corridors()
 	global_position = _tie_up_point(tie_up)
 
 
@@ -3144,7 +3101,7 @@ func _shift_blocked(into_working: bool) -> bool:
 		if mine != tie_up and sim.occupant(term, mine, self) != null:
 			return true
 		for run in _corridor_runs():
-			if run[0] <= 3.0 and _run_holder(run, 0.0) != null:
+			if run.entry <= 3.0 and run.holder(self, 0.0) != null:
 				return true
 	return false
 
@@ -3178,10 +3135,8 @@ func _tick_berth(delta: float) -> void:
 				_lay_up.leave_tie_up()
 				# Keeps whatever water round her slip a docked ferry would hold.
 				for run in _corridor_runs():
-					if run[0] <= 3.0 and _run_blocks_dock(run, at_a):
-						for e in run[2]:
-							if e[1].owner == null:
-								e[1].owner = self
+					if run.entry <= 3.0 and run.blocks_dock(route.id, at_a):
+						run.claim_available_from(self, -INF)
 				_start_shift(_tie_up_point(slip_at(here())))
 			return
 		Berth.TO_TIE_UP:
@@ -3201,10 +3156,7 @@ func _tick_berth(delta: float) -> void:
 		_lay_up.finish_shift()
 		if berth == Berth.TIED_UP:
 			# Out of the way: whatever she held round her working slip is free.
-			for run in _corridor_runs():
-				for e in run[2]:
-					if e[1].owner == self:
-						e[1].owner = null
+			release_corridors()
 		else:
 			_place(_dock_s())
 			if _ramp(here()):
@@ -3236,30 +3188,7 @@ func _move_length(from: Vector3, to: Vector3, town: MapData.Town) -> float:
 
 ## Game minutes to move `length` metres between slips at her pace (as _follow_shift does).
 func shift_minutes(length: float, p := pace) -> float:
-	# Roughly: half the way astern and half ahead, each leg gathering way from a
-	# stop and losing it again (_follow_shift).
-	var c := next_captain.cruise(paced_cruise(p))
-	var acc := c * SHIFT_ACCEL
-	var t := 0.0
-	for top: float in [c * SHIFT_ASTERN, c * SHIFT_PACE]:
-		var leg := length * 0.5
-		var ramp: float = top * top / acc   # gathering way and losing it again
-		t += 2.0 * top / acc + (leg - ramp) / top if leg > ramp else 2.0 * sqrt(leg / acc)
-	return Units.game_minutes(t)
-
-
-## Fuel for backing out and coming ahead. Each leg accelerates and brakes:
-## burn per metre scales with speed squared, linearly with distance on each ramp.
-func _shift_fuel(length: float, p: int) -> float:
-	var cruise_at_pace := next_captain.cruise(paced_cruise(p))
-	var acceleration := cruise_at_pace * SHIFT_ACCEL
-	var leg := length * 0.5
-	var cost := 0.0
-	for fraction: float in [SHIFT_ASTERN, SHIFT_PACE]:
-		var top := minf(cruise_at_pace * fraction, sqrt(acceleration * leg))
-		var ramps := top * top / acceleration
-		cost += _operating_costs.fuel_cost(fc, leg - 0.5 * ramps, top)
-	return cost
+	return FerryServiceForecast.shift_minutes(length, next_captain.cruise(paced_cruise(p)))
 
 
 ## Moves her along `_shift`, gathering way and slowing to each stop (the start,
@@ -3271,8 +3200,10 @@ func _follow_shift(delta: float) -> bool:
 	if is_zero_approx(length):
 		return true
 	var astern := _shift_s < _shift.cusp
-	var top := cruise * (SHIFT_ASTERN if astern else SHIFT_PACE)
-	var acc := cruise * SHIFT_ACCEL
+	var top := (
+		cruise * (FerryServiceForecast.SHIFT_ASTERN if astern else FerryServiceForecast.SHIFT_PACE)
+	)
+	var acc := cruise * FerryServiceForecast.SHIFT_ACCEL
 	# Distance to the next stop ahead of her, and since the last one.
 	var to_stop := (_shift.cusp if astern else length) - _shift_s
 	var since := _shift_s if astern else _shift_s - _shift.cusp

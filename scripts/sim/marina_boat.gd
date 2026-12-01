@@ -8,6 +8,7 @@ extends HelmVessel
 ## it while it is away (MarineTraffic.reserve_berth).
 
 const REVERSE_SPEED := 2.1
+const BERTH_ENTRY_RADIUS := 36.0  # take the fixed approach at the fairway entrance
 # The hull length the marina's berths are laid out for (Layout.MARINA_BERTH_U);
 # longer boats lie further out.
 const BERTH_HALF_LENGTH := 5.4
@@ -85,11 +86,6 @@ func _tick_individual(_delta: float) -> void:
 
 ## Lying in its berth.
 func _moored() -> bool:
-	return false
-
-
-## Waiting off the destination marina for its turn to berth.
-func _waiting_in() -> bool:
 	return false
 
 
@@ -230,6 +226,18 @@ func _let_go() -> void:
 func _start_berthing() -> void:
 	_let_go()
 	_arriving = true
+	if dest_berth >= Layout.MARINA_BERTHS:
+		var entrance := _berth_pos(dest, dest_berth, Layout.MARINA_APPROACH_U)
+		if pos2().distance_to(entrance) > BERTH_ENTRY_RADIUS:
+			free_nav = true
+			if helm == null:
+				helm = Helm.new(self, traffic)
+			helm.set_goal(entrance)
+			return
+	_start_final_approach()
+
+
+func _start_final_approach() -> void:
 	free_nav = false
 	helm = null
 	path = _plan_berthing()
@@ -249,7 +257,31 @@ func _plan_berthing() -> NavPath:
 	return NavPath.new(main)
 
 
+## Close-quarters margin applies only along the last leg of a reserved finger slip.
+func entering_finger_beside(other: MarinaBoat) -> bool:
+	return (
+		_arriving
+		and dest_berth >= Layout.MARINA_BERTHS
+		and path != null
+		and path.cum.size() >= 2
+		and s >= path.cum[-2]
+		and other.marina == dest
+		and other.berth != dest_berth
+		and other.berth >= Layout.MARINA_BERTHS
+		and other._moored()
+	)
+
+
 func _berth_in(delta: float) -> void:
+	if helm != null:
+		if helm.distance_left() > BERTH_ENTRY_RADIUS:
+			helm.update(delta)
+			_make_way(
+				delta, helm.want_yaw, minf(helm.want_speed, spec.motor_speed), spec.motor_turn
+			)
+			_pose(delta)
+			return
+		_start_final_approach()
 	var left := path.length - s
 	var target := minf(spec.motor_speed * 0.6, 0.9 + sqrt(2.0 * 0.9 * left))
 	target = minf(target, yield_speed())
@@ -277,7 +309,7 @@ func _berth_in(delta: float) -> void:
 
 func waiting_on() -> Array[Vessel]:
 	var out := super()
-	if _waiting_in():
+	if waiting_for_berth():
 		var h := traffic.lock_holder(dest)
 		if h != null:
 			out.append(h)
@@ -293,17 +325,7 @@ func lock_point(h: MapData.Harbour) -> Vector2:
 
 
 func queued_at(h: MapData.Harbour) -> bool:
-	return _waiting_in() and dest == h
-
-
-## Coming in to its berth, the boats lying in the marina's slips (those either
-## side of a finger slip, and those along the way in) are closer than any hull
-## check allows: it slips in past them.
-func slips_past(o: Vessel) -> bool:
-	if not _arriving or path == null:
-		return false
-	var b := o as MarinaBoat
-	return b != null and b._moored() and b.marina == dest
+	return waiting_for_berth() and dest == h
 
 
 func heading2() -> Vector2:

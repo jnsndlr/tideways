@@ -3,6 +3,7 @@ extends RefCounted
 ## Moving-vessel clearance, hull queries and the stationary-vessel index.
 
 # Kept between hulls (their capsules already stand a little proud of the hulls).
+const BERTHING_MARGIN := 0.25
 const MARGIN := 1.2
 # Radar-style give way (path-following vessels): any higher-ranked vessel within
 # CPA_RANGE whose closest point of approach comes inside CPA_KEEP (plus both hulls)
@@ -298,9 +299,12 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			)
 			others = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		for o: Vessel in others:
-			if o == v or Vessel.paired(v, o) or v.slips_past(o):
+			if o == v or Vessel.paired(v, o):
 				continue
-			var thr := v.hull_radius + o.hull_radius + MARGIN
+			var margin := MARGIN
+			if v is MarinaBoat and o is MarinaBoat and v.entering_finger_beside(o):
+				margin = BERTHING_MARGIN
+			var thr := v.hull_radius + o.hull_radius + margin
 			var reach := mine.box.grow(thr)
 			var hull: Hull = hulls.get(o)
 			if hull == null:

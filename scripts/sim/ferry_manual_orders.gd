@@ -159,10 +159,7 @@ func order_move(town_id: int, slip: int) -> bool:
 			_boat.itinerary.set_circuit([here_id, town_id], [leg, leg])
 			_boat._positioning = true
 			_boat._take_leg()
-			for run in _boat._corridor_runs():
-				for e in run[2]:
-					if e[1].owner == _boat:
-						e[1].owner = null
+			_boat.release_corridors()
 			_boat.global_position = _boat._tie_up_point(_boat.tie_up)
 			_boat._lay_up.return_requested = true
 	elif _boat.state == FerryVoyage.State.SAILING:
@@ -224,16 +221,13 @@ func _redirect(town_id: int) -> void:
 		_boat.itinerary.set_circuit([now_from, via, town_id], [_boat.route, onward, onward], 1)
 		_boat._positioning = true  # (she calls at `via` only to set down whoever is bound there)
 	_boat._slip_chosen = false
-	_boat._command.cancel_crossing()
+	_boat.captain_assignment.cancel_crossing()
 
 
 ## Mid-crossing, back the way she came: she stops and swings round where she is
 ## (over to the other lane if the route is shared), and the end that led still leads.
 func _turn_back() -> void:
-	for run in _boat._corridor_runs():
-		for e in run[2]:
-			if e[1].owner == _boat:
-				e[1].owner = null
+	_boat.release_corridors()
 	var from := _boat._base_xf if _turn_t < 0.0 else _turn_pose()
 	var run_len := _boat.run_length()
 	_boat.at_a = not _boat.at_a
@@ -416,10 +410,7 @@ func _manual_resume() -> void:
 		_boat._offsets.clear()
 		_boat._take_leg()
 		if _boat.berth == FerryLayUp.Berth.TIED_UP:
-			for run in _boat._corridor_runs():
-				for e in run[2]:
-					if e[1].owner == _boat:
-						e[1].owner = null
+			_boat.release_corridors()
 			_boat.global_position = _boat._tie_up_point(_boat.tie_up)
 			_boat._lay_up.return_requested = true
 		else:

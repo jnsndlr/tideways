@@ -5,16 +5,41 @@ extends RefCounted
 
 
 static func rebuild(
-	fleet: Array[CompanyNetwork.Assignment], voyages: Dictionary, sim: Simulation, version: int
+	fleet: Array[CompanyNetwork.Assignment],
+	voyages: Dictionary,
+	sim: Simulation,
+	version: int,
+	sold: Dictionary
 ) -> bool:
 	var opening := {}
 	for ferry in sim.ferries:
 		opening[ferry.fleet_key] = ferry
-	var service_changed := false
+	for key in sold:
+		var removed: Ferry = opening.get(key)
+		if (
+			removed == null
+			or not (sold[key] is int or sold[key] is float)
+			or sold[key] != removed.fc.size
+		):
+			return false
+		sim.fleet_market.sold_opening[key] = removed.fc.size
+		opening.erase(key)
+		sim.ferries.erase(removed)
+		sim.marine.remove(removed)
+		for car in removed.aboard:
+			car.free()
+		removed.free()
+	var service_changed := not sold.is_empty()
 	for hull in fleet:
 		if not hull.purchased:
+			var starter: Ferry = opening.get(hull.key)
 			if not opening.erase(hull.key):
 				return false
+			var voyage = voyages.get(hull.key)
+			if voyage is Dictionary and voyage.has("circuit"):
+				if not FerryCircuitSnapshot.prepare(starter, hull.route, voyage):
+					return false
+				service_changed = true
 			continue
 		if version < 4 or not _restore_hull(hull, voyages.get(hull.key), sim, version):
 			return false
@@ -53,7 +78,7 @@ static func rebuild(
 static func _restore_hull(
 	hull: CompanyNetwork.Assignment, voyage: Variant, sim: Simulation, version: int
 ) -> bool:
-	if not FleetMarket.is_purchase_key(hull.key):
+	if not FleetMarket.is_purchase_key(hull.key) or sim.fleet_market.sold_opening.has(hull.key):
 		return false
 	if sim.ferries.any(func(f): return f.fleet_key == hull.key):
 		return false
@@ -65,9 +90,11 @@ static func _restore_hull(
 		return false
 	var a := sim.map.towns[route.a]
 	var b := sim.map.towns[route.b]
-	if stops != [a.key, b.key] and stops != [b.key, a.key]:
+	if not voyage.has("circuit") and stops != [a.key, b.key] and stops != [b.key, a.key]:
 		return false
 	var delivery: bool = voyage.get("phase") in ["delivery", "delivered"]
+	if voyage.has("circuit") and delivery:
+		return false
 	if delivery and (version < 5 or not voyage.get("delivery") is Dictionary):
 		return false
 	for town in [a, b]:
@@ -84,9 +111,13 @@ static func _restore_hull(
 	var ferry := sim.ferries[-1]
 	ferry.purchased = true
 	var ids: Array[int] = [a.id, b.id]
-	if stops[0] == b.key:
-		ids.reverse()
-	ferry.set_legs(ids, [route, route])
+	if voyage.has("circuit"):
+		if not FerryCircuitSnapshot.prepare(ferry, route, voyage):
+			return false
+	else:
+		if stops[0] == b.key:
+			ids.reverse()
+		ferry.set_legs(ids, [route, route])
 	sim.marine.register(ferry, MarineTraffic.RANK_FERRY)
 	return (
 		not delivery

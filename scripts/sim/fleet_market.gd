@@ -3,6 +3,8 @@ extends RefCounted
 ## Selects a delivery berth and settles boat purchases and sales for a company.
 
 var sim: Simulation
+## Opening hull identities retired by a paid sale, including after their tug leaves.
+var sold_opening: Dictionary[String, int] = {}
 
 
 func _init(company: Simulation) -> void:
@@ -111,7 +113,7 @@ func buy_ferry(size: int) -> Ferry:
 	var route := _delivery_route(term)
 	var key := ""
 	var n := sim.ferries.size()
-	while key == "" or key_in_use(key):
+	while key == "" or key_in_use(key) or sold_opening.has(key):
 		key = "hull-%d" % n
 		n += 1
 	var display_name := ""
@@ -147,6 +149,8 @@ func buy_ferry(size: int) -> Ferry:
 func sell_ferry(f: Ferry) -> bool:
 	if not is_instance_valid(f) or f not in sim.ferries or not f.can_sell():
 		return false
+	if not f.purchased:
+		sold_opening[f.fleet_key] = f.fc.size
 	sim.ledger.receive("sales", f.resale_value())
 	f.post_costs(false)
 	sim.ferries.erase(f)

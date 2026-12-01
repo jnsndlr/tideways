@@ -25,6 +25,7 @@ const WILD := Color(0.98, 0.78, 0.42)
 
 const COST_TAG_SECONDS := 2.6
 var selected_plane: AirTraffic.Craft
+var _leave_dialog: ConfirmationDialog
 var _game_menu: PopupMenu
 var _layout_editor := preload("res://scripts/ui/hud_layout_editor.gd").new()
 var _menu_button: Button
@@ -358,9 +359,37 @@ func _on_game_menu(id: int) -> void:
 		1:
 			SettingsPanel.open(get_tree())
 		2:
-			Scenes.go(get_tree(), Scenes.MENU)
+			_return_to_menu()
 		3:
 			_layout_editor.begin()
+
+
+func _return_to_menu() -> void:
+	if is_instance_valid(_leave_dialog):
+		return
+	if not RegionEntryState.player_company or not _session.built or not _session.can_quick_save():
+		Scenes.go(get_tree(), Scenes.MENU)
+		return
+	var result := _session.save_company()
+	if result == OK:
+		Scenes.go(get_tree(), Scenes.MENU)
+		return
+	var dialog := ConfirmationDialog.new()
+	_leave_dialog = dialog
+	dialog.title = "Leave without saving?"
+	dialog.dialog_text = (
+		"This service state can’t be saved yet."
+		if result == ERR_UNAVAILABLE
+		else "The company save could not be written."
+	)
+	dialog.ok_button_text = "Leave without saving"
+	dialog.cancel_button_text = "Keep playing"
+	dialog.exclusive = true
+	dialog.confirmed.connect(func(): Scenes.go(get_tree(), Scenes.MENU))
+	dialog.canceled.connect(dialog.queue_free)
+	root.add_child(dialog)
+	dialog.popup_centered()
+	dialog.get_cancel_button().grab_focus()
 
 
 func _build_help() -> void:
@@ -640,7 +669,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _session.can_quick_save():
 			_session.quick_save()
 	elif event.is_action(&"hud_return_to_menu"):
-		Scenes.go(get_tree(), Scenes.MENU)
+		_return_to_menu()
 	elif event.is_action(&"hud_light_previous_hour"):
 		_step_light_hour(-1.0)
 	elif event.is_action(&"hud_light_next_hour"):
@@ -1192,17 +1221,19 @@ func _refresh_panels() -> void:
 		var isl := selected_town
 		var term: Terminal = sim.terminals.get(isl.id)
 		var building := sim.dock_building(isl)
-		_info_title.text = isl.name.to_upper()
-		var served := isl.route_ids().filter(func(rid): return sim.map.routes[rid].in_service).size()
-		_info_sub.text = ("Terminal under construction" if building >= 0.0 else
-			"No ferry service yet" if not term else
-			"Ferry terminal · idle slip" if served == 0 else
-			"Ferry terminal · %d route%s" % [served, "" if served == 1 else "s"])
-		if _terminal_rows == null or _terminal_rows.term != term:
-			_terminal_rows = TerminalInspectorRows.new(isl, term, sim, wildlife, _offers_dock_sites)
-			_terminal_rows.layout_changed.connect(_set_rows)
-			_terminal_rows.value_changed.connect(_set_row_value)
-		_terminal_rows.refresh()
+		if not term:
+			_info_title.text = isl.name.to_upper()
+			_info_sub.text = (
+				"Terminal under construction" if building >= 0.0 else "No ferry service yet"
+			)
+		if _info_grid.visible:
+			if _terminal_rows == null or _terminal_rows.term != term:
+				_terminal_rows = TerminalInspectorRows.new(
+					isl, term, sim, wildlife, _offers_dock_sites
+				)
+				_terminal_rows.layout_changed.connect(_set_rows)
+				_terminal_rows.value_changed.connect(_set_row_value)
+			_terminal_rows.refresh()
 		if not term and _offers_dock_sites and isl.has_dock and building < 0.0:
 			var price := sim.dock_price(isl)
 			if price > 0:
@@ -1212,9 +1243,10 @@ func _refresh_panels() -> void:
 		_info_button.text = "Center view"
 		if term:
 			_update_terminal_bar(term)
-			_upgrades_box.refresh(term)
-			offer_upgrades = true
-	_upgrades_box.visible = offer_upgrades and _port_page == "Upgrades"
+			if _port_page == "Upgrades":
+				_upgrades_box.refresh(term)
+				offer_upgrades = true
+	_upgrades_box.visible = offer_upgrades
 	_dock_button.visible = offer_dock
 	if _offers_dock_sites:
 		dock_site_selected.emit(selected_town if selected_town and selected_town.has_dock and not selected_town.built else null)
