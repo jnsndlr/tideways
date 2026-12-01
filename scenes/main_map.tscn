@@ -1,6 +1,29 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/main_map.gd" id="1"]
 
+[sub_resource type="StandardMaterial3D" id="DockMarkerMaterial"]
+shading_mode = 0
+
+[sub_resource type="CylinderMesh" id="DockPoleMesh"]
+material = SubResource("DockMarkerMaterial")
+top_radius = 3.0
+bottom_radius = 3.0
+height = 60.0
+
+[sub_resource type="BoxMesh" id="DockBarMesh"]
+material = SubResource("DockMarkerMaterial")
+size = Vector3(6, 3, 1)
+
 [node name="MainMap" type="Node3D"]
 script = ExtResource("1")
+
+[node name="DockSitePin" type="Node3D" parent="."]
+visible = false
+
+[node name="Pole" type="MeshInstance3D" parent="DockSitePin"]
+position = Vector3(0, 32, 0)
+mesh = SubResource("DockPoleMesh")
+
+[node name="Bar" type="MeshInstance3D" parent="DockSitePin"]
+mesh = SubResource("DockBarMesh")

@@ -18,10 +18,12 @@ var unsaved: bool:
 	get: return RegionEntryState.unsaved
 	set(value): RegionEntryState.unsaved = value
 
-## A pin on the selected dock site for sale.
-var _site_pins: Node3D
 var editor: IslandEditor
 var _played_scenario := ""
+var _pinned_town: MapData.Town
+
+@onready var _site_pin: Node3D = $DockSitePin
+@onready var _site_bar: MeshInstance3D = $DockSitePin/Bar
 
 
 static func start_session(path: String, unlimited := false, company := "") -> void:
@@ -105,8 +107,6 @@ func _ready() -> void:
 				rig.snap()
 				break
 	RegionEntryState.editor_restore.clear()
-	_site_pins = Node3D.new()
-	add_child(_site_pins)
 	if scenario and scenario.mission:
 		scenario.mission.start(sim.day)
 		var panel := MissionPanel.new()
@@ -115,41 +115,28 @@ func _ready() -> void:
 
 
 func _setup_hud() -> void:
+	var material: StandardMaterial3D = _site_bar.mesh.surface_get_material(0)
+	material.albedo_color = Hud.ACCENT
 	hud.dock_site_selected.connect(show_dock_sites)
 	hud.setup(self, true)
 
 
 ## Pins `town`'s dock site (null: none).
 func show_dock_sites(town: MapData.Town) -> void:
-	if _site_pins == null:
+	if town == _pinned_town:
 		return
-	var key := "" if town == null else town.key
-	if _site_pins.get_meta("key", "") == key:
-		return
-	_site_pins.set_meta("key", key)
-	for c in _site_pins.get_children():
-		c.queue_free()
+	_pinned_town = town
+	_site_pin.visible = town != null
 	if town == null:
 		return
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Hud.ACCENT
-	var pole := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 3.0
-	cm.bottom_radius = 3.0
-	cm.height = 60.0
-	pole.mesh = cm
-	pole.material_override = mat
-	pole.position = town.shore + Vector3(0, cm.height * 0.5 + 2.0, 0)
-	_site_pins.add_child(pole)
-	var bar := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(6, 3, Layout.DOCK_U + 40.0)
-	bar.mesh = bm
-	bar.material_override = mat
-	bar.transform = Transform3D(Basis(Vector3.UP.cross(town.dock_dir), Vector3.UP, town.dock_dir), town.shore + town.dock_dir * bm.size.z * 0.5 + Vector3(0, 3, 0))
-	_site_pins.add_child(bar)
+	_site_pin.position = town.shore
+	var length := Layout.DOCK_U + 40.0
+	var direction := town.dock_dir
+	_site_bar.transform = Transform3D(
+		Basis(Vector3.UP.cross(direction), Vector3.UP, direction * length),
+		direction * length * 0.5 + Vector3.UP * 3.0
+	)
+
 
 
 ## Builds the whole map again from the working layout.

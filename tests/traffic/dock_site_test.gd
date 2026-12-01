@@ -98,8 +98,19 @@ func _process(_delta: float) -> bool:
 		print("Opening: %d terminals of %d dock towns, %d routes; buying %s for $%d of $%d" % [
 			sim.terminals.size(), docks.size(), map.routes.size(), _cypress.name, _price, int(_cash_before)])
 		_main.hud.select_town(_cypress, false)
-		if _main._site_pins.get_meta("key", "") != _cypress.key:
-			return _fail("Selecting the authored site must show its map pin")
+		var pin: Node3D = _main.get_node("DockSitePin")
+		var bar: MeshInstance3D = pin.get_node("Bar")
+		var target := _cypress.shore + Vector3.UP * 3.0 + _cypress.dock_dir * (Layout.DOCK_U + 40.0)
+		if not pin.is_visible_in_tree() or not pin.global_position.is_equal_approx(_cypress.shore):
+			return _fail("Selecting the authored site must show its map pin at the shore")
+		if not bar.to_global(Vector3.BACK * 0.5).is_equal_approx(target):
+			return _fail("The dock site's marker must extend along its approach")
+		_main.show_dock_sites(null)
+		if pin.visible:
+			return _fail("Clearing the selected dock site must hide the marker")
+		_main.show_dock_sites(_cypress)
+		if not pin.visible or pin.get_node("Bar") != bar:
+			return _fail("Reselecting the dock must reuse its marker")
 		var buy: Button = _main.hud._dock_button
 		if not buy.is_visible_in_tree() or buy.disabled or not buy.text.contains(Hud.fmt_money(_price)):
 			return _fail("The selected town did not offer the quoted purchase")
