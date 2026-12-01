@@ -32,8 +32,14 @@ static func rebuild(
 	var service_changed := not sold.is_empty()
 	for hull in fleet:
 		if not hull.purchased:
+			var starter: Ferry = opening.get(hull.key)
 			if not opening.erase(hull.key):
 				return false
+			var voyage = voyages.get(hull.key)
+			if voyage is Dictionary and voyage.has("circuit"):
+				if not FerryCircuitSnapshot.prepare(starter, hull.route, voyage):
+					return false
+				service_changed = true
 			continue
 		if version < 4 or not _restore_hull(hull, voyages.get(hull.key), sim, version):
 			return false
@@ -84,9 +90,11 @@ static func _restore_hull(
 		return false
 	var a := sim.map.towns[route.a]
 	var b := sim.map.towns[route.b]
-	if stops != [a.key, b.key] and stops != [b.key, a.key]:
+	if not voyage.has("circuit") and stops != [a.key, b.key] and stops != [b.key, a.key]:
 		return false
 	var delivery: bool = voyage.get("phase") in ["delivery", "delivered"]
+	if voyage.has("circuit") and delivery:
+		return false
 	if delivery and (version < 5 or not voyage.get("delivery") is Dictionary):
 		return false
 	for town in [a, b]:
@@ -103,9 +111,13 @@ static func _restore_hull(
 	var ferry := sim.ferries[-1]
 	ferry.purchased = true
 	var ids: Array[int] = [a.id, b.id]
-	if stops[0] == b.key:
-		ids.reverse()
-	ferry.set_legs(ids, [route, route])
+	if voyage.has("circuit"):
+		if not FerryCircuitSnapshot.prepare(ferry, route, voyage):
+			return false
+	else:
+		if stops[0] == b.key:
+			ids.reverse()
+		ferry.set_legs(ids, [route, route])
 	sim.marine.register(ferry, MarineTraffic.RANK_FERRY)
 	return (
 		not delivery

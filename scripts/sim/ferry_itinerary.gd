@@ -20,6 +20,7 @@ var stops: Array[int] = []
 var legs: Array[MapData.Route] = []
 var call := 0
 var clock := Timetable.new()
+var edited := false
 var pending := Plan.new()
 var suspended: Plan
 

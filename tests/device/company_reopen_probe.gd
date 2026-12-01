@@ -28,6 +28,8 @@ var _run_id := OS.get_environment("TIDEWAYS_REOPEN_RUN")
 var _map := OS.get_environment("TIDEWAYS_REOPEN_MAP")
 var _min_trips := OS.get_environment("TIDEWAYS_REOPEN_MIN_TRIPS").to_int()
 var _edit_service := OS.get_environment("TIDEWAYS_REOPEN_EDIT_SERVICE") == "1"
+## Add Gullrock through the Schedule tab while the opening ferry is carrying paid traffic.
+var _add_stop := OS.get_environment("TIDEWAYS_REOPEN_ADD_GULLROCK") == "1"
 var _buy_ferry := OS.get_environment("TIDEWAYS_REOPEN_BUY_FERRY") == "1"
 var _wait_tug := OS.get_environment("TIDEWAYS_REOPEN_WAIT_TUG") == "1"
 var _inbound := OS.get_environment("TIDEWAYS_REOPEN_INBOUND_TOW") == "1"
@@ -168,9 +170,9 @@ func _record(session: WorldSession) -> void:
 		return
 	_report.fleet_trips_at_start = started
 	_report.new_fleet_trips = _fleet_trips(session.sim) - started
-	if _edit_service:
+	if _edit_service or _add_stop:
 		if not await _edit_opening_service(session, ferry):
-			_fail_review("Could not apply the edited departure and pace through the Schedule tab")
+			_fail_review("Could not apply the requested change through the Schedule tab")
 			return
 	await _record_checkpoint(session, ferry)
 
@@ -279,13 +281,19 @@ func _service(ferry: Ferry) -> Dictionary:
 func _edit_opening_service(session: WorldSession, ferry: Ferry) -> bool:
 	if _map != "opening" or not ferry.timetable.is_empty():
 		return false
-	var prior := _service(ferry)
 	session.hud.set_speed(0)
 	session.hud.select_ferry(ferry)
 	var panel: FerryPanel = session.hud._ferry_panel
 	var tab := panel._tab_buttons[FerryPanel.TAB_NAMES.find("Schedule")]
 	if not await _press_panel_button(panel, tab):
 		return false
+	if _add_stop:
+		return await _add_gullrock(session, panel, ferry)
+	return await _apply_timed_departure(session, panel, ferry)
+
+
+func _apply_timed_departure(session: WorldSession, panel: FerryPanel, ferry: Ferry) -> bool:
+	var prior := _service(ferry)
 	var editor := panel._schedule_editor
 	if not await _press_panel_button(panel, editor._mode_timed):
 		return false
@@ -299,6 +307,22 @@ func _edit_opening_service(session: WorldSession, ferry: Ferry) -> bool:
 	session.hud.set_speed(2)
 	_report.service_before_edit = prior
 	return ferry.timetable == [375] and ferry.pace == FerryPace.ECONOMY
+
+
+func _add_gullrock(session: WorldSession, panel: FerryPanel, ferry: Ferry) -> bool:
+	var editor := panel._schedule_editor
+	var town := session.sim.map.town_by_key("island-7/0")
+	for button: Button in editor._adds.get_children():
+		if button.text == town.name:
+			if (
+				not await _press_panel_button(panel, button)
+				or not await _press_panel_button(panel, editor._apply)
+			):
+				return false
+			session.hud.clear_selection()
+			session.hud.set_speed(2)
+			return ferry.next_stops.size() == 3 and ferry.next_stops.back() == town.id
+	return false
 
 
 func _press_panel_button(panel: FerryPanel, button: Button) -> bool:
@@ -385,6 +409,7 @@ func _hull_state(ferry: Ferry) -> Dictionary:
 		"trips": ferry.trips,
 		"route": ferry.route.key,
 		"stops": ferry.stops.map(func(id: int): return sim.map.towns[id].key),
+		"pending_stops": ferry.next_stops.map(func(id: int): return sim.map.towns[id].key),
 		"origin": ferry.here().town.key,
 		"destination": ferry.destination().town.key,
 		"state": ferry.state,
