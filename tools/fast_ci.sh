@@ -52,6 +52,7 @@ check session-launch-options test --script tests/session/session_launch_options_
 check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
 check region-voyage test --script tests/world/art_free_region_test.gd
+check opening-scenery test --script tests/world/opening_scenery_test.gd
 check terminal-refit test --script tests/rules/terminal_refit_test.gd
 check dock-site-restore test --script tests/session/dock_site_snapshot_test.gd
 check refit-restore test --script tests/session/terminal_refit_snapshot_test.gd
