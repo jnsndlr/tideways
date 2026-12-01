@@ -35,8 +35,8 @@ const REFIT_HOLD := 320.0      # how far out boats for a closed slip hold off (m
 # New slips (stage 5), built by the same crane scow as a refit: one slip job at a
 # time. They go along the shore beside the others (SlipSiteSurvey), dredged if need
 # be, and are built small.
-const MAX_WORKING_SLIPS := 3
-const MAX_TIE_UPS := 2
+const MAX_WORKING_SLIPS := Layout.MAX_WORKING_SLIPS
+const MAX_TIE_UPS := Layout.MAX_TIE_UPS
 const SLIP_PRICE := [0, 0, 12000, 18000]   # by the working slip it makes (2nd, 3rd)
 const TIE_UP_PRICE := [0, 4000, 6000]      # by the tie-up it makes (1st, 2nd)
 const SLIP_WORK := 440.0      # game minutes the crew works on a new working slip (8 h in all)
@@ -902,7 +902,7 @@ func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> v
 
 
 ## Places some already-waiting cars so the lot isn't empty at the start.
-func prefill() -> void:
+func prefill(frames: BuildFrameBudget = null) -> void:
 	for rid in lanes.keys():
 		if not MapData.is_route(rid):
 			continue
@@ -910,6 +910,8 @@ func prefill() -> void:
 			var want := sim.rng.randi_range(1, slots_per_lane - 2)
 			var k := 0
 			while k < want:
+				if frames and not await frames.can_continue():
+					return
 				var car := sim.make_vehicle()
 				if k + car.slots > slots_per_lane:
 					car.queue_free()

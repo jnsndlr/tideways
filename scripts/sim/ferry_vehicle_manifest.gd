@@ -192,7 +192,7 @@ func _prepare_boarding(data: Variant, departure: Terminal) -> bool:
 func install(ferry: Ferry) -> void:
 	for i in _cars.size():
 		var car := _cars[i]
-		car.moving_traffic = ferry.sim.moving_vehicles
+		car.road_traffic = ferry.sim.road_traffic
 		if not _released[i]:
 			ferry.deck.reserve(_slots[i], car.slots, _park_from_minus[i], car.get_instance_id())
 		if _lanes[i] == null:

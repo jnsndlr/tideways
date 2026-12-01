@@ -8,17 +8,26 @@ static var _libraries := {}
 
 ## Groups reused for multiple liveries or assemblies. Treat cached parts as read-only.
 static func library(path: String) -> Dictionary:
+	if not _libraries.has(path):
+		prepare_library(path)
+	return _libraries[path]
+
+
+## Without a frame budget this completes inline for direct scene loads.
+static func prepare_library(path: String, frames: BuildFrameBudget = null) -> void:
 	if _libraries.has(path):
-		return _libraries[path]
+		return
 	var parts := {}
 	var root := (load(path) as PackedScene).instantiate()
 	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if frames and not await frames.can_continue():
+			root.free()
+			return
 		var builder := MeshBuilder.new()
 		_append_triangles(builder, node.mesh)
 		parts[_key(node)] = builder
 	root.free()
 	_libraries[path] = parts
-	return parts
 
 
 ## Fresh triangles for callers that paint or transform selected parts. Preserve source order.

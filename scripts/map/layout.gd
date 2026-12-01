@@ -23,6 +23,8 @@ const TICKET_FAN_LENGTH := 30.0
 const SLOT := 7.8               # spacing between queued cars
 # Far enough apart that ferries at neighbouring slips, lying alongside or
 # coming and going straight in and out, never come near each other.
+const MAX_WORKING_SLIPS := 3
+const MAX_TIE_UPS := 2
 const SLIP_SPACING := 60.0
 # Tie-ups lie side by side, closer than working slips (as at Eagle Harbor): boats
 # berth there slowly and one at a time, so the widest hull (a Jumbo, 39 m across as
@@ -174,7 +176,7 @@ static func ticket_spread(inland: float, road_length: float) -> float:
 ## How far either side of a terminal's axis a bought slip can reach, plus room for
 ## a big ferry's beam and her swing coming in.
 static func slip_reach() -> float:
-	return (Terminal.MAX_WORKING_SLIPS + Terminal.MAX_TIE_UPS - 1) * SLIP_SPACING + 40.0
+	return (MAX_WORKING_SLIPS + MAX_TIE_UPS - 1) * SLIP_SPACING + 40.0
 
 
 ## Inside the water a ferry could need to reach a terminal or dock site, counting

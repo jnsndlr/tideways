@@ -278,7 +278,9 @@ func _tick_idle(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_idle_time += dt * _idle_speed
 	var t := _idle_time + _idle_phase
-	if _torso_idx >= 0:
+	var cam := get_viewport().get_camera_3d()
+	var visible_pose := not cam or cam.is_position_in_frustum(global_position + Vector3.UP)
+	if visible_pose and _torso_idx >= 0:
 		var breath := sin(t * 1.85) * 0.024 * _idle_amp
 		var sway := sin(t * 0.78 + _idle_phase * 0.5) * 0.032 * _idle_amp * _sway_dir
 		_skeleton.set_bone_pose_rotation(
@@ -298,15 +300,16 @@ func _tick_idle(delta: float) -> void:
 		var blend := minf(1.0, dt * 3.0)
 		_look_yaw = lerpf(_look_yaw, _look_target_yaw, blend)
 		_look_pitch = lerpf(_look_pitch, _look_target_pitch, blend)
-		_skeleton.set_bone_pose_rotation(
-			_head_idx, _head_rest * Quaternion.from_euler(Vector3(_look_pitch, _look_yaw, 0.0))
-		)
-	if _arm_l_idx >= 0:
+		if visible_pose:
+			_skeleton.set_bone_pose_rotation(
+				_head_idx, _head_rest * Quaternion.from_euler(Vector3(_look_pitch, _look_yaw, 0.0))
+			)
+	if visible_pose and _arm_l_idx >= 0:
 		var swing := sin(t * 1.12 + 0.7) * 0.055 * _idle_amp * _sway_dir
 		_skeleton.set_bone_pose_rotation(
 			_arm_l_idx, _arm_l_rest * Quaternion.from_euler(Vector3(swing, 0.0, 0.03))
 		)
-	if _arm_r_idx >= 0:
+	if visible_pose and _arm_r_idx >= 0:
 		var swing := -sin(t * 1.04 + 1.9) * 0.055 * _idle_amp * _sway_dir
 		_skeleton.set_bone_pose_rotation(
 			_arm_r_idx, _arm_r_rest * Quaternion.from_euler(Vector3(swing, 0.0, -0.03))

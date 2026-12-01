@@ -5,7 +5,7 @@ const DT := 0.1
 var _last_target: WeakRef
 
 
-func _world(relief := false) -> Simulation:
+func _world(relief := false, slip_guides := false) -> Simulation:
 	var region := TinyRegion.build()
 	for town in region.map.towns:
 		town.open_lanes = 2
@@ -21,7 +21,7 @@ func _world(relief := false) -> Simulation:
 		second.boat = extra.key
 		second.stops = scenario.schedules.front().stops.duplicate()
 		scenario.schedules.append(second)
-	var sim := Simulation.new(VehicleFactory.create, true, false)
+	var sim := Simulation.new(VehicleFactory.create, true, slip_guides)
 	root.add_child(sim)
 	sim.setup(region.map, region.terrain, scenario)
 	_last_target = weakref(sim)
@@ -45,7 +45,7 @@ func _enqueue(term: Terminal, paint: int) -> Vehicle:
 func _enqueue_vehicle(term: Terminal, car: Vehicle) -> Vehicle:
 	var dest := term.lane_keys()[0]
 	var lane: TerminalLane = term.lanes[dest][0]
-	car.moving_traffic = term.sim.moving_vehicles
+	car.road_traffic = term.sim.road_traffic
 	term.sim.traffic.add_child(car)
 	car.dest = dest
 	car.lane_v = lane.v

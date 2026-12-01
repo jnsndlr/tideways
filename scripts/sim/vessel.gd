@@ -60,6 +60,9 @@ var dodge_hold := 0.0  # seconds dodge_want stays before easing back to the path
 var neighborhood: VesselNeighborhood
 var neighborhood_order := 0
 var neighborhood_bounds := Rect2()
+var _waterline_dimensions := Vector2.ZERO
+var _waterline_shape := Vector4.ZERO
+var _generated_waterline := PackedFloat32Array()
 
 
 func _notification(what: int) -> void:
@@ -275,7 +278,20 @@ func wake_shape() -> Vector4:
 ## half-widths evenly spaced from stem to stern (metres). By default, the outline
 ## wake_hull and wake_shape describe.
 func wake_waterline() -> PackedFloat32Array:
-	return HullWaterline.from_shape(wake_hull(), wake_shape())
+	var hull := wake_hull()
+	var dimensions := Vector2(hull.x, hull.y)
+	var shape := wake_shape()
+	# Prop wash and Kelvin strength vary with speed, while these widths depend
+	# only on the beam, length and the bow and stern shape.
+	if (
+		dimensions != _waterline_dimensions
+		or shape != _waterline_shape
+		or _generated_waterline.is_empty()
+	):
+		_generated_waterline = HullWaterline.from_shape(hull, shape)
+		_waterline_dimensions = dimensions
+		_waterline_shape = shape
+	return _generated_waterline.duplicate()
 
 
 ## Reverse thrust thrown out ahead of the bow, 0..1.

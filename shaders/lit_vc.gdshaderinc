@@ -237,10 +237,16 @@ void fragment() {
 
 void light() {
 	float shade = 1.0;
+	float diffuse_attenuation = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
 		shade = 1.0 - cloud_shadow(world_pos, cloud_time);
+#ifdef TERRAIN
+		// Below mean sea level, scattered daylight fills in the floor shadow.
+		// Keep the shadow at the shore and lose its silhouette over the next 8 m.
+		diffuse_attenuation = mix(ATTENUATION, 1.0, smoothstep(0.0, 8.0, -world_pos.y));
+#endif
 	}
-	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * shade;
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * diffuse_attenuation * LIGHT_COLOR / PI * shade;
 #ifdef ROAD
 	// Wet roads catch the sun (and the low sun most, down the road towards it).
 	if (road_gloss > 0.0) {

@@ -4,6 +4,14 @@ extends RefCounted
 ## towns, forests, rocks, marinas, the route overlay and all of their night lights.
 ## Pure presentation — no sim state.
 
+## The range of world assembly covered by the current batch.
+signal progress_range(start: float, end: float)
+
+## Measured shares of world assembly on the authored map.
+const TERRAIN_START := 0.15
+const VEGETATION_START := 0.60
+const FOREST_UPLOAD_START := 0.85
+
 ## How far in from the map's edge on the mainland's shores the woods close up (edge_wood).
 const EDGE_WOOD := 420.0
 ## On a shore with a mainland port the modelled woods give way to the Backdrop's
@@ -254,6 +262,8 @@ var airfields: Array[AirTraffic.Field] = []
 var seaplane_docks: Array[AirTraffic.WaterDock] = []
 var junction_nodes := {}  # Vector2i(town id, plan node) -> [MeshInstance3D, plan edges]
 var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_streets)
+
+var scenery: OpeningScenery
 var map: MapData
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -306,9 +316,11 @@ var _pasture_noise := FastNoiseLite.new()
 var _sites := {}
 var _highest_tree_crown := -INF
 var _blocked := {}
+var _nav_aid_scenes: Dictionary[String, PackedScene] = {}
 
 
-func _init(m: MapData, t: Terrain) -> void:
+func _init(m: MapData, t: Terrain, nav_aids: Dictionary[String, PackedScene] = {}) -> void:
+	_nav_aid_scenes = nav_aids
 	map = m
 	terrain = t
 	rng.seed = m.map_seed * 31 + 7
@@ -320,6 +332,7 @@ func build(frame: Signal = Signal()) -> Node3D:
 	_frames.start(frame)
 	root = Node3D.new()
 	root.name = "World"
+	progress_range.emit(0.0, TERRAIN_START)
 	# Towns grade their lots before terrain tiles read the heights.
 	for part: Callable in [
 		_build_water,
@@ -686,8 +699,38 @@ func _build_terrain() -> void:
 	mat.shader = load(TERRAIN_SHADER)
 	terrain_material = mat
 	var n := terrain.n
-	ground_rgba.resize((n + 1) * (n + 1) * 4)
+	if scenery and scenery.terrain_key != OpeningScenery.terrain_signature(terrain):
+		scenery = null
+	# Append complete strips in row order. Live rows need writable pixel storage.
+	ground_rgba.resize(0 if scenery else (n + 1) * (n + 1) * 4)
 	for tj in range(0, n, TERRAIN_TILE):
+		progress_range.emit(
+			lerpf(TERRAIN_START, VEGETATION_START, float(tj) / n),
+			lerpf(TERRAIN_START, VEGETATION_START, float(mini(tj + TERRAIN_TILE, n)) / n)
+		)
+		var row := tj / TERRAIN_TILE
+		var end := mini(tj + TERRAIN_TILE, n)
+		var end_byte := (end + 1) * (n + 1) * 4
+		var cached: TerrainMeshRow
+		if scenery and ResourceLoader.exists(OpeningScenery.row_path(row)):
+			cached = load(OpeningScenery.row_path(row)) as TerrainMeshRow
+		if (
+			cached
+			and cached.meshes.size() == ceili(float(n) / TERRAIN_TILE)
+			and cached.ground.size() == end_byte - tj * (n + 1) * 4
+		):
+			ground_rgba.resize(tj * (n + 1) * 4)
+			ground_rgba.append_array(cached.ground)
+			for col in cached.meshes.size():
+				if not await _frames.can_continue():
+					return
+				if cached.meshes[col]:
+					var node := _add_mesh(cached.meshes[col], "Terrain_%d_%d" % [col, row])
+					node.material_override = terrain_material
+			continue
+		# A live tile also paints the first vertex row of the following strip.
+		if scenery:
+			ground_rgba.resize(end_byte)
 		for ti in range(0, n, TERRAIN_TILE):
 			if not await _frames.can_continue():
 				return
@@ -696,6 +739,8 @@ func _build_terrain() -> void:
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2.ONE * (Mainland.FAR * 2.0 + 3000.0)
 	var floor_mat := StandardMaterial3D.new()
+	# This deep floor continues beyond the terrain tiles, below the shadow fade.
+	floor_mat.disable_receive_shadows = true
 	floor_mat.albedo_color = Color(0.4, 0.45, 0.36)
 	floor_mesh.material = floor_mat
 	var fl := _add_mesh(floor_mesh, "SeaFloor", false)
@@ -748,12 +793,12 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var idx := PackedInt32Array()
+	var q := PackedInt32Array([0, 0, 0, 0])  # 00, 10, 01, 11
 	for j in range(j0, j1):
 		for i in range(i0, i1):
 			var k := j * vn + i
 			if maxf(maxf(h[k], h[k + 1]), maxf(h[k + vn], h[k + vn + 1])) < -15.6:
 				continue
-			var q := PackedInt32Array([0, 0, 0, 0])  # 00, 10, 01, 11
 			for corner in 4:
 				var ci := i + (corner & 1)
 				var cj := j + (corner >> 1)
@@ -771,10 +816,16 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 					colors.append(col)
 					_record_ground(cj * vn + ci, col, y, nrm.y, x, z)
 				q[corner] = local[li]
+			idx.append(q[0])
+			idx.append(q[1])
 			if (i + j) % 2 == 0:
-				idx.append_array([q[0], q[1], q[3], q[0], q[3], q[2]])
+				idx.append(q[3])
+				idx.append(q[0])
 			else:
-				idx.append_array([q[0], q[1], q[2], q[1], q[3], q[2]])
+				idx.append(q[2])
+				idx.append(q[1])
+			idx.append(q[3])
+			idx.append(q[2])
 	if idx.is_empty():
 		return null
 	var arr := []
@@ -922,6 +973,8 @@ func _build_water() -> void:
 	var inner := map.half_size + 300.0
 	mat.set_shader_parameter("swell_extent", inner)
 	water_material = mat
+	if RenderingServer.get_rendering_device() != null:
+		root.add_child(WindWaveCache.new(mat))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(inner * 2.0, inner * 2.0)
 	plane.subdivide_width = 300
@@ -1183,14 +1236,34 @@ func _buoy_model(xf: Transform3D, base: Vector3, port: bool, node_name: String) 
 	return _nav_aid(BUOY_PORT_GLB if port else BUOY_STARBOARD_GLB, xf, base, 0.0, node_name)
 
 
+## Load the opening's six navigation models while the generation worker is active.
+## Instances are created on the main thread during world construction.
+static func prepare_nav_aids(scenes: Dictionary[String, PackedScene], cancelled: Callable) -> void:
+	for path: String in [
+		BUOY_PORT_GLB, BUOY_STARBOARD_GLB, SPAR_GLB, BELL_GLB, MARKER_PORT_GLB, MARKER_STARBOARD_GLB
+	]:
+		if cancelled.call():
+			return
+		_nav_aid_scene(path, scenes)
+
+
+static func _nav_aid_scene(path: String, scenes: Dictionary[String, PackedScene]) -> PackedScene:
+	if not scenes.has(path) and ResourceLoader.exists(path):
+		scenes[path] = load(path) as PackedScene
+	return scenes.get(path)
+
+
 ## Instances the nav-aid model at `path` at `base` (turned by `yaw`) in the frame
 ## `xf`; returns its lantern's glow point in that frame, or Vector3.INF if missing.
 func _nav_aid(
 	path: String, xf: Transform3D, base: Vector3, yaw: float, node_name: String
 ) -> Vector3:
-	if root == null or not ResourceLoader.exists(path):
+	if root == null:
 		return Vector3.INF
-	var aid := (load(path) as PackedScene).instantiate() as Node3D
+	var scene := _nav_aid_scene(path, _nav_aid_scenes)
+	if not scene:
+		return Vector3.INF
+	var aid := scene.instantiate() as Node3D
 	aid.name = node_name
 	root.add_child(aid)
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * BUOY_SCALE)
@@ -1207,6 +1280,8 @@ func _build_nav_aids() -> void:
 	glows.xform = Transform3D.IDENTITY
 	var n := 0
 	for isl in map.islands:
+		if not await _frames.can_continue():
+			return
 		if isl.is_mainland:
 			continue
 		var c := Vector3(isl.center.x, 0, isl.center.y)
@@ -1977,7 +2052,7 @@ func _build_towns() -> void:
 	var kit_names: Array[String] = []
 	for k in Models.KIT_HOUSES.size():
 		var kit_name: String = Models.KIT_HOUSES[k]
-		var coats := 1 if kit_name.begins_with("contemporary") else 2
+		var coats := 1 if Models.uses_authored_house_colors(kit_name) else 2
 		for c in coats:
 			if not await _frames.can_continue():
 				return
@@ -2937,20 +3012,57 @@ func _build_haul_outs() -> void:
 
 # --- Vegetation ---------------------------------------------------------------------
 
+
+func _forest_signature() -> String:
+	return var_to_bytes([rng.state, _edge_rng.state, _blocked.keys()]).hex_encode().sha256_text()
+
+
 func _build_vegetation() -> void:
-	var pines: Array[Transform3D] = []
-	var pine_cols: Array[Color] = []
-	var rounds: Array[Transform3D] = []
-	var round_cols: Array[Color] = []
-	var rocks: Array[Transform3D] = []
+	var forest: ForestPlacements
+	if (
+		scenery
+		and scenery.forest_key == _forest_signature()
+		and ResourceLoader.exists(OpeningScenery.FOREST)
+	):
+		forest = load(OpeningScenery.FOREST) as ForestPlacements
+	if not forest:
+		forest = await _scatter_vegetation()
+	if _frames.cancelled:
+		return
+	edge_cards = forest.edge_cards
+	rng.state = forest.rng_state
+	_edge_rng.state = forest.edge_rng_state
+	progress_range.emit(FOREST_UPLOAD_START, 1.0)
+	await _eagle_trees(forest.pines)
+	for list: Array[Transform3D] in [forest.pines, forest.rounds]:
+		for xf in list:
+			if not await _frames.can_continue():
+				return
+			_add_tree_cell(xf.origin)
+	for c in edge_cards:
+		_add_tree_cell(c)
+	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
+	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
+	await _forest(TreeModel.variants(false), forest.pines, forest.pine_cols, "Pines")
+	await _forest(TreeModel.variants(true), forest.rounds, forest.round_cols, "RoundTrees")
+	var no_colors: Array[Color] = []
+	await _multimesh(Models.rock(), forest.rocks, no_colors, "Rocks")
+
+
+func _scatter_vegetation() -> ForestPlacements:
+	var forest := ForestPlacements.new()
 	var towns := map.towns
 
 	var step := 8.1
 	var hs := terrain.half_size - 9.0
 	var z := -hs
 	while z < hs:
+		progress_range.emit(
+			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, z)),
+			lerpf(VEGETATION_START, FOREST_UPLOAD_START, inverse_lerp(-hs, hs, minf(z + step, hs)))
+		)
 		if not await _frames.can_continue():
-			return
+			return forest
 		var x := -hs
 		while x < hs:
 			var px := x + rng.randf_range(-4.2, 4.2)
@@ -2979,7 +3091,7 @@ func _build_vegetation() -> void:
 				if cs > 0.0 and _edge_rng.randf() < cs:
 					# A card stands for the ~7 trees around it (Backdrop: one per 420 m²).
 					if _edge_rng.randf() < 81.0 / 420.0:
-						edge_cards.append(Vector3(px, h, pz))
+						forest.edge_cards.append(Vector3(px, h, pz))
 					continue
 				var s := rng.randf_range(0.75, 1.35) * (1.0 + upland * 0.25)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.2), s) * Models.LEGACY_SCALE)
@@ -2988,30 +3100,19 @@ func _build_vegetation() -> void:
 				# Darkening toward the cards' shade where they mix in.
 				tint = tint.darkened(cs * 0.15)
 				if rng.randf() < (0.45 if near_town else 0.2):
-					rounds.append(xf)
-					round_cols.append(tint)
+					forest.rounds.append(xf)
+					forest.round_cols.append(tint)
 				else:
-					pines.append(xf)
-					pine_cols.append(tint)
+					forest.pines.append(xf)
+					forest.pine_cols.append(tint)
 			elif (h > -3.0 and h < 2.1 and rng.randf() < 0.14) or (h > 2.1 and slope >= 1.0 and rng.randf() < 0.1):
 				var s := rng.randf_range(0.5, 1.7)
 				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.4), s, s) * Models.LEGACY_SCALE)
-				rocks.append(Transform3D(basis, Vector3(px, h, pz)))
+				forest.rocks.append(Transform3D(basis, Vector3(px, h, pz)))
 		z += step
-	await _eagle_trees(pines)
-	for list: Array[Transform3D] in [pines, rounds]:
-		for xf in list:
-			if not await _frames.can_continue():
-				return
-			_add_tree_cell(xf.origin)
-	for c in edge_cards:
-		_add_tree_cell(c)
-	TreeModel.card_material().set_shader_parameter("map_half", terrain.half_size)
-	TreeModel.card_material(true).set_shader_parameter("map_half", terrain.half_size)
-	await _forest(TreeModel.variants(false), pines, pine_cols, "Pines")
-	await _forest(TreeModel.variants(true), rounds, round_cols, "RoundTrees")
-	var no_colors: Array[Color] = []
-	await _multimesh(Models.rock(), rocks, no_colors, "Rocks")
+	forest.rng_state = rng.state
+	forest.edge_rng_state = _edge_rng.state
+	return forest
 
 
 ## Rock along the shores: big faceted blocks stacked into the steep faces, turned
@@ -3462,6 +3563,7 @@ func _marina_docks(m: MapData.Marina) -> void:
 				break
 			sp.count -= 1
 		reach.append(at)
+	_place_marina_branches(m, plan, reach)
 	# The tall ship's marina runs its head on past the branches on whichever side
 	# stays clear, and she lies along its seaward face out there.
 	m.tall_ship = false
@@ -3498,6 +3600,60 @@ func _marina_docks(m: MapData.Marina) -> void:
 
 static func _xz(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
+
+
+## Keep the occupied fingers out of ferry berths. When the opposite end of
+## the head has room, move the whole branch with its slips and fairway.
+func _place_marina_branches(
+	m: MapData.Marina, plan: Array[Dictionary], reach: Array[float]
+) -> void:
+	var xf := m.xform().affine_inverse()
+	var berths: Array[PackedVector2Array] = []
+	for town in map.dock_towns():
+		for i in town.slips.size():
+			var centre := xf * town.berth_center(i)
+			var half := xf.basis * town.dock_dir * Layout.FERRY_HALF
+			berths.append(PackedVector2Array([_xz(centre - half), _xz(centre + half)]))
+	for si in 2:
+		var side := -1.0 if si == 0 else 1.0
+		var sp: Dictionary = plan[si]
+		sp.positions = []
+		for k in sp.count:
+			var bv: float = side * (21.0 + sp.shift + sp.pitch * (k + 0.5))
+			if _branch_at_terminal(bv, berths):
+				var other := 1 - si
+				var alternative: float = -side * (reach[other] + sp.pitch)
+				if (
+					not _branch_at_terminal(alternative, berths)
+					and _marina_head_clear(m, -side, absf(alternative))
+				):
+					bv = alternative
+					reach[other] = _head_reach(bv)
+			sp.positions.append(bv)
+	reach.fill(21.0)
+	for sp in plan:
+		for bv: float in sp.positions:
+			var si := int(bv > 0.0)
+			reach[si] = maxf(reach[si], _head_reach(bv))
+
+
+func _head_reach(bv: float) -> float:
+	var span := absf(bv) + DockKit.MAIN_WIDTH * 0.5 - 21.0
+	return 21.0 + ceilf(span / DockKit.RUN) * DockKit.RUN
+
+
+func _branch_at_terminal(bv: float, berths: Array[PackedVector2Array]) -> bool:
+	# At most 13 six-metre runs plus the finger at the tip. Allow the 14 m
+	# occupied finger and the beam of the widest ferry at the berth.
+	var start := Vector2(bv, MARINA_HEAD_C)
+	var end := start + Vector2.DOWN * (14.0 * DockKit.RUN)
+	for berth in berths:
+		var closest := Geometry2D.get_closest_points_between_segments(
+			start, end, berth[0], berth[1]
+		)
+		if closest[0].distance_to(closest[1]) < 36.0:
+			return true
+	return false
 
 
 ## Deep water all along the head out to `to` on one side, with room for slips
@@ -3565,20 +3721,22 @@ func _marina_branches(m: MapData.Marina, kit: Node3D, plan: Array[Dictionary], e
 	var mb := MeshBuilder.new()
 	mb.xform = xf
 	glows.xform = xf
-	var outer: Array = []  # [bv, side, runs] of each side's outermost seaward arm
+	var outer: Array = [[], []]
 	for si in 2:
-		var side := -1.0 if si == 0 else 1.0
 		var sp: Dictionary = plan[si]
 		var r := RandomNumberGenerator.new()
 		r.seed = sp.seed
-		for k in sp.count:
-			var bv: float = side * (21.0 + sp.shift + sp.pitch * (k + 0.5))
+		for bv: float in sp.positions:
+			# Retain this branch's original occupied and covered slips when moved.
+			var side := -1.0 if si == 0 else 1.0
 			var sea: int = 5 + r.randi_range(0, 4) + sp.count
 			var land := r.randi_range(1, 4)
 			var reach_n := _marina_branch(m, kit, r, bv, edge, 1.0, sea, side, mb, sp.pitch)
 			_marina_branch(m, kit, r, bv, back, -1.0, land, side, mb, sp.pitch)
-			if k == sp.count - 1 and reach_n > 0:
-				outer.append([bv, side, reach_n])
+			var end := int(bv > 0.0)
+			if reach_n > 0 and (outer[end].is_empty() or absf(bv) > absf(outer[end][0])):
+				outer[end] = [bv, signf(bv), reach_n]
+	outer = outer.filter(func(arm: Array): return not arm.is_empty())
 	_marina_seaplane_dock(m, kit, outer, edge, mb)
 	if not mb.is_empty():
 		_add_mesh(mb.commit(), map.islands[m.island].name + " MarinaFurniture")

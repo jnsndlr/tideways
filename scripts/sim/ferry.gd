@@ -1507,7 +1507,14 @@ func ahead(d: float) -> Vector2:
 	if state != State.SAILING:
 		return pos2()
 	var s := _route_s(minf(traveled + d, run_length()))
-	var p := lane_pose_on(route, s, at_a, _lane_k)
+	var p := route_point_on(route, s)
+	if _lane_k > 0.0:
+		var o := (lane_offset_on(route, s) * _lane_k).x * (1.0 if at_a else -1.0)
+		if o != 0.0:
+			var theta := _yaw_in(_yaws, s)
+			p += Vector3(-cos(theta), 0.0, sin(theta)) * o
+	if _end_slip[0] < 0 and _end_slip[1] < 0:
+		return Vector2(p.x, p.z)
 	var shift := _end_shift(s)
 	return Vector2(p.x + shift.x, p.z + shift.z)
 
@@ -1591,7 +1598,10 @@ func _come_in(rem: float) -> void:
 ## clear of the wing walls, or (as likely as her captain is unsure, 1 - Captain.landing)
 ## one that rides the wall that side up to WALL_GIVE in.
 func _choose_landing(g: SlipGuides) -> void:
-	_landing_side = 1.0 if randf() < 0.5 else -1.0
+	# These voyage identifiers survive save/restore. Keep landing rolls independent of demand.
+	var landing_rng := RandomNumberGenerator.new()
+	landing_rng.seed = hash([sim.map.map_seed, fleet_key, trips])
+	_landing_side = 1.0 if landing_rng.randf() < 0.5 else -1.0
 	_landing_askew = 0.0
 	# Lying at the dock: how far clear of that wall she is straight, and how much
 	# nearer a degree askew brings her (turning her landing end, +Z if _minus coming
@@ -1608,13 +1618,15 @@ func _choose_landing(g: SlipGuides) -> void:
 	if straight == -INF or turned <= straight:
 		return
 	var per := (turned - straight) / probe
-	if rough_landings or randf() > captain.landing:
-		_landing_askew = (randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
-		if randf() < BOTCH_CHANCE * (1.0 - captain.landing) or (rough_landings and randf() < 0.5):
+	if rough_landings or landing_rng.randf() > captain.landing:
+		_landing_askew = (landing_rng.randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
+		if landing_rng.randf() < BOTCH_CHANCE * (1.0 - captain.landing) or (rough_landings and landing_rng.randf() < 0.5):
 			# Botched: far enough round to strike the dolphins.
-			_landing_askew *= randf_range(2.0, 3.0)
+			_landing_askew *= landing_rng.randf_range(2.0, 3.0)
 	else:
-		_landing_askew = randf() * 0.4 * (1.0 - captain.landing) * maxf(-straight, 0.0) / per
+		_landing_askew = (
+			landing_rng.randf() * 0.4 * (1.0 - captain.landing) * maxf(-straight, 0.0) / per
+		)
 
 
 ## Keeps her hull out of the dolphins coming in: the first time this landing she
@@ -1688,8 +1700,7 @@ func _wall_for(g: SlipGuides, xf: Transform3D, side: float) -> int:
 func _wall_pens(g: SlipGuides, xf: Transform3D) -> Array[float]:
 	var to_slip := g.global_transform.affine_inverse() * xf
 	var out: Array[float] = []
-	var steps := maxi(12, int(ceilf(fc.half_length)))
-	var span := fc.half_length - 0.3
+	var points := to_slip * fc.fender_contact_points()
 	for w in g.walls:
 		var along := w.b - w.a
 		var length := along.length()
@@ -1698,16 +1709,10 @@ func _wall_pens(g: SlipGuides, xf: Transform3D) -> Array[float]:
 		if n.x * w.side > 0.0:
 			n = -n
 		var most := -INF
-		for i in steps + 1:
-			var z := lerpf(-span, span, float(i) / float(steps))
-			var hw := fc.half_width_at(z)
-			if hw <= 0.0:
-				continue
-			for sx: float in [-1.0, 1.0]:
-				var q := to_slip * Vector3(sx * hw, 0, z)
-				var t := (q - w.a).dot(along)
-				if t >= 0.0 and t <= length:
-					most = maxf(most, -(q - w.a).dot(n))
+		for q in points:
+			var t := (q - w.a).dot(along)
+			if t >= 0.0 and t <= length:
+				most = maxf(most, -(q - w.a).dot(n))
 		out.append(most)
 	return out
 
@@ -1898,7 +1903,9 @@ func _physical_slip_wait() -> float:
 	var boats: Array = []
 	boats.append_array(sim.ferries)
 	if sim.marine:
-		boats.append_array(sim.marine.vessels)
+		var middle := (p + q) * 0.5
+		var radius := p.distance_to(q) * 0.5 + fc.half_width_at(0.0) + 4.0
+		boats.append_array(sim.marine.helm_candidates(Vector2(middle.x, middle.z), radius))
 	for v in boats:
 		if v == self or not is_instance_valid(v) or seen.has(v):
 			continue

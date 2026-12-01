@@ -85,6 +85,8 @@ class Animal:
 
 
 class Pod:
+	var animation_debt := 0.0
+	var outside_view := false
 	var visit: Wildlife.Visit
 	var kind: Kind
 	var animals: Array[Animal] = []
@@ -208,10 +210,28 @@ func _on_visit(v: Wildlife.Visit) -> void:
 	_pods.append(p)
 
 
+func _distant(center: Vector3, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		if plane.distance_to(center) > 350.0:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
+	var planes: Array[Plane] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		planes = camera.get_frustum()
 	if delta > 0.0:
 		for i in range(_pods.size() - 1, -1, -1):
-			if not _tick_pod(_pods[i], delta):
+			var p := _pods[i]
+			p.outside_view = _distant(p.visit.site.water, planes)
+			p.animation_debt += delta
+			if p.outside_view and p.animation_debt < 0.2:
+				continue
+			var step := p.animation_debt
+			p.animation_debt = 0.0
+			if not _tick_pod(p, step):
 				_pods.remove_at(i)
 		for i in range(_splashes.size() - 1, -1, -1):
 			_splashes[i].t += delta
@@ -227,7 +247,7 @@ func _tick_pod(p: Pod, dt: float) -> bool:
 		p.gone += dt
 		if p.gone > 40.0:
 			return false
-	p.disturbed = _nearest_boat(v.site)
+	p.disturbed = _nearest_boat(v.site, maxf(p.kind.alert, p.kind.flush))
 	for o in p.animals:
 		_tick_animal(o, p, dt)
 	return true
@@ -236,13 +256,13 @@ func _tick_pod(p: Pod, dt: float) -> bool:
 ## How close the nearest boat under way is to the haul-out. Ships and ferries
 ## keep to their lanes and the animals are used to them; it's small craft coming
 ## in close that put them up.
-func _nearest_boat(site: MapData.HaulOut) -> float:
+func _nearest_boat(site: MapData.HaulOut, reaction_distance: float) -> float:
 	var sim := wildlife.sim
 	if sim.marine == null:
 		return INF
 	var c := Vector2(site.spots[0].at.x, site.spots[0].at.z) if not site.spots.is_empty() else Vector2(site.water.x, site.water.z)
 	var best := INF
-	for b in sim.marine.vessels:
+	for b in sim.marine.helm_candidates(c, reaction_distance):
 		if b.speed < 3.0 or b is Ferry or b is CargoShip:
 			continue
 		best = minf(best, b.pos2().distance_to(c) - b.half_seg)
@@ -633,6 +653,8 @@ func pick(screen: Vector2, cam: Camera3D) -> Wildlife.Visit:
 func _render() -> void:
 	var counts := {}
 	for p in _pods:
+		if p.outside_view:
+			continue
 		var kd := p.kind
 		var n: int = counts.get(kd.id, 0)
 		for o in p.animals:

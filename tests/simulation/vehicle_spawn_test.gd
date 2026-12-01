@@ -35,6 +35,7 @@ func run() -> void:
 	check_merge_priority()
 	check_turning_pickup()
 	check_world_isolation()
+	check_busy_road_index()
 	RoadVehicleModel.authored = original_mode
 	if failures == 0:
 		print("TEST PASSED")
@@ -57,9 +58,21 @@ func check_injected_spawner() -> void:
 	sim.rng.seed = 123
 	var road_vehicle := sim.make_vehicle()
 	var deck_vehicle := sim.make_vehicle(deck)
-	expect(draws == [expected.randi(), expected.randi()] and expected.state == sim.rng.state, "Each spawn should use the simulation RNG once with this creator")
-	expect(road_vehicle.get_parent() == sim.traffic and deck_vehicle.get_parent() == deck, "Simulation should attach injected vehicles to the requested parent")
-	expect(is_same(road_vehicle.moving_traffic, sim.moving_vehicles) and is_same(deck_vehicle.moving_traffic, sim.moving_vehicles), "Both vehicles should share their simulation's traffic registry")
+	expect(
+		draws == [expected.randi(), expected.randi()] and expected.state == sim.rng.state,
+		"Each spawn should use the simulation RNG once with this creator"
+	)
+	expect(
+		road_vehicle.get_parent() == sim.traffic and deck_vehicle.get_parent() == deck,
+		"Simulation should attach injected vehicles to the requested parent"
+	)
+	expect(
+		(
+			road_vehicle.road_traffic == sim.road_traffic
+			and deck_vehicle.road_traffic == sim.road_traffic
+		),
+		"Both vehicles should share their simulation's traffic registry"
+	)
 	sim.collect_fare(deck_vehicle)
 	expect(
 		is_equal_approx(sim.revenue_today, 18.0),
@@ -191,6 +204,36 @@ func check_world_isolation() -> void:
 	second.free()
 
 
+func check_busy_road_index() -> void:
+	var sim := make_world()
+	var follower := moving_car(sim, -140)
+	var lead := moving_car(sim, -125)
+	var original_room := follower._room_ahead()
+	expect(is_finite(original_room), "Fixture should follow a car across a negative cell boundary")
+	for index in RoadTraffic.MIN_INDEXED_FLEET:
+		moving_car(sim, 500 + index * 150)
+	expect(
+		is_equal_approx(follower._room_ahead(), original_room),
+		"Indexed traffic preserves following distance"
+	)
+	var near := sim.road_traffic.nearby(follower._g_front, 4500.0)
+	expect(near.size() == 2 and near.has(lead), "Distant cells should be skipped")
+	lead.reparent(sim)
+	expect(sim.moving_vehicles.count(lead) == 1, "Reparenting keeps exactly one registration")
+	lead.position.x += 400
+	lead._cache_ends()
+	expect(is_inf(follower._room_ahead()), "Crossing a cell boundary releases the previous lane")
+	lead.position.x -= 400
+	lead._cache_ends()
+	expect(
+		is_equal_approx(follower._room_ahead(), original_room),
+		"Returning to the lane restores clearance"
+	)
+	lead.free()
+	expect(is_inf(follower._room_ahead()), "Removed vehicles leave their last occupied cell")
+	sim.free()
+
+
 ## The two cars see each other ahead as their lanes converge. The older car can
 ## have been sent second by the ferry.
 func check_merge_priority() -> void:
@@ -215,7 +258,7 @@ func check_turning_pickup() -> void:
 	var sim := make_world()
 	var sedan := moving_car(sim, 0)
 	var pickup := VehicleFactory.from_parts(false, "pickup_fullsize", 0)
-	pickup.moving_traffic = sim.moving_vehicles
+	pickup.road_traffic = sim.road_traffic
 	sim.traffic.add_child(pickup)
 	pickup.lane_v = Layout.LANE_WIDTH
 	pickup.rotation.y = -PI / 2.0
@@ -269,7 +312,7 @@ func check_parking_trailer_clearance() -> void:
 	var sim := make_world()
 	var follower := moving_car(sim, 0.0)
 	var rig := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_van", 0)
-	rig.moving_traffic = sim.moving_vehicles
+	rig.road_traffic = sim.road_traffic
 	sim.traffic.add_child(rig)
 	rig.position = follower._g_front + Vector3(8, 0, 6)
 	rig.rotation.y = PI / 2.0

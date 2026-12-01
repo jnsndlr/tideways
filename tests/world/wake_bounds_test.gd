@@ -40,7 +40,9 @@ func _run() -> void:
 	valid = valid and WakeField._outside_view(Vector2(12, 0), Vector2(20, 2), planes)
 	valid = valid and not WakeField._outside_view(Vector2(12, 0), Vector2(20, 2), [])
 	valid = _check_waterline_profile() and valid
+	valid = _check_waterline_changes(field) and valid
 	valid = _check_repeated_slots() and valid
+	valid = _check_berthed_sources() and valid
 	field.free()
 	if valid:
 		print("TEST PASSED")
@@ -54,6 +56,33 @@ func _check_waterline_profile() -> bool:
 	return (profile.size() == 26 and profile[0] == 0 and profile[1] == 23
 			and profile[2] == 1 and is_equal_approx(profile[4], 4.0 - 3.0 * pow(0.5, 2.5))
 			and profile[13] == 4 and profile[23] == 3.5 and profile[25] == 2)
+
+
+func _check_waterline_changes(field: WakeField) -> bool:
+	var vessel := Vessel.new()
+	var first := vessel.wake_waterline()
+	var expected := first.duplicate()
+	first[2] = 100.0
+	var valid := vessel.wake_waterline() == expected
+	vessel.hull_radius += 2.0
+	var next := vessel.wake_waterline()
+	valid = (
+		valid
+		and next != expected
+		and next == HullWaterline.from_shape(vessel.wake_hull(), vessel.wake_shape())
+	)
+	vessel.free()
+	field._pack_waterline(0, next)
+	field._pack_waterline(1, next)
+	var original := field._prof[0]
+	# A source can update its sampled widths in place, as a submarine dives.
+	next[2] *= 0.5
+	field._pack_waterline(0, next)
+	return (
+		valid
+		and field._prof[0].x == original.x * 0.5
+		and field._prof[WakeField.STATIONS / 4] == original
+	)
 
 
 # Both vessels have identical geometry and coordinates. Reuse is valid only
@@ -82,5 +111,28 @@ func _check_repeated_slots() -> bool:
 			valid = false
 	field.free()
 	simulation.free()
+	traffic.free()
+	return valid
+
+
+func _check_berthed_sources() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var traffic := MarineTraffic.new()
+	var sail := Sailboat.new()
+	sail.traffic = traffic
+	sail.wake = WakeTrail.new(8, 4, 30, 16)
+	world.add_child(sail)
+	traffic._neighborhood = VesselNeighborhood.new(world)
+	traffic.register(sail, 1)
+	var valid := traffic.wake_candidates().is_empty()
+	sail.state = Sailboat.State.LEAVING
+	valid = valid and traffic.wake_candidates() == [sail]
+	sail.wake.update(0.1, Vector3.ZERO, Vector3.FORWARD, 4, 1, true)
+	sail.state = Sailboat.State.MOORED
+	valid = valid and traffic.wake_candidates() == [sail]
+	traffic.remove(sail)
+	valid = valid and traffic.wake_candidates().is_empty()
+	world.free()
 	traffic.free()
 	return valid

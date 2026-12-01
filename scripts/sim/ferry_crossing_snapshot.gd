@@ -93,6 +93,9 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"landing_side": ferry._landing_side,
 		"landing_askew": ferry._landing_askew,
 		"condition": ferry.condition,
+		"landing_bounce": ferry._bounce,
+		"landing_struck": ferry._struck,
+		"landing_kicked": ferry._kicked,
 		"slip_chosen": ferry._slip_chosen,
 		"vehicles": vehicles,
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
@@ -281,8 +284,10 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry._askew = record.askew
 	ferry._landing_side = record.landing_side
 	ferry._landing_askew = record.landing_askew
-	if record.get("condition") is float:
-		ferry.condition = clampf(record.condition, 0.0, 1.0)
+	ferry.condition = record.get("condition", 1.0)
+	ferry._bounce = record.get("landing_bounce", 0.0)
+	ferry._struck = record.get("landing_struck", false)
+	ferry._kicked = record.get("landing_kicked", false)
 	ferry._slip_chosen = record.slip_chosen
 	if sailing:
 		if ferry.free_sail:
@@ -350,6 +355,13 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 		return false
 	var call_town := ferry.sim.map.towns[ferry.stops[int(r.call)]].key
 	if not ferry.free_sail and (r.phase != "crossing") != (call_town == r.from):
+		return false
+	var condition: Variant = r.get("condition", 1.0)
+	if not _number(condition) or condition < 0.0 or condition > 1.0:
+		return false
+	if not _number(r.get("landing_bounce", 0.0)):
+		return false
+	if not r.get("landing_struck", false) is bool or not r.get("landing_kicked", false) is bool:
 		return false
 	for key in NUMBERS:
 		if not _number(r.get(key)):

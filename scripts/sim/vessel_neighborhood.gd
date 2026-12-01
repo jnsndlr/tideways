@@ -2,11 +2,13 @@ class_name VesselNeighborhood
 extends RefCounted
 ## Broad phase for helm queries. Membership follows local movement immediately,
 ## so a later helm sees earlier vessels' moves within the same simulation tick.
-const CELL := 420.0
+const CELL := 96.0
 
 var _cells := {}
 var _by_order := {}
 var _outside := {}
+## Cache only vessel membership; hulls and right of way are read live.
+var _queries: Dictionary[Vector4i, Array] = {}
 var _next_order := 0
 var _max_reach := 0.0
 var _parent: Node3D
@@ -31,6 +33,7 @@ func include_reach(v: Vessel) -> void:
 
 
 func remove(v: Vessel) -> void:
+	_queries.clear()
 	v.set_notify_local_transform(false)
 	v.neighborhood = null
 	_unbucket(v)
@@ -51,6 +54,7 @@ func _unbucket(v: Vessel) -> void:
 
 func relocate(v: Vessel) -> void:
 	if v.get_parent_node_3d() != _parent or v.top_level or not v.is_inside_tree():
+		_queries.clear()
 		_unbucket(v)
 		_outside[v.neighborhood_order] = true
 		return
@@ -58,6 +62,7 @@ func relocate(v: Vessel) -> void:
 	var p := Vector2(pos.x, pos.z)
 	if v.neighborhood_bounds.has_point(p):
 		return
+	_queries.clear()
 	_unbucket(v)
 	_outside.erase(v.neighborhood_order)
 	var cell := Vector2i((p / CELL).floor())
@@ -79,6 +84,9 @@ func candidates(vessels: Array[Vessel], center: Vector2, radius: float) -> Array
 	var reach := Vector2.ONE * (radius + _max_reach)
 	var lo := Vector2i(((p - reach) / CELL).floor())
 	var hi := Vector2i(((p + reach) / CELL).floor())
+	var key := Vector4i(lo.x, lo.y, hi.x, hi.y)
+	if _queries.has(key):
+		return _queries[key]
 	var ids := _outside.keys()
 	for x in range(lo.x, hi.x + 1):
 		for y in range(lo.y, hi.y + 1):
@@ -91,4 +99,8 @@ func candidates(vessels: Array[Vessel], center: Vector2, radius: float) -> Array
 	var nearby: Array[Vessel] = []
 	for id: int in ids:
 		nearby.append(_by_order[id])
+	# A stationary fleet may be queried at arbitrarily many camera/route positions.
+	if _queries.size() >= 512:
+		_queries.clear()
+	_queries[key] = nearby
 	return nearby
