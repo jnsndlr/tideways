@@ -36,8 +36,19 @@ class BerthGroup:
 
 	func add(boat: MarinaBoat) -> void:
 		actors.append(weakref(boat))
-		rows.append_array(PackedFloat64Array([boat.get_instance_id(),boat._bob,boat.get("dwell"),
-			boat._swing if boat is MotorYacht else 0.0,boat._yaw,boat._berth_center.x,boat._berth_center.y]))
+		rows.append_array(
+			PackedFloat64Array(
+				[
+					boat.get_instance_id(),
+					boat._bob,
+					boat.get("dwell"),
+					boat._swing if boat is MotorYacht else 0.0,
+					boat._yaw,
+					boat._berth_center.x,
+					boat._berth_center.y
+				]
+			)
+		)
 		boat.berth_group = self
 		if not boat.berth_lead:
 			boat.set_process(false)
@@ -46,10 +57,10 @@ class BerthGroup:
 		for i in actors.size():
 			var boat := actors[i].get_ref() as MarinaBoat
 			if boat:
-				boat._bob = rows[7*i+1]
-				boat.set("dwell", rows[7*i+2])
+				boat._bob = rows[7 * i + 1]
+				boat.set("dwell", rows[7 * i + 2])
 				if boat is MotorYacht:
-					boat._swing = rows[7*i+3]
+					boat._swing = rows[7 * i + 3]
 				boat.berth_group = null
 				boat.set_process(true)
 

@@ -67,6 +67,7 @@ var pilotage: Pilotage
 var berths := {}            # marina id -> Array of the MarinaBoat holding each berth (or null)
 var corridors := {}         # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
+var _grouped_berths := false
 var _shared := {}           # route id -> true if two or more boats sail it (each keeps to her own lane)
 var _lock := {}             # harbour -> the vessel manoeuvring there
 var _neighborhood: VesselNeighborhood
@@ -910,13 +911,18 @@ func avoid_circles(o: Vessel, pad: float) -> Array[Vector3]:
 
 # --- Right of way -------------------------------------------------------------------
 
-var _grouped_berths := false
 
 func _group_berths() -> void:
 	var group: MarinaBoat.BerthGroup
 	for node in sim.get_children():
 		var boat := node as MarinaBoat
-		if not boat or not boat._moored() or not boat.wake or not boat.wake.is_empty() or boat.get_instance_id() >= (1 << 53):
+		if (
+			not boat
+			or not boat._moored()
+			or not boat.wake
+			or not boat.wake.is_empty()
+			or boat.get_instance_id() >= (1 << 53)
+		):
 			group = null
 			continue
 		boat.berth_lead = group == null

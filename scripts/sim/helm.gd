@@ -165,7 +165,7 @@ class Threat:
 	func sample_moving(vessel: Vessel, position: Vector2, speed: float) -> void:
 		var heading := vessel.heading2()
 		var crabbing := vessel.crabbing()
-		for k in (int(prediction_seconds() / STEP_T) + 1):
+		for k in int(prediction_seconds() / STEP_T) + 1:
 			var d := speed * k * STEP_T
 			var c := (
 				position + straight_direction * d
@@ -206,7 +206,12 @@ func _decide() -> void:
 	var bearing := atan2(to.x, to.y) if to.length_squared() > 1e-4 else yaw
 	var courses: Array = v.helm_courses(bearing)
 	var my_r := v.hull_radius + v.half_seg * 0.5
-	if v is MarinaBoat and not big and traffic._clearance.native_current and traffic.hull_gap(v,p,v.heading2()) >= 6.0:
+	if (
+		v is MarinaBoat
+		and not big
+		and traffic._clearance.native_current
+		and traffic.hull_gap(v, p, v.heading2()) >= 6.0
+	):
 		var moving := _threats(p, traffic._clearance._working)
 		if _compiled_course(p, yaw, courses, moving, my_r):
 			return
@@ -333,7 +338,9 @@ func _decide() -> void:
 		give_way_why = best_threat.why
 
 
-func _compiled_course(p: Vector2, yaw: float, courses: Array, threats: Array[Threat], radius: float) -> bool:
+func _compiled_course(
+	p: Vector2, yaw: float, courses: Array, threats: Array[Threat], radius: float
+) -> bool:
 	if v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.waits_for(v):
 		return false
 	var nav := traffic.nav
@@ -375,7 +382,23 @@ func _compiled_course(p: Vector2, yaw: float, courses: Array, threats: Array[Thr
 		var o := t.what as Vessel
 		if straight and o.crabbing():
 			return false
-		config.append_array(PackedFloat64Array([t.keep,t.ahead_keep,t.radius,t.bound,float(not t.why.is_empty()),float(t.moored),float(t.what is Ferry),-1 if straight else t.a.size(),maxf(o.speed,o.cruise*0.4) if straight else 0.0,t.half_length,o.get_instance_id() if o else -1]))
+		config.append_array(
+			PackedFloat64Array(
+				[
+					t.keep,
+					t.ahead_keep,
+					t.radius,
+					t.bound,
+					float(not t.why.is_empty()),
+					float(t.moored),
+					float(t.what is Ferry),
+					-1 if straight else t.a.size(),
+					maxf(o.speed, o.cruise * 0.4) if straight else 0.0,
+					t.half_length,
+					o.get_instance_id() if o else -1
+				]
+			)
+		)
 		geom.append(t.centre)
 		if straight:
 			geom.append(o.pos2())
@@ -394,8 +417,8 @@ func _compiled_course(p: Vector2, yaw: float, courses: Array, threats: Array[Thr
 	_last = want_yaw
 	blocked_land = bool(choice[3])
 	var index := int(choice[2])
-	give_way_to = threats[index].what if index>=0 else null
-	give_way_why = threats[index].why if index>=0 else ""
+	give_way_to = threats[index].what if index >= 0 else null
+	give_way_why = threats[index].why if index >= 0 else ""
 	return true
 
 
@@ -521,8 +544,18 @@ func _pass_cost(p: Vector2, yaw: float, h: float, sp: float, my_r: float, t: Thr
 		var keep := STAND_ON_KEEP if stand_on else t.keep + t.ahead_keep
 		var limit := my_r + t.radius + t.half_length + keep + 0.05
 		if (
-			Geometry2D.get_closest_point_to_segment(Vector2.ZERO,start,corner).length_squared() > limit*limit
-			and Geometry2D.get_closest_point_to_segment(Vector2.ZERO,corner,end).length_squared() > limit*limit
+			(
+				(
+					Geometry2D
+					. get_closest_point_to_segment(Vector2.ZERO, start, corner)
+					. length_squared()
+				)
+				> limit * limit
+			)
+			and (
+				Geometry2D.get_closest_point_to_segment(Vector2.ZERO, corner, end).length_squared()
+				> limit * limit
+			)
 		):
 			return 0.0
 	if t.a.is_empty():

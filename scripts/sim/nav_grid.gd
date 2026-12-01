@@ -82,10 +82,10 @@ func _init(
 	_close_terminals(map)
 	_close_marinas(map)
 	_close_quays(map)
-	helm_water.resize(n*n)
+	helm_water.resize(n * n)
 	for j in n:
 		for i in n:
-			helm_water[j*n+i] = int(not small.is_point_solid(Vector2i(i,j)))
+			helm_water[j * n + i] = int(not small.is_point_solid(Vector2i(i, j)))
 
 
 func _restore_grid(bake: MarineChartBake, should_stop: Callable) -> void:

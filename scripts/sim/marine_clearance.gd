@@ -22,21 +22,28 @@ const STUCK_GO := 10.0
 # so a check against hulls nearby needn't look at every boat in every marina.
 const STILL_CELL := 64.0
 const MOVING_STRIP_WIDTH := 256.0
+var native_current := false
 var _movers: Array[Vessel] = []
 var _moving_strips := {}  # x strip -> moving vessels in their original order
 var _still := {}  # Vector2i cell -> Array[Vessel] lying (partly) in it
 ## Scratch slots are refilled in fleet order each update and hold no vessel references.
 var _stationary_hulls: Array[Hull] = []
 var _still_reach := 0.0  # the most any still hull reaches from its centre
-var native_current := false
 var _batch_rows := PackedVector2Array()
 var _grid_built := false
+var _roster_ready := false
+var _working: Array[Vessel] = []
+var _slot := {}
 
 
 ## The smallest gap between `v`'s hull, were its centre at `p` heading along `h`
 ## (unit), and any other hull.
 func hull_gap(
-	vessels: Array[Vessel], v: Vessel, p: Vector2, h: Vector2, neighborhood: VesselNeighborhood = null
+	vessels: Array[Vessel],
+	v: Vessel,
+	p: Vector2,
+	h: Vector2,
+	neighborhood: VesselNeighborhood = null
 ) -> float:
 	if neighborhood and native_current:
 		var gap := FleetKernel.hull_gap(v.get_instance_id(), p, h, v.half_seg, v.hull_radius)
@@ -119,30 +126,28 @@ class Claim:
 		return a.size()
 
 
-var _roster_ready := false
-var _working: Array[Vessel] = []
-var _slot := {}
-
-
 func invalidate_roster() -> void:
 	_roster_ready = false
 	native_current = false
+
 
 func _prepare_roster(vessels: Array[Vessel]) -> void:
 	if _roster_ready:
 		return
 	_working.clear()
 	_slot.clear()
-	_batch_rows.resize(vessels.size()*11)
+	_batch_rows.resize(vessels.size() * 11)
 	for i in vessels.size():
 		var v := vessels[i]
 		_slot[v] = i
 		var id := v.get_instance_id()
-		_batch_rows[i*11+10] = Vector2(id>>22,id&0x3fffff)
+		_batch_rows[i * 11 + 10] = Vector2(id >> 22, id & 0x3fffff)
 		if v is MarinaBoat and v._moored() and v.path == null:
-			_batch_rows[i*11+4] = Vector2(v.hull_radius, -1)
-			_batch_rows[i*11+5] = _batch_rows[i*11+10]
-			_batch_rows[i*11+8] = Vector2(v.half_seg, vessels.find(v.consort) if v.consort else -1)
+			_batch_rows[i * 11 + 4] = Vector2(v.hull_radius, -1)
+			_batch_rows[i * 11 + 5] = _batch_rows[i * 11 + 10]
+			_batch_rows[i * 11 + 8] = Vector2(
+				v.half_seg, vessels.find(v.consort) if v.consort else -1
+			)
 			v.clear = INF
 			v.cpa_cap = INF
 			v.blocker = null
@@ -151,6 +156,7 @@ func _prepare_roster(vessels: Array[Vessel]) -> void:
 		else:
 			_working.append(v)
 	_roster_ready = true
+
 
 func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood = null) -> void:
 	if not FleetKernel.available:
@@ -224,12 +230,16 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			var box := h.box
 			if own.has(v):
 				neighbors[v] = []
-			_batch_rows[i*11] = h.stern
-			_batch_rows[i*11+1] = h.bow
-			_batch_rows[i*11+2] = box.position
-			_batch_rows[i*11+3] = box.end
-			_batch_rows[i*11+4] = Vector2(v.hull_radius, (2 if v.free_nav else 1) if own.has(v) else 0)
-			_batch_rows[i*11+8] = Vector2(v.half_seg, vessels.find(v.consort) if v.consort else -1)
+			_batch_rows[i * 11] = h.stern
+			_batch_rows[i * 11 + 1] = h.bow
+			_batch_rows[i * 11 + 2] = box.position
+			_batch_rows[i * 11 + 3] = box.end
+			_batch_rows[i * 11 + 4] = Vector2(
+				v.hull_radius, (2 if v.free_nav else 1) if own.has(v) else 0
+			)
+			_batch_rows[i * 11 + 8] = Vector2(
+				v.half_seg, vessels.find(v.consort) if v.consort else -1
+			)
 		var results := FleetKernel.candidates(_batch_rows)
 		native_current = true
 		var j := 0
@@ -237,7 +247,7 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			var pair := results[j]
 			if pair.x < 0:
 				j += 1
-				limits[vessels[int(-pair.x)-1]] = [vessels[int(pair.y)], results[j].y]
+				limits[vessels[int(-pair.x) - 1]] = [vessels[int(pair.y)], results[j].y]
 			else:
 				neighbors[vessels[int(pair.x)]].append(vessels[int(pair.y)])
 			j += 1
@@ -274,7 +284,9 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 		if neighborhood:
 			others = neighbors[v]
 		else:
-			var movers := _hull_movers(mine.box, v.hull_radius) if v.free_nav or asserting else _movers
+			var movers := (
+				_hull_movers(mine.box, v.hull_radius) if v.free_nav or asserting else _movers
+			)
 			others = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		for o: Vessel in others:
 			if o == v or Vessel.paired(v, o):
@@ -319,7 +331,10 @@ func _occupied_corridor(v: Vessel, corridor: Rect2, hulls: Dictionary[Vessel, Hu
 	var movers := _hull_movers(corridor, v.hull_radius)
 	var still := _still_in(corridor.grow(v.hull_radius + _still_reach + MARGIN))
 	for o: Vessel in movers + still:
-		if o != v and corridor.grow(v.hull_radius + o.hull_radius + MARGIN).intersects(hulls[o].box):
+		if (
+			o != v
+			and corridor.grow(v.hull_radius + o.hull_radius + MARGIN).intersects(hulls[o].box)
+		):
 			return true
 	return false
 
