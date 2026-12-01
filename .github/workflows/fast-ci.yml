@@ -71,17 +71,25 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.suite == 'fast'
         run: |
           lscpu | grep -E '^Model name|^CPU\(s\)|^Hypervisor vendor'
-          layup="$RUNNER_TEMP/layup"
-          git worktree add --detach "$layup" 3936dce94aa291518286af1b76c591fc80e0b1d7
-          bash "$layup/tools/build_fleet.sh" linux
-          for tree in "$PWD" "$layup"; do
+          original="$RUNNER_TEMP/original"
+          measured="$RUNNER_TEMP/measured"
+          integrated="$RUNNER_TEMP/integrated"
+          git worktree add --detach "$original" 2bfe7d0e3bc3fc3cbb00136b8e4c4d3189991a52
+          git worktree add --detach "$measured" 2bfe7d0e3bc3fc3cbb00136b8e4c4d3189991a52
+          git worktree add --detach "$integrated" 7d020cd35243c7ba90390774921abe9354ef2380
+          for tree in "$measured" "$integrated"; do
+            git show 500d619552e30d7fa1c9bf19b242edabf1df3d31:tests/world/frame_budget_test.gd > "$tree/tests/world/frame_budget_test.gd"
+          done
+          for tree in "$original" "$measured" "$integrated"; do
+            bash "$tree/tools/build_fleet.sh" linux
             godot --headless --editor --path "$tree" --import > "$RUNNER_TEMP/import.log" 2>&1
           done
           result=0
-          for tree in "$PWD" "$layup" "$layup" "$PWD"; do
-            echo "CPU trial $(git -C "$tree" rev-parse HEAD)"
+          for tree in "$original" "$measured" "$integrated" "$integrated" "$measured" "$original"; do
+            echo "CPU trial ${tree##*/} $(git -C "$tree" rev-parse HEAD)"
             godot --headless --fixed-fps 30 --path "$tree" --script res://tests/world/frame_budget_test.gd -- --seed=123 || result=1
           done
+          godot --headless --fixed-fps 30 --path "$integrated" --script res://tools/frame_cost.gd -- --seed=123
           exit "$result"
       - name: Run game checks
         if: github.event_name != 'workflow_dispatch' || inputs.suite != 'fast'
