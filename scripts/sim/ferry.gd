@@ -61,12 +61,6 @@ const LANE_GAP := 50.0  # m, kept between two of the biggest hulls on opposite l
 const LANE_OUT := 60.0  # m out of the slip on the centreline before she eases over
 const LANE_EASE := 320.0  # m over which she eases onto her lane
 const LANE_SHIFT := 1.0 / 30.0  # fraction per game minute as a route becomes shared or clears
-## Speed moving between slips at one terminal, as a share of her cruise.
-const SHIFT_PACE := 0.6
-## Her top speed going astern between slips, as a share of her cruise.
-const SHIFT_ASTERN := 0.45
-## How fast she gathers and loses way between slips (share of cruise per second).
-const SHIFT_ACCEL := 0.07
 ## Another ferry sailing this close to the terminal keeps her from moving slips.
 const SHIFT_CLEAR := 450.0
 ## Ferries this close to one moving between slips hold off until she's done.
@@ -2164,30 +2158,41 @@ func planned_unload() -> float:
 	return dwell.planned_unload(fc.capacity)
 
 
+func _service_forecast(p: int) -> FerryServiceForecast:
+	return FerryServiceForecast.new(
+		fc, next_captain, paced_cruise(p), _inset, _operating_costs, dwell
+	)
+
+
+func _planned_legs(ids: Array[int]) -> Array[MapData.Route]:
+	var routes: Array[MapData.Route] = []
+	for i in ids.size():
+		var route := sim.route_between(ids[i], ids[(i + 1) % ids.size()])
+		if route == null:
+			return []
+		routes.append(route)
+	return routes
+
+
 ## Unhindered minutes for a leg on route `r`, at pace `p` under her next captain.
 func leg_minutes(r: MapData.Route, p := pace) -> float:
-	return next_captain.crossing_minutes(r.length + 2.0 * _inset, paced_cruise(p))
+	return _service_forecast(p).leg_minutes(r)
 
 
 ## Fuel ($) for an unhindered leg on route `r` at pace `p` under her next captain,
 ## burnt as she sails it (_burn), easing off into the slip included.
 func leg_fuel(r: MapData.Route, p := pace) -> float:
-	var burn := next_captain.crossing_burn(r.length + 2.0 * _inset, paced_cruise(p))
-	return _operating_costs.forecast_fuel(fc, burn)
+	return _service_forecast(p).leg_fuel(r)
 
 
 ## For a round of `ids` (island ids in turn): offsets[i] is how many minutes after
 ## she leaves ids[0] she can leave ids[i], and offsets[n] when she can next leave
 ## ids[0] (the shortest gap between two departures). Empty if a leg has no route.
 func plan_offsets(ids: Array[int], p := pace) -> Array[float]:
-	var out: Array[float] = [0.0]
-	var n := ids.size()
-	for i in n:
-		var r := sim.route_between(ids[i], ids[(i + 1) % n])
-		if r == null:
-			return []
-		out.append(out[i] + leg_minutes(r, p) + planned_dwell())
-	return out
+	var routes := _planned_legs(ids)
+	if routes.is_empty() and not ids.is_empty():
+		return []
+	return _service_forecast(p).offsets(routes)
 
 
 ## How long after she leaves ids[0] on a round she is due back there and
@@ -2199,10 +2204,7 @@ func shift_tail(offsets: Array[float]) -> float:
 
 ## Fuel for one complete round of a validated stop list.
 func round_fuel(ids: Array[int], p := pace) -> float:
-	var fuel := 0.0
-	for i in ids.size():
-		fuel += leg_fuel(sim.route_between(ids[i], ids[(i + 1) % ids.size()]), p)
-	return fuel
+	return _service_forecast(p).round_fuel(_planned_legs(ids))
 
 
 ## What a day on `times` (Timetable) round `ids` at pace `p` should cost her, on
@@ -2211,20 +2213,16 @@ func round_fuel(ids: Array[int], p := pace) -> float:
 ## sailing until she is due back and unloaded after the last (off_shift).
 ## {fuel, crew, hours (crew), sailings}; empty with no times or a leg with no route.
 func daily_cost(ids: Array[int], times: Array[int], p := pace) -> Dictionary:
-	var o := plan_offsets(ids, p)
-	if o.is_empty() or times.is_empty():
+	if ids.size() < 2 or times.is_empty():
 		return {}
-	var span := float(times.max() - times.min()) + dwell.crew_call + shift_tail(o)
-	# Overnight at a tie-up (FerryLayUp.GAP_TIE_UP): her crew move her over after the last
-	# sailing, and come on early enough to bring her back before the first.
-	var distance := _overnight_distance(ids, times, o)
-	var night := shift_minutes(distance, p)
-	var move_fuel := _shift_fuel(distance, p)
-	var morning := maxf(0.0, dwell.maximum_loading + FerryLayUp.GAP_MARGIN + night - dwell.crew_call) if night > 0.0 else 0.0
-	span += night + morning
-	var hours := minf(span, Timetable.DAY) / 60.0
-	return {"fuel": round_fuel(ids, p) * times.size() + 2.0 * move_fuel, "morning_fuel": move_fuel, "crew": hours * crew_per_hour(), "hours": hours, "sailings": times.size(),
-			"morning_crew": morning / 60.0 * crew_per_hour()}
+	var routes := _planned_legs(ids)
+	if routes.is_empty():
+		return {}
+	var forecast := _service_forecast(p)
+	var offsets := forecast.offsets(routes)
+	return forecast.daily_cost(
+		routes, times, shift_tail(offsets), _overnight_distance(ids, times, offsets)
+	)
 
 
 ## Metres moving to the tie-up at her first stop after the day's last sailing,
@@ -3032,30 +3030,7 @@ func _move_length(from: Vector3, to: Vector3, town: MapData.Town) -> float:
 
 ## Game minutes to move `length` metres between slips at her pace (as _follow_shift does).
 func shift_minutes(length: float, p := pace) -> float:
-	# Roughly: half the way astern and half ahead, each leg gathering way from a
-	# stop and losing it again (_follow_shift).
-	var c := next_captain.cruise(paced_cruise(p))
-	var acc := c * SHIFT_ACCEL
-	var t := 0.0
-	for top: float in [c * SHIFT_ASTERN, c * SHIFT_PACE]:
-		var leg := length * 0.5
-		var ramp: float = top * top / acc   # gathering way and losing it again
-		t += 2.0 * top / acc + (leg - ramp) / top if leg > ramp else 2.0 * sqrt(leg / acc)
-	return Units.game_minutes(t)
-
-
-## Fuel for backing out and coming ahead. Each leg accelerates and brakes:
-## burn per metre scales with speed squared, linearly with distance on each ramp.
-func _shift_fuel(length: float, p: int) -> float:
-	var cruise_at_pace := next_captain.cruise(paced_cruise(p))
-	var acceleration := cruise_at_pace * SHIFT_ACCEL
-	var leg := length * 0.5
-	var cost := 0.0
-	for fraction: float in [SHIFT_ASTERN, SHIFT_PACE]:
-		var top := minf(cruise_at_pace * fraction, sqrt(acceleration * leg))
-		var ramps := top * top / acceleration
-		cost += _operating_costs.fuel_cost(fc, leg - 0.5 * ramps, top)
-	return cost
+	return FerryServiceForecast.shift_minutes(length, next_captain.cruise(paced_cruise(p)))
 
 
 ## Moves her along `_shift`, gathering way and slowing to each stop (the start,
@@ -3067,8 +3042,10 @@ func _follow_shift(delta: float) -> bool:
 	if is_zero_approx(length):
 		return true
 	var astern := _shift_s < _shift.cusp
-	var top := cruise * (SHIFT_ASTERN if astern else SHIFT_PACE)
-	var acc := cruise * SHIFT_ACCEL
+	var top := (
+		cruise * (FerryServiceForecast.SHIFT_ASTERN if astern else FerryServiceForecast.SHIFT_PACE)
+	)
+	var acc := cruise * FerryServiceForecast.SHIFT_ACCEL
 	# Distance to the next stop ahead of her, and since the last one.
 	var to_stop := (_shift.cusp if astern else length) - _shift_s
 	var since := _shift_s if astern else _shift_s - _shift.cusp
