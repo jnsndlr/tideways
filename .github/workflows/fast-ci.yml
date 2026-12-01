@@ -70,6 +70,29 @@ jobs:
       - name: Generate a region and step a voyage without imported art
         run: bash tests/tooling/art_free_region_test.sh
       - name: Run game checks
+        id: game
         env:
           SUITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'traffic' || 'fast' }}
         run: bash tools/fast_ci.sh "$SUITE"
+      - name: Compare the CPU budget with the PR base
+        if: failure() && github.event_name == 'pull_request' && steps.game.outputs.frame_budget_exceeded == 'true'
+        timeout-minutes: 8
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_tree="$RUNNER_TEMP/cpu-budget-base"
+          git worktree add --detach "$base_tree" "$BASE"
+          bash "$base_tree/tools/build_fleet.sh" linux
+          godot --headless --editor --path "$base_tree" --import > "$RUNNER_TEMP/cpu-base-import.log" 2>&1 || { cat "$RUNNER_TEMP/cpu-base-import.log"; exit 1; }
+          awk -v phase=cpu-base-import -v expected=smoke -f tools/godot_result.awk "$RUNNER_TEMP/cpu-base-import.log"
+          complete=true
+          for tree in "$base_tree" "$GITHUB_WORKSPACE"; do
+            echo "Seed 123 CPU comparison at $(git -C "$tree" rev-parse HEAD)"
+            status=0
+            log="$RUNNER_TEMP/cpu-budget-trial.log"
+            godot --headless --fixed-fps 30 --path "$tree" --script res://tests/world/frame_budget_test.gd -- --seed=123 > "$log" 2>&1 || status=$?
+            cat "$log"
+            if ! grep -q '^Game code per frame: median ' "$log"; then complete=false; fi
+            echo "Benchmark exited with status $status"
+          done
+          test "$complete" = true
