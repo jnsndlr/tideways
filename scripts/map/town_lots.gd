@@ -39,6 +39,33 @@ var _claimed := PackedByteArray()
 var _edge_box: Array[Rect2] = []  # per edge, its points' XZ bounds
 
 
+## Choose the central landmark first, then up to three outlying pads in frontage rank order.
+## Ground height is the eventual pad position, including on graded streets.
+static func landmark_indices(candidates: Array[Dictionary]) -> PackedInt32Array:
+	var chosen := PackedInt32Array()
+	var pads := PackedVector3Array()
+	for idx in candidates.size():
+		var site := candidates[idx]
+		if float(site.drop) > 2.6:
+			continue
+		var radius := float(site.r)
+		if (chosen.is_empty() and radius > 70.0) or (not chosen.is_empty() and radius < 52.0):
+			continue
+		var position: Vector3 = site.p
+		var near_pad := false
+		for pad in pads:
+			if pad.distance_to(position) < 28.0:
+				near_pad = true
+				break
+		if near_pad:
+			continue
+		chosen.append(idx)
+		pads.append(Vector3(position.x, float(site.h), position.z))
+		if chosen.size() == 4:
+			break
+	return chosen
+
+
 ## build(), but from `cache` (key -> baked lots) when this town's street plan and
 ## ground are unchanged. A miss builds and adds to the cache. Returns [lots, key, missed].
 static func build_cached(
