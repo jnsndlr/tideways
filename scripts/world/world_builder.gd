@@ -2015,6 +2015,7 @@ func _build_towns() -> void:
 	_load_lots_cache()
 	var town_rng := RandomNumberGenerator.new()
 	town_rng.seed = map.map_seed * 41 + 19
+	const RESERVE_LANDMARKS := 4
 
 	for isl in map.towns:
 		isl.growth_lots.clear()
@@ -2109,7 +2110,7 @@ func _build_towns() -> void:
 
 		# 1. Reserve up to 4 flat landmark pads (1 near downtown, 3 on the outer apron for
 		# Depot / Observatory) so milestones always have clean room.
-		for idx in TownLots.landmark_indices(candidates):
+		for idx in TownLots.landmark_indices(candidates, RESERVE_LANDMARKS):
 			var c: Dictionary = candidates[idx]
 			var p: Vector3 = c["p"]
 			used_idx[idx] = true

@@ -39,12 +39,14 @@ var _claimed := PackedByteArray()
 var _edge_box: Array[Rect2] = []  # per edge, its points' XZ bounds
 
 
-## Choose the central landmark first, then up to three outlying pads in frontage rank order.
+## Choose the central landmark first, then outlying pads in frontage rank order.
 ## Ground height is the eventual pad position, including on graded streets.
-static func landmark_indices(candidates: Array[Dictionary]) -> PackedInt32Array:
+static func landmark_indices(candidates: Array[Dictionary], capacity: int) -> PackedInt32Array:
 	var chosen := PackedInt32Array()
 	var pads := PackedVector3Array()
 	for idx in candidates.size():
+		if chosen.size() >= capacity:
+			break
 		var site := candidates[idx]
 		if float(site.drop) > 2.6:
 			continue
@@ -61,8 +63,6 @@ static func landmark_indices(candidates: Array[Dictionary]) -> PackedInt32Array:
 			continue
 		chosen.append(idx)
 		pads.append(Vector3(position.x, float(site.h), position.z))
-		if chosen.size() == 4:
-			break
 	return chosen
 
 

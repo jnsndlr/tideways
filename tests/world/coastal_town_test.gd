@@ -18,20 +18,20 @@ func _site(x: float, radius: float, drop := 0.0, ground := 0.0) -> Dictionary:
 
 
 func _initialize() -> void:
-	var sites: Array[Dictionary] = [
-		_site(-90, 71), _site(-80, 60, 2.7), _site(0, 70, 2.6, 28),
-		_site(50, 51), _site(0, 52), _site(27, 60), _site(28, 60),
-		_site(56, 60), _site(84, 60),
-	]
-	if TownLots.landmark_indices(sites) != PackedInt32Array([2, 4, 6, 7]):
-		push_error("Landmark sites lost their rank, graded spacing, radius or four-site limit")
-		quit(1)
-		return
 	var region := MapData.new()
 	region.map_seed = 123
 	var terrain := Terrain.new(region.map_seed, 620.0)
 	terrain.h_grid.resize((terrain.n + 1) * (terrain.n + 1))
 	terrain.h_grid.fill(10.0)
+	var sites: Array[Dictionary] = [
+		_site(-90, 71), _site(-80, 60, 2.7), _site(0, 70, 2.6, 28),
+		_site(50, 51), _site(0, 52), _site(27, 60), _site(28, 60),
+		_site(56, 60), _site(84, 60),
+	]
+	if TownLots.landmark_indices(sites, 4) != PackedInt32Array([2, 4, 6, 7]):
+		push_error("Landmark sites lost their rank, graded spacing, radius or four-site limit")
+		quit(1)
+		return
 	var pops := [3000, 1500, 200]
 	for i in 3:
 		var town := MapData.Town.new()
