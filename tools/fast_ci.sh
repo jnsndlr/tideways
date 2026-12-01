@@ -39,6 +39,7 @@ if [[ $suite == traffic ]]; then
   check schedule-edit test --fixed-fps 30 --script tests/traffic/schedule_edit_test.gd
   check timetable test --fixed-fps 30 --script tests/traffic/timetable_test.gd
   check dock-sites test --fixed-fps 30 --script tests/traffic/dock_site_test.gd
+  check two-day-company-save test --fixed-fps 30 --script tests/session/two_day_company_save_test.gd
   check slip-conflict test --fixed-fps 30 --script tests/traffic/slip_conflict_test.gd -- --scenario=two_boats
   check tie-up-refit test --fixed-fps 30 --script tests/traffic/tie_up_refit_test.gd -- --scenario=shared_slip
   check flex-slip test --fixed-fps 30 --script tests/traffic/flex_slip_test.gd -- --scenario=shared_slip

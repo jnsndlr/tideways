@@ -260,7 +260,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry._rev = record.reversed
 	ferry._load_phase = Ferry.LoadPhase.VEHICLES
 	ferry.voyage.state_time = record.state_minutes
-	ferry.traveled = record.distance
+	ferry.traveled = minf(record.distance, ferry.run_length())
 	ferry.speed = record.speed
 	ferry.itinerary.call = int(record.call)
 	ferry.trips = int(record.trips)
@@ -369,7 +369,8 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 			return false
 	return (
 		r.distance >= 0
-		and r.distance <= ferry.run_length()
+		# JSON can round an exact dock endpoint a few decimal places upward.
+		and r.distance <= ferry.run_length() + 0.000001
 		and r.speed >= 0
 		and r.state_minutes >= 0
 		and r.crossing_fuel >= 0
