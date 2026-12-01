@@ -1,31 +1,66 @@
 class_name TerminalBerthPurchaseSnapshot
 extends RefCounted
-## Rebuild the first purchased slip from the same region before applying fitted
+## Rebuild purchased slips in order from the same region before applying fitted
 ## sizes. The ledger owns its receipt. The terminal catalogue owns siting and dredging.
 
 
 static func capture(term: Terminal) -> Dictionary:
-	if term.town.slips.size() != term.original_slip_count + 1:
+	var first := term.original_slip_count
+	var count := term.town.slips.size()
+	if count <= first or (term.refit_new and term.refit_slip != count - 1):
 		return {}
-	var index := term.original_slip_count
-	var slip := term.town.slips[index]
-	var building := term.refit_new
-	if building and term.refit_slip != index:
-		return {}
-	return {
-		"version": 1,
+	var record := {
+		"version": 1 if count == first + 1 else 2,
 		"seed": str(term.sim.map.map_seed),
 		"town": term.town.key,
-		"original_count": index,
-		"offset": term.town.slip_offset(index),
-		"tie_up": slip.tie_up,
-		"stage": TerminalRefit.Stage.keys()[term.refit_stage] if building else "NONE",
-		"remaining": term.refit_remaining if building else 0.0,
+		"original_count": first,
 	}
+	var berths := []
+	for index in range(first, count):
+		var building := term.refit_new and term.refit_slip == index
+		(
+			berths
+			. append(
+				{
+					"offset": term.town.slip_offset(index),
+					"tie_up": term.town.slips[index].tie_up,
+					"stage": TerminalRefit.Stage.keys()[term.refit_stage] if building else "NONE",
+					"remaining": term.refit_remaining if building else 0.0,
+				}
+			)
+		)
+	if record.version == 1:
+		record.merge(berths[0])
+	else:
+		record.berths = berths
+	return record
 
 
 static func restore(record: Variant, term: Terminal) -> bool:
 	if not _matches(record, term):
+		return false
+	var berths = record.get("berths")
+	if record.version == 1:
+		return not record.has("berths") and _restore_berth(record, term)
+	if not berths is Array or berths.size() < 2:
+		return false
+	for index in berths.size():
+		var row = berths[index]
+		if not row is Dictionary or (index < berths.size() - 1 and row.get("stage") != "NONE"):
+			return false
+		if not _restore_berth(row, term):
+			return false
+	return true
+
+
+static func _restore_berth(record: Dictionary, term: Terminal) -> bool:
+	if not _number(record.get("offset")) or not record.get("tie_up") is bool:
+		return false
+	if (
+		not record.get("stage") is String
+		or not TerminalRefit.Stage.has(record.stage)
+		or not _number(record.get("remaining"))
+	):
 		return false
 	var kind := TerminalUpgrade.Kind.TIE_UP if record.tie_up else TerminalUpgrade.Kind.SLIP
 	var offer := term.find_upgrade(kind, -1, record.offset)
@@ -47,18 +82,13 @@ static func _matches(record: Variant, term: Terminal) -> bool:
 	return (
 		record is Dictionary
 		and _number(record.get("version"))
-		and record.version == 1
+		and (record.version == 1 or record.version == 2)
 		and record.get("seed") == str(term.sim.map.map_seed)
 		and record.get("town") == term.town.key
 		and _number(record.get("original_count"))
 		and record.original_count == term.original_slip_count
 		and term.town.slips.size() == term.original_slip_count
 		and term.refit_stage == TerminalRefit.Stage.NONE
-		and _number(record.get("offset"))
-		and record.get("tie_up") is bool
-		and record.get("stage") is String
-		and TerminalRefit.Stage.has(record.stage)
-		and _number(record.get("remaining"))
 	)
 
 

@@ -29,6 +29,7 @@ func _run() -> void:
 	for kind in [TerminalUpgrade.Kind.SLIP, TerminalUpgrade.Kind.TIE_UP]:
 		for clear_water in [false, true]:
 			_check_purchase(kind, clear_water)
+	_check_successive()
 	finish()
 
 
@@ -138,4 +139,66 @@ func _compare(
 			not TerminalBerthPurchaseSnapshot.restore(saved.purchase, term),
 			"Reinstalling a purchase cannot append a duplicate berth"
 		)
+	sim.free()
+
+
+func _check_successive() -> void:
+	var make_world := _world.bind(TerminalUpgrade.Kind.SLIP, false)
+	var sim: Simulation = make_world.call()
+	var term := sim.ferries[0].destination()
+	var count := term.town.slips.size()
+	var slot := SaveGame.new()
+	slot.remember_region(sim)
+	var previous := SaveGame._path
+	SaveGame._path = "user://successive-slips-%d.json" % OS.get_process_id()
+	for kind in [TerminalUpgrade.Kind.SLIP, TerminalUpgrade.Kind.TIE_UP]:
+		var offer := term.find_upgrade(kind)
+		if offer == null or not term.buy(offer):
+			check(false, "Buy the next surveyed berth")
+			break
+		if kind == TerminalUpgrade.Kind.SLIP:
+			term._refit.advance(0, true)
+			term._refit.advance(1e6, true)
+	check(term.town.slips.size() == count + 2, "Buy a working slip followed by a tie-up")
+	var result := slot.save_company(sim, "", "Sandbox", false)
+	check(result == OK, "Save while the second purchased berth is being built")
+	if result == OK:
+		var saved: Dictionary = SaveGame.read().snapshot
+		var copy := CompanySnapshot.restore(saved, make_world, VehicleFactory.from_parts)
+		check(copy != null, "Continue with both berth purchases")
+		if copy:
+			var other := copy.ferries[0].destination()
+			check(_save(other) == _save(term), "Keep construction and both ledger postings")
+			check(copy.terrain.h_grid == sim.terrain.h_grid, "Restore every dredged site")
+			var opened: Array[int] = []
+			other.slip_built.connect(func(index: int): opened.append(index))
+			for port: Terminal in [term, other]:
+				port._refit.advance(0.0, true)
+				port._refit.advance(1e6, true)
+				port._refit.advance(1e6, true)
+			check(opened == [count + 1], "Open only the unfinished tie-up, exactly once")
+			check(
+				_save(other) == _save(term),
+				"Finish with the uninterrupted berth layout and balance"
+			)
+			var finished := CompanySnapshot.capture(copy)
+			var again := CompanySnapshot.restore(finished, make_world, VehicleFactory.from_parts)
+			check(again != null, "Reopen again after both berths are complete")
+			if again:
+				check(
+					_save(again.ferries[0].destination()) == _save(other),
+					"Keep both finished sites and charges"
+				)
+				again.free()
+			var broken := saved.duplicate(true)
+			var sites: Array = broken.terminals[term.town.key].purchase.berths
+			sites[1] = sites[0].duplicate()
+			check(
+				CompanySnapshot.restore(broken, make_world, VehicleFactory.from_parts) == null,
+				"Reject a duplicated construction site"
+			)
+			copy.free()
+	if FileAccess.file_exists(SaveGame._path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame._path))
+	SaveGame._path = previous
 	sim.free()
