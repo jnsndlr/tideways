@@ -28,6 +28,7 @@ func run() -> void:
 	var key := OpeningScenery.layout_signature(layout, plan)
 	var gen := Baker.new()
 	gen.route_cache_path = "res://maps/routes/main_story-opening.json"
+	gen.town_lots_cache_path = "res://maps/town_lots/main_story-opening.bin"
 	var map := gen.generate_from(layout, plan)
 	gen.base.layout_key = key
 	var builder := WorldBuilder.new(map, gen.terrain)
