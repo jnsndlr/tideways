@@ -22,7 +22,7 @@ const ROAD := -1
 const WATER := -2
 
 ## Bump when the lot rules change, so baked lots (maps/town_lots/) are recomputed.
-const VERSION := 3
+const VERSION := 4
 ## Each lot: {quad: PackedVector2Array (front-left, front-right, back-right, back-left),
 ## front: Vector2 (middle of the street face), facing: Vector2 (toward street),
 ## width, depth, zone, edge, block, corner: bool, rank}
@@ -252,11 +252,45 @@ func _overlaps(q: PackedVector2Array) -> bool:
 		var o: PackedVector2Array = lot.quad
 		if c.distance_to((o[0] + o[2]) * 0.5) > 120.0:
 			continue
-		for poly in Geometry2D.intersect_polygons(q, o):
-			var ar := 0.0
-			for k in poly.size():
-				ar += poly[k].cross(poly[(k + 1) % poly.size()])
-			if absf(ar) * 0.5 > 0.5:
+		if _shared_area(q, o) > 0.5:
+			return true
+	return false
+
+
+## Use lot-local coordinates for the area. Products of world coordinates lose
+## the small differences that matter for neighbouring lots near the map edge.
+static func _shared_area(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var area := 0.0
+	for poly in Geometry2D.intersect_polygons(a, b):
+		var twice := 0.0
+		for i in range(1, poly.size() - 1):
+			twice += (poly[i] - poly[0]).cross(poly[i + 1] - poly[0])
+		area += absf(twice) * 0.5
+	return area
+
+
+## The raster can miss a sliver across a street on a bend. Check the final
+## footprint against the asphalt of nearby edges before claiming its cells.
+func _crosses_street(q: PackedVector2Array, frontage: int) -> bool:
+	var box := Rect2(q[0], Vector2.ZERO)
+	for pt in q:
+		box = box.expand(pt)
+	for ei in _plan.edges.size():
+		if ei == frontage:
+			continue
+		var edge := _plan.edges[ei]
+		var half: float = HALF[edge.zone]
+		if not _edge_box[ei].grow(half).intersects(box):
+			continue
+		for i in range(1, edge.pts.size()):
+			var prev: Vector3 = edge.pts[i - 1]
+			var cur: Vector3 = edge.pts[i]
+			var a := Vector2(prev.x, prev.z)
+			var b := Vector2(cur.x, cur.z)
+			if not Rect2(a, Vector2.ZERO).expand(b).grow(half).intersects(box):
+				continue
+			var n := (b - a).orthogonal().normalized() * half
+			if _shared_area(q, PackedVector2Array([a + n, b + n, b - n, a - n])) > 0.5:
 				return true
 	return false
 
@@ -345,7 +379,7 @@ func _place(
 				f - along * hw + nrm * depth
 			]
 		)
-		if not _overlaps(quad):
+		if not _overlaps(quad) and not _crosses_street(quad, ei):
 			break
 		depth -= CELL
 	if depth < MIN_DEPTH:

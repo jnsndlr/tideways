@@ -166,12 +166,10 @@ func _leave() -> void:
 func _place() -> void:
 	var p := path.sample(s)
 	var t := path.tangent(s, spec.half_length * 0.4)
-	var across := offset.x + dodge
+	p += starboard(t) * dodge
 	if lead != null:
-		across += (
-			lead.dodge + 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
-		)
-	p += Vector2(-t.y, t.x) * across
+		t = lead.heading2()
+		p = lead.pos2() + _station(t)
 	var under := _dive()
 	position = Vector3(
 		p.x, sin(_bob * 0.6) * 0.2 * (1.0 - under) - DIVE_DEPTH * smoothstep(0.0, 1.0, under), p.y
@@ -180,10 +178,9 @@ func _place() -> void:
 	if lead == null:
 		var h: Vector2 = rail_pose(path, s, spec.half_length * 0.4)[1]
 		yaw = atan2(h.x, h.y)
-	if lead != null and _yaw != INF:
-		# Comes round a beat behind, plus the small heading its sideways wander needs.
-		var dt := get_process_delta_time()
-		yaw = lerp_angle(_yaw, yaw + 0.012 * cos(_bob * 0.045 + _drift.z), 1.0 - exp(-dt * 0.9))
+	# Keep the long hull's turn continuous when a sidestep begins at low speed.
+	if lead == null and _yaw != INF:
+		yaw = rotate_toward(_yaw, yaw, 0.04 * get_process_delta_time())
 	_yaw = yaw
 	# Nose down as it goes under, levelling off once it's down.
 	basis = (
@@ -200,10 +197,19 @@ func wants_to_move() -> bool:
 func ahead(d: float) -> Vector2:
 	if d <= 0.0:
 		return pos2()
-	var across := dodge_at(d)
 	if lead != null:
-		across = offset.x + lead.dodge_at(d)
-	return path.sample(s + d) + starboard(path.tangent(s + d, spec.half_length * 0.4)) * across
+		var point := lead.ahead(d)
+		var direction := (lead.ahead(d + 4.0) - point).normalized()
+		if direction.is_zero_approx():
+			direction = lead.heading2()
+		return point + _station(direction)
+	return path.sample(s + d) + starboard(path.tangent(s + d, spec.half_length * 0.4)) * dodge_at(d)
+
+
+func _station(direction: Vector2) -> Vector2:
+	var across := offset.x + 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
+	var lag := offset.y + 3.5 * sin(_bob * 0.06 + _drift.x) + 1.5 * sin(_bob * 0.17 + _drift.y)
+	return starboard(direction) * across - direction * lag
 
 
 func can_dodge() -> bool:

@@ -121,6 +121,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 			"owns_terminal": ferry.here().unloading_ferry == ferry,
 			"passengers": _capture_passengers(ferry._pax_unload_queue, ferry),
 			"passenger_dispatch": ferry._pax_dispatch_timer,
+			"passenger_clear_wait": ferry._pax_clear_wait,
 			"passengers_per_tick": ferry._pax_unload_per_tick,
 		}
 	if ferry._casting_off:
@@ -253,6 +254,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 			departure.unloading_ferry = ferry
 		ferry._pax_unload_queue = waiting_to_leave
 		ferry._pax_dispatch_timer = off.passenger_dispatch
+		ferry._pax_clear_wait = off.get("passenger_clear_wait", 0.0)
 		ferry._pax_unload_per_tick = int(off.passengers_per_tick)
 	ferry.at_a = at_a
 	ferry._rev = record.reversed
@@ -396,6 +398,8 @@ static func _valid_unloading(
 		return false
 	if (
 		not _number(off.get("passenger_dispatch"))
+		or not _number(off.get("passenger_clear_wait", 0.0))
+		or off.get("passenger_clear_wait", 0.0) < 0.0
 		or not _integer(off.get("passengers_per_tick"), ferry.fc.passenger_capacity)
 	):
 		return false

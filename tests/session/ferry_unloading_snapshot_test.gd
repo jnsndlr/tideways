@@ -35,6 +35,7 @@ func _crossing(reverse: bool) -> void:
 	for i in 5:
 		port._spawn_passenger()
 	var landing := {}
+	var walking := {}
 	var dispatching := {}
 	var initial_poses := []
 	for frame in 10000:
@@ -48,24 +49,28 @@ func _crossing(reverse: bool) -> void:
 		if landing.is_empty():
 			check(not ferry._ramp_down(), "Save while the apron is landing")
 			landing = _save(sim)
-		if ferry._unload_queue.size() == 1 and not ferry._homeward_walkers.is_empty():
+		if walking.is_empty() and not ferry._homeward_walkers.is_empty():
+			walking = _save(sim)
+			check(ferry._last_sent == null, "Walk-ons clear before vehicles leave")
+		if ferry._unload_queue.size() == 1:
 			dispatching = _save(sim)
 			initial_poses = _deck_poses(ferry)
 			break
 	check(
-		not landing.is_empty() and not dispatching.is_empty(), "Captured both unloading checkpoints"
+		not landing.is_empty() and not walking.is_empty() and not dispatching.is_empty(),
+		"Captured both unloading checkpoints"
 	)
-	if not landing.is_empty() and not dispatching.is_empty():
-		_check_damage(dispatching, ferry.fleet_key)
+	if not landing.is_empty() and not walking.is_empty() and not dispatching.is_empty():
+		_check_damage(dispatching, walking, ferry.fleet_key)
 		var next_boarding := {}
-		for saved: Dictionary in [landing, dispatching]:
+		for saved: Dictionary in [landing, walking, dispatching]:
 			var copy := CompanySnapshot.restore(saved, _world, VehicleFactory.from_parts)
 			check(copy != null, "Restore unloading in direction %s" % reverse)
 			if copy == null:
 				continue
 			var hull := copy.ferries[0]
-			if saved == landing:
-				for i in 300:
+			if saved != dispatching:
+				for i in 1000:
 					if hull._unload_queue.size() == 1:
 						break
 					_advance(hull)
@@ -146,7 +151,7 @@ func _compare_dispatch(live: Ferry, copy: Ferry, poses: Array) -> void:
 	)
 
 
-func _check_damage(saved: Dictionary, hull_key: String) -> void:
+func _check_damage(saved: Dictionary, walking: Dictionary, hull_key: String) -> void:
 	var target := _world(true)
 	var hull := target.ferries[0]
 	var voyage: Dictionary = saved.voyages[hull_key]
@@ -173,7 +178,7 @@ func _check_damage(saved: Dictionary, hull_key: String) -> void:
 		CompanySnapshot.restore(wrong, _world, VehicleFactory.from_parts) == null,
 		"Reject a released booking claiming deck cells"
 	)
-	wrong = saved.duplicate(true)
+	wrong = walking.duplicate(true)
 	wrong.voyages[hull_key].homeward_walkers[0].path = []
 	check(
 		CompanySnapshot.restore(wrong, _world, VehicleFactory.from_parts) == null,
