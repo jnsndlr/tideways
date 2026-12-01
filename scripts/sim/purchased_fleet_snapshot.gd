@@ -5,12 +5,31 @@ extends RefCounted
 
 
 static func rebuild(
-	fleet: Array[CompanyNetwork.Assignment], voyages: Dictionary, sim: Simulation, version: int
+	fleet: Array[CompanyNetwork.Assignment],
+	voyages: Dictionary,
+	sim: Simulation,
+	version: int,
+	sold: Dictionary
 ) -> bool:
 	var opening := {}
 	for ferry in sim.ferries:
 		opening[ferry.fleet_key] = ferry
-	var service_changed := false
+	for key in sold:
+		var removed: Ferry = opening.get(key)
+		if (
+			removed == null
+			or not (sold[key] is int or sold[key] is float)
+			or sold[key] != removed.fc.size
+		):
+			return false
+		sim.fleet_market.sold_opening[key] = removed.fc.size
+		opening.erase(key)
+		sim.ferries.erase(removed)
+		sim.marine.remove(removed)
+		for car in removed.aboard:
+			car.free()
+		removed.free()
+	var service_changed := not sold.is_empty()
 	for hull in fleet:
 		if not hull.purchased:
 			if not opening.erase(hull.key):
@@ -53,7 +72,7 @@ static func rebuild(
 static func _restore_hull(
 	hull: CompanyNetwork.Assignment, voyage: Variant, sim: Simulation, version: int
 ) -> bool:
-	if not FleetMarket.is_purchase_key(hull.key):
+	if not FleetMarket.is_purchase_key(hull.key) or sim.fleet_market.sold_opening.has(hull.key):
 		return false
 	if sim.ferries.any(func(f): return f.fleet_key == hull.key):
 		return false

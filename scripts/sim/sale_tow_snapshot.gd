@@ -8,7 +8,6 @@ static func capture(tow: DeliveryTow) -> Dictionary:
 	var hull := tow.ferry
 	if (
 		not is_instance_valid(hull)
-		or not hull.purchased
 		or hull in tow.sim.ferries
 		or hull.tow != tow
 		or not tow.outbound
@@ -27,16 +26,14 @@ static func capture(tow: DeliveryTow) -> Dictionary:
 	):
 		return {}
 	var town := hull.here().town
-	if hull.tie_up < 0 or hull.tie_up >= town.slips.size() or hull.manual or hull.holding:
+	if hull.tie_up >= town.slips.size():
 		return {}
-	return {
+	var row := {
 		"hull": hull.fleet_key,
 		"name": hull.ferry_name,
 		"size": hull.fc.size,
 		"town": town.key,
 		"route": hull.route.key,
-		"offset": town.slip_offset(hull.tie_up),
-		"tie_up": town.slips[hull.tie_up].tie_up,
 		"reversed": hull._rev,
 		"ramp_synced": hull._ramp_synced,
 		"condition": hull.condition,
@@ -62,23 +59,42 @@ static func capture(tow: DeliveryTow) -> Dictionary:
 		"flip": tow._flip,
 		"tug_position": SnapshotVector3.encode(tow.global_position)
 	}
+	# A manually stopped hull can be sold partway through a shift to a reserved slip.
+	if hull.tie_up < 0 or tow._berth.distance_to(hull._tie_up_point(hull.tie_up)) > 0.5:
+		row.pickup = SnapshotVector3.encode(tow._berth)
+	if hull.tie_up >= 0:
+		row.offset = town.slip_offset(hull.tie_up)
+		row.tie_up = town.slips[hull.tie_up].tie_up
+	return row
 
 
 static func restore(row: Variant, sim: Simulation) -> bool:
 	if not _valid(row) or sim.fleet_market.key_in_use(row.hull):
+		return false
+	var original := sim.fleet_market.sold_opening.has(row.hull)
+	if original and sim.fleet_market.sold_opening[row.hull] != row.size:
+		return false
+	if not original and not FleetMarket.is_purchase_key(row.hull):
 		return false
 	var town := sim.map.town_by_key(row.town)
 	if town == null or not sim.terminals.has(town.id):
 		return false
 	var term: Terminal = sim.terminals[town.id]
 	var route := _route(sim, term, row.route)
-	var slot := _berth(term, row)
-	if route == null or slot < 0:
+	var slot := _berth(term, row) if row.has("offset") else -1
+	if route == null or (row.has("offset") and slot < 0):
 		return false
 	var hull := sim.create_ferry_actor(row.hull, route, row.name, int(row.size))
-	hull.purchased = true
+	hull.purchased = not original
 	hull._rev = row.reversed
-	hull.start_delivery(term, slot)
+	if slot >= 0:
+		hull.start_delivery(term, slot)
+	else:
+		hull.at_a = term == hull.term_a
+		hull.assigned = false
+		hull.berth = Ferry.Berth.DELIVERING
+	if row.has("pickup"):
+		hull.global_position = SnapshotVector3.decode(row.pickup)
 	hull._ramp_synced = row.ramp_synced
 	hull.room_seed = row.hull_lights
 	hull.condition = row.condition
@@ -179,7 +195,6 @@ static func _valid(row: Variant) -> bool:
 			return false
 	for key in [
 		"size",
-		"offset",
 		"condition",
 		"hull_speed",
 		"hull_lights",
@@ -194,15 +209,25 @@ static func _valid(row: Variant) -> bool:
 		var value = row.get(key)
 		if not (value is int or value is float) or not is_finite(value):
 			return false
+	if row.has("pickup") and not SnapshotVector3.valid(row.pickup):
+		return false
+	if not row.has("offset") and not row.has("pickup"):
+		return false
+	if row.has("offset") != row.has("tie_up"):
+		return false
+	if row.has("offset") and (
+		not (row.get("offset") is float or row.get("offset") is int)
+		or not is_finite(row.offset)
+		or not row.get("tie_up") is bool
+	):
+		return false
 	return (
-		FleetMarket.is_purchase_key(row.hull)
-		and row.size == floor(row.size)
+		row.size == floor(row.size)
 		and row.size >= 1
 		and row.size <= FerryClass.MAX_SIZE
 		and row.tug in DeliveryTow.NAMES
 		and row.phase in ["FETCHING", "TURNING", "PULLING"]
 		and row.get("reversed") is bool
-		and row.get("tie_up") is bool
 		and row.get("committed") is bool
 		and row.get("ramp_synced") is bool
 		and row.condition >= 0

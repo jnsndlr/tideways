@@ -75,7 +75,8 @@ func _run() -> void:
 		)
 		cold.free()
 	sim.free()
-	_check_original_guard()
+	_check_original_sale(false)
+	_check_original_sale(true)
 	finish()
 
 
@@ -226,24 +227,63 @@ func _check_invalid(saved: Dictionary, slot: SaveGame, sim: Simulation) -> void:
 	SaveGame._path = previous
 
 
-func _check_original_guard() -> void:
-	var live := _world()
+func _check_original_sale(relief: bool) -> void:
+	var rebuild := _world.bind(relief)
+	var live: Simulation = rebuild.call()
 	var slot := SaveGame.new()
 	slot.remember_region(live)
 	var previous := SaveGame._path
 	SaveGame._path = "user://original-sale-%d.json" % OS.get_process_id()
 	check(slot.save_company(live, "", "Sandbox", false) == OK, "Seed the original company's slot")
-	var bytes := FileAccess.get_file_as_bytes(SaveGame._path)
 	var starter := live.ferries[0]
 	starter._orders.holding = true
 	check(live.sell_ferry(starter), "The original boat can be sold in play")
-	check(
-		(
-			slot.save_company(live, "", "Sandbox", false) == ERR_UNAVAILABLE
-			and FileAccess.get_file_as_bytes(SaveGame._path) == bytes
-		),
-		"Selling an original authored hull keeps its last recoverable player slot"
-	)
+	var ledger := live.ledger.snapshot(live.map.routes)
+	var tow := starter.tow
+	check(is_instance_valid(tow), "The sold original has an outbound tug")
+	for phase in ["fetching", "pulling", "departed"]:
+		var departed: bool = phase == "departed"
+		if phase != "fetching" and is_instance_valid(tow):
+			for tick in 20000:
+				tow._process(0.2)
+				if tow not in live.tows:
+					break
+				if not departed and tow.phase == DeliveryTow.Phase.PULLING and tow.s > 100:
+					break
+		if phase == "pulling":
+			check(tow in live.tows and tow.s > 100, "Save during the moving original sale")
+		var result := slot.save_company(live, "", "Sandbox", false)
+		check(result == OK, "Save after selling the opening hull")
+		if result != OK:
+			continue
+		var saved: Dictionary = SaveGame.read().snapshot
+		var copy := CompanySnapshot.restore(saved, rebuild, VehicleFactory.from_parts)
+		check(copy != null, "Reopen an original sale before and after tow departure")
+		if copy == null:
+			continue
+		check(copy.ferries.size() == int(relief), "Only remaining service hulls reopen")
+		if relief:
+			check(
+				copy.ferries[0].fleet_key == live.ferries[0].fleet_key, "Retain the relief service"
+			)
+		check(copy.tows.size() == int(not departed), "The sold hull leaves once")
+		if not departed and not copy.tows.is_empty():
+			check(
+				copy.tows[0].ferry.fleet_key == starter.fleet_key, "The tug keeps its original hull"
+			)
+			check(
+				copy.tows[0].ferry.global_transform.is_equal_approx(starter.global_transform),
+				"The towed ferry retains its pose"
+			)
+		check(copy.ledger.snapshot(copy.map.routes) == ledger, "Credit the original sale once")
+		check(_save(copy) == saved, "A reopened sale can be saved again without changes")
+		copy.free()
+		var broken := saved.duplicate(true)
+		broken.sold_opening.clear()
+		check(
+			CompanySnapshot.restore(broken, rebuild, VehicleFactory.from_parts) == null,
+			"A missing hull requires its sale record"
+		)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame._path))
 	SaveGame._path = previous
 	live.free()

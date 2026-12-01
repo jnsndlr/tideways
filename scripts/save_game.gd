@@ -10,8 +10,7 @@ static var _path := PATH
 var _opening_service := {}
 
 
-## Current restore builds the original hulls and stops.
-## Decline changed topology before replacing the last usable player save.
+## Remember the initial service so a paid sale can be distinguished from a missing hull.
 func remember_region(sim: Simulation) -> void:
 	_opening_service = _fleet_service(sim)
 
@@ -27,7 +26,12 @@ static func _fleet_service(sim: Simulation) -> Dictionary:
 
 
 func save_company(sim: Simulation, scenario: String, company: String, unlimited: bool) -> Error:
-	if _fleet_service(sim) != _opening_service:
+	var remaining := _opening_service.duplicate()
+	for key in sim.fleet_market.sold_opening:
+		if not remaining.has(key) or remaining[key][1] != sim.fleet_market.sold_opening[key]:
+			return ERR_UNAVAILABLE
+		remaining.erase(key)
+	if _fleet_service(sim) != remaining:
 		return ERR_UNAVAILABLE
 	var snapshot := CompanySnapshot.capture(sim)
 	if snapshot.is_empty():
