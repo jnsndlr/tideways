@@ -28,11 +28,6 @@ func _alongside() -> bool:
 	return false
 
 
-## Waiting off the wharf for its turn to come in.
-func _waiting_in() -> bool:
-	return false
-
-
 ## Out along the lane from its berth: the passage begins (the wharf's lock is let go).
 func _left_berth() -> void:
 	pass
@@ -156,7 +151,7 @@ func _follow_path(delta: float) -> void:
 
 func waiting_on() -> Array[Vessel]:
 	var out := super()
-	if _waiting_in():
+	if waiting_for_berth():
 		var h := traffic.lock_holder(wharf)
 		if h != null:
 			out.append(h)
