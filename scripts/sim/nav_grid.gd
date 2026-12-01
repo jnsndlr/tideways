@@ -29,6 +29,7 @@ const DOCK_COST := 8.0
 var ext := 0.0      # the grids cover [-ext, ext] on both axes
 var n := 0
 var terrain: Terrain
+var helm_water := PackedByteArray()
 var small := AStarGrid2D.new()
 var large := AStarGrid2D.new()
 
@@ -81,6 +82,10 @@ func _init(
 	_close_terminals(map)
 	_close_marinas(map)
 	_close_quays(map)
+	helm_water.resize(n * n)
+	for j in n:
+		for i in n:
+			helm_water[j * n + i] = int(not small.is_point_solid(Vector2i(i, j)))
 
 
 func _restore_grid(bake: MarineChartBake, should_stop: Callable) -> void:

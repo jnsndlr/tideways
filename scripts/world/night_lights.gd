@@ -161,8 +161,12 @@ func fit_vessel(vessel: Vessel) -> VesselNightLights:
 ## Cars still on the road (not parked on a ferry deck): one instance each, with the
 ## custom x flag lighting the road ahead only for those actually driving.
 func _update_cars() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = camera.get_frustum() if camera else []
 	var groups := {}
 	for v: Vehicle in sim.traffic.get_children():
+		if not _lights_in_view(v.global_position, planes):
+			continue
 		if not groups.has(v.model):
 			groups[v.model] = []
 		groups[v.model].append(v)
@@ -202,3 +206,11 @@ func _update_cars() -> void:
 		_bufs[model] = buf
 		mm.buffer = buf
 		mm.visible_instance_count = k
+
+
+## Include trailers and their illuminated road surface even when the tractor is offscreen.
+func _lights_in_view(position_world: Vector3, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		if plane.distance_to(position_world) > 120.0:
+			return false
+	return true

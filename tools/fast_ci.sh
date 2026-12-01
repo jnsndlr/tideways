@@ -72,6 +72,9 @@ check fare-and-deck test --script tests/simulation/fare_deck_test.gd
 check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_test.gd
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
+check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd
+check helm-hull-gap test --script tests/traffic/helm_hull_gap_test.gd
+check vessel-neighborhood test --script tests/traffic/vessel_neighborhood_test.gd
 check motor-yacht-anchor test --script tests/world/motor_yacht_anchor_test.gd
 check vessel-hull test --script tests/world/vessel_hull_view_test.gd
 check classic-vessel-hull test --script tests/world/vessel_hull_view_test.gd -- --classic-cargo
@@ -99,6 +102,7 @@ check crossing-restore test --script tests/session/ferry_crossing_snapshot_test.
 check company-network test --script tests/session/company_network_test.gd
 check town-growth-restore test --script tests/session/town_growth_snapshot_test.gd
 check company-restore test --script tests/session/company_snapshot_test.gd
+check free-sailing-restore test --script tests/session/free_sailing_snapshot_test.gd
 check purchased-fleet-restore test --script tests/session/purchased_fleet_snapshot_test.gd
 check inbound-delivery-restore test --script tests/session/inbound_delivery_snapshot_test.gd
 check sale-tow-restore test --script tests/session/sale_tow_snapshot_test.gd
@@ -106,6 +110,8 @@ check lay-up-restore test --script tests/session/ferry_lay_up_snapshot_test.gd
 check working-slip-restore test --script tests/session/working_slip_history_test.gd
 check outbound-traffic-restore test --script tests/session/outbound_traffic_snapshot_test.gd
 check tiny-region test --fixed-fps 30 --script tests/world/tiny_region_test.gd
+check marine-clearance test --script tests/traffic/marine_clearance_test.gd
+check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
 check coastal-town test --script tests/world/coastal_town_test.gd
 check authored-tree-model test --script tests/world/tree_model_test.gd
@@ -142,9 +148,11 @@ check opening-economy-ui test --fixed-fps 30 --script tests/ui/opening_economy_u
 check menu smoke --fixed-fps 30 --quit-after 30 res://scenes/menu.tscn
 check hud test --fixed-fps 30 --script tests/ui/ferry_ui_test.gd
 check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
-check sandbox smoke --fixed-fps 30 --quit-after 120 res://scenes/sandbox.tscn -- --seed=123
+check sandbox test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=120 --verify-opening
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
+check berth-group test --script tests/traffic/berth_group_test.gd
+check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
 check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd
 check wake-bounds test --script tests/world/wake_bounds_test.gd
 check frame-budget test --fixed-fps 30 --script tests/world/frame_budget_test.gd -- --seed=123

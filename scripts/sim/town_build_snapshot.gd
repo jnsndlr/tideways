@@ -36,14 +36,16 @@ static func _site(lot: MapData.TownLot) -> String:
 	return "%d/%d/%d" % [lot.kind, roundi(lot.pos.x * 100), roundi(lot.pos.z * 100)]
 
 
-static func restore(records: Variant, sim: Simulation) -> bool:
+static func restore(records: Variant, sim: Simulation, legacy_layout := false) -> bool:
 	if not records is Array:
 		return false
 	var towns := {}
 	var sites := {}
 	for town in sim.map.towns:
 		towns[town.key] = town
-		sim.town_growth.state_for_town(town).active_builds.clear()
+		var town_state := sim.town_growth.state_for_town(town)
+		town_state.active_builds.clear()
+		town_state.build_check = Vector4i(-1, -1, -1, -1)
 		var pads := {}
 		for lot in town.growth_lots:
 			var key := _site(lot)
@@ -52,6 +54,10 @@ static func restore(records: Variant, sim: Simulation) -> bool:
 			pads[key] = lot
 			lot.occupied = false
 		sites[town.key] = pads
+	if legacy_layout:
+		records = _relocate_legacy_sites(records, sites)
+		if records == null:
+			return false
 	var islands := {}
 	for island in sim.map.islands:
 		islands[island.key] = island
@@ -76,6 +82,59 @@ static func restore(records: Variant, sim: Simulation) -> bool:
 		else:
 			growth.state_of(job.town_id).active_builds.append(job)
 	return true
+
+
+## Exact matches reserve their sites before any missing site gets reassigned.
+## Keep the source records untouched so a rejected load can be retried.
+static func _relocate_legacy_sites(records: Array, sites: Dictionary) -> Variant:
+	var available := sites.duplicate(true)
+	var relocated := records.duplicate()
+	var missing: Array[int] = []
+	var sources := {}
+	for i in records.size():
+		var record: Variant = records[i]
+		if not record is Dictionary or not record.get("site") is String:
+			return null
+		if record.get("kind") == MapData.TownLot.Kind.RADIO_TOWER:
+			continue
+		if not record.get("town") is String or not available.has(record.town):
+			return null
+		if not _integer(record.get("id"), 1, CompanyClockSnapshot.MAX_JSON_INTEGER):
+			return null
+		var source := [record.town, record.site]
+		if sources.has(source):
+			return null
+		sources[source] = true
+		if not available[record.town].erase(record.site):
+			missing.append(i)
+	missing.sort_custom(func(a: int, b: int) -> bool: return records[a].id < records[b].id)
+	for i in missing:
+		var record: Dictionary = records[i]
+		var fields := str(record.site).split("/")
+		if fields.size() != 3:
+			return null
+		for field in fields:
+			if not field.is_valid_int() or str(field.to_int()) != field:
+				return null
+		var kind := fields[0].to_int()
+		var from := Vector2(fields[1].to_int(), fields[2].to_int()) / 100.0
+		var nearest := ""
+		var distance := INF
+		var pads: Dictionary = available[record.town]
+		for key: String in pads:
+			var lot: MapData.TownLot = pads[key]
+			if lot.kind != kind:
+				continue
+			var d := from.distance_squared_to(Vector2(lot.pos.x, lot.pos.z))
+			if d < distance or (d == distance and key < nearest):
+				nearest = key
+				distance = d
+		if nearest.is_empty():
+			return null
+		pads.erase(nearest)
+		relocated[i] = record.duplicate()
+		relocated[i].site = nearest
+	return relocated
 
 
 static func _read(
@@ -139,6 +198,8 @@ static func _read(
 				or job.milestone_id not in growth.state_for_town(town).milestones
 			):
 				return null
+			if job.milestone_id == "airfield_4000":
+				job.landmark_model = "airplane_hangar_low"
 			for definition in growth._town_milestone_defs(town.community_type):
 				if definition.id == job.milestone_id:
 					job.landmark_model = definition.model

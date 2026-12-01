@@ -94,6 +94,9 @@ var wind_speed := 12
 var research_done: Array[String] = []
 
 ## Builds one vehicle using this simulation's RNG. The session chooses its presentation.
+var _wind_source := ""
+var _wind_heading := 0.0
+var _wind_vector := Vector2.ZERO
 var _create_vehicle: Callable
 var _create_passenger: Callable
 
@@ -342,7 +345,12 @@ func occupant(term: Terminal, slip: int, except: Ferry) -> Ferry:
 
 
 static func _occupies(boat: Ferry, term: Terminal, slip: int, except: Ferry) -> bool:
-	if not is_instance_valid(boat) or boat == except or boat.berth == Ferry.Berth.WORKING:
+	if (
+		not is_instance_valid(boat)
+		or boat == except
+		or boat.berth == Ferry.Berth.WORKING
+		or boat.berth == Ferry.Berth.FREE
+	):
 		return false
 	if boat.tie_up != slip or boat.here() != term:
 		return false
@@ -700,14 +708,19 @@ func hour() -> float:
 ## Unit vector (x, z) pointing to where the wind blows from (it is named for that;
 ## -Z is north).
 func wind_from() -> Vector2:
-	var a := WIND_DIRECTIONS.find(wind_dir) * TAU / WIND_DIRECTIONS.size()
-	return Vector2(sin(a), -cos(a))
+	if _wind_source != wind_dir:
+		_wind_source = wind_dir
+		var a := WIND_DIRECTIONS.find(wind_dir) * TAU / WIND_DIRECTIONS.size()
+		_wind_vector = Vector2(sin(a), -cos(a))
+		_wind_heading = atan2(_wind_vector.x, _wind_vector.y)
+	return _wind_vector
 
 
 ## Rotation about Y for animals or vessels facing into the wind (+Z forward).
 func wind_yaw() -> float:
-	var direction := wind_from()
-	return atan2(direction.x, direction.y)
+	if _wind_source != wind_dir:
+		wind_from()
+	return _wind_heading
 
 
 ## Commuter-shaped demand: morning and evening peaks, quiet nights.

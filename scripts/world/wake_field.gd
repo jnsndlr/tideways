@@ -43,6 +43,7 @@ func _ready() -> void:
 	# After the vessels have moved this frame.
 	process_priority = 10
 	_setup_frame = Engine.get_frames_drawn()
+	_slot_waterlines.resize(MAX_SLOTS)
 	_pts.resize(MAX_SLOTS * MAX_POINTS)
 	_spd.resize(MAX_SLOTS * MAX_POINTS)
 	_spd4.resize(MAX_SLOTS * MAX_POINTS / 4)
@@ -51,7 +52,6 @@ func _ready() -> void:
 	_group_radius.resize(MAX_SLOTS * GROUPS_PER_SLOT / 4)
 	_info.resize(MAX_SLOTS)
 	_hull.resize(MAX_SLOTS)
-	_slot_waterlines.resize(MAX_SLOTS)
 	_shape.resize(MAX_SLOTS)
 	_prof.resize(MAX_SLOTS * STATIONS / 4)
 
@@ -63,7 +63,7 @@ func _process(_delta: float) -> void:
 	for f in sim.ferries:
 		if not f.wake.is_empty():
 			fleet.append(f)
-	for v in sim.marine.vessels:
+	for v in sim.marine.wake_candidates():
 		if is_instance_valid(v) and v.wake and not v.wake.is_empty():
 			fleet.append(v)
 	for n in get_tree().get_nodes_in_group(WAKE_GROUP):
@@ -74,7 +74,7 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and fleet.size() > MAX_SLOTS:
 		var c := Vector2(cam.global_position.x, cam.global_position.z)
-		var distances: Dictionary[Node3D, float] = {}
+		var distances := {}
 		for vessel in fleet:
 			var pos: Vector2 = vessel.call(&"pos2")
 			distances[vessel] = pos.distance_squared_to(c)
@@ -128,7 +128,10 @@ func _process(_delta: float) -> void:
 		_box[count] = Vector4(lo.x, lo.y, hi.x, hi.y) / UNIT
 		_info[count] = Vector4(tr.odometer / UNIT, n, tr.life, thrust)
 		_hull[count] = Vector4(hull.x / UNIT, hull.y / UNIT, hull.z, hull.w)
-		_pack_waterline(count, v.call(&"wake_waterline"))
+		# The waterline: where it starts and how long it is, how far back from its stem
+		# the bow fills out (to 97% of its widest) and its half-width at the stem.
+		var wl: PackedFloat32Array = v.call(&"wake_waterline")
+		_pack_waterline(count, wl)
 		for i in n:
 			var q := _pts[at + i]
 			_pts[at + i] = Vector4(q.x / UNIT, q.y / UNIT, q.z / UNIT, q.w)
@@ -150,8 +153,6 @@ func _process(_delta: float) -> void:
 	water_mat.set_shader_parameter("wake_group_radius", _group_radius)
 
 
-## A slot can change vessel, and a diving vessel can change its outline.
-## Compare the sampled widths so both cases refresh the water shader.
 func _pack_waterline(slot: int, wl: PackedFloat32Array) -> void:
 	if _slot_waterlines[slot] == wl:
 		return

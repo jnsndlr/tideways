@@ -42,6 +42,7 @@ func _run() -> void:
 	valid = _check_waterline_profile() and valid
 	valid = _check_waterline_changes(field) and valid
 	valid = _check_repeated_slots() and valid
+	valid = _check_berthed_sources() and valid
 	field.free()
 	if valid:
 		print("TEST PASSED")
@@ -110,5 +111,28 @@ func _check_repeated_slots() -> bool:
 			valid = false
 	field.free()
 	simulation.free()
+	traffic.free()
+	return valid
+
+
+func _check_berthed_sources() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var traffic := MarineTraffic.new()
+	var sail := Sailboat.new()
+	sail.traffic = traffic
+	sail.wake = WakeTrail.new(8, 4, 30, 16)
+	world.add_child(sail)
+	traffic._neighborhood = VesselNeighborhood.new(world)
+	traffic.register(sail, 1)
+	var valid := traffic.wake_candidates().is_empty()
+	sail.state = Sailboat.State.LEAVING
+	valid = valid and traffic.wake_candidates() == [sail]
+	sail.wake.update(0.1, Vector3.ZERO, Vector3.FORWARD, 4, 1, true)
+	sail.state = Sailboat.State.MOORED
+	valid = valid and traffic.wake_candidates() == [sail]
+	traffic.remove(sail)
+	valid = valid and traffic.wake_candidates().is_empty()
+	world.free()
 	traffic.free()
 	return valid

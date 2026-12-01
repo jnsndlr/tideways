@@ -49,6 +49,11 @@ func _process(_delta: float) -> bool:
 	var sim: Simulation = main.sim
 	var hiyu := sim.ferries[0]
 	if frames == 5:
+		# The timetable quotes an unhindered crossing. Keep the real sailing, fuel
+		# meter and crew clock running without the marine arbiter imposing yields.
+		sim.marine.set_process(false)
+		hiyu.clear = INF
+		hiyu.cpa_cap = INF
 		Engine.time_scale = 6.0
 		var ids: Array[int] = [_term(sim, "island-1").town.id, _term(sim, "island-2").town.id]
 		var round_min := hiyu.plan_offsets(ids)[-1]

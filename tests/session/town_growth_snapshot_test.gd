@@ -111,6 +111,7 @@ func _run() -> void:
 		CompanySnapshot.restore(damaged, _with_lots, VehicleFactory.from_parts) == null,
 		"Reject a missing regenerated site"
 	)
+	_check_street_migration(saved, town)
 	var older := saved.duplicate(true)
 	older.version = 2
 	older.erase("sale_tows")
@@ -125,6 +126,53 @@ func _run() -> void:
 	finish()
 
 
+func _check_street_migration(saved: Dictionary, town: MapData.Town) -> void:
+	var legacy := saved.duplicate(true)
+	var progression: Dictionary = legacy.progression
+	progression.erase("street_layout_version")
+	progression.towns[town.key].milestones.append("airfield_4000")
+	progression.towns[town.key].pending.append("airfield_4000")
+	# The displaced, completed house is closest to the active job's exact site.
+	var jobs: Array = progression.jobs
+	var exact: String = jobs[1].site
+	var coords := exact.split("/")
+	jobs[0].site = "%s/%d/%s" % [coords[0], coords[1].to_int() + 1, coords[2]]
+	var input := legacy.duplicate(true)
+	var reopened := CompanySnapshot.restore(legacy, _with_lots, VehicleFactory.from_parts)
+	check(reopened != null, "Older construction reopens on the new streets")
+	check(legacy == input, "Loading never rewrites the source save")
+	if reopened == null:
+		return
+	var next := CompanySnapshot.capture(reopened)
+	var migrated: Array = JSON.parse_string(JSON.stringify(next.progression.jobs))
+	check(migrated[1] == jobs[1], "Reserve the active project's exact site and saved progress")
+	var expected: Dictionary = jobs[0].duplicate()
+	expected.site = migrated[0].site
+	check(
+		migrated[0] == expected and expected.site == "0/3400/2150",
+		"Relocate only the completed project's site"
+	)
+	check(
+		next.progression.towns[town.key].pending.count("airfield_4000") == 0,
+		"A retired reward is never queued again"
+	)
+	var again := CompanySnapshot.restore(next, _with_lots, VehicleFactory.from_parts)
+	check(again != null, "The migrated save reopens a second time")
+	if again != null:
+		check(
+			CompanySnapshot.capture(again).progression == next.progression,
+			"A second restore leaves every site and reward unchanged"
+		)
+		again.free()
+	reopened.free()
+	var invalid := legacy.duplicate(true)
+	invalid.progression.jobs[0].site = "0/xyz/1"
+	check(
+		CompanySnapshot.restore(invalid, _with_lots, VehicleFactory.from_parts) == null,
+		"Reject malformed legacy coordinates"
+	)
+
+
 func _check_landmarks() -> void:
 	var sim := _with_lots()
 	var town := sim.map.towns[0]
@@ -135,6 +183,7 @@ func _check_landmarks() -> void:
 	var growth := sim.town_growth
 	var st := growth.state_for_town(town)
 	st.population_exact = 6010.5
+	growth.dev_max_builds = 0  # (no free crews, so the milestone stays queued to save)
 	growth.step(1.0)
 	check(
 		growth.observatory_claimed_town == town.id and not st.pending_milestones.is_empty(),

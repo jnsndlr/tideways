@@ -42,6 +42,8 @@ class Stamp:
 var half_size: float
 var n: int  # cells per side
 var e_grid := PackedFloat32Array()  # raw island "elevation" 0..~4.5
+## Changes whenever an operation can alter the sampled seabed.
+var height_revision := 0
 var h_grid := PackedFloat32Array()  # final heights
 ## Which stamp shaped each grid point (index into `stamps`), -1 for open sea.
 var owner_grid := PackedInt32Array()
@@ -51,6 +53,9 @@ var detail := FastNoiseLite.new()
 var rubble := FastNoiseLite.new()
 var hills := FastNoiseLite.new()
 var flats: Array[Dictionary] = []
+## Under a graded road the ground may not rise above the road bed again (lot pads,
+## later flats): NAN where no road claims the cell.
+var road_cap := PackedFloat32Array()
 ## The land past the grid's edge (heights there come from it, see outer_height).
 var mainland: Mainland
 ## owner_grid's mark for ground the mainland shaped (not an island's stamp).
@@ -99,6 +104,7 @@ func set_mainland_ports(ports: Array[Vector2]) -> void:
 ## Both paths register the same editable stamps. Islets, terminal grading and
 ## later editor operations continue from these base grids.
 func build_base(initial: Array[Stamp], should_stop: Callable, bake: TerrainBaseBake) -> void:
+	height_revision += 1
 	if bake:
 		for s in initial:
 			s.setup()
@@ -158,6 +164,7 @@ func stamp_rect(s: Stamp) -> Rect2i:
 ## stamps the ground they cover again. Flats and beaches there are lost until the
 ## map is generated again. Returns the grid rect that changed.
 func replace_stamp(idx: int, s: Stamp) -> Rect2i:
+	height_revision += 1
 	s.setup()
 	var old := stamps[idx]
 	var r := stamp_rect(old).merge(stamp_rect(s))
@@ -273,6 +280,7 @@ func _mainland_into(r: Rect2i, should_stop := Callable()) -> void:
 ## rest is open sea, or already done). The grid's edge needs no fade: the Backdrop
 ## carries the land on from it (outer_height), so the mainland runs on past it.
 func finalize(should_stop := Callable()) -> void:
+	height_revision += 1
 	if h_grid.is_empty():
 		h_grid.resize(e_grid.size())
 		h_grid.fill(SEA_FLOOR)
@@ -334,9 +342,31 @@ func outer_height(x: float, z: float) -> float:
 	return _height_of(m.x, x, z, _world_stamp) + mainland.relief(x, z, m.y, m.x)
 
 
-func add_flat(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, height: float, blend: float) -> void:
-	flats.append({"o": origin, "n": dir, "t": Vector3.UP.cross(dir), "u0": u0, "u1": u1,
-		"v0": v0, "v1": v1, "h": height, "blend": blend})
+func add_flat(
+	origin: Vector3,
+	dir: Vector3,
+	u0: float,
+	u1: float,
+	v0: float,
+	v1: float,
+	height: float,
+	blend: float,
+	slope := 0.0
+) -> void:
+	flats.append(
+		{
+			"o": origin,
+			"n": dir,
+			"t": Vector3.UP.cross(dir),
+			"u0": u0,
+			"u1": u1,
+			"v0": v0,
+			"v1": v1,
+			"h": height,
+			"blend": blend,
+			"slope": slope
+		}
+	)
 
 
 ## Keeps the ground under a trestle clear of its deck: within `u0..u1` along `dir` and
@@ -373,6 +403,7 @@ func add_roads(lines: Array[PackedVector3Array], core: float, blend: float) -> v
 
 
 func _apply_roads(f: Dictionary) -> void:
+	height_revision += 1
 	var lines: Array[PackedVector3Array] = f.roads
 	var core: float = f.core
 	var blend: float = f.blend
@@ -431,6 +462,9 @@ func _apply_roads(f: Dictionary) -> void:
 				continue
 			var g := j * (n + 1) + i
 			var target := best_y[k] - ROAD_DROP
+			# A later road may cross or end beside an existing downhill road bed.
+			if g < road_cap.size() and not is_nan(road_cap[g]):
+				target = minf(target, road_cap[g])
 			var past := best_past[k]
 			if past > 0.0:
 				var across := sqrt(maxf(best_d[k] * best_d[k] - past * past, 0.0))
@@ -440,6 +474,10 @@ func _apply_roads(f: Dictionary) -> void:
 				continue
 			if d <= 0.0:
 				h_grid[g] = target
+				if road_cap.size() != h_grid.size():
+					road_cap.resize(h_grid.size())
+					road_cap.fill(NAN)
+				road_cap[g] = target
 				continue
 			var run := clampf(absf(h_grid[g] - target) * 3.0, blend, ROAD_SLOPE_MAX)
 			if d < run:
@@ -455,6 +493,7 @@ func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v
 
 
 func _apply_flat(f: Dictionary) -> void:
+	height_revision += 1
 	var o: Vector3 = f.o
 	var nd: Vector3 = f.n
 	var td: Vector3 = f.t
@@ -464,6 +503,7 @@ func _apply_flat(f: Dictionary) -> void:
 	var v1: float = f.v1
 	var blend: float = f.blend
 	var target: float = f.h
+	var slope: float = f.get("slope", 0.0)  # height gained per metre along u
 	var under: Callable = f.get("under", Callable())
 	var reach := maxf(absf(u0), absf(u1)) + maxf(absf(v0), absf(v1)) + blend
 	var i0 := _index_of(o.x - reach)
@@ -486,7 +526,11 @@ func _apply_flat(f: Dictionary) -> void:
 				if h_grid[k] > cap:
 					h_grid[k] = lerpf(h_grid[k], cap, 1.0 - smoothstep(0.0, blend, dd))
 				continue
-			h_grid[k] = lerpf(h_grid[k], target, 1.0 - smoothstep(0.0, blend, dd))
+			h_grid[k] = lerpf(
+				h_grid[k], target + slope * clampf(u, u0, u1), 1.0 - smoothstep(0.0, blend, dd)
+			)
+			if k < road_cap.size() and not is_nan(road_cap[k]):
+				h_grid[k] = minf(h_grid[k], road_cap[k])
 
 
 ## Dredging (a slip bought where the water is shallow, Terminal): the ground over
@@ -536,6 +580,8 @@ func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, de
 				lo = Vector2i(mini(lo.x, i), mini(lo.y, j))
 				hi = Vector2i(maxi(hi.x, i), maxi(hi.y, j))
 	if apply:
+		if not cells.is_empty():
+			height_revision += 1
 		for c in cells.size():
 			h_grid[cells[c]] = heights[c]
 		touched = Rect2i(lo, hi - lo + Vector2i.ONE) if hi.x >= lo.x else Rect2i()
@@ -549,6 +595,7 @@ func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, de
 ## ferry lot) keeps its shape.
 const TOWN_BLUR := 6
 func smooth_town(center: Vector3, radius: float, fade: float) -> void:
+	height_revision += 1
 	var reach := radius + fade
 	var pad := TOWN_BLUR * 2
 	var i0 := maxi(_index_of(center.x - reach) - pad, 0)
@@ -605,6 +652,7 @@ func _box_blur(g: PackedFloat32Array, w: int, h: int, along_x: bool) -> PackedFl
 ## `fade`. Only ever cuts down, so lower ground stays as it is.
 func carve_landing(origin: Vector3, dir: Vector3, v0: float, v1: float, length: float, low: float,
 		grade: float, fade: float) -> void:
+	height_revision += 1
 	var td := Vector3.UP.cross(dir)
 	var reach := length + maxf(absf(v0), absf(v1)) + fade
 	for j in range(_index_of(origin.z - reach), _index_of(origin.z + reach) + 1):
@@ -627,6 +675,7 @@ func carve_landing(origin: Vector3, dir: Vector3, v0: float, v1: float, length: 
 ## along `dir`: a gentle slope from `back` inland, curving deeper in at the middle,
 ## down to `front` out to sea, `half_w` either side, blending into the banks.
 func carve_beach(origin: Vector3, dir: Vector3, half_w: float, back: float, front: float) -> void:
+	height_revision += 1
 	var td := Vector3.UP.cross(dir)
 	var reach := half_w + back + front + 12.0
 	for j in range(_index_of(origin.z - reach), _index_of(origin.z + reach) + 1):

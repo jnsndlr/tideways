@@ -33,7 +33,11 @@ const CLOSE_HAULED := 0.78
 const POLAR := [[0.7, 0.55], [0.8, 0.7], [1.05, 0.88], [1.57, 1.0], [2.3, 1.02], [2.7, 0.92], [PI, 0.78]]
 const MIN_TACK := 8.0
 
-var state := State.MOORED
+var state := State.MOORED:
+	set(next):
+		if (state == State.MOORED) != (next == State.MOORED) and traffic:
+			traffic.roster_changed()
+		state = next
 var dwell := 0.0
 var motoring := true
 var _goals: Array[Vector2] = []
@@ -57,14 +61,24 @@ func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: i
 
 
 func _process(delta: float) -> void:
+	if (
+		berth_release_frame == Engine.get_process_frames()
+		or (berth_group and (not berth_lead or berth_group.tick(delta)))
+	):
+		return
+	_tick_individual(delta)
+
+
+func _tick_individual(delta: float) -> void:
 	_bob += delta
 	match state:
 		State.MOORED:
 			dwell -= Units.game_minutes(delta)
-			var h := traffic.sim.hour()
-			if dwell <= 0.0 and h >= LEAVE_HOURS.x and h < LEAVE_HOURS.y:
+			if dwell <= 0.0 and _departure_hours(LEAVE_HOURS):
 				depart()
 			_pose_moored()
+			if state == State.MOORED and wake.is_empty():
+				return
 		State.LEAVING:
 			_back_out(delta)
 		State.SAILING, State.WAITING:
@@ -94,6 +108,8 @@ func _set_sails(up: bool) -> void:
 ## Casts off for a free berth. `progress` > 0 starts it that far through the
 ## passage already, under sail (for boats already out when the map opens).
 func depart(progress := 0.0) -> void:
+	if berth_group:
+		berth_group.release()
 	var pick := traffic.reserve_berth(self)
 	if pick.is_empty():
 		dwell = 30.0
@@ -190,7 +206,7 @@ func _backed_out() -> void:
 
 
 func _berthed() -> void:
-	dwell = traffic.rng.randf_range(DWELL.x, DWELL.y)
+	dwell = traffic.rng.randf_range(DWELL.x, DWELL.y) * dwell_scale
 	_moor()
 
 

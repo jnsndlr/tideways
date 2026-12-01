@@ -15,13 +15,24 @@ func _init(yacht: MotorYacht, lights: VesselNightLights) -> void:
 	add_child(lamps)
 	_navigation = lamps.add_lamp(Models.motor_yacht_nav_lights())
 	_mast = lamps.add_lamp(Models.motor_yacht_mast_light())
+	if yacht.spec.art_path != "":
+		# (The lamps are laid out for the flybridge cruiser's hull.)
+		_navigation.mesh = null
+		_mast.mesh = null
 	_rode.mesh = Models.motor_yacht_rode()
 	_rode.hide()
 	add_child(_rode)
 
 
-func _process(_delta: float) -> void:
+func _ready() -> void:
+	_yacht.state_changed.connect(refresh)
 	refresh()
+
+
+func _process(_delta: float) -> void:
+	if _yacht.weighing_progress() >= 0.85:
+		_rode.hide()
+		set_process(false)
 
 
 func refresh() -> void:
@@ -31,3 +42,4 @@ func refresh() -> void:
 	_navigation.visible = under_way
 	_mast.visible = under_way or at_anchor or state == MotorYacht.State.WEIGHING
 	_rode.visible = at_anchor or (state == MotorYacht.State.WEIGHING and _yacht.weighing_progress() < 0.85)
+	set_process(state == MotorYacht.State.WEIGHING and _rode.visible)
