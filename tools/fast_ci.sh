@@ -144,6 +144,7 @@ check region-load-recovery test --fixed-fps 30 --script tests/session/region_loa
 check fleet-purchase-ui test --fixed-fps 30 --script tests/ui/fleet_purchase_ui_test.gd
 check company-name-dialog test --fixed-fps 30 --script tests/ui/company_name_dialog_test.gd
 check harbor-window test --fixed-fps 30 --script tests/ui/harbor_window_test.gd
+check company-slot-recovery test --script tests/session/company_slot_recovery_test.gd
 check historical-company test --fixed-fps 30 --script tests/ui/historical_company_test.gd
 check quick-save-ui test --fixed-fps 30 --script tests/ui/quick_save_ui_test.gd
 check opening-economy-ui test --fixed-fps 30 --script tests/ui/opening_economy_ui_test.gd

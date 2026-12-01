@@ -1,7 +1,6 @@
 extends Control
 ## Launch Tideways from the ferry terminal's departure board.
 
-
 const DepartureBoard := preload("res://scripts/ui/departure_board.gd")
 const CompanyNameDialog := preload("res://scenes/company_name_dialog.tscn")
 const MainMapScript := preload("res://scripts/main_map.gd")
@@ -24,15 +23,19 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var save := SaveGame.read()
+	var save := CompanySaveSlot.new(SaveGame._path).read_for_continue()
+	var recovering: bool = not save.is_empty() and save._source != SaveGame._path
 	if not RegionEntryState.load_error.is_empty():
 		_on_load_failed(RegionEntryState.load_error)
 		RegionEntryState.load_error = ""
+	elif recovering:
+		_on_load_failed("Recover save opens an earlier copy of your company.")
 	elif save.is_empty() and FileAccess.file_exists(SaveGame._path):
 		_on_load_failed(SaveGame.INVALID)
 	var resume: Button = _departures.get_node("Continue")
 	var company: Label = _departures.get_node("Company")
 	var new_company: Button = _departures.get_node("NewCompany")
+	resume.text = "Recover save" if recovering else "Continue"
 	resume.visible = not save.is_empty()
 	company.visible = resume.visible
 	if resume.visible:
@@ -88,7 +91,14 @@ func _display_departures(turn_title: bool) -> void:
 	var company: Label = _departures.get_node("Company")
 	if company.visible:
 		_board.display(
-			["TIDEWAYS", "Continue", company.text, "New company", "Sandboxes", "Settings"],
+			[
+				"TIDEWAYS",
+				_departures.get_node("Continue").text,
+				company.text,
+				"New company",
+				"Sandboxes",
+				"Settings"
+			],
 			turn_title
 		)
 	else:
@@ -138,7 +148,6 @@ func _ask_name(on_done: Callable) -> void:
 	add_child(dialog)
 
 
-
 ## Play the main map from `scenario` ("" for the opening).
 func _play(
 	scenario: String, company: String, caption := "Setting out for the islands", unlimited := false
@@ -148,7 +157,7 @@ func _play(
 
 
 func _load_saved() -> void:
-	var data := SaveGame.read()
+	var data := CompanySaveSlot.new(SaveGame._path).read_for_continue()
 	if data.is_empty():
 		_on_load_failed(SaveGame.INVALID)
 		return

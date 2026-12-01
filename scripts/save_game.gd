@@ -46,18 +46,33 @@ func save_company(sim: Simulation, scenario: String, company: String, unlimited:
 	}
 	if not _valid(data):
 		return ERR_INVALID_DATA
-	return SavedText.replace(_path, JSON.stringify(data, "", true, true))
+	return CompanySaveSlot.new(_path).replace(JSON.stringify(data, "", true, true))
 
 
 static func read() -> Dictionary:
-	var file := FileAccess.open(_path, FileAccess.READ)
+	return read_at(_path)
+
+
+static func read_at(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		return {}
+	return decode(file.get_as_text())
+
+
+static func decode(contents: String) -> Dictionary:
 	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+	if json.parse(contents) != OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
-	return data if _valid(data) else {}
+	if not _valid(data):
+		return {}
+	if not data.has("version"):
+		# Original saves carry the authored region and date only. Migrate in
+		# memory so Continue can still preserve the exact historical file.
+		data.region = "authored"
+		data.company = data.get("company", "")
+	return data
 
 
 static func _valid(data: Dictionary) -> bool:
