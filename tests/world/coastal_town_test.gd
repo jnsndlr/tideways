@@ -24,9 +24,15 @@ func _initialize() -> void:
 	terrain.h_grid.resize((terrain.n + 1) * (terrain.n + 1))
 	terrain.h_grid.fill(10.0)
 	var sites: Array[Dictionary] = [
-		_site(-90, 71), _site(-80, 60, 2.7), _site(0, 70, 2.6, 28),
-		_site(50, 51), _site(0, 52), _site(27, 60), _site(28, 60),
-		_site(56, 60), _site(84, 60),
+		_site(-90, 71),
+		_site(-80, 60, 2.7),
+		_site(0, 70, 2.6, 28),
+		_site(50, 51),
+		_site(0, 52),
+		_site(27, 60),
+		_site(28, 60),
+		_site(56, 60),
+		_site(84, 60),
 	]
 	if TownLots.landmark_indices(sites, 4) != PackedInt32Array([2, 4, 6, 7]):
 		push_error("Landmark sites lost their rank, graded spacing, radius or four-site limit")
