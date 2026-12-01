@@ -58,7 +58,13 @@ func _process(_delta: float) -> bool:
 	var alongside := hiyu.state != Ferry.State.SAILING and hiyu.here() == madrona
 	if crew_there and alongside:
 		return _fail("Hiyu lay at the slip while the crew was working (%s)" % Terminal.RefitStage.keys()[madrona.refit_stage])
-	if hiyu.status_text().begins_with("Holding off"):
+	if (
+		hiyu.state == Ferry.State.SAILING
+		and hiyu.destination() == madrona
+		and madrona.slip_shut(hiyu.slip_at(madrona))
+		and hiyu.speed < 0.6
+		and absf(hiyu.path_left() - Terminal.REFIT_HOLD) < 5.0
+	):
 		held = true
 	if madrona.refit_stage == Terminal.RefitStage.NONE and not reopened:
 		reopened = true

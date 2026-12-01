@@ -2104,32 +2104,15 @@ func _build_towns() -> void:
 		var streets := _street_hash(isl)
 		var placed_comm := 0
 		var placed_houses := 0
-		var reserved_landmarks := 0
 		var reserved_comm := 0
 		var reserved_houses := 0
 		var used_idx := {}
 
 		# 1. Reserve up to 4 flat landmark pads (1 near downtown, 3 on the outer apron for
 		# Depot / Observatory) so milestones always have clean room.
-		for idx in candidates.size():
-			if reserved_landmarks >= RESERVE_LANDMARKS:
-				break
+		for idx in TownLots.landmark_indices(candidates, RESERVE_LANDMARKS):
 			var c: Dictionary = candidates[idx]
-			if float(c["drop"]) > 2.6:
-				continue
-			var r: float = float(c["r"])
-			if reserved_landmarks == 0 and r > 70.0:
-				continue
-			if reserved_landmarks >= 1 and r < 52.0:
-				continue
 			var p: Vector3 = c["p"]
-			var too_close := false
-			for existing in isl.growth_lots:
-				if existing.pos.distance_to(p) < 28.0:
-					too_close = true
-					break
-			if too_close:
-				continue
 			used_idx[idx] = true
 			var llot := MapData.TownLot.new()
 			llot.pos = Vector3(p.x, float(c["h"]), p.z)
@@ -2140,7 +2123,6 @@ func _build_towns() -> void:
 			llot.waterfront = float(c["h"]) < 15.0
 			isl.growth_lots.append(llot)
 			_block(p, 7.5)
-			reserved_landmarks += 1
 
 		var house_plans: Array[Rect2] = []
 		for kn in kit_names:

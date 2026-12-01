@@ -68,6 +68,26 @@ func run() -> void:
 	ferry.position = Vector3(-ferry.speed * 4.0, 0.0, boat.speed * 4.0)
 	traffic.register(ferry, MarineTraffic.RANK_FERRY)
 	boat.helm._decide()
+	check(boat.helm.give_way_to == ferry, "A cruising yacht gives way to the crossing ferry")
+	check(
+		boat.helm.want_yaw != 0.0 or boat.helm.want_speed < boat.cruise,
+		"The cruising yacht turns or slows for the ferry"
+	)
+	var dest := MapData.Marina.new()
+	dest.slips = [{"mouth": Vector2(0, 500), "out": Vector2(0, 525), "at": Vector2(12, 525)}]
+	boat.dest = dest
+	boat.dest_berth = Layout.MARINA_BERTHS
+	var has_lock := traffic.try_lock(dest, boat)
+	boat._begin_berthing()
+	check(
+		has_lock and boat.free_nav and boat.path == null and boat.helm != null,
+		"A distant finger arrival keeps steering while it holds its marina lock"
+	)
+	if boat.helm == null:
+		sim.free()
+		finish()
+		return
+	boat.helm._decide()
 	check(
 		boat.helm.give_way_to == ferry, "The next steering decision gives way to the crossing ferry"
 	)
@@ -78,6 +98,13 @@ func run() -> void:
 	traffic.remove(ferry)
 	_check_straight_pass(boat, traffic)
 	_check_moored_pass(boat, traffic)
+	boat.position = Vector3(0, 0, 490)
+	boat._berth_in(1.0 / 30.0)
+	check(
+		not boat.free_nav and boat.helm == null and boat.path != null,
+		"The yacht takes its fixed berthing path near the fairway entrance"
+	)
+	check(not traffic.try_lock(dest, ferry), "The marina stays reserved through the handover")
 	sim.free()
 	finish()
 
