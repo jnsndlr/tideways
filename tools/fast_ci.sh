@@ -160,6 +160,7 @@ check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=120 --verify-opening
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
+check finger-berth-clearance test --script tests/traffic/finger_berth_clearance_test.gd
 check berth-group test --script tests/traffic/berth_group_test.gd
 check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
 check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd
