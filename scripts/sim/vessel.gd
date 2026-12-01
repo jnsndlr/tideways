@@ -147,6 +147,11 @@ func waits_for(v: Vessel) -> bool:
 	return false
 
 
+## Waiting its turn to enter a marina or wharf berth.
+func waiting_for_berth() -> bool:
+	return false
+
+
 ## The vessels it is held up by directly.
 func waiting_on() -> Array[Vessel]:
 	var out: Array[Vessel] = []
@@ -278,8 +283,12 @@ func status_text() -> String:
 	return ""
 
 
+func holding_for_clearance() -> bool:
+	return wants_to_move() and speed < 0.6 and clear < 6.0 and is_instance_valid(blocker)
+
+
 ## The blocking vessel's name for status lines, if it is holding for one.
 func holding_text() -> String:
-	if wants_to_move() and speed < 0.6 and clear < 6.0 and is_instance_valid(blocker):
+	if holding_for_clearance():
 		return "Holding for " + blocker.vessel_name
 	return ""
