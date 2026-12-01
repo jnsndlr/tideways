@@ -47,11 +47,11 @@ if [[ $suite == traffic ]]; then
   check marine-traffic test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --verify --seed=123 --frames=20000
   exit 0
 fi
-check ferry-corridor-run test --script tests/traffic/ferry_corridor_run_test.gd
 check vehicle-contact-samples test --script tests/traffic/vehicle_contact_samples_test.gd
 check session-launch-options test --script tests/session/session_launch_options_test.gd
 check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
+check ferry-corridor-run test --script tests/traffic/ferry_corridor_run_test.gd
 check region-voyage test --script tests/world/art_free_region_test.gd
 check opening-scenery test --script tests/world/opening_scenery_test.gd
 check terminal-refit test --script tests/rules/terminal_refit_test.gd
