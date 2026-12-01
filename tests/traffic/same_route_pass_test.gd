@@ -21,6 +21,7 @@ var frames := 0
 var passes := 0
 var under_way := 0           # passes with both boats making way
 var min_gap := INF
+var _cutter_under_way := false
 var _ahead := 0              # sign of (Hiyu's s - Rhododendron's s) while passing
 var _still := {}             # ferry -> game minutes stopped under way
 var _jam := 0.0
@@ -53,7 +54,7 @@ func _term(sim: Simulation, key: String) -> Terminal:
 
 
 ## Hull to hull: the two capsules' segments apart, less both radii.
-static func _gap(a: Ferry, b: Ferry) -> float:
+static func _gap(a: Vessel, b: Vessel) -> float:
 	var ha := a.heading2() * a.half_seg
 	var hb := b.heading2() * b.half_seg
 	return MarineTraffic._seg_dist(a.pos2() - ha, a.pos2() + ha, b.pos2() - hb, b.pos2() + hb) - a.hull_radius - b.hull_radius
@@ -66,6 +67,11 @@ func _process(delta: float) -> bool:
 	var sim: Simulation = main.sim
 	var hiyu := sim.ferries[0]
 	var rhodo := sim.ferries[1]
+	for boat in sim.marine.coast_guard:
+		if boat.kind == "national_security_cutter":
+			_cutter_under_way = _cutter_under_way or not boat.docked
+			if minf(_gap(boat, hiyu), _gap(boat, rhodo)) < 0.0:
+				return _fail("The patrolling cutter overlapped a ferry in the shared approach")
 	var rosario := _term(sim, "island-1")
 	var madrona := _term(sim, "island-2")
 	if frames == 5:
@@ -156,6 +162,8 @@ func _process(delta: float) -> bool:
 		if _shots != "" and _cam:
 			Engine.time_scale = 6.0
 	if passes >= PASSES and under_way > 0:
+		if not _cutter_under_way:
+			return _fail("The ferry passes completed without the cutter ever leaving port")
 		print("Closest pass %.1f m hull to hull; %d of %d passes with both under way" % [min_gap, under_way, passes])
 		print("TEST PASSED")
 		quit(0)
