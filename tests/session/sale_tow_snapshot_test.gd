@@ -237,6 +237,10 @@ func _check_original_sale(relief: bool) -> void:
 	check(slot.save_company(live, "", "Sandbox", false) == OK, "Seed the original company's slot")
 	var starter := live.ferries[0]
 	starter._orders.holding = true
+	if relief:
+		# A manual order can reserve a slip before the boat has reached it.
+		starter._lay_up.tie_up = starter.best_slip(starter.here().town.id)
+		starter.global_position += starter.here().town.dock_dir * 60.0
 	check(live.sell_ferry(starter), "The original boat can be sold in play")
 	var ledger := live.ledger.snapshot(live.map.routes)
 	var tow := starter.tow
@@ -257,6 +261,12 @@ func _check_original_sale(relief: bool) -> void:
 		if result != OK:
 			continue
 		var saved: Dictionary = SaveGame.read().snapshot
+		if relief and not departed:
+			var sale: Dictionary = saved.sale_tows[0]
+			check(
+				sale.has("pickup") and sale.has("offset"),
+				"Preserve actual pickup and reserved slip"
+			)
 		var copy := CompanySnapshot.restore(saved, rebuild, VehicleFactory.from_parts)
 		check(copy != null, "Reopen an original sale before and after tow departure")
 		if copy == null:

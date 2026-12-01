@@ -215,10 +215,13 @@ static func _valid(row: Variant) -> bool:
 		return false
 	if row.has("offset") != row.has("tie_up"):
 		return false
-	if row.has("offset") and (
-		not (row.get("offset") is float or row.get("offset") is int)
-		or not is_finite(row.offset)
-		or not row.get("tie_up") is bool
+	if (
+		row.has("offset")
+		and (
+			not (row.get("offset") is float or row.get("offset") is int)
+			or not is_finite(row.offset)
+			or not row.get("tie_up") is bool
+		)
 	):
 		return false
 	return (
