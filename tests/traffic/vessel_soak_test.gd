@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless soak test for traffic afloat: runs a map at 4x for many game hours and
 ## reports any two hulls touching, any vessel aground, and any vessel held up for
-## more than STALL game minutes (with what it is waiting for). For sailboats it also
+## beyond its stall allowance (22.5 game minutes, or 90 while queued). For sailboats it also
 ## counts how often they come to a stop out on the water (and what they were
 ## doing), how long the last-resort hull check held them back, and their closest
 ## pass to another hull. Fishing boats' comings and goings are logged (FISH lines),
@@ -11,7 +11,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 \
 ##     --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=20000
 
-const STALL := 45.0
+const STALL_SECONDS := 45.0
 
 var main: Node
 var frames := 0
@@ -41,12 +41,12 @@ var tender_loiter := 0.0     # pilot boats / tugs under way while standing by or
 
 
 ## A marina queue or a reserved ferry channel can take longer than a hull obstruction.
-static func stall_limit(vessel: Vessel) -> float:
+static func stall_limit_seconds(vessel: Vessel) -> float:
 	if vessel is Ferry:
-		return STALL * 4.0 if vessel.channel_blocker() != null else STALL
+		return STALL_SECONDS * 4.0 if vessel.channel_blocker() != null else STALL_SECONDS
 	if vessel.waiting_for_berth() and not vessel.holding_for_clearance():
-		return STALL * 4.0
-	return STALL
+		return STALL_SECONDS * 4.0
+	return STALL_SECONDS
 
 
 func _initialize() -> void:
@@ -139,7 +139,7 @@ func _process(delta: float) -> bool:
 		# (A trawler hauling its net, say, lies stopped on purpose.)
 		if a.wants_to_move() and a.speed < 0.15 and not a.resting():
 			stall[a] = stall.get(a, 0.0) + delta
-			if stall[a] > stall_limit(a) and not reported.has(a):
+			if stall[a] > stall_limit_seconds(a) and not reported.has(a):
 				reported[a] = true
 				var extra := ""
 				if a is Sailboat and a.dest:
