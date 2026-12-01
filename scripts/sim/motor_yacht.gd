@@ -48,6 +48,8 @@ const NO_WAKE_COVE := 210.0
 var state := State.MOORED:
 	set(value):
 		if state != value:
+			if (state == State.MOORED) != (value == State.MOORED) and traffic:
+				traffic.roster_changed()
 			state = value
 			state_changed.emit()
 var trip := Trip.COVE
@@ -80,6 +82,15 @@ func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: i
 
 
 func _process(delta: float) -> void:
+	if (
+		berth_release_frame == Engine.get_process_frames()
+		or (berth_group and (not berth_lead or berth_group.tick(delta)))
+	):
+		return
+	_tick_individual(delta)
+
+
+func _tick_individual(delta: float) -> void:
 	_bob += delta
 	_swing += delta
 	match state:
@@ -132,6 +143,8 @@ func _maybe_go_out() -> void:
 ## another marina's free berth, otherwise out for a run and home. Holds its own
 ## berth while it is away, unless bound for another marina.
 func depart() -> void:
+	if berth_group:
+		berth_group.release()
 	if not traffic.try_lock(marina, self):
 		dwell = 3.0
 		return
@@ -376,7 +389,7 @@ func _in_no_wake_zone() -> bool:
 	for a in traffic.anchorages:
 		if a.center.distance_to(p) < NO_WAKE_COVE:
 			return true
-	for o in traffic.vessels:
+	for o in traffic.helm_candidates(p, NO_WAKE_MOORED):
 		if o != self and o.road() == Road.MOORED and o.pos2().distance_to(p) < NO_WAKE_MOORED:
 			return true
 	return false

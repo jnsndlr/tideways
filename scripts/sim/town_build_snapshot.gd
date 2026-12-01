@@ -43,7 +43,9 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 	var sites := {}
 	for town in sim.map.towns:
 		towns[town.key] = town
-		sim.town_growth.state_for_town(town).active_builds.clear()
+		var town_state := sim.town_growth.state_for_town(town)
+		town_state.active_builds.clear()
+		town_state.build_check = Vector4i(-1, -1, -1, -1)
 		var pads := {}
 		for lot in town.growth_lots:
 			var key := _site(lot)

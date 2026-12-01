@@ -19,6 +19,11 @@ func _run() -> void:
 		vessels.append(boat)
 		index.add(boat)
 	check(index, vessels, Vector2.ZERO)
+	# Cross the exact query radius without crossing a cell boundary.
+	vessels[2].position = Vector3(405.0, 0.0, 0.0)
+	check(index, vessels, Vector2.ZERO)
+	vessels[2].position.x = 465.0
+	check(index, vessels, Vector2.ZERO)
 	vessels[2].position = Vector3(-1.0, 2.0, 0.0)
 	vessels[3].position = Vector3(421.0, 2.0, 0.0)
 	vessels[6].half_seg = 1250.0

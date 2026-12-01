@@ -54,25 +54,38 @@ var _near_trees: Array[MultiMeshInstance3D] = []
 var _card_cols: Array[Color] = []
 
 
-func setup(t: Terrain, b: WorldBuilder = null, frame: Signal = Signal()) -> bool:
+func setup(
+	t: Terrain, b: WorldBuilder = null, frame: Signal = Signal(), bake: BackdropBake = null
+) -> bool:
 	_frames.slice_usec = MAINLAND_SLICE_USEC
 	_frames.start(frame)
 	name = "Backdrop"
 	terrain = t
 	builder = b
 	_rng.seed = int(t.mainland.snowline * 1000.0)
-	await _build_land()
+	if bake and bake.matches(builder):
+		_add_land(bake.land, bake.detail_seed)
+		_trees = bake.trees
+		_tree_cols = bake.tree_colors
+		_cards = bake.cards
+		_card_cols = bake.card_colors
+	else:
+		await _build_land()
+		await _add_edge_cards()
 	_frames.slice_usec = BuildFrameBudget.SLICE_USEC
+	if not _frames.cancelled:
+		await _build_trees()
+	_frames.finish()
+	return not _frames.cancelled
+
+
+func _add_edge_cards() -> void:
 	if builder and not _frames.cancelled:
 		# The cards WorldBuilder put inside the map, on the mainland's shores.
 		for at in builder.edge_cards:
 			if not await _frames.can_continue():
 				break
 			_card_at(at)
-	if not _frames.cancelled:
-		await _build_trees()
-	_frames.finish()
-	return not _frames.cancelled
 
 
 func cancel_build() -> void:
@@ -116,6 +129,10 @@ func _build_land() -> void:
 	var land := await mb.commit_in_frames(_frames)
 	if land == null:
 		return
+	_add_land(land, _rng.randi())
+
+
+func _add_land(land: ArrayMesh, detail_seed: int) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Mainland"
 	mi.mesh = land
@@ -123,7 +140,7 @@ func _build_land() -> void:
 	mat.shader = load(LAND_SHADER)
 	mat.set_shader_parameter("map_half", terrain.half_size)
 	mat.set_shader_parameter("snowline", terrain.mainland.snowline)
-	mat.set_shader_parameter("detail", _detail_texture())
+	mat.set_shader_parameter("detail", _detail_texture(detail_seed))
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -177,9 +194,9 @@ func _ring_colors(rings: Array[PackedVector3Array], norms: Array[PackedVector3Ar
 
 ## A tiling normal map of ridged noise: the shader streaks it downhill into gullies
 ## and ribs across the far faces, finer than the mesh can carry.
-func _detail_texture() -> NoiseTexture2D:
+func _detail_texture(detail_seed: int) -> NoiseTexture2D:
 	var fn := FastNoiseLite.new()
-	fn.seed = _rng.randi()
+	fn.seed = detail_seed
 	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	fn.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	fn.fractal_octaves = 4

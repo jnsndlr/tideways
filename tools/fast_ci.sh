@@ -63,6 +63,7 @@ check authored-ferry-nets test --script tests/world/ferry_net_model_test.gd
 check classic-ferry-nets test --script tests/world/ferry_net_model_test.gd -- --classic-net
 check authored-slip-model test --script tests/world/slip_model_test.gd
 check classic-slip-model test --script tests/world/slip_model_test.gd -- --classic-slip
+check baked-hiyu test --script tools/bake_hiyu.gd -- --check
 check authored-ferry-hull test --script tests/world/ferry_hull_model_test.gd
 check classic-ferry-hull test --script tests/world/ferry_hull_model_test.gd -- --classic-ferry
 check ferry-view test --script tests/world/ferry_view_test.gd
@@ -149,11 +150,16 @@ check hud test --fixed-fps 30 --script tests/ui/ferry_ui_test.gd
 check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox smoke --fixed-fps 30 --quit-after 120 res://scenes/sandbox.tscn -- --seed=123
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
+check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
+check berth-group test --script tests/traffic/berth_group_test.gd
+check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
+check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd
 check wake-bounds test --script tests/world/wake_bounds_test.gd
 check frame-budget test --fixed-fps 30 --script tests/world/frame_budget_test.gd -- --seed=123
 check vehicle-journey test --fixed-fps 30 --script tests/simulation/vehicle_journey_test.gd -- --seed=123
 check simulation-shutdown test --fixed-fps 30 --script tests/session/simulation_shutdown_test.gd
 check marine-shutdown test --fixed-fps 30 --script tests/session/marine_shutdown_test.gd
+check scenery-reveal-shutdown test --fixed-fps 30 --script tests/session/scenery_reveal_shutdown_test.gd
 check backdrop-shutdown test --fixed-fps 30 --script tests/session/backdrop_shutdown_test.gd
 check world-build-shutdown test --fixed-fps 30 --script tests/session/world_build_shutdown_test.gd
 check generation-shutdown test --fixed-fps 30 --script tests/session/generation_shutdown_test.gd

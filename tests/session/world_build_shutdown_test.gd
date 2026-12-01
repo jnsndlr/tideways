@@ -11,7 +11,7 @@ func run() -> void:
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
 	for second_load: bool in [false, true]:
-		if not await press("New company") or not await start_named_company():
+		if not await start_load(second_load):
 			quit(1)
 			return
 		await scene_changed
@@ -47,9 +47,13 @@ func run() -> void:
 	quit()
 
 
+func start_load(_second_load: bool) -> bool:
+	return await press("New company") and await start_named_company()
+
+
 ## Identify the detached node to check for disposal on return to the menu.
 func unfinished_construction(scene: Node, second_load: bool) -> Node:
 	var builder: WorldBuilder = scene.builder
-	if scene.build_to != 0.71 or builder == null or not is_instance_valid(builder.root):
+	if builder == null or not is_instance_valid(builder.root) or builder.root.is_inside_tree():
 		return null
 	return builder.root if builder.root.has_node("SeaFloor" if second_load else "Water") else null

@@ -134,6 +134,8 @@ class Perch:
 
 
 class Gull:
+	var animation_debt := 0.0
+	var outside_view := false
 	var pos := Vector3.ZERO
 	var vel := Vector3.ZERO
 	var yaw := 0.0
@@ -267,10 +269,25 @@ func _exit_tree() -> void:
 		p.gulls.clear()
 
 
+func _distant(center: Vector3, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		if plane.distance_to(center) > 350.0:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
+	var planes: Array[Plane] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		planes = camera.get_frustum()
 	if delta > 0.0:
 		for g in _gulls:
-			_tick(g, delta)
+			g.outside_view = _distant(g.pos, planes)
+			g.animation_debt += delta
+			if not g.outside_view or g.animation_debt >= 0.2:
+				_tick(g, g.animation_debt)
+				g.animation_debt = 0.0
 	_render()
 
 
@@ -852,6 +869,8 @@ func _new_raft(near: Vector3, radius: float) -> Perch:
 func _render() -> void:
 	var k := 0
 	for g in _gulls:
+		if g.outside_view:
+			continue
 		var b := (Basis(Vector3.UP, g.yaw) * Basis(Vector3.RIGHT, -g.pitch) * Basis(Vector3.BACK, g.bank)).scaled(Vector3.ONE * SCALE * g.size)
 		var o := k * 16
 		_buf[o] = b.x.x
@@ -871,5 +890,7 @@ func _render() -> void:
 		_buf[o + 14] = g.fold
 		_buf[o + 15] = g.age
 		k += 1
-	_mm.buffer = _buf
+	_mm.visible_instance_count = k
+	if k > 0:
+		_mm.buffer = _buf
 

@@ -32,7 +32,7 @@ const YACHT_NAMES := ["Serenity", "Knot Working", "Reel Time", "Sea Esta", "Isla
 const FISH_NAMES := ["Northern Dawn", "Ocean Harvest", "Kristi Ann", "Sea Wolf", "Arctic Fox", "Pacific Pride",
 	"Mary Ellen", "Silver Bay", "Westward", "Sea Rover", "Kodiak Queen", "Morning Star", "Lady Grace", "Provider"]
 # Below this fleet size the full scan costs less on the seed 123 opening.
-const HELM_INDEX_MIN_FLEET := 512
+const HELM_INDEX_MIN_FLEET := 96
 const MAX_CARGO := 2
 const CARGO_GAP := Vector2(35.0, 90.0)   # game minutes between cargo ships
 const RANK_SAIL := 1000
@@ -71,6 +71,8 @@ var _shared := {}           # route id -> true if two or more boats sail it (eac
 var _lock := {}             # harbour -> the vessel manoeuvring there
 var _neighborhood: VesselNeighborhood
 var _clearance := MarineClearance.new()
+var _wake_sources: Array[Vessel] = []
+var _wake_sources_dirty := true
 var _queue := {}            # harbour -> the vessels waiting to go in, in the order they got there
 var _wait_spots := {}       # harbour -> where boats wait to go in (see wait_spot)
 var _cargo_timer := 0.0
@@ -94,7 +96,7 @@ func _use_charts(charts: MarineCharts) -> void:
 	anchorages = charts.anchorages
 
 
-func setup(s: Simulation, charts: MarineCharts = null) -> void:
+func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget = null) -> void:
 	sim = s
 	name = "MarineTraffic"
 	# Before the vessels move this frame.
@@ -114,7 +116,9 @@ func setup(s: Simulation, charts: MarineCharts = null) -> void:
 		var row := []
 		row.resize(Layout.MARINA_BERTHS + m.slips.size())
 		berths[m.id] = row
-	_spawn_sailboats()
+	await _spawn_sailboats(frames)
+	if frames and not await frames.can_continue():
+		return
 	_spawn_fishing_boats()
 	pilotage = Pilotage.new(self)
 	coast_guard = CoastGuardBoat.spawn_fleet(self)
@@ -137,10 +141,31 @@ func register(v: Vessel, base_rank: int) -> void:
 func _register(v: Vessel, base_rank: int) -> void:
 	v.rank = base_rank + _next
 	_next += 1
+	roster_changed()
 	vessels.append(v)
 	if _neighborhood != null:
 		_neighborhood.add(v)
 	vessel_registered.emit(v)
+
+
+func roster_changed() -> void:
+	_clearance.invalidate_roster()
+	_wake_sources_dirty = true
+
+
+## Use the live list for ordinary fleets. Once the large harbor starts using its
+## spatial index, only revisit sleeping berths when a vessel enters or leaves one.
+func wake_candidates() -> Array[Vessel]:
+	if not _neighborhood:
+		return vessels
+	if _wake_sources_dirty:
+		_wake_sources.clear()
+		for boat in vessels:
+			if boat is MarinaBoat and boat._moored() and boat.wake and boat.wake.is_empty():
+				continue
+			_wake_sources.append(boat)
+		_wake_sources_dirty = false
+	return _wake_sources
 
 
 func helm_candidates(center: Vector2, radius: float) -> Array[Vessel]:
@@ -156,6 +181,7 @@ func helm_candidates(center: Vector2, radius: float) -> Array[Vessel]:
 func remove(v: Vessel) -> void:
 	if v.neighborhood == _neighborhood and _neighborhood != null:
 		_neighborhood.remove(v)
+	roster_changed()
 	vessels.erase(v)
 	if v is Ferry:
 		# Sold: whatever water she held is free, and her routes' corridors are found afresh.
@@ -380,7 +406,8 @@ func _route_poses(f: Ferry, r: MapData.Route, toward_b: bool, k: float) -> Array
 
 # --- Sailboats ----------------------------------------------------------------------
 
-func _spawn_sailboats() -> void:
+
+func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 	var names := SAIL_NAMES.duplicate()
 	for i in range(names.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -421,10 +448,14 @@ func _spawn_sailboats() -> void:
 	_spawn_slip_boats(names, yacht_names)
 	# A few already out sailing, so the water isn't empty at first light.
 	for boat in sailboats:
+		if frames and not await frames.can_continue():
+			return
 		if rng.randf() < 0.3:
 			boat.depart(rng.randf_range(0.2, 0.7))
 	# A few lay at anchor in a cove overnight.
 	for y in motor_yachts:
+		if frames and not await frames.can_continue():
+			return
 		if rng.randf() < 0.3:
 			y.start_at_anchor()
 
@@ -799,7 +830,7 @@ func _edge_normal(side: int) -> Vector2:
 
 
 func hull_gap(v: Vessel, p: Vector2, h: Vector2) -> float:
-	return _clearance.hull_gap(vessels, v, p, h)
+	return _clearance.hull_gap(vessels, v, p, h, _neighborhood)
 
 
 ## Where a boat bound for harbour `h` waits its turn to go in: near by, out of
@@ -879,10 +910,28 @@ func avoid_circles(o: Vessel, pad: float) -> Array[Vector3]:
 
 # --- Right of way -------------------------------------------------------------------
 
+var _grouped_berths := false
+
+func _group_berths() -> void:
+	var group: MarinaBoat.BerthGroup
+	for node in sim.get_children():
+		var boat := node as MarinaBoat
+		if not boat or not boat._moored() or not boat.wake or not boat.wake.is_empty() or boat.get_instance_id() >= (1 << 53):
+			group = null
+			continue
+		boat.berth_lead = group == null
+		if group == null:
+			group = MarinaBoat.BerthGroup.new()
+		group.add(boat)
+
+
 func _process(delta: float) -> void:
 	# Paused: nothing moves.
 	if delta <= 0.0:
 		return
+	if not _grouped_berths and FleetKernel.available:
+		_grouped_berths = true
+		_group_berths()
 	_cargo_timer -= Units.game_minutes(delta)
 	if _cargo_timer <= 0.0:
 		_cargo_timer = rng.randf_range(CARGO_GAP.x, CARGO_GAP.y)
@@ -894,7 +943,7 @@ func _process(delta: float) -> void:
 		if convoy.is_empty():
 			spawn_convoy()
 	pilotage.update(delta)
-	_clearance.update(vessels, delta)
+	_clearance.update(vessels, delta, _neighborhood)
 
 
 static func _seg_dist(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> float:
