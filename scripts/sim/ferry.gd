@@ -2020,13 +2020,9 @@ func kind_text() -> String:
 
 
 func status_text() -> String:
-	if _orders.holding:
-		return (
-			"Pulled aside, bound for %s · %d min · Return to service when ready"
-			% [destination().town.name, int(_orders._held_for)]
-		)
-	if _orders.manual:
-		return _orders._manual_text()
+	var order_status := _orders.status_text()
+	if not order_status.is_empty():
+		return order_status
 	match berth:
 		Berth.DELIVERING:
 			if tow and tow.outbound:

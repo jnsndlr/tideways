@@ -47,6 +47,12 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 		boat.here().departing_walkers.size() == ferry.here().departing_walkers.size(),
 		"Restore each departing customer"
 	)
+	var expected_status := "Manual · free sailing"
+	if returning:
+		var town := boat.sim.map.towns[int(boat._free_join[3])]
+		expected_status = "Manual · heading for %s · back in service once she's there" % town.name
+	check(ferry.status_text() == expected_status, "Describe the active order away from the route")
+	check(boat.status_text() == expected_status, "Keep the same order status after Continue")
 	check(boat.free_sail and boat.berth == Ferry.Berth.FREE, "Restore the steering mode")
 	check(boat.global_transform.is_equal_approx(ferry.global_transform), "Restore the precise pose")
 	check(

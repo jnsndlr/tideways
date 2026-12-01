@@ -412,13 +412,29 @@ func _manual_resume() -> void:
 	_boat.sim.stops_changed(_boat)
 
 
-func _manual_text() -> String:
+## An active order takes precedence over the normal sailing and berth status.
+func status_text() -> String:
+	if holding:
+		return (
+			"Pulled aside, bound for %s · %d min · Return to service when ready"
+			% [_boat.destination().town.name, int(_held_for)]
+		)
+	if not manual:
+		return ""
+	if _boat.free_sail and manual_target < 0:
+		return "Manual · free sailing"
 	var where: String = _boat.sim.map.towns[manual_target].name
+	var back := " · back in service once she's there" if _manual_resume_due else ""
+	if _boat.free_sail:
+		return "Manual · heading for %s%s" % [where, back]
+	return _dock_order_status(where, back)
+
+
+func _dock_order_status(where: String, back: String) -> String:
 	var slip_name := ""
 	for s in manual_slips(manual_target):
 		if s[0] == manual_slip:
 			slip_name = s[1].to_lower() + " at "
-	var back := " · back in service once she's there" if _manual_resume_due else ""
 	match _boat.berth:
 		FerryLayUp.Berth.TO_TIE_UP:
 			return "Manual · moving to %s%s%s" % [slip_name, where, back]
