@@ -13,6 +13,9 @@ var _name_dialog: ColorRect
 
 
 func _ready() -> void:
+	if not RegionEntryState.load_error.is_empty():
+		_build()
+		return
 	match Scenes.launch_options.entry:
 		SessionLaunchOptions.Entry.MAIN_MAP:
 			Scenes.go.call_deferred(get_tree(), Scenes.MAIN_MAP)

@@ -142,6 +142,7 @@ check terminal-inspector test --script tests/ui/terminal_inspector_test.gd
 check opening-scenario test --script tests/session/opening_scenario_test.gd
 check full-network-opening test --script tests/session/opening_scenario_test.gd -- --full-network
 check region-load-recovery test --fixed-fps 30 --script tests/session/region_load_recovery_test.gd
+check region-start-failure test --fixed-fps 30 --script tests/session/region_start_failure_test.gd
 check fleet-purchase-ui test --fixed-fps 30 --script tests/ui/fleet_purchase_ui_test.gd
 check company-name-dialog test --fixed-fps 30 --script tests/ui/company_name_dialog_test.gd
 check harbor-window test --fixed-fps 30 --script tests/ui/harbor_window_test.gd

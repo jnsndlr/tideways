@@ -115,6 +115,9 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 			WorldBuilder.prepare_nav_aids(nav_aids, gen.is_cancelled)
 	if not await _generate_region(gen, prepare):
 		return
+	if gen.map == null or gen.terrain == null:
+		_fail_start.call_deferred("Couldn’t prepare this region. Choose another region.")
+		return
 	var bake: BackdropBake = horizon.front() if not horizon.is_empty() else null
 	map = gen.map
 	terrain = gen.terrain
@@ -186,6 +189,14 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _fail_start(message: String) -> void:
+	if not is_inside_tree() or get_tree().current_scene != self:
+		return
+	RegionEntryState.pending_save = {}
+	RegionEntryState.load_error = message
+	Scenes.go(get_tree(), Scenes.MENU)
 
 
 func _finish_slot_load(accepted: bool) -> void:
@@ -292,9 +303,8 @@ func _setup_simulation(charts: MarineCharts) -> void:
 		):
 			sim = null
 			_finish_slot_load(false)
-			RegionEntryState.load_error = SaveGame.INVALID
 			_setup_frames.cancel()
-			Scenes.go.call_deferred(get_tree(), Scenes.MENU)
+			_fail_start.call_deferred(SaveGame.INVALID)
 			return
 		sim.terminal_opened.disconnect(_watch_dredging)
 		if scenario and scenario.mission:
