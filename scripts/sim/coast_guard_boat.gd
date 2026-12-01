@@ -119,6 +119,9 @@ func _dock() -> void:
 func _plan_patrol() -> bool:
 	var info: Array = KINDS[kind]
 	var big: bool = info[1] > 20.0
+	var avoid: Array[Vector3] = []
+	if big:
+		avoid = traffic.ferry_holding_areas(spec.half_length)
 	var out := _lane_end(berth, berth_yaw)
 	var pts := PackedVector2Array([out])
 	var at := out
@@ -135,7 +138,7 @@ func _plan_patrol() -> bool:
 			break
 		if goal == Vector2.INF:
 			continue
-		var leg_pts := traffic.nav.find_path(at, goal, big)
+		var leg_pts := traffic.nav.find_path(at, goal, big, avoid)
 		if leg_pts.size() < 2:
 			continue
 		for i in range(1, leg_pts.size()):
@@ -145,7 +148,7 @@ func _plan_patrol() -> bool:
 	var lane := _lane_end(home_b[0], home_b[1])
 	# Lined up a little further out still, so the turn onto the lane is done in open water.
 	var line_up := lane - _bow(home_b[1]) * (spec.half_length + LANE_PAD)
-	var home := traffic.nav.find_path(at, line_up, big)
+	var home := traffic.nav.find_path(at, line_up, big, avoid)
 	if home.size() < 2 or pts.size() < 3:
 		return false
 	for i in range(1, home.size()):
