@@ -1,6 +1,6 @@
 class_name FerryLayUpSnapshot
 extends RefCounted
-## A player-directed lay-up on the boat's own two-stop service. The working
+## A manual or scheduled lay-up. The working
 ## voyage owns cargo and money; this record owns the suspended orders and shift.
 
 
@@ -21,7 +21,6 @@ static func capture(f: Ferry) -> Dictionary:
 		not f.assigned
 		or f.berth == Ferry.Berth.DELIVERING
 		or f.holding
-		or f.between_sailings()
 		or o._turn_t >= 0
 		or not o._manual_pending.is_empty()
 		or not f.next_stops.is_empty()
@@ -33,7 +32,10 @@ static func capture(f: Ferry) -> Dictionary:
 		and (not o._manual_landed or o.manual_slip != f.tie_up)
 	):
 		return {}
-	if (f._positioning and not f.manual) or f._end_slip != [-1, -1] or f.legs != [f.route, f.route]:
+	if (
+		(f._positioning and not f.manual)
+		or (not f.between_sailings() and (f._end_slip != [-1, -1] or f.legs != [f.route, f.route]))
+	):
 		return {}
 	var record := {
 		"berth": Ferry.Berth.keys()[f.berth],
@@ -45,6 +47,8 @@ static func capture(f: Ferry) -> Dictionary:
 		"stranded_cars": o.stranded_cars,
 		"stranded_walkers": o.stranded_walk_ons,
 	}
+	if f.between_sailings():
+		record.departure_due = f._lay_up.gap_due
 	if o.manual:
 		var plan := f.itinerary.suspended
 		if (
@@ -170,10 +174,25 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 		and r.stranded_walkers == 0
 	):
 		return false
+	var scheduled := r.has("departure_due")
+	if (
+		scheduled
+		and (
+			f.manual
+			or r.requested
+			or berth == Ferry.Berth.WORKING
+			or f.call != 0
+			or not FerryCrossingSnapshot._number(r.departure_due)
+			or r.departure_due < 0
+			or r.departure_due > CompanyClockSnapshot.MAX_JSON_INTEGER
+			or (not f.timetable.is_empty() and r.departure_due != f.itinerary.clock._round_start)
+		)
+	):
+		return false
 	if berth != Ferry.Berth.WORKING:
 		if (
 			not _slip(r.tie, f.here(), f)
-			or f.state != Ferry.State.LOADING
+			or f.state != (Ferry.State.UNLOADING if scheduled else Ferry.State.LOADING)
 			or not f.aboard.is_empty()
 			or not f.passengers_aboard.is_empty()
 			or f._boarding != 0
@@ -186,6 +205,7 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 			return false
 	elif r.has("shift") or r.has("ramp") or r.has("position") or r.has("forward"):
 		return false
+	f._lay_up.gap_due = r.get("departure_due", -1.0)
 	f._lay_up.tie_up = int(r.tie)
 	f.berth = berth as Ferry.Berth
 	f._lay_up.lay_up_requested = r.requested
