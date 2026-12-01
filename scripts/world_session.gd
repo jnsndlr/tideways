@@ -8,6 +8,7 @@ signal world_ready
 const GENERATION_END := 0.30
 const WORLD_END := 0.71
 const SCENERY_BATCHES := 4
+const AUTOSAVE_SECONDS := 120.0
 
 ## The stage being built runs from build_from to build_to (0..1 of the whole
 ## build); the loading screen sails the ferry between them.
@@ -68,6 +69,7 @@ var _setup_frames := BuildFrameBudget.new()
 ## The world is fully built.
 var built := false
 var _save_game := SaveGame.new()
+var _autosave_timer: Timer
 var _resume_data: Dictionary = {}
 
 
@@ -181,11 +183,22 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	build_from = 1.0
 	build_to = 1.0
 	built = true
+	if RegionEntryState.player_company:
+		_start_autosaves()
 	_finish_slot_load(true)
 	world_ready.emit()
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _start_autosaves() -> void:
+	_autosave_timer = Timer.new()
+	_autosave_timer.ignore_time_scale = true
+	_autosave_timer.wait_time = AUTOSAVE_SECONDS
+	_autosave_timer.timeout.connect(_autosave)
+	add_child(_autosave_timer)
+	_autosave_timer.start()
 
 
 func _finish_slot_load(accepted: bool) -> void:
@@ -431,16 +444,31 @@ func can_quick_save() -> bool:
 	return true
 
 
+func save_company() -> Error:
+	if not built or not can_quick_save():
+		return ERR_UNAVAILABLE
+	var generated := save_scenario.is_empty()
+	var result := _save_game.save_company(
+		sim,
+		save_scenario,
+		"Sandbox" if generated else RegionEntryState.company_name,
+		false if generated else RegionEntryState.unlimited_cash
+	)
+	if result == OK and _autosave_timer:
+		_autosave_timer.start()
+	return result
+
+
+func _autosave() -> void:
+	if Engine.time_scale <= 0.0 or not can_quick_save():
+		return
+	var result := save_company()
+	if result != OK and result != ERR_UNAVAILABLE:
+		hud.show_toast("AUTOSAVE FAILED", "Couldn’t write the company save.", 3.0)
+
+
 func quick_save() -> void:
-	var result := ERR_UNAVAILABLE
-	if can_quick_save():
-		var generated := save_scenario.is_empty()
-		result = _save_game.save_company(
-			sim,
-			save_scenario,
-			"Sandbox" if generated else RegionEntryState.company_name,
-			false if generated else RegionEntryState.unlimited_cash
-		)
+	var result := save_company()
 	if result == OK:
 		hud.show_toast("GAME SAVED", "Day %d · %s" % [sim.day, sim.clock_text(sim.minutes)], 3.0)
 	elif result == ERR_UNAVAILABLE:

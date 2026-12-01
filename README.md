@@ -7,6 +7,8 @@ at the other side.
 
 Open the folder in Godot 4.7 and press **Play** (F5). On the title screen, **Play** starts the opening company on the authored main map. **Sandbox** generates a region from a seed. Godot imports the project assets on first open.
 
+Companies opened from the title screen save every two minutes of active real time, when returning to the main menu, and when the app is suspended. **Save game** in the in-game menu saves immediately. If saving fails on the way back to the menu, **Keep playing** returns to the company and **Leave without saving** keeps the previous save.
+
 ## Working on Tideways
 
 - For Jon and Paul, start with the [short team handoff](docs/jon-handoff.md). Agents can use the [detailed handoff](docs/claude-gameplay-handoff.md).
