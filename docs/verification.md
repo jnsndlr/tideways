@@ -1,6 +1,6 @@
 # Verification by player outcome
 
-Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. The hosted fast job has a forty-minute deadline. The longer traffic job has sixty minutes so the final marine soak can report its result.
+Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. The hosted fast job has a fifty-minute deadline. The longer traffic job has sixty minutes so the final marine soak can report its result.
 
 Run `bash tools/fast_ci.sh` with Godot 4.7.2. The same command runs on ready PRs targeting main. These checks describe the shared Godot game. Earlier iPad builds and prototype tests are evidence about their own versions.
 
