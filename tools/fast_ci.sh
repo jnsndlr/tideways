@@ -9,7 +9,7 @@ check() {
   local phase=$1 expected=$2 start=$SECONDS
   shift 2
   echo "Running $phase"
-  "$engine" --headless --path . "$@" 2>&1 | tee "$log"
+  python3 tools/run_ci_phase.py "$phase" "$engine" --headless --path . "$@" 2>&1 | tee "$log"
   awk -v phase="$phase" -v expected="$expected" -f tools/godot_result.awk "$log"
   echo "Passed $phase in $((SECONDS - start))s"
 }
@@ -21,6 +21,10 @@ if [[ $suite != fast && $suite != traffic ]]; then
 fi
 
 check import smoke --editor --import
+check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
+check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
+check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
+check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
 if [[ $suite == traffic ]]; then
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
@@ -34,16 +38,13 @@ if [[ $suite == traffic ]]; then
   check lane-sharing test --fixed-fps 30 --script tests/traffic/lane_sharing_test.gd -- --scenario=lane_sharing
   check schedule-edit test --fixed-fps 30 --script tests/traffic/schedule_edit_test.gd
   check timetable test --fixed-fps 30 --script tests/traffic/timetable_test.gd
-  check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
   check dock-sites test --fixed-fps 30 --script tests/traffic/dock_site_test.gd
   check two-day-company-save test --fixed-fps 30 --script tests/session/two_day_company_save_test.gd
-  check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
   check slip-conflict test --fixed-fps 30 --script tests/traffic/slip_conflict_test.gd -- --scenario=two_boats
   check tie-up-refit test --fixed-fps 30 --script tests/traffic/tie_up_refit_test.gd -- --scenario=shared_slip
-  check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
-  check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
   check flex-slip test --fixed-fps 30 --script tests/traffic/flex_slip_test.gd -- --scenario=shared_slip
   check dredge-slip test --fixed-fps 30 --script tests/traffic/dredge_slip_test.gd -- --scenario=opening
+  MIXED_REGIONS=1 check mixed-region-returns test --fixed-fps 30 --script tests/session/scene_cycle_test.gd
   check marine-traffic test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --verify --seed=123 --frames=20000
   exit 0
 fi
@@ -143,9 +144,12 @@ check terminal-inspector test --script tests/ui/terminal_inspector_test.gd
 check opening-scenario test --script tests/session/opening_scenario_test.gd
 check full-network-opening test --script tests/session/opening_scenario_test.gd -- --full-network
 check region-load-recovery test --fixed-fps 30 --script tests/session/region_load_recovery_test.gd
+check region-start-failure test --fixed-fps 30 --script tests/session/region_start_failure_test.gd
 check fleet-purchase-ui test --fixed-fps 30 --script tests/ui/fleet_purchase_ui_test.gd
 check company-name-dialog test --fixed-fps 30 --script tests/ui/company_name_dialog_test.gd
 check harbor-window test --fixed-fps 30 --script tests/ui/harbor_window_test.gd
+check company-slot-recovery test --script tests/session/company_slot_recovery_test.gd
+check historical-company test --fixed-fps 30 --script tests/ui/historical_company_test.gd
 check quick-save-ui test --fixed-fps 30 --script tests/ui/quick_save_ui_test.gd
 check opening-economy-ui test --fixed-fps 30 --script tests/ui/opening_economy_ui_test.gd
 check menu smoke --fixed-fps 30 --quit-after 30 res://scenes/menu.tscn

@@ -1,5 +1,7 @@
 # Verification by player outcome
 
+Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. The full hosted job has a separate forty-minute deadline.
+
 Run `bash tools/fast_ci.sh` with Godot 4.7.2. The same command runs on ready PRs targeting main. These checks describe the shared Godot game. Earlier iPad builds and prototype tests are evidence about their own versions.
 
 Read each row across when choosing evidence for a change. The fast suite runs on PRs. The traffic suite runs nightly and on demand. Paul and the verifying agent own integration, failure recovery and physical-device verification by default. Jon and the feature contributor own new rule examples and authored visual intent. The current verifier records any remaining gap in the linked ticket. [Team workflow](workflow.md) · [Suite entry points](../tools/fast_ci.sh)
