@@ -72,6 +72,16 @@ const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
 static var rough_landings := "--rough-landings" in OS.get_cmdline_user_args()
 static var _lane_w := -1.0
 
+var expenses := FerryExpenses.new()
+var fuel_today: float:
+	get:
+		return expenses.fuel_today
+var crew_today: float:
+	get:
+		return expenses.crew_today
+var last_crossing_fuel: float:
+	get:
+		return expenses.last_crossing_fuel
 ## Walk-on passengers currently aboard: {dest: int, variant: int}.
 var deck: FerryDeck
 ## Hulls bought through the fleet market must be reconstructed on Continue.
@@ -156,11 +166,6 @@ var trips: int:
 var _pace := FerryPace.new()
 var pace: int:
 	get: return _pace.selected
-var fuel_today := 0.0     # $ this hull has burnt since midnight
-var crew_today := 0.0
-var last_crossing_fuel := 0.0
-var _crossing_fuel := 0.0   # metered since she last posted
-var _crew_owed := 0.0
 var captain: Captain:
 	get:
 		return captain_assignment.current
@@ -1155,7 +1160,7 @@ func _tick_sailing(delta: float) -> void:
 		position.y = 0.0
 		voyage.arrive()
 		captain_assignment.arrive()
-		last_crossing_fuel = _crossing_fuel
+		expenses.last_crossing_fuel = expenses.pending_fuel
 		post_costs(true)
 		_begin_unloading()
 
@@ -2304,7 +2309,7 @@ func burn_at(v: float) -> float:
 func _burn(metres: float) -> void:
 	if metres <= 0.0:
 		return
-	_crossing_fuel += _operating_costs.fuel_cost(fc, metres, speed)
+	expenses.pending_fuel += _operating_costs.fuel_cost(fc, metres, speed)
 
 
 ## What a crossing's fuel comes to at her pace (cruising the whole way).
@@ -2322,24 +2327,20 @@ func crew_per_hour() -> float:
 func pay_crew(minutes: float) -> void:
 	if berth == Berth.TIED_UP and not between_sailings() or berth == Berth.DELIVERING or off_shift():
 		return
-	_crew_owed += crew_per_hour() * minutes / 60.0
+	expenses.pending_crew += crew_per_hour() * minutes / 60.0
 
 
 ## Puts the fuel and wages metered since the last post on the ledger.
 ## `trip`: at the end of a crossing (shown as it happens), rather than midnight's.
 func post_costs(trip: bool) -> void:
-	var fuel := _crossing_fuel
-	var crew := _crew_owed
-	_crossing_fuel = 0.0
-	_crew_owed = 0.0
-	fuel_today += fuel
-	crew_today += crew
+	var fuel := expenses.pending_fuel
+	var crew := expenses.pending_crew
+	expenses.post()
 	sim.post_running_costs(self, fuel, crew, trip)
 
 
 func start_day() -> void:
-	fuel_today = 0.0
-	crew_today = 0.0
+	expenses.start_day()
 
 
 # --- Laying up ----------------------------------------------------------------------

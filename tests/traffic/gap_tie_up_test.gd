@@ -39,10 +39,10 @@ func _term(sim: Simulation, key: String) -> Terminal:
 
 ## Whether a few minutes' wages would be paid to her crew now.
 func _crew_paid(f: Ferry) -> bool:
-	var before := f._crew_owed
+	var before := f.expenses.pending_crew
 	f.pay_crew(5.0)
-	var paid := f._crew_owed > before
-	f._crew_owed = before
+	var paid := f.expenses.pending_crew > before
+	f.expenses.pending_crew = before
 	return paid
 
 

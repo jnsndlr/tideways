@@ -51,7 +51,7 @@ func order_hold() -> bool:
 func _tick_hold(delta: float) -> void:
 	var dmin := Units.game_minutes(delta)
 	_held_for += dmin
-	_boat._crossing_fuel += HOLD_FUEL_PER_MIN * dmin
+	_boat.expenses.pending_fuel += HOLD_FUEL_PER_MIN * dmin
 	if _held_for < HOLD_GRACE_MIN:
 		return
 	var riders := {}

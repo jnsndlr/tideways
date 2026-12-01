@@ -35,11 +35,11 @@ func _term(sim: Simulation, key: String) -> Terminal:
 
 
 func _fuel(f: Ferry) -> float:
-	return f.fuel_today + f._crossing_fuel
+	return f.fuel_today + f.expenses.pending_fuel
 
 
 func _crew(f: Ferry) -> float:
-	return f.crew_today + f._crew_owed
+	return f.crew_today + f.expenses.pending_crew
 
 
 func _process(_delta: float) -> bool:

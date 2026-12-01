@@ -77,10 +77,10 @@ func _process(_delta: float) -> bool:
 		return false
 	if frames == 32:
 		# (cars that began boarding before her timetable was set are on by now)
-		_crew_at_start = hiyu._crew_owed
+		_crew_at_start = hiyu.expenses.pending_crew
 	if frames == 48:
 		print("%s · %s · forecast %.1f min" % [sim.clock_text(), hiyu.status_text(), hiyu.crossing_minutes()])
-		if not hiyu.off_shift() or hiyu._crew_owed > _crew_at_start + 0.01:
+		if not hiyu.off_shift() or hiyu.expenses.pending_crew > _crew_at_start + 0.01:
 			return _fail("Crew were paid waiting 40 min for her first sailing")
 	if hiyu.state == Ferry.State.UNLOADING and _unload_from < 0.0:
 		_unload_from = sim.minutes

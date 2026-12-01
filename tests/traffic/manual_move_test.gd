@@ -86,7 +86,7 @@ func _start_hold(sim: Simulation, boat: Ferry) -> bool:
 		return _fail("The sailing ferry refused the open-water hold")
 	_held_riders = Vector2i(boat.aboard.size(), boat.passengers_aboard.size())
 	_hold_started = sim.abs_minutes()
-	_hold_fuel = boat._crossing_fuel
+	_hold_fuel = boat.expenses.pending_fuel
 	phase = -1
 	return false
 
@@ -99,7 +99,8 @@ func _check_hold(sim: Simulation, boat: Ferry) -> bool:
 		return _fail("The ferry did not stop in open water")
 	if _held_riders != Vector2i(boat.aboard.size(), boat.passengers_aboard.size()):
 		return _fail("Riders were lost during the hold")
-	if boat._crossing_fuel - _hold_fuel + 1.0 < FerryManualOrders.HOLD_FUEL_PER_MIN * elapsed:
+	var metered := boat.expenses.pending_fuel - _hold_fuel
+	if metered + 1.0 < FerryManualOrders.HOLD_FUEL_PER_MIN * elapsed:
 		return _fail("The hold did not meter idle fuel")
 	boat.request_return()
 	if boat.holding or not boat.in_service():
