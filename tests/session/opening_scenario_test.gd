@@ -62,8 +62,14 @@ func _check(sim: Simulation, hud: Hud) -> String:
 	if idle.has_service() or idle.total_queued() != 0 or idle.buy_holding_lane():
 		return "Gullrock should start idle with no waiting cars or lane purchase"
 	hud.select_town(idle.town, false)
-	if hud._info_sub.text != "Ferry terminal · idle slip" or hud._tb["terminal"][2].text != "No scheduled service":
+	if (
+		not hud._terminal_bar.is_visible_in_tree()
+		or hud._tb["terminal"][2].text != "No scheduled service"
+	):
 		return "The idle terminal should show its service status instead of a wait estimate"
+	hud._port_tabs["Details"].pressed.emit()
+	if not hud._info_grid.is_visible_in_tree() or hud._info_grid.get_child_count() == 0:
+		return "Opening Details should show the idle terminal inspector"
 	for label: Label in hud._info_grid.get_children():
 		if label.text == "Avg. wait":
 			return "The idle terminal inspector should omit its unused wait estimate"

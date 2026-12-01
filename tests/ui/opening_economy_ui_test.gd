@@ -64,6 +64,16 @@ func play_opening() -> bool:
 		return fail("Port Rosario's map label did not open its inspector")
 	if hud._info_panel.visible or not hud._terminal_bar.visible:
 		return fail("Selecting Port Rosario should open the compact terminal bar")
+	# Let several periodic refreshes run with only the compact terminal bar open.
+	for tick in 6:
+		hud._refresh = 0.0
+		hud._process(1.0 / 60.0)
+	if hud._terminal_rows != null or hud._upgrades_box._rows.get_child_count() != 0:
+		return fail("The compact port bar populated a closed inspector page")
+	if not await press("Details") or not hud._terminal_rows or not hud._info_grid.visible:
+		return fail("Opening Details should populate the current port rows")
+	if hud._upgrades_box._rows.get_child_count() != 0:
+		return fail("Viewing Details populated the hidden Upgrades page")
 	if not await press("Upgrades"):
 		return false
 	if not await buy_lane(hud, port, ledger):
@@ -120,7 +130,8 @@ func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	var expected_cash := CompanyLedger.STARTING_CASH + CompanyLedger.net(ledger.today)
 	if absf(ledger.cash - expected_cash) > 0.0001:
 		return fail("Cash no longer reconciles with the day's fares, expenses and one purchase")
-	# Inspect the displayed row after the HUD's normal quarter-second refresh.
+	if not await press("Details") or not hud._info_grid.is_visible_in_tree():
+		return fail("The updated capacity should be visible on Details")
 	for frame in 12:
 		await process_frame
 	for i in range(0, hud._info_grid.get_child_count(), 2):
@@ -132,7 +143,7 @@ func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 
 
 func buy_working_slip(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
-	if not await click_speed_stop(0):
+	if not await click_speed_stop(0) or not await press("Upgrades"):
 		return false
 	var offer := port.find_upgrade(TerminalUpgrade.Kind.SLIP)
 	if offer == null or not offer.blocked.is_empty():
