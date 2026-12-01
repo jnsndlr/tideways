@@ -14,10 +14,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 \
 ##     --script tests/world/frame_budget_test.gd -- --seed=123
 
-# Median frame time over the yardstick. On main at b0e4c9e the ratio is about
-# 1.65 on the hosted CI runner and about 1.9 on a cloud Xeon (the yardstick
-# evens machines out to within about 15%). The budget leaves the hosted runner
-# about 40% of headroom.
+# Median game-frame time divided by the fastest interleaved calibration sample.
 const BUDGET := 2.3
 const WARM_FRAMES := 300
 const MEASURED_FRAMES := 900
@@ -27,7 +24,7 @@ var main: Node
 var frame := 0
 var t_last := 0
 var frames_us: Array[float] = []
-var yardstick_us := INF
+var calibration_us: Array[float] = []
 
 
 func _initialize() -> void:
@@ -58,7 +55,7 @@ func _process(_delta: float) -> bool:
 	var measured := frame - WARM_FRAMES
 	if measured % YARDSTICK_EVERY == 0:
 		# Timed between frames, and kept out of the next frame's reading.
-		yardstick_us = minf(yardstick_us, _yardstick())
+		calibration_us.append(_yardstick())
 		t_last = Time.get_ticks_usec()
 		return false
 	var now := Time.get_ticks_usec()
@@ -69,9 +66,24 @@ func _process(_delta: float) -> bool:
 	frames_us.sort()
 	var median := frames_us[frames_us.size() / 2]
 	var p95 := frames_us[int(frames_us.size() * 0.95)]
+	calibration_us.sort()
+	var yardstick_us := calibration_us[0]
 	var ratio := median / yardstick_us
 	print("Game code per frame: median %.2f ms, p95 %.2f ms; yardstick %.2f ms; ratio %.2f (budget %.2f)" % [
 		median / 1000.0, p95 / 1000.0, yardstick_us / 1000.0, ratio, BUDGET])
+	var sim: Simulation = main.sim
+	print(
+		(
+			"Frame budget context: %s; %d sailboats, %d motor yachts; %d measured frames"
+			% [
+				OS.get_processor_name(),
+				sim.marine.sailboats.size(),
+				sim.marine.motor_yachts.size(),
+				frames_us.size()
+			]
+		)
+	)
+	print("Calibration samples in microseconds (ascending): ", calibration_us)
 	if ratio > BUDGET:
 		push_error("Game code per frame is %.2f times the yardstick, over the budget of %.2f. Run tools/frame_cost.gd to see which system grew." % [ratio, BUDGET])
 		quit(1)
