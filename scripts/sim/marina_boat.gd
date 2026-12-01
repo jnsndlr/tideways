@@ -88,11 +88,6 @@ func _moored() -> bool:
 	return false
 
 
-## Waiting off the destination marina for its turn to berth.
-func _waiting_in() -> bool:
-	return false
-
-
 ## Backed out of its berth (it still holds the marina's lock: _let_go when clear).
 func _backed_out() -> void:
 	pass
@@ -273,7 +268,7 @@ func _berth_in(delta: float) -> void:
 
 func waiting_on() -> Array[Vessel]:
 	var out := super()
-	if _waiting_in():
+	if waiting_for_berth():
 		var h := traffic.lock_holder(dest)
 		if h != null:
 			out.append(h)

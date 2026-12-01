@@ -171,7 +171,7 @@ func _alongside() -> bool:
 	return state == State.ALONGSIDE
 
 
-func _waiting_in() -> bool:
+func waiting_for_berth() -> bool:
 	return state == State.WAITING
 
 

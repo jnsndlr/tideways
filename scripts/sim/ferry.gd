@@ -1458,6 +1458,13 @@ func wants_to_move() -> bool:
 	return state == State.SAILING
 
 
+## The ferry ahead holding the channel. Giving an arriving boat priority is a separate hold.
+func channel_blocker() -> Ferry:
+	if state == State.SAILING and not _giving_way and is_instance_valid(_waiting_for):
+		return _waiting_for
+	return null
+
+
 func waiting_on() -> Array[Vessel]:
 	var out := super()
 	if is_instance_valid(_waiting_for):
@@ -2060,10 +2067,11 @@ func _service_text() -> String:
 		return "Holding off %s · %s lies in her slip" % [destination().town.name, _lying_in_slip.ferry_name]
 	if state == State.SAILING and speed < 0.6 and _refit_wait() < 30.0:
 		return "Holding off %s while her slip is refitted" % destination().town.name
-	if state == State.SAILING and speed < 0.6 and _waiting_for:
-		if _giving_way:
-			return "Holding in for %s to come in" % _waiting_for.ferry_name
-		return "Waiting for %s to clear the channel" % _waiting_for.ferry_name
+	if state == State.SAILING and speed < 0.6 and _giving_way and _waiting_for:
+		return "Holding in for %s to come in" % _waiting_for.ferry_name
+	var channel_owner := channel_blocker()
+	if speed < 0.6 and channel_owner != null:
+		return "Waiting for %s to clear the channel" % channel_owner.ferry_name
 	var wait_reason := holding_text()
 	if wait_reason != "":
 		return wait_reason

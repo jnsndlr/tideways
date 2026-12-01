@@ -40,6 +40,15 @@ var ferry_stop_why := {}
 var tender_loiter := 0.0     # pilot boats / tugs under way while standing by or waiting
 
 
+## A marina queue or a reserved ferry channel can take longer than a hull obstruction.
+static func stall_limit(vessel: Vessel) -> float:
+	if vessel is Ferry:
+		return STALL * 4.0 if vessel.channel_blocker() != null else STALL
+	if vessel.waiting_for_berth() and not vessel.holding_for_clearance():
+		return STALL * 4.0
+	return STALL
+
+
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--frames="):
@@ -130,9 +139,7 @@ func _process(delta: float) -> bool:
 		# (A trawler hauling its net, say, lies stopped on purpose.)
 		if a.wants_to_move() and a.speed < 0.15 and not a.resting():
 			stall[a] = stall.get(a, 0.0) + delta
-			# (Waiting its turn to go in to a berth can take a while.)
-			var limit := STALL * (4.0 if a.status_text().begins_with("Waiting") else 1.0)
-			if stall[a] > limit and not reported.has(a):
+			if stall[a] > stall_limit(a) and not reported.has(a):
 				reported[a] = true
 				var extra := ""
 				if a is Sailboat and a.dest:
