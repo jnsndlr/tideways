@@ -76,6 +76,9 @@ static var _lane_w := -1.0
 var deck: FerryDeck
 ## Hulls bought through the fleet market must be reconstructed on Continue.
 var purchased := false
+# Her master sets how she is handled (Captain.speed_limit). A new one takes the
+# helm when she next casts off, so a crossing is made under one captain.
+var captain_assignment := CaptainAssignment.new(Captain.roster()[0])
 ## The island ids she calls at in turn, round and round, and the route of each
 ## leg: legs[i] runs from stops[i] to the next stop. A shuttle has two of each.
 var itinerary := FerryItinerary.new()
@@ -158,21 +161,24 @@ var crew_today := 0.0
 var last_crossing_fuel := 0.0
 var _crossing_fuel := 0.0   # metered since she last posted
 var _crew_owed := 0.0
-# Her master sets how she is handled (Captain.speed_limit). A new one takes the
-# helm when she next casts off, so a crossing is made under one captain.
-var _command := CaptainAssignment.new(Captain.roster()[0])
 var captain: Captain:
-	get: return _command.current
+	get:
+		return captain_assignment.current
 var next_captain: Captain:
-	get: return _command.scheduled
+	get:
+		return captain_assignment.scheduled
 var last_crossing: float:
-	get: return _command.last_crossing
+	get:
+		return captain_assignment.last_crossing
 var last_crossing_captain: Captain:
-	get: return _command.last_crossing_captain
+	get:
+		return captain_assignment.last_crossing_captain
 var previous_crossing: float:
-	get: return _command.previous_crossing
+	get:
+		return captain_assignment.previous_crossing
 var previous_crossing_captain: Captain:
-	get: return _command.previous_crossing_captain
+	get:
+		return captain_assignment.previous_crossing_captain
 var _forecasts := {}              # captain id -> unhindered crossing minutes on this route
 var aboard: Array[Vehicle] = []
 ## In service at her working slip, or laid up: moving to, lying at, or coming
@@ -284,7 +290,7 @@ func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	ferry_name = nm
 	vessel_name = nm
 	name = nm
-	_command.assign(Captain.roster()[r.id % Captain.roster().size()], false)
+	captain_assignment.assign(Captain.roster()[r.id % Captain.roster().size()], false)
 	cruise = captain.cruise(paced_cruise())
 	yield_decel = YIELD_DECEL
 	_inset = Layout.FERRY_HALF - fc.half_length
@@ -1043,7 +1049,7 @@ func _tick_loading(delta: float) -> void:
 		late_by = maxf(now - due_at, 0.0) if timed else 0.0
 		if timed and call == 0:
 			itinerary.clock.leave_first_stop()
-		_command.depart()
+		captain_assignment.depart()
 		_take_leg()
 		itinerary.advance()
 		cruise = captain.cruise(paced_cruise())
@@ -1114,7 +1120,7 @@ func _set_parked(car: Vehicle, park: Transform3D) -> void:
 func _tick_sailing(delta: float) -> void:
 	if _orders._turn_t >= 0.0 and _orders._tick_turn(delta):
 		return
-	_command.advance(Units.game_minutes(delta))
+	captain_assignment.advance(Units.game_minutes(delta))
 	var remaining := run_length() - traveled
 	var zone := FerryVoyage.DOCKING_ZONE
 	var rem := maxf(remaining, 0.0)
@@ -1153,7 +1159,7 @@ func _tick_sailing(delta: float) -> void:
 		speed = 0.0
 		position.y = 0.0
 		voyage.arrive()
-		_command.arrive()
+		captain_assignment.arrive()
 		last_crossing_fuel = _crossing_fuel
 		post_costs(true)
 		_begin_unloading()
@@ -2097,7 +2103,7 @@ func eta_minutes() -> float:
 ## Puts `c` in command from her next sailing (at once if she is alongside; a
 ## crossing under way is finished by the captain who began it).
 func assign_captain(c: Captain) -> void:
-	_command.assign(c, state == State.SAILING)
+	captain_assignment.assign(c, state == State.SAILING)
 	_offsets.clear()
 	if state != State.SAILING:
 		cruise = captain.cruise(paced_cruise())

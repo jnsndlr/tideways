@@ -93,6 +93,30 @@ func _initialize() -> void:
 	command.arrive()
 	check(command.last_crossing == 16.0 and command.last_crossing_captain == relief, "The relief captain receives the next crossing")
 	check(command.previous_crossing == 20.0 and command.previous_crossing_captain == first, "Crossing history preserves the previous captain and time")
+	command.depart()
+	command.advance(7.25)
+	command.assign(first, true)
+	var saved := {}
+	command.write_crossing_history(saved)
+	var reopened := CaptainAssignment.new(first)
+	check(reopened.restore_assignment(relief.id, first.id), "Restore the underway captain handoff")
+	check(
+		not reopened.restore_assignment(first.id, "missing") and reopened.current == relief,
+		"An unknown relief captain leaves the assignment intact"
+	)
+	reopened.restore_crossing_history(saved)
+	reopened.advance(1.75)
+	reopened.arrive()
+	check(
+		reopened.last_crossing == 9.0 and reopened.last_crossing_captain == relief,
+		"The same captain finishes the reopened crossing"
+	)
+	check(
+		reopened.previous_crossing == 16.0 and reopened.previous_crossing_captain == relief,
+		"Arrival advances the restored crossing history once"
+	)
+	reopened.depart()
+	check(reopened.current == first, "The scheduled captain takes over on the next departure")
 	var ferry := Ferry.new()
 	ferry.fc = FerryClass.of(3)
 	ferry.assign_captain(Captain.roster()[0])

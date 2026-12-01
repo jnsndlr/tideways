@@ -217,7 +217,7 @@ func _redirect(town_id: int) -> void:
 		_boat.itinerary.set_circuit([now_from, via, town_id], [_boat.route, onward, onward], 1)
 		_boat._positioning = true  # (she calls at `via` only to set down whoever is bound there)
 	_boat._slip_chosen = false
-	_boat._command.cancel_crossing()
+	_boat.captain_assignment.cancel_crossing()
 
 
 ## Mid-crossing, back the way she came: she stops and swings round where she is

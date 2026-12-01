@@ -264,15 +264,10 @@ static func _restore_service(service: Variant, ferry: Ferry) -> bool:
 		if not _integer_in(minute, 0, Timetable.DAY - 1):
 			return false
 		departures.append(int(minute))
-	var roster := {}
-	for person in Captain.roster():
-		roster[person.id] = person
-	var current: Captain = roster.get(service.get("captain"))
-	var next: Captain = roster.get(service.get("next_captain"))
-	if current == null or next == null:
+	if not ferry.captain_assignment.restore_assignment(
+		service.get("captain"), service.get("next_captain")
+	):
 		return false
-	ferry._command.assign(current, false)
-	ferry._command.assign(next, true)
 	ferry.set_pace(int(pace))
 	ferry.set_timetable(departures)
 	return true
