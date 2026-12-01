@@ -4,7 +4,7 @@ extends RefCounted
 ## an empty hull after rebuilding the same network, timetable, captain and class.
 ## The company owns the clock, ledger and waiting queues separately. Restore the
 ## network's corridor reservations after installing every hull's position.
-const VERSION := 7
+const VERSION := 8
 const NUMBERS := [
 	"distance",
 	"speed",
@@ -101,8 +101,11 @@ static func capture(ferry: Ferry) -> Dictionary:
 		record.version = 6
 		record.lay_up = lay_up
 	elif not free_sailing.is_empty():
-		record.version = VERSION
+		record.version = 7
 		record.free_sailing = free_sailing
+	elif ferry.itinerary.edited:
+		record.version = VERSION
+		record.circuit = FerryCircuitSnapshot.capture(ferry)
 	if ferry.state == Ferry.State.SAILING:
 		# _update_lie eases the simulation angle after place_underway applies this frame.
 		record.sailing_pose = {
@@ -153,10 +156,11 @@ static func _ordinary_service(ferry: Ferry) -> bool:
 		and not ferry.holding
 		and not ferry._positioning
 		and not ferry.lay_up_requested
-		and ferry.next_stops.is_empty()
-		and ferry.stops.size() == 2
+		and (ferry.itinerary.edited or ferry.next_stops.is_empty())
+		and ferry.stops.size() >= 2
+		and (ferry.itinerary.edited or ferry.stops.size() == 2)
 		and ferry.term_a != ferry.term_b
-		and ferry._end_slip == [-1, -1]
+		and (ferry.itinerary.edited or ferry._end_slip == [-1, -1])
 	)
 
 
@@ -321,7 +325,8 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 		not _integer(r.get("version"), VERSION)
 		or r.version < 1
 		or r.has("lay_up") != (r.version == 6)
-		or r.has("free_sailing") != (r.version == VERSION)
+		or r.has("free_sailing") != (r.version == 7)
+		or r.has("circuit") != (r.version == VERSION)
 		or r.has("free_sailing") != ferry.free_sail
 		or (ferry.free_sail and r.get("phase") != "crossing")
 		or (
@@ -416,12 +421,13 @@ static func _valid_sailing_pose(record: Dictionary, ferry: Ferry) -> bool:
 		else ferry.route.length + ferry.dock_inset() - record.distance
 	)
 	var lane := ferry.lane_pose_on(ferry.route, distance, at_a, record.lane_fraction)
+	var shift := ferry._end_shift(distance)
 	return (
 		is_zero_approx(forward.y)
 		and is_equal_approx(forward.length_squared(), 1.0)
 		and absf(position.y) <= 0.22
 		and (
-			Vector2(position.x, position.z).distance_to(Vector2(lane.x, lane.z))
+			Vector2(position.x, position.z).distance_to(Vector2(lane.x + shift.x, lane.z + shift.z))
 			<= ferry.fc.half_length
 		)
 	)

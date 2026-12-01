@@ -233,7 +233,7 @@ func _with_store_site() -> Simulation:
 	var sim := _world()
 	var lot := MapData.TownLot.new()
 	lot.kind = MapData.TownLot.Kind.BIG_BOX
-	lot.pos = Vector3(39, 2, 54)
+	lot.pos = Vector3(37, 3, 84)
 	sim.map.towns[0].growth_lots.append(lot)
 	return sim
 
@@ -258,7 +258,7 @@ func _check_big_box() -> void:
 					"Keep the store site and construction progress"
 				)
 				copy.free()
-			saved.progression.jobs[0].kind = 999
+			saved.progression.jobs[0].kind = MapData.TownLot.Kind.size()
 			check(
 				CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts) == null,
 				"Reject unknown construction kinds"

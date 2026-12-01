@@ -144,7 +144,9 @@ static func _read(
 		return null
 	if (
 		not _integer(data.get("id"), 1, growth._next_job_id - 1)
-		or not _integer(data.get("kind"), 0, MapData.TownLot.Kind.size() - 1)
+		or not _integer(
+			data.get("kind"), MapData.TownLot.Kind.HOUSE, MapData.TownLot.Kind.size() - 1
+		)
 	):
 		return null
 	if not _time(data.get("duration")) or not _time(data.get("elapsed")):
