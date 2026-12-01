@@ -3,7 +3,7 @@ extends SceneTree
 ## Port Rosario's tie-up. Buys a second (with cash topped up) while that tie-up is
 ## spoken for: she goes to Gullrock's slip, the one no schedule calls at. Gives
 ## the first Port Rosario – Madrona, waits for her to sail, lays her up (back in
-## the tie-up), sells her for 80% of her price and watches a tug tow her away.
+## the tie-up), sells her for 80% of her condition-adjusted price and checks the outbound tow.
 ##
 ##   godot --headless --path . --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
 
@@ -151,8 +151,9 @@ func _process(_delta: float) -> bool:
 				boat.post_costs(false)   # (her running costs to date, which the sale posts first)
 				_cash = sim.available_cash
 				var value := boat.resale_value()
-				if value != roundi(FerryClass.of(1).price() * 0.8):
-					return _fail("Resale value %d isn't 80%% of her price" % value)
+				var expected := roundi(FerryClass.of(1).price() * 0.8 * boat.condition)
+				if boat.condition <= 0.0 or boat.condition > 1.0 or value != expected:
+					return _fail("Expected resale of %d, got %d" % [expected, value])
 				var n := sim.ferries.size()
 				if not sim.sell_ferry(boat):
 					return _fail("Couldn't sell her laid up")
