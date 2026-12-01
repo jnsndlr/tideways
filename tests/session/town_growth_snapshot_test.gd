@@ -122,8 +122,8 @@ func _run() -> void:
 		check(legacy.research_done.is_empty(), "Older snapshots have the initial research state")
 		legacy.free()
 	sim.free()
-	_check_big_box()
 	_check_landmarks()
+	_check_big_box()
 	finish()
 
 
@@ -240,31 +240,27 @@ func _with_store_site() -> Simulation:
 
 func _check_big_box() -> void:
 	var sim := _with_store_site()
-	var town := sim.map.towns[0]
-	var growth := sim.town_growth
-	growth.step(1.0)
-	var active := growth.state_for_town(town).active_builds
+	sim.town_growth.step(1.0)
+	var builds := sim.town_growth.state_for_town(sim.map.towns[0]).active_builds
 	check(
-		active.size() == 1 and active[0].kind == MapData.TownLot.Kind.BIG_BOX,
-		"Town growth starts the new store"
+		builds.size() == 1 and builds[0].kind == MapData.TownLot.Kind.BIG_BOX,
+		"Start store construction"
 	)
-	if active.size() != 1:
-		sim.free()
-		return
-	growth.step(1.0)
-	var saved := _save(sim)
-	var restored := CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts)
-	check(restored != null, "Continue a company with a big-box store under construction")
-	if restored:
-		check(
-			TownBuildSnapshot.capture(restored) == TownBuildSnapshot.capture(sim),
-			"Keep the store's site, job identity and construction progress"
-		)
-		restored.free()
-	var bad := saved.duplicate(true)
-	bad.progression.jobs[0].kind = MapData.TownLot.Kind.size()
-	check(
-		CompanySnapshot.restore(bad, _with_store_site, VehicleFactory.from_parts) == null,
-		"Reject an unknown construction kind"
-	)
+	if builds.size() == 1:
+		for minutes: float in [1.5, TownGrowth.BIG_BOX_BUILD_MINUTES]:
+			sim.town_growth.step(minutes)
+			var saved := _save(sim)
+			var copy := CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts)
+			check(copy != null, "Reopen active and completed store construction")
+			if copy:
+				check(
+					TownBuildSnapshot.capture(copy) == TownBuildSnapshot.capture(sim),
+					"Keep the store site and construction progress"
+				)
+				copy.free()
+			saved.progression.jobs[0].kind = MapData.TownLot.Kind.size()
+			check(
+				CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts) == null,
+				"Reject unknown construction kinds"
+			)
 	sim.free()
