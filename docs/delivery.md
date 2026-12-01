@@ -26,7 +26,8 @@ Run `bash tools/stage_reopen_review.sh COMMIT company` to create a temporary pro
 | Second ferry operating | `company` | `TIDEWAYS_REOPEN_BUY_FERRY=1` | record, resume |
 | Purchased ferry under tow | `company` | `TIDEWAYS_REOPEN_INBOUND_TOW=1` | record, resume, delivered |
 | Ferry sold under tow | `outbound-sale` | `TIDEWAYS_REOPEN_OUTBOUND_SALE=1` | record, resume, departed |
-| Scheduled lay-up | `lay-up` | `TIDEWAYS_REOPEN_LAY_UP=1` | record, resume, tied |
+| Lay Up ordered through ferry Operations | `lay-up` | `TIDEWAYS_REOPEN_LAY_UP=1` | record, resume, tied |
+| Automatic tie-up between scheduled sailings (candidates containing the scheduled probe) | `scheduled-lay-up` | Opening map | record, resume |
 | Shared-slip reassignment | `slip-reassignment` | Opening map | record, resume |
 
 Set `TIDEWAYS_REOPEN_MAP=opening` for each row. Choose a fresh identifier for `TIDEWAYS_REOPEN_RUN` and keep it across all phases of that case. Launch with `--fixed-fps 30` and the listed `TIDEWAYS_REOPEN_PHASE`. For example, the first crossing launch on the release Mac is:

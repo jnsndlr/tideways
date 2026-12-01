@@ -2,21 +2,25 @@
 # Stage an isolated copy of a pinned candidate for a physical-iPad reopen probe.
 set -euo pipefail
 if [[ $# != 2 ]]; then
-  echo "Usage: bash tools/stage_reopen_review.sh COMMIT company|lay-up|outbound-sale|slip-reassignment" >&2
+  echo "Usage: bash tools/stage_reopen_review.sh COMMIT company|lay-up|scheduled-lay-up|outbound-sale|slip-reassignment" >&2
   exit 2
 fi
 case "$2" in
   company) probe=company_reopen_probe ;;
   lay-up) probe=lay_up_reopen_probe ;;
+  scheduled-lay-up) probe=scheduled_lay_up_reopen_probe ;;
   outbound-sale) probe=outbound_sale_reopen_probe ;;
   slip-reassignment) probe=slip_reassignment_reopen_probe ;;
   *) echo "Unknown reopen probe: $2" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
 commit=$(git rev-parse --verify --end-of-options "$1^{commit}")
+if ! git cat-file -e "$commit:tests/device/$probe.gd" 2>/dev/null; then
+  echo "Candidate $commit does not contain $probe.gd" >&2
+  exit 1
+fi
 stage=$(mktemp -d "${TMPDIR:-/tmp}/tideways-reopen.XXXXXXXX")
 git archive "$commit" | tar -x -C "$stage"
-test -f "$stage/tests/device/$probe.gd"
 python3 - "$stage" "$probe" <<'PY'
 from pathlib import Path
 import sys
