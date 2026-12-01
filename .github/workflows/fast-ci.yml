@@ -71,13 +71,17 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.suite == 'fast'
         run: |
           lscpu | grep -E '^Model name|^CPU\(s\)|^Hypervisor vendor'
-          godot --headless --editor --path . --import > "$RUNNER_TEMP/import.log" 2>&1
-          result=0
-          for trial in 1 2 3; do
-            echo "Seed 123 trial $trial"
-            godot --headless --fixed-fps 30 --path . --script tests/world/frame_budget_test.gd -- --seed=123 || result=1
+          layup="$RUNNER_TEMP/layup"
+          git worktree add --detach "$layup" 3936dce94aa291518286af1b76c591fc80e0b1d7
+          bash "$layup/tools/build_fleet.sh" linux
+          for tree in "$PWD" "$layup"; do
+            godot --headless --editor --path "$tree" --import > "$RUNNER_TEMP/import.log" 2>&1
           done
-          godot --headless --fixed-fps 30 --path . --script tools/frame_cost.gd -- --seed=123
+          result=0
+          for tree in "$PWD" "$layup" "$layup" "$PWD"; do
+            echo "CPU trial $(git -C "$tree" rev-parse HEAD)"
+            godot --headless --fixed-fps 30 --path "$tree" --script res://tests/world/frame_budget_test.gd -- --seed=123 || result=1
+          done
           exit "$result"
       - name: Run game checks
         if: github.event_name != 'workflow_dispatch' || inputs.suite != 'fast'
