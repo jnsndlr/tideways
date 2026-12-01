@@ -109,6 +109,7 @@ check crossing-restore test --script tests/session/ferry_crossing_snapshot_test.
 check company-network test --script tests/session/company_network_test.gd
 check town-growth-restore test --script tests/session/town_growth_snapshot_test.gd
 check company-restore test --script tests/session/company_snapshot_test.gd
+check company-map-revision test --script tests/session/company_map_revision_test.gd
 check changed-service-restore test --script tests/session/changed_service_snapshot_test.gd
 check free-sailing-restore test --script tests/session/free_sailing_snapshot_test.gd
 check purchased-fleet-restore test --script tests/session/purchased_fleet_snapshot_test.gd
