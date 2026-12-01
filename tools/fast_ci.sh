@@ -98,6 +98,7 @@ check road-grade test --script tests/world/road_grade_test.gd
 check terminal-holding-restore test --script tests/session/terminal_holding_snapshot_test.gd
 check terminal-walking-queue-restore test --script tests/session/terminal_walking_queue_snapshot_test.gd
 check unloading-restore test --script tests/session/ferry_unloading_snapshot_test.gd
+check landing-restore test --script tests/session/ferry_landing_snapshot_test.gd
 check crossing-restore test --script tests/session/ferry_crossing_snapshot_test.gd
 check company-network test --script tests/session/company_network_test.gd
 check town-growth-restore test --script tests/session/town_growth_snapshot_test.gd
