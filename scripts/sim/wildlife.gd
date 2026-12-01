@@ -164,7 +164,7 @@ class Reputation:
 var sim: Simulation
 var rng := RandomNumberGenerator.new()
 var species: Array[Species] = []
-## Visits, oldest first; the last HISTORY are kept.
+## All active visits and the most recent HISTORY visits, oldest first.
 var visits: Array[Visit] = []
 ## Research / policy hooks: more visits overall, and per-island pull (island id -> x).
 var attraction := 1.0
@@ -275,6 +275,7 @@ func _process(delta: float) -> void:
 		if v.active():
 			_tick(v, delta)
 			_look(v)
+	_trim_history()
 
 
 ## Tops up each haul-out species to its `resident` groups: a few hours before
@@ -290,10 +291,12 @@ func _keep_residents(settled: bool) -> void:
 			if v.species == sp and v.active() and v.length - v.age > RESIDENT_HANDOVER:
 				n += 1
 		for i in sp.resident - n:
-			var v := start_visit(sp, null, settled)
-			if v == null or (sp.behavior == Behavior.HAUL_OUT and v.site == null):
-				if v:
-					_end(v)
+			var site: MapData.HaulOut
+			if sp.behavior == Behavior.HAUL_OUT:
+				site = _pick_site(sp, null)
+				if site == null:
+					break
+			if _create_visit(sp, null, settled, site) == null:
 				break
 
 
@@ -313,11 +316,15 @@ func _plan_day() -> void:
 ## sea lions: at a free haul-out, picked by its liking and the appeal of the
 ## island it's off; `settled`: already there, some way into the visit).
 func start_visit(sp: Species, target: MapData.Island = null, settled := false) -> Visit:
-	var site: MapData.HaulOut = null
-	if sp.behavior == Behavior.HAUL_OUT:
-		site = _pick_site(sp, target)
-		if site:
-			target = sim.map.islands[site.near]
+	var site := _pick_site(sp, target) if sp.behavior == Behavior.HAUL_OUT else null
+	return _create_visit(sp, target, settled, site)
+
+
+func _create_visit(
+	sp: Species, target: MapData.Island, settled: bool, site: MapData.HaulOut
+) -> Visit:
+	if site:
+		target = sim.map.islands[site.near]
 	if target == null and sp.behavior == Behavior.PERCH:
 		target = _pick_territory(sp)
 	if target == null:
@@ -365,15 +372,24 @@ func start_visit(sp: Species, target: MapData.Island = null, settled := false) -
 	v.marker.position = v.pos
 	add_child(v.marker)
 	visits.append(v)
-	while visits.size() > HISTORY and not visits[0].active():
-		visits.remove_at(0)
+	_trim_history()
 	visit_started.emit(v)
 	return v
+
+
+## An older living group can outlast several short visits. Keep it while evicting
+## expired entries outside the recent window, regardless of their position.
+func _trim_history() -> void:
+	for i in range(visits.size() - HISTORY - 1, -1, -1):
+		if not visits[i].active():
+			visits.remove_at(i)
 
 
 ## A free haul-out for `sp`, weighted by how much it likes that kind of place
 ## and by the appeal of the island it's off (only off `near`, if given).
 func _pick_site(sp: Species, near: MapData.Island) -> MapData.HaulOut:
+	if sim.map.haul_outs.is_empty():
+		return null
 	var taken := {}
 	for v in visits:
 		if v.active() and v.site:
@@ -390,12 +406,14 @@ func _pick_site(sp: Species, near: MapData.Island) -> MapData.HaulOut:
 		picks.append(h)
 		weights.append(w)
 		total += w
+	if picks.is_empty():
+		return null
 	var r := rng.randf() * total
 	for i in picks.size():
 		r -= weights[i]
 		if r <= 0.0:
 			return picks[i]
-	return picks.back() if not picks.is_empty() else null
+	return picks.back()
 
 
 ## Where a foraging group feeds: open water of its liking off `isl`.
