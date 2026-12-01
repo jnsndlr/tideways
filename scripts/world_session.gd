@@ -181,10 +181,20 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	build_from = 1.0
 	build_to = 1.0
 	built = true
+	_finish_slot_load(true)
 	world_ready.emit()
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _finish_slot_load(accepted: bool) -> void:
+	if _resume_data.has("_source"):
+		var slot := CompanySaveSlot.new(SaveGame._path)
+		var err := slot.finish_load(_resume_data._source, _resume_data._digest, accepted)
+		if err != OK:
+			push_warning("Could not preserve the loaded company file (%s)" % error_string(err))
+	_resume_data = {}
 
 
 func _attach_scenery(world: Node3D, backdrop: Backdrop) -> void:
@@ -257,7 +267,6 @@ func _setup_simulation(charts: MarineCharts) -> void:
 		PassengerView.create_view
 	)
 	var saved := _resume_data
-	_resume_data = {}
 	if not saved.is_empty() and not saved.has("snapshot"):
 		sim.day = int(saved.day)
 		sim.minutes = float(saved.minutes)
@@ -282,6 +291,7 @@ func _setup_simulation(charts: MarineCharts) -> void:
 			== null
 		):
 			sim = null
+			_finish_slot_load(false)
 			RegionEntryState.load_error = SaveGame.INVALID
 			_setup_frames.cancel()
 			Scenes.go.call_deferred(get_tree(), Scenes.MENU)

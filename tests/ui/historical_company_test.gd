@@ -13,7 +13,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1366, 1024)
-	SaveGame._path = "user://historical-company-%d.json" % OS.get_process_id()
+	var folder := "user://historical-company-%d" % OS.get_process_id()
+	DirAccess.make_dir_absolute(folder)
+	SaveGame._path = folder.path_join("company.json")
 	var bytes := FileAccess.get_file_as_string(FIXTURE)
 	_checkpoint = JSON.parse_string(bytes).snapshot
 	var ok := SavedText.replace(SaveGame._path, bytes) == OK
@@ -26,7 +28,9 @@ func _run() -> void:
 		var session := current_scene as WorldSession
 		session.sim.process_mode = Node.PROCESS_MODE_INHERIT
 		ok = await _receipts(session.sim)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame._path))
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 	SaveGame._path = SaveGame.PATH
 	if ok:
 		print("TEST PASSED")
