@@ -6,6 +6,7 @@ extends RefCounted
 
 ## About 4 m between samples. 1600 cells across the map: the Backdrop's rings halve
 ## the edge's sample count twice, so the count must divide by 4.
+const TOWN_BLUR := 6
 const CELL := 6600.0 / 1600.0
 const SEA_FLOOR := -16.5
 const DREDGE_MAX_HEIGHT := 1.5
@@ -55,6 +56,7 @@ var hills := FastNoiseLite.new()
 var flats: Array[Dictionary] = []
 ## Under a graded road the ground may not rise above the road bed again (lot pads,
 ## later flats): NAN where no road claims the cell.
+var pinned := PackedByteArray()  # per h_grid cell: under a building's levelled pad
 var road_cap := PackedFloat32Array()
 ## The land past the grid's edge (heights there come from it, see outer_height).
 var mainland: Mainland
@@ -490,14 +492,37 @@ func _apply_roads(f: Dictionary) -> void:
 ## `strength` < 1 only eases the ground toward `height` (a softened yard, not a pad).
 ## A full-strength pad pins its cells: later lots' blends and yards leave them be, so
 ## levelling a neighbour never buries a building already standing.
-func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, height: float, blend: float, strength := 1.0) -> void:
+func level_now(
+	origin: Vector3,
+	dir: Vector3,
+	u0: float,
+	u1: float,
+	v0: float,
+	v1: float,
+	height: float,
+	blend: float,
+	strength := 1.0
+) -> void:
 	if pinned.size() != h_grid.size():
 		pinned.resize(h_grid.size())
 		pinned.fill(0)
-	_apply_flat({"o": origin, "n": dir, "t": Vector3.UP.cross(dir), "u0": u0, "u1": u1,
-		"v0": v0, "v1": v1, "h": height, "blend": blend, "strength": strength, "pin": true})
+	_apply_flat(
+		{
+			"o": origin,
+			"n": dir,
+			"t": Vector3.UP.cross(dir),
+			"u0": u0,
+			"u1": u1,
+			"v0": v0,
+			"v1": v1,
+			"h": height,
+			"blend": blend,
+			"strength": strength,
+			"pin": true
+		}
+	)
 
-var pinned := PackedByteArray()  # per h_grid cell: under a building's levelled pad
+
 
 
 func _apply_flat(f: Dictionary) -> void:
@@ -609,7 +634,6 @@ func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, de
 ## twice (about TOWN_BLUR cells either way), full strength out to `radius`, easing
 ## back to the raw ground over `fade`. Low ground (shore cliffs, beaches, the
 ## ferry lot) keeps its shape.
-const TOWN_BLUR := 6
 func smooth_town(center: Vector3, radius: float, fade: float) -> void:
 	height_revision += 1
 	var reach := radius + fade

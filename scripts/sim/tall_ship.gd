@@ -8,11 +8,11 @@ extends HelmVessel
 enum State { MOORED, CASTING_OFF, SAILING, COMING_IN, WARPING_IN }
 
 const ART := "res://assets/models/lady_washington.glb"
-const SAIL_AT := 10.0          # casts off at this hour
-const HOME_BY := 14.5          # turns for home at the next mark after this hour
-const TOURISM := 15.0          # added to the town's tourism attractiveness
-const OFF_BERTH := 38.0        # where she comes back to before working in sideways
-const PUSH_OFF := 7.0          # how far she pushes off the head before sailing ahead
+const SAIL_AT := 10.0  # casts off at this hour
+const HOME_BY := 14.5  # turns for home at the next mark after this hour
+const TOURISM := 15.0  # added to the town's tourism attractiveness
+const OFF_BERTH := 38.0  # where she comes back to before working in sideways
+const PUSH_OFF := 7.0  # how far she pushes off the head before sailing ahead
 const WARP_SPEED := 0.9
 const GOAL_R := 45.0
 
@@ -85,7 +85,11 @@ func status_text() -> String:
 			return "Alongside at %s Marina, open to visitors" % _island_name()
 		State.SAILING:
 			return "Day sail round %s" % _island_name()
-	return "Working in to her berth" if state == State.WARPING_IN or state == State.COMING_IN else "Casting off"
+	return (
+		"Working in to her berth"
+		if state == State.WARPING_IN or state == State.COMING_IN
+		else "Casting off"
+	)
 
 
 func _island_name() -> String:
@@ -117,8 +121,14 @@ func _process(delta: float) -> void:
 			_navigate(delta)
 	var under_way := state != State.MOORED
 	var d := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	wake.update(delta, global_position, d, speed * delta if under_way else 0.0,
-			clampf(speed / cruise, 0.0, 1.0) if under_way else 0.0, under_way and speed > 0.4)
+	wake.update(
+		delta,
+		global_position,
+		d,
+		speed * delta if under_way else 0.0,
+		clampf(speed / cruise, 0.0, 1.0) if under_way else 0.0,
+		under_way and speed > 0.4
+	)
 
 
 func _moor() -> void:
@@ -131,7 +141,10 @@ func _moor() -> void:
 
 func _pose_at(p: Vector2, yaw: float, roll: float) -> void:
 	position = Vector3(p.x, sin(_bob * 0.9) * 0.1, p.y)
-	basis = Basis(Vector3.UP, yaw + sin(_bob * 0.21) * 0.01) * Basis(Vector3.BACK, sin(_bob * 0.7) * roll * 0.3)
+	basis = (
+		Basis(Vector3.UP, yaw + sin(_bob * 0.21) * 0.01)
+		* Basis(Vector3.BACK, sin(_bob * 0.7) * roll * 0.3)
+	)
 
 
 ## Off sideways from her berth (or in to it), as if warped by lines and a tender.
@@ -161,7 +174,9 @@ func _set_sails() -> void:
 		_sail_clip = "SailFurl"
 	var want := "SailFurl"
 	if state == State.SAILING or state == State.COMING_IN:
-		want = "SailUnfurl" if _sail_clip == "SailFurl" or _sail_clip == "SailUnfurl" else "SailBillow"
+		want = (
+			"SailUnfurl" if _sail_clip == "SailFurl" or _sail_clip == "SailUnfurl" else "SailBillow"
+		)
 		if _sail_clip == "SailUnfurl" and not _anim.is_playing():
 			want = "SailBillow"
 	if want == _sail_clip:
@@ -236,7 +251,10 @@ func _loop() -> Array[Vector2]:
 		var a := a0 + turn * k * TAU / 12.0
 		for extra: float in [140.0, 260.0, 400.0]:
 			var p := c + Vector2(cos(a), sin(a)) * (r0 + extra)
-			if traffic.nav.open_at(p, false) and not traffic.nav.find_path(from, p, false).is_empty():
+			if (
+				traffic.nav.open_at(p, false)
+				and not traffic.nav.find_path(from, p, false).is_empty()
+			):
 				goals.append(p)
 				from = p
 				break

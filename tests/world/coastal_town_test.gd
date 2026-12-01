@@ -50,10 +50,17 @@ func _initialize() -> void:
 			var town := roundi(placement.origin.x / 400.0) + 1
 			houses[town] += 1
 	var kinds := WorldBuilder.CIVIC_KINDS.size()
-	if halls != [1, 1, 1] or civics != [kinds, kinds, kinds] or shops != [12, 6, 0] or houses != [40, 20, 2]:
+	if (
+		halls != [1, 1, 1]
+		or civics != [kinds, kinds, kinds]
+		or shops != [12, 6, 0]
+		or houses != [40, 20, 2]
+	):
 		push_error(
-			"Unexpected town buildings: halls %s, civics %s, shops %s, houses %s"
-			% [halls, civics, shops, houses]
+			(
+				"Unexpected town buildings: halls %s, civics %s, shops %s, houses %s"
+				% [halls, civics, shops, houses]
+			)
 		)
 		quit(1)
 		return

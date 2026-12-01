@@ -462,7 +462,7 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 	if now.y >= need or now.x <= 0.0 or o.waits_for(v):
 		return
 	var abeam := DODGE_KEEP + v.hull_radius + o.hull_radius
-	if v.can_dodge() and _dodge_clear(v, o, p, base, q, vq, abeam):
+	if v.can_dodge() and _dodge_clear(v, p, base, q, vq, abeam):
 		return
 	for f: float in CPA_FACTORS:
 		var c := cpa(p, _vel(v, base * f), q, vq)
@@ -478,7 +478,7 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 
 ## Sidesteps `v` (starboard first) at speed `base` far enough to keep the CPA
 ## with `o` open, if there is water for it; true if it did.
-func _dodge_clear(v: Vessel, o: Vessel, p: Vector2, base: float, q: Vector2, vq: Vector2, need: float) -> bool:
+func _dodge_clear(v: Vessel, p: Vector2, base: float, q: Vector2, vq: Vector2, need: float) -> bool:
 	var t := _vel(v, 1.0)
 	var right := Vessel.starboard(t)
 	# Already sidestepping this way and still clear: keep it.

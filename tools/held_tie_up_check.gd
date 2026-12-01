@@ -46,7 +46,14 @@ func _process(_d: float) -> bool:
 		return frames > 3000
 	if phase == 1:
 		if f.berth == Ferry.Berth.TIED_UP:
-			print("tied up, held=", f.held_aboard(), " pax=", f.passengers_aboard.size(), " can_sell=", f.can_sell())
+			print(
+				"tied up, held=",
+				f.held_aboard(),
+				" pax=",
+				f.passengers_aboard.size(),
+				" can_sell=",
+				f.can_sell()
+			)
 			Engine.time_scale = 1.0
 			phase = 2
 			t0 = frames
@@ -58,14 +65,28 @@ func _process(_d: float) -> bool:
 		cam.look_at_from_position(at + Vector3(70, 55, 70), at + Vector3(0, 8, 0))
 		cam.make_current()
 		if frames - t0 == 30 or frames - t0 == 70:
-			root.get_viewport().get_texture().get_image().save_png("%s/held_%d.png" % [out, frames - t0])
+			root.get_viewport().get_texture().get_image().save_png(
+				"%s/held_%d.png" % [out, frames - t0]
+			)
 		if frames - t0 > 80:
 			print("return: ", f.order_move(f.here().town.id, f.here().town.slip_index(f.route.id)))
 			Engine.time_scale = 8.0
 			phase = 3
 		return false
-	if f.state == FerryVoyage.State.UNLOADING or (f.berth == Ferry.Berth.WORKING and f.passengers_aboard.is_empty()):
-		print("back at working slip: berth=", f.berth, " state=", f.state, " pax=", f.passengers_aboard.size(), " held=", f.held_aboard())
+	if (
+		f.state == FerryVoyage.State.UNLOADING
+		or (f.berth == Ferry.Berth.WORKING and f.passengers_aboard.is_empty())
+	):
+		print(
+			"back at working slip: berth=",
+			f.berth,
+			" state=",
+			f.state,
+			" pax=",
+			f.passengers_aboard.size(),
+			" held=",
+			f.held_aboard()
+		)
 		return true
 	if frames % 300 == 0:
 		print("returning berth=", f.berth, " state=", f.state)

@@ -26,8 +26,14 @@ const TINTED := {
 }
 ## Awning colours (sRGB).
 const PALETTE: Array[Color] = [
-	Color("#c8452f"), Color("#2f4f7f"), Color("#3f7a4a"), Color("#2f7f7a"),
-	Color("#d0a03a"), Color("#2f6f8f"), Color("#7a3f5f"), Color("#5b6b74"),
+	Color("#c8452f"),
+	Color("#2f4f7f"),
+	Color("#3f7a4a"),
+	Color("#2f7f7a"),
+	Color("#d0a03a"),
+	Color("#2f6f8f"),
+	Color("#7a3f5f"),
+	Color("#5b6b74"),
 ]
 
 static var _signs: Array[String] = []
@@ -38,14 +44,14 @@ static var _awnings := {}
 
 ## Whether `shop` is dressed here (it has fittings).
 static func has(shop: String) -> bool:
-	return CoastalStorefront.FITTINGS.has(shop)
+	return CoastalStorefront.fittings.has(shop)
 
 
 ## The bare shell: `shell` plus the sign's dark backing board, no awning or sign face.
 static func finish_bare(shell: MeshBuilder, shop: String) -> ArrayMesh:
 	if not has(shop):
 		return shell.commit()
-	var fit: Array = CoastalStorefront.FITTINGS[shop]
+	var fit: Array = CoastalStorefront.fittings[shop]
 	var center := Vector3(fit[4][0], fit[4][1], fit[4][2])
 	var width: float = fit[5]
 	var height := width / 3.5
@@ -58,7 +64,7 @@ static func finish_bare(shell: MeshBuilder, shop: String) -> ArrayMesh:
 static func dress(shop: String, xf: Transform3D, out: Dictionary, avoid: Array = []) -> void:
 	if not has(shop):
 		return
-	var fit: Array = CoastalStorefront.FITTINGS[shop]
+	var fit: Array = CoastalStorefront.fittings[shop]
 	var signs := sign_names()
 	var h := _hash(xf.origin)
 	var sign := floori(h * signs.size())
@@ -124,11 +130,23 @@ static func _instances(
 	for j in xforms.size():
 		var t := xforms[j]
 		var o := j * 16
-		buf[o] = t.basis.x.x; buf[o + 1] = t.basis.y.x; buf[o + 2] = t.basis.z.x; buf[o + 3] = t.origin.x
-		buf[o + 4] = t.basis.x.y; buf[o + 5] = t.basis.y.y; buf[o + 6] = t.basis.z.y; buf[o + 7] = t.origin.y
-		buf[o + 8] = t.basis.x.z; buf[o + 9] = t.basis.y.z; buf[o + 10] = t.basis.z.z; buf[o + 11] = t.origin.z
+		buf[o] = t.basis.x.x
+		buf[o + 1] = t.basis.y.x
+		buf[o + 2] = t.basis.z.x
+		buf[o + 3] = t.origin.x
+		buf[o + 4] = t.basis.x.y
+		buf[o + 5] = t.basis.y.y
+		buf[o + 6] = t.basis.z.y
+		buf[o + 7] = t.origin.y
+		buf[o + 8] = t.basis.x.z
+		buf[o + 9] = t.basis.y.z
+		buf[o + 10] = t.basis.z.z
+		buf[o + 11] = t.origin.z
 		var c := customs[j]
-		buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = c.a
+		buf[o + 12] = c.r
+		buf[o + 13] = c.g
+		buf[o + 14] = c.b
+		buf[o + 15] = c.a
 	mm.buffer = buf
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -159,7 +177,9 @@ static func sign_material() -> ShaderMaterial:
 				img.decompress()
 			img.convert(Image.FORMAT_RGBA8)
 			img.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
-			atlas.blit_rect(img, Rect2i(Vector2i.ZERO, CELL), Vector2i(i % GRID.x, i / GRID.x) * CELL)
+			atlas.blit_rect(
+				img, Rect2i(Vector2i.ZERO, CELL), Vector2i(i % GRID.x, i / GRID.x) * CELL
+			)
 		atlas.generate_mipmaps()
 		_sign_material = ShaderMaterial.new()
 		_sign_material.shader = load("res://shaders/shop_sign.gdshader")
@@ -183,7 +203,8 @@ static func awning_mesh(style: String) -> ArrayMesh:
 			paint[TINTED[style]] = MARKER
 		var mb := MeshBuilder.new()
 		Models._append_part(
-			mb, ModelParts.baked("res://assets/models/northwest_shop_kit/%s.glb" % style, paint),
+			mb,
+			ModelParts.baked("res://assets/models/northwest_shop_kit/%s.glb" % style, paint),
 			Transform3D.IDENTITY
 		)
 		var mat := ShaderMaterial.new()

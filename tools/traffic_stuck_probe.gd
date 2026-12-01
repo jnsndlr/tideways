@@ -6,7 +6,7 @@ var main: Node
 var minutes := 40.0
 var scale := 8.0
 var t := 0.0
-var hist := {}      # vessel -> Array of [t, Vector2, path_len]
+var hist := {}  # vessel -> Array of [t, Vector2, path_len]
 var reported := {}
 var next_sample := 0.0
 
@@ -52,16 +52,36 @@ func _process(delta: float) -> bool:
 			var hold := mt.lock_holder(h)
 			var names := []
 			for w in q:
-				names.append("%s(%s)" % [w.vessel_name, w.status_text()] if is_instance_valid(w) else "<freed>")
-			print("QUEUE t=%.0f %s lock=%s | %s" % [t, h.get("island"), ("%s [%s]" % [hold.vessel_name, hold.status_text()]) if hold else "-", ", ".join(names)])
+				names.append(
+					(
+						"%s(%s)" % [w.vessel_name, w.status_text()]
+						if is_instance_valid(w)
+						else "<freed>"
+					)
+				)
+			print(
+				(
+					"QUEUE t=%.0f %s lock=%s | %s"
+					% [
+						t,
+						h.get("island"),
+						("%s [%s]" % [hold.vessel_name, hold.status_text()]) if hold else "-",
+						", ".join(names)
+					]
+				)
+			)
 	for v in sim.marine.vessels:
 		if not is_instance_valid(v) or not (v is Sailboat or v is CargoShip or v is MotorYacht):
 			continue
-		if v.resting() or (v is MarinaBoat and v._moored()) or v.status_text().begins_with("At anchor"):
+		if (
+			v.resting()
+			or (v is MarinaBoat and v._moored())
+			or v.status_text().begins_with("At anchor")
+		):
 			hist.erase(v)
 			continue
 		var h: Array = hist.get(v, [])
-		var trav: float = (h.back()[2] if not h.is_empty() else 0.0)
+		var trav: float = h.back()[2] if not h.is_empty() else 0.0
 		if not h.is_empty():
 			trav += (h.back()[1] as Vector2).distance_to(v.pos2())
 		h.append([t, v.pos2(), trav])
@@ -81,11 +101,64 @@ func _process(delta: float) -> bool:
 		reported[key] = true
 		var extra := ""
 		if v is Sailboat:
-			extra = "state=%s motoring=%s goals=%d left=%.0f" % [Sailboat.State.keys()[v.state], v.motoring, v._goals.size(), v.helm.distance_left() if v.helm else -1.0]
+			extra = (
+				"state=%s motoring=%s goals=%d left=%.0f"
+				% [
+					Sailboat.State.keys()[v.state],
+					v.motoring,
+					v._goals.size(),
+					v.helm.distance_left() if v.helm else -1.0
+				]
+			)
 			if v.path and v.state == Sailboat.State.ARRIVING:
-				extra += " leg s=%.0f/%.0f berth=%d slip=%s half_len=%.1f blocker_half_len=%.1f blocker_berth=%d pts=%s" % [v.s, v.path.length, v.dest_berth, v.dest_berth >= Layout.MARINA_BERTHS, v.spec.half_length, v.blocker.spec.half_length if is_instance_valid(v.blocker) else 0.0, v.blocker.berth if is_instance_valid(v.blocker) and v.blocker is MarinaBoat else -1, v.path.pts.slice(-3)]
-		print("STUCK t=%.0f %s %s at %s net=%.0f moved=%.0f speed=%.1f blocked_by_hull=%s blocker=%s | %s | %s" % [
-			t, v.get_class() if not v.get_script() else v.get_script().get_global_name(), v.vessel_name,
-			v.pos2().round(), net, moved, v.speed, v.blocked_by_hull,
-			("%s %s @%s [%s]" % [v.blocker.get_script().get_global_name(), v.blocker.vessel_name, v.blocker.pos2().round(), v.blocker.status_text()]) if is_instance_valid(v.blocker) else "-", v.status_text(), extra])
+				extra += (
+					" leg s=%.0f/%.0f berth=%d slip=%s half_len=%.1f blocker_half_len=%.1f blocker_berth=%d pts=%s"
+					% [
+						v.s,
+						v.path.length,
+						v.dest_berth,
+						v.dest_berth >= Layout.MARINA_BERTHS,
+						v.spec.half_length,
+						v.blocker.spec.half_length if is_instance_valid(v.blocker) else 0.0,
+						(
+							v.blocker.berth
+							if is_instance_valid(v.blocker) and v.blocker is MarinaBoat
+							else -1
+						),
+						v.path.pts.slice(-3)
+					]
+				)
+		print(
+			(
+				(
+					"STUCK t=%.0f %s %s at %s net=%.0f moved=%.0f speed=%.1f "
+					+ "blocked_by_hull=%s blocker=%s | %s | %s"
+				)
+				% [
+					t,
+					v.get_class() if not v.get_script() else v.get_script().get_global_name(),
+					v.vessel_name,
+					v.pos2().round(),
+					net,
+					moved,
+					v.speed,
+					v.blocked_by_hull,
+					(
+						(
+							"%s %s @%s [%s]"
+							% [
+								v.blocker.get_script().get_global_name(),
+								v.blocker.vessel_name,
+								v.blocker.pos2().round(),
+								v.blocker.status_text()
+							]
+						)
+						if is_instance_valid(v.blocker)
+						else "-"
+					),
+					v.status_text(),
+					extra
+				]
+			)
+		)
 	return false

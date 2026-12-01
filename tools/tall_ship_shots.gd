@@ -78,10 +78,24 @@ func _process(_delta: float) -> bool:
 			wait += 1
 			if wait % 300 == 40:
 				print(
-					"state ", ship.state, " ", ship.status_text(), " at ",
-					ship.global_position, " hour ", main.sim.hour(), " berth ", ship._berth(),
-					" off ", ship._off_berth(), " left ", ship.helm.distance_left() if ship.helm else -1.0,
-					" open ", main.sim.marine.nav.open_at(ship._off_berth(), false), " speed ", ship.speed
+					"state ",
+					ship.state,
+					" ",
+					ship.status_text(),
+					" at ",
+					ship.global_position,
+					" hour ",
+					main.sim.hour(),
+					" berth ",
+					ship._berth(),
+					" off ",
+					ship._off_berth(),
+					" left ",
+					ship.helm.distance_left() if ship.helm else -1.0,
+					" open ",
+					main.sim.marine.nav.open_at(ship._off_berth(), false),
+					" speed ",
+					ship.speed
 				)
 				_shot("sail_%d" % ship.state)
 				if shots >= 7:

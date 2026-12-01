@@ -17,7 +17,9 @@ static func art_mesh(path: String, yaw := 0.0) -> ArrayMesh:
 	var key := "%s@%.3f" % [path, yaw]
 	if not _art.has(key):
 		var mb := MeshBuilder.new()
-		Models._append_part(mb, ModelParts.baked(path), Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO))
+		Models._append_part(
+			mb, ModelParts.baked(path), Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+		)
 		_art[key] = mb.commit()
 	return _art[key]
 

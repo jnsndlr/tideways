@@ -124,8 +124,19 @@ const SHOP_DIRS := {
 ## Every town gets one of each kind at map build, a random model of its kind.
 ## City hall is placed separately (CITY_HALL), also in every town.
 const CIVIC_KINDS := [
-	["post_office", "beacon_post_hall", "cove_post_general", "harbor_post_cottage", "pier_post_shack"],
-	["cove_carnegie_library", "harbor_library_cottage", "island_cedar_library", "tidewater_pier_library"],
+	[
+		"post_office",
+		"beacon_post_hall",
+		"cove_post_general",
+		"harbor_post_cottage",
+		"pier_post_shack"
+	],
+	[
+		"cove_carnegie_library",
+		"harbor_library_cottage",
+		"island_cedar_library",
+		"tidewater_pier_library"
+	],
 	["fire_station"],
 	["police_station"],
 	["small_school"],
@@ -236,6 +247,19 @@ const FENCE_Z := -80.0
 const APRON_COLOR := Color(0.32, 0.36, 0.37)  # matches the runway asphalt
 const APRON_LINE := Color(0.95, 0.59, 0.055)
 const DockKit := preload("res://scripts/world/dock_kit.gd")
+## How much further the tall ship's marina runs its head, and how far her centre
+## lies off its face.
+const TALL_SHIP_HEAD := 42.0
+const TALL_SHIP_OFF := 3.6
+
+## Where the pier meets the land: an archway over the deck (one of the two kit
+## arches, at random) and the marina office on the shore beside it.
+const MARINA_ARCHES := [
+	"res://assets/models/dock_kit/dock_ramp_archway.glb",
+	"res://assets/models/dock_kit/finger_ramp_archway.glb",
+]
+const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
+
 const MARINA_HEAD_C := 50.0  # T-head float centre (u); fingers run out from its seaward edge
 const MARINA_SLIP_BOATS := [
 	"res://assets/models/powerboats/cuddy_runabout.glb",
@@ -299,6 +323,9 @@ var ground_rgba := PackedByteArray()
 ## a LIFT_CELL square, 0 for none, else the cap's height as (h + 4) * 4.
 var grass_lift := PackedByteArray()
 var lift_side := 0
+## Marina id -> where its cliff stair's top deck meets the clifftop (marina frame).
+var _marina_stair_tops := {}
+
 var _lots_cache := {}  # TownLots key -> baked lots (map.town_lots_cache_path)
 var _lots_cache_dirty := false
 var _lots_used: Array[String] = []
@@ -1960,11 +1987,29 @@ func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> 
 		i += lift
 		var ua := Vector2(0.0, (t - 1.0 / STEPS) * length)
 		var ub := Vector2(0.0, t * length)
-		RoadMesh._quad(road, prev_i, prev_o, o, i, ua, ua, ub, ub, plain, plain, plain, plain, ROAD, Vector3.UP)
+		RoadMesh._quad(
+			road, prev_i, prev_o, o, i, ua, ua, ub, ub, plain, plain, plain, plain, ROAD, Vector3.UP
+		)
 		# A skirt down the outer edge into the graded ground.
 		var down := Vector3(0, -RoadMesh.SKIRT * 2.5, 0)
 		var out := (prev_o - prev_i).normalized()
-		RoadMesh._quad(road, prev_o, o, o + down, prev_o + down, ua, ub, ub, ua, plain, plain, plain, plain, ROAD, out)
+		RoadMesh._quad(
+			road,
+			prev_o,
+			o,
+			o + down,
+			prev_o + down,
+			ua,
+			ub,
+			ub,
+			ua,
+			plain,
+			plain,
+			plain,
+			plain,
+			ROAD,
+			out
+		)
 		_block(o, 4)
 		prev_o = o
 		prev_i = i
@@ -2683,7 +2728,9 @@ func _fit_lot(c: Dictionary, plans: Array[Rect2], want: int, count: int, sc: flo
 	var fits: Array[int] = []
 	for i in count:
 		var pl: Rect2 = plans[i]
-		var fs := minf(sc, minf((lot_w - LOT_SIDE_GAP) / pl.size.x, (lot_d - LOT_SETBACK) / pl.size.y))
+		var fs := minf(
+			sc, minf((lot_w - LOT_SIDE_GAP) / pl.size.x, (lot_d - LOT_SETBACK) / pl.size.y)
+		)
 		if fs >= LOT_MIN_SCALE:
 			fits.append(i)
 	if fits.is_empty():
@@ -3253,23 +3300,6 @@ func lift_image() -> Image:
 
 
 
-## How much further the tall ship's marina runs its head, and how far her centre
-## lies off its face.
-const TALL_SHIP_HEAD := 42.0
-const TALL_SHIP_OFF := 3.6
-
-
-## Where the pier meets the land: an archway over the deck (one of the two kit
-## arches, at random) and the marina office on the shore beside it.
-const MARINA_ARCHES := [
-	"res://assets/models/dock_kit/dock_ramp_archway.glb",
-	"res://assets/models/dock_kit/finger_ramp_archway.glb",
-]
-const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
-## Marina id -> where its cliff stair's top deck meets the clifftop (marina frame).
-var _marina_stair_tops := {}
-
-
 func _marina_gate(m: MapData.Marina) -> void:
 	var xf := m.xform()
 	var face := -12.0
@@ -3284,12 +3314,12 @@ func _marina_gate(m: MapData.Marina) -> void:
 	var arch_path: String = MARINA_ARCHES[rng.randi_range(0, MARINA_ARCHES.size() - 1)]
 	var arch := Models._cached(arch_path, func(): return ModelParts.baked(arch_path).commit())
 	# Over the pier's foot, or over the top of its cliff stair where it has one.
-	var at := Vector3(0, maxf(DockKit.HIGH, terrain.height_v(xf * Vector3(0, 0, face + 1.0))), face + 1.0)
+	var at := Vector3(
+		0, maxf(DockKit.HIGH, terrain.height_v(xf * Vector3(0, 0, face + 1.0))), face + 1.0
+	)
 	if _marina_stair_tops.has(m.id):
 		at = _marina_stair_tops[m.id]
-	_add_mesh(arch, "MarinaArch_" + str(m.id)).transform = (
-		xf * Transform3D(Basis.IDENTITY, at)
-	)
+	_add_mesh(arch, "MarinaArch_" + str(m.id)).transform = (xf * Transform3D(Basis.IDENTITY, at))
 	# The office stands on the land to one side, its front to the walkway.
 	var off_u := minf(at.z, face) - 7.0
 	var off_c := at.x
@@ -3300,7 +3330,9 @@ func _marina_gate(m: MapData.Marina) -> void:
 		var h := terrain.height_v(c)
 		var lo := h
 		var hi := h
-		for o: Vector3 in [Vector3(4, 0, 4), Vector3(-4, 0, 4), Vector3(4, 0, -4), Vector3(-4, 0, -4)]:
+		for o: Vector3 in [
+			Vector3(4, 0, 4), Vector3(-4, 0, 4), Vector3(4, 0, -4), Vector3(-4, 0, -4)
+		]:
 			var hh := terrain.height_v(xf * (Vector3(off_v, 0, off_u) + o))
 			lo = minf(lo, hh)
 			hi = maxf(hi, hh)
@@ -3309,15 +3341,21 @@ func _marina_gate(m: MapData.Marina) -> void:
 		var yaw := -s2 * PI * 0.5  # front (+Z) turned to face the pier
 		var basis := xf.basis * Basis(Vector3.UP, yaw)
 		terrain.level_now(c, basis.z, -4.5, 4.5, -4.5, 4.5, h, KIT_LOT_BLEND)
-		var office := Models._cached(MARINA_OFFICE, func():
-			var mb := MeshBuilder.new()
-			Models._append_part(mb, ModelParts.baked(MARINA_OFFICE), Transform3D.IDENTITY)
-			mb.box(Vector3(0, -KIT_MAX_DROP / 2, 0), Vector3(7.6, KIT_MAX_DROP, 6.8), Models.KIT_FOUNDATION)
-			return mb.commit()
+		var office := Models._cached(
+			MARINA_OFFICE,
+			func():
+				var mb := MeshBuilder.new()
+				Models._append_part(mb, ModelParts.baked(MARINA_OFFICE), Transform3D.IDENTITY)
+				mb.box(
+					Vector3(0, -KIT_MAX_DROP / 2, 0),
+					Vector3(7.6, KIT_MAX_DROP, 6.8),
+					Models.KIT_FOUNDATION
+				)
+				return mb.commit()
 		)
-		_add_mesh(office, "MarinaOffice_" + str(m.id)).transform = (
-			Transform3D(basis, Vector3(c.x, h, c.z))
-		)
+		_add_mesh(office, "MarinaOffice_" + str(m.id)).transform = (Transform3D(
+			basis, Vector3(c.x, h, c.z)
+		))
 		_block(c, 7.0)
 		return
 
@@ -3332,10 +3370,12 @@ func _marina_restaurant(m: MapData.Marina) -> void:
 				return
 	var model: String = PIER_RESTAURANTS[m.id % PIER_RESTAURANTS.size()]
 	var path := "res://assets/models/coastal_shops/%s.glb" % model
-	var mesh := Models._cached(path, func():
-		var shell := MeshBuilder.new()
-		Models._append_part(shell, ModelParts.baked(path), Transform3D.IDENTITY)
-		return CoastalStorefront.finish(shell, model)
+	var mesh := Models._cached(
+		path,
+		func():
+			var shell := MeshBuilder.new()
+			Models._append_part(shell, ModelParts.baked(path), Transform3D.IDENTITY)
+			return CoastalStorefront.finish(shell, model)
 	)
 	var dining := _add_mesh(mesh, model + "_" + str(m.id))
 	dining.transform = m.xform() * Transform3D(Basis.IDENTITY, center)
@@ -3564,6 +3604,13 @@ func _marina_docks(m: MapData.Marina) -> void:
 			sp.count -= 1
 		reach.append(at)
 	_place_marina_branches(m, plan, reach)
+	var extension := m.extra_arm
+	if extension != Vector3i.ZERO:
+		var end := int(extension.x > 0)
+		if _extension_clear(m, extension, reach[end]):
+			reach[end] = _head_reach(extension.x)
+		else:
+			extension = Vector3i.ZERO
 	# The tall ship's marina runs its head on past the branches on whichever side
 	# stays clear, and she lies along its seaward face out there.
 	m.tall_ship = false
@@ -3573,8 +3620,16 @@ func _marina_docks(m: MapData.Marina) -> void:
 			var longer := reach[si] + TALL_SHIP_HEAD
 			if _marina_head_clear(m, side, longer):
 				m.tall_ship = true
-				m.tall_ship_yaw = atan2(m.lateral().x, m.lateral().z) if side > 0.0 else atan2(-m.lateral().x, -m.lateral().z)
-				var c := Vector3(side * (reach[si] + TALL_SHIP_HEAD * 0.5 + 2.0), 0, MARINA_HEAD_C + DockKit.MAIN_WIDTH * 0.5 + TALL_SHIP_OFF)
+				m.tall_ship_yaw = (
+					atan2(m.lateral().x, m.lateral().z)
+					if side > 0.0
+					else atan2(-m.lateral().x, -m.lateral().z)
+				)
+				var c := Vector3(
+					side * (reach[si] + TALL_SHIP_HEAD * 0.5 + 2.0),
+					0,
+					MARINA_HEAD_C + DockKit.MAIN_WIDTH * 0.5 + TALL_SHIP_OFF
+				)
 				m.tall_ship_at = m.xform() * c
 				m.tall_ship_at.y = 0.0
 				reach[si] = longer
@@ -3592,7 +3647,7 @@ func _marina_docks(m: MapData.Marina) -> void:
 			DockKit.Support.FLOATS
 		)
 		kit.add_deck(DockKit.Width.FINGER, fp, Vector2(0, 1), DockKit.Support.FLOATS)
-	_marina_branches(m, kit, plan, edge)
+	_marina_branches(m, kit, plan, edge, extension)
 	_marina_cliff_stair(m, kit)
 	if not OS.has_environment("TW_NO_DOCK_BAKE"):
 		kit.bake()
@@ -3656,6 +3711,22 @@ func _branch_at_terminal(bv: float, berths: Array[PackedVector2Array]) -> bool:
 	return false
 
 
+## Both hulls and their exit lanes need open water, including the last 24 m
+## past the arm. Leave a full fairway between the arm and the previous docks.
+func _extension_clear(m: MapData.Marina, arm: Vector3i, previous: float) -> bool:
+	if absf(arm.x) - previous < 42.0 or not _marina_head_clear(m, signf(arm.x), _head_reach(arm.x)):
+		return false
+	var xf := m.xform()
+	var runs := ceili((arm.y + arm.z) * 0.5) + 1
+	var end := MARINA_HEAD_C + DockKit.MAIN_WIDTH * 0.5 + runs * DockKit.RUN + 24.0
+	for u in range(int(MARINA_HEAD_C), ceili(end) + 4, 3):
+		for v in range(-27, 28, 3):
+			var p := xf * Vector3(arm.x + v, 0, u)
+			if terrain.height_v(p) > -3.0 or Layout.in_slip_approach(map, p):
+				return false
+	return true
+
+
 ## Deep water all along the head out to `to` on one side, with room for slips
 ## on its shoreward and seaward faces.
 func _marina_head_clear(m: MapData.Marina, side: float, to: float) -> bool:
@@ -3715,9 +3786,10 @@ func _marina_plan(m: MapData.Marina) -> Array[Dictionary]:
 ## 12 m finger slips down both sides, seaward and, where it is deep enough,
 ## shoreward too. About one slip in five is under a boathouse, kept together at
 ## a branch's outer end; nearly every open slip holds a boat.
-func _marina_branches(m: MapData.Marina, kit: Node3D, plan: Array[Dictionary], edge: float) -> void:
+func _marina_branches(
+	m: MapData.Marina, kit: Node3D, plan: Array[Dictionary], edge: float, extension: Vector3i
+) -> void:
 	var xf := m.xform()
-	var back := MARINA_HEAD_C - DockKit.MAIN_WIDTH * 0.5
 	var mb := MeshBuilder.new()
 	mb.xform = xf
 	glows.xform = xf
@@ -3731,11 +3803,19 @@ func _marina_branches(m: MapData.Marina, kit: Node3D, plan: Array[Dictionary], e
 			var side := -1.0 if si == 0 else 1.0
 			var sea: int = 5 + r.randi_range(0, 4) + sp.count
 			var land := r.randi_range(1, 4)
-			var reach_n := _marina_branch(m, kit, r, bv, edge, 1.0, sea, side, mb, sp.pitch)
-			_marina_branch(m, kit, r, bv, back, -1.0, land, side, mb, sp.pitch)
+			var reach_n := _marina_branch(m, kit, r, bv, 1.0, sea, side, mb, sp.pitch)
+			_marina_branch(m, kit, r, bv, -1.0, land, side, mb, sp.pitch)
 			var end := int(bv > 0.0)
 			if reach_n > 0 and (outer[end].is_empty() or absf(bv) > absf(outer[end][0])):
 				outer[end] = [bv, signf(bv), reach_n]
+	if extension != Vector3i.ZERO:
+		var r := RandomNumberGenerator.new()
+		r.seed = map.map_seed + m.id
+		var fleet := Vector2i(extension.y, extension.z)
+		var runs := ceili((fleet.x + fleet.y) * 0.5) + 1
+		var side := signf(extension.x)
+		var n := _marina_branch(m, kit, r, extension.x, 1.0, runs, side, mb, 54.0, fleet)
+		outer[int(side > 0.0)] = [float(extension.x), side, n]
 	outer = outer.filter(func(arm: Array): return not arm.is_empty())
 	_marina_seaplane_dock(m, kit, outer, edge, mb)
 	if not mb.is_empty():
@@ -3751,13 +3831,14 @@ func _marina_branch(
 	kit: Node3D,
 	r: RandomNumberGenerator,
 	bv: float,
-	u0: float,
 	dir: float,
 	runs: int,
 	side: float,
 	mb: MeshBuilder,
-	pitch: float
+	pitch: float,
+	resident_fleet := Vector2i.ZERO
 ) -> int:
+	var u0 := MARINA_HEAD_C + dir * DockKit.MAIN_WIDTH * 0.5
 	var xf := m.xform()
 	var n := 0
 	while n < runs:
@@ -3785,16 +3866,28 @@ func _marina_branch(
 		for j in fingers - 1:
 			var su := u0 + dir * DockKit.RUN * (j + 1.0)
 			var from_end := fingers - 2 - j
-			var is_cov := from_end * 2 + (0 if fs == side else 1) < covered
+			var is_cov := (
+				resident_fleet == Vector2i.ZERO
+				and from_end * 2 + (0 if fs == side else 1) < covered
+			)
 			if is_cov:
 				kit.add_boathouse(
 					DockKit.Boathouse.OPEN if r.randf() < 0.6 else DockKit.Boathouse.ENCLOSED,
 					Vector3(x0, DockKit.LOW, su),
 					Vector2(fs, 0)
 				)
-			if r.randf() < (0.3 if is_cov else 0.12):
+			if resident_fleet == Vector2i.ZERO and r.randf() < (0.3 if is_cov else 0.12):
 				continue
 			var sail := not is_cov and r.randf() < 0.35
+			if resident_fleet != Vector2i.ZERO:
+				var index := j * 2 + int(fs > 0.0)
+				var total := resident_fleet.x + resident_fleet.y
+				if index >= total:
+					continue
+				sail = (
+					floori(float(index + 1) * resident_fleet.x / total)
+					> floori(float(index) * resident_fleet.x / total)
+				)
 			var model: String = (
 				"" if sail else MARINA_SLIP_BOATS[r.randi() % MARINA_SLIP_BOATS.size()]
 			)

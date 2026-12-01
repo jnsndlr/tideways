@@ -110,6 +110,7 @@ func _check_legacy_choice(sim: Simulation) -> void:
 		)
 		restored.free()
 
+
 func _check_rebound(sim: Simulation) -> void:
 	var ferry := sim.ferries[0]
 	var saved := _save(sim)
@@ -118,7 +119,9 @@ func _check_rebound(sim: Simulation) -> void:
 	voyage.landing_struck = true
 	voyage.landing_kicked = true
 	voyage.condition = 0.78
-	var restored := CompanySnapshot.restore(saved, _world.bind(false, true), VehicleFactory.from_parts)
+	var restored := CompanySnapshot.restore(
+		saved, _world.bind(false, true), VehicleFactory.from_parts
+	)
 	check(restored != null, "Reopen during a fender rebound")
 	if restored != null:
 		var hull := restored.ferries[0]

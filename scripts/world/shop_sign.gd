@@ -15,5 +15,6 @@ extends MeshInstance3D
 		material_override = ink
 		visible = true
 
+
 func _ready() -> void:
 	visible = artwork != null

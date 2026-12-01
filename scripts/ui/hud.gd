@@ -98,7 +98,7 @@ var _last_hour := -1.0
 
 var _select_ring: MeshInstance3D
 var _hover_ring: MeshInstance3D
-var _ghost: Node3D        # see-through copy of the selected ferry where an order would put her
+var _ghost: Node3D  # see-through copy of the selected ferry where an order would put her
 var _ghost_of: Ferry
 var _path_line: MeshInstance3D  # dotted line from her to the ghost
 var _path_pts := PackedVector2Array()  # last planned way there (nav grid), reused between plans
@@ -836,7 +836,11 @@ func _update_order_rings() -> void:
 		if not c.is_finite():
 			return
 		var d := c - f.global_position
-		yaw = Basis(Vector3.UP, atan2(d.x, d.z)) if Vector2(d.x, d.z).length() > 1.0 else f.global_basis
+		yaw = (
+			Basis(Vector3.UP, atan2(d.x, d.z))
+			if Vector2(d.x, d.z).length() > 1.0
+			else f.global_basis
+		)
 	var hr := f.fc.half_length + 6.0
 	_hover_ring.global_transform = Transform3D(
 		Basis().scaled(Vector3(hr, 2.0, hr)), Vector3(c.x, 0.4, c.z)

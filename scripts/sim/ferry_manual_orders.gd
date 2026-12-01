@@ -13,11 +13,11 @@ var manual_slip := -1  # the slip there she's to lie in
 var stranded_cars := 0
 var stranded_walk_ons := 0
 var stranded_refunds := 0.0
+var resume_blocked := ""  # why Return to service couldn't send her anywhere
 var _hold_at := 0.0  # where along her run she comes to a stop
 var _held_for := 0.0  # game minutes she's held
 var _manual_landed := false  # she's at manual_target and has set everyone down
 var _manual_resume_due := false  # Return to service asked for before she's there
-var resume_blocked := ""  # why Return to service couldn't send her anywhere
 var _manual_pending: Array = []  # [town id, slip] given mid-shift between slips
 var _turn_t := -1.0  # 0..1 through swinging round (_tick_turn); -1 when not
 var _turn_from := Transform3D()  # her pose as she began to swing
@@ -172,7 +172,10 @@ func order_move(town_id: int, slip: int) -> bool:
 		if town_id == here_id:
 			_boat._casting_off = false
 			_boat._positioning = false
-			if _boat.town_slip_is_tie_up(town_id, slip) and _boat.state == FerryVoyage.State.LOADING:
+			if (
+				_boat.town_slip_is_tie_up(town_id, slip)
+				and _boat.state == FerryVoyage.State.LOADING
+			):
 				_manual_set_down()  # (straight over with everyone aboard: held there)
 			elif _boat.state == FerryVoyage.State.LOADING:
 				_boat._begin_unloading()  # (sets everyone down: _manual_set_down)
@@ -335,8 +338,13 @@ func _manual_tick() -> void:
 	if _boat.berth == FerryLayUp.Berth.WORKING and _boat.state == FerryVoyage.State.LOADING:
 		if _boat._boarding > 0:
 			return
-		var to_tie_up := manual_slip >= 0 and _boat.town_slip_is_tie_up(_boat.here().town.id, manual_slip)
-		if not to_tie_up and (not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty()):
+		var to_tie_up := (
+			manual_slip >= 0 and _boat.town_slip_is_tie_up(_boat.here().town.id, manual_slip)
+		)
+		if (
+			not to_tie_up
+			and (not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty())
+		):
 			_boat._begin_unloading()  # (any who came aboard as the order was given)
 			return
 		if _manual_resume_due:
@@ -384,7 +392,9 @@ func _manual_resume() -> void:
 			var hop := _boat.sim.positioning_hop(_boat, ids)
 			var slip := -1
 			if hop >= 0:
-				slip = _boat.sim.fitting_slip(hop, _boat.sim.route_between(here_id, hop), _boat.fc.size)
+				slip = _boat.sim.fitting_slip(
+					hop, _boat.sim.route_between(here_id, hop), _boat.fc.size
+				)
 			if slip >= 0 and order_move(hop, slip):
 				_manual_resume_due = true
 				resume_blocked = ""

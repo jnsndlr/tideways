@@ -338,7 +338,12 @@ func _place(
 	var quad := PackedVector2Array()
 	while depth >= MIN_DEPTH:
 		quad = PackedVector2Array(
-			[f - along * hw, f + along * hw, f + along * hw + nrm * depth, f - along * hw + nrm * depth]
+			[
+				f - along * hw,
+				f + along * hw,
+				f + along * hw + nrm * depth,
+				f - along * hw + nrm * depth
+			]
 		)
 		if not _overlaps(quad):
 			break

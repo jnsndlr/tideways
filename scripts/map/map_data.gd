@@ -4,6 +4,8 @@ extends RefCounted
 ## Produced by MapGenerator today (and by a map editor later); WorldBuilder and
 ## Simulation only read from it, so hand-authored maps can plug straight in.
 
+const TALL_SHIP_ISLAND := "Eagle Island"
+
 
 class Island:
 	var key := ""                   # durable within this region; shared by its terminal
@@ -278,6 +280,8 @@ class Harbour:
 
 ## A small-boat pier with a T-head (see Layout's marina frame).
 class Marina extends Harbour:
+	## Regional expansion arm: lateral position and the resident sail/yacht counts.
+	var extra_arm := Vector3i.ZERO
 	## Finger slips out along the branch docks (filled in by WorldBuilder): each
 	## {at, out, mouth: Vector2, yaw: float, sail: bool, model: String}. Boats kept
 	## there are berth numbers Layout.MARINA_BERTHS + i (see MarinaBoat).
@@ -501,7 +505,6 @@ func wharves() -> Array[Wharf]:
 
 ## The island the Lady Washington berths at. WorldBuilder gives the first of its
 ## marinas with room the long head she lies along (Marina.tall_ship).
-const TALL_SHIP_ISLAND := "Eagle Island"
 
 
 func tall_ship_candidate(m: Marina) -> bool:

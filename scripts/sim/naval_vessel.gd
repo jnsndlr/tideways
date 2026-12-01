@@ -119,6 +119,11 @@ func _process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, cruise, (spec.accel if cruise > speed else spec.decel) * delta)
 		speed = minf(speed, yield_speed())
+		# The flankers advance with the leader. A blocked flank constrains
+		# the whole formation, just as contact directly ahead of the lead does.
+		for escort in traffic.convoy:
+			if escort.lead == self:
+				speed = minf(speed, escort.yield_speed())
 		s += speed * delta
 		step_dodge(delta)
 	# Out at the end of its path (and never run past it: pinned there, its wake would
@@ -163,7 +168,9 @@ func _place() -> void:
 	var t := path.tangent(s, spec.half_length * 0.4)
 	var across := offset.x + dodge
 	if lead != null:
-		across += 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
+		across += (
+			lead.dodge + 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
+		)
 	p += Vector2(-t.y, t.x) * across
 	var under := _dive()
 	position = Vector3(
@@ -191,7 +198,12 @@ func wants_to_move() -> bool:
 
 
 func ahead(d: float) -> Vector2:
-	return path.sample(s + d) + starboard(path.tangent(s + d, 4.5)) * dodge_at(d)
+	if d <= 0.0:
+		return pos2()
+	var across := dodge_at(d)
+	if lead != null:
+		across = offset.x + lead.dodge_at(d)
+	return path.sample(s + d) + starboard(path.tangent(s + d, spec.half_length * 0.4)) * across
 
 
 func can_dodge() -> bool:

@@ -54,10 +54,16 @@ func _run(sim: Simulation, traffic: MarineTraffic, run_up: float) -> String:
 		clear.update(vs, dt)
 		for v: NavalVessel in vs:
 			v._process(dt)
-		var gap := MarineClearance.segment_distance(
-			a.pos2() - a.heading2() * a.half_seg, a.pos2() + a.heading2() * a.half_seg,
-			b.pos2() - b.heading2() * b.half_seg, b.pos2() + b.heading2() * b.half_seg
-		) - a.hull_radius - b.hull_radius
+		var gap := (
+			MarineClearance.segment_distance(
+				a.pos2() - a.heading2() * a.half_seg,
+				a.pos2() + a.heading2() * a.half_seg,
+				b.pos2() - b.heading2() * b.half_seg,
+				b.pos2() + b.heading2() * b.half_seg
+			)
+			- a.hull_radius
+			- b.hull_radius
+		)
 		worst = minf(worst, gap)
 		if a.s > 1300.0 and b.s > 1300.0:
 			break

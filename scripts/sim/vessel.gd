@@ -15,6 +15,8 @@ extends Node3D
 ## ship (ferries and cargo ships, which everything smaller keeps clear of).
 enum Road { MOORED, MANOEUVRING, RESTRICTED, FISHING, SAIL, POWER, SHIP }
 
+const DODGE_SLOPE := 0.3  # metres across per metre run while sidestepping
+const DODGE_CRAB := 0.7  # m/s across when barely moving (thrusters)
 var vessel_name := ""
 var spec: VesselSpec      # its type (ferries don't have one)
 var speed := 0.0
@@ -51,8 +53,6 @@ var contact_t := 0.0  # how long it has sat pressed against another hull
 # Sidestep off a fixed path (m, + to starboard), for vessels on rails that can't
 # otherwise steer round anything: MarineClearance sets dodge_want to keep a CPA
 # open or to work free of a hull it is jammed against; it eases back once clear.
-const DODGE_SLOPE := 0.3  # metres across per metre run while sidestepping
-const DODGE_CRAB := 0.7  # m/s across when barely moving (thrusters)
 var dodge := 0.0
 var dodge_want := 0.0
 var dodge_hold := 0.0  # seconds dodge_want stays before easing back to the path
@@ -148,7 +148,10 @@ func rail_room(path: NavPath, at: float, off: float, run: float, terrain, deep: 
 	var d := 0.0
 	while d <= run:
 		var a := at + d
-		var q := path.sample(a) + starboard(path.tangent(a, 4.5)) * move_toward(dodge, off, d * DODGE_SLOPE + 0.5)
+		var q := (
+			path.sample(a)
+			+ starboard(path.tangent(a, 4.5)) * move_toward(dodge, off, d * DODGE_SLOPE + 0.5)
+		)
 		if terrain.height_at(q.x, q.y) > -deep:
 			return false
 		d += 30.0

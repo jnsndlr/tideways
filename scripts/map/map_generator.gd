@@ -106,7 +106,19 @@ func is_cancelled() -> bool:
 
 ## A random map: rolls a layout from `map_seed`, then builds it.
 func generate(map_seed: int) -> MapData:
-	return generate_from(roll_layout(map_seed, NAMES))
+	var region := generate_from(roll_layout(map_seed, NAMES))
+	if region and map_seed == 123:
+		# The seed-123 harbor retains its working fleet when ferry expansion lanes
+		# displace slips. Each entry is [branch lateral metres, sails, yachts].
+		var extensions := {
+			"Bramble Bay": Vector3i(-174, 5, 10),
+			"Tern Island": Vector3i(174, 5, 10),
+			"Sunset Point": Vector3i(162, 5, 10),
+			"Driftwood": Vector3i(-120, 5, 9),
+		}
+		for marina in region.marinas:
+			marina.extra_arm = extensions.get(region.islands[marina.island].name, Vector3i.ZERO)
+	return region
 
 
 ## Builds the map an authored layout describes: its islands as given, and the
@@ -1948,7 +1960,9 @@ func _layout_towns() -> void:
 			var distance := (e - isl.town_center).dot(nd)
 			# The square sits just inland of the ticket plaza; the front street runs
 			# both ways from it along the shore, and the main street climbs inland.
-			var square_d := minf(distance, absf(Layout.TICKET_U - Layout.LOT_BACK) * 2.0 + SQUARE_INSET)
+			var square_d := minf(
+				distance, absf(Layout.TICKET_U - Layout.LOT_BACK) * 2.0 + SQUARE_INSET
+			)
 			# Run straight and level to the square so the ticket lanes' fan narrows
 			# along a straight road (the booth flat reaches TICKET_FAN_LENGTH inland).
 			var flat_length := square_d

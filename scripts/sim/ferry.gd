@@ -47,7 +47,12 @@ const HOLD_THROTTLE := 0.1
 # swung _lie about her landing end (radians about +Y).
 const LAND_RUN := 40.0  # metres out she starts coming in askew
 const GUIDE_CONTACT_RUN := 150.0  # contact range from the apron (metres)
-const WALL_GIVE := 0.35  # riding this far into a wing wall presses its face right in (as a dolphin fender)
+## Each game minute held, cars and walk-ons aboard count against the terminal
+## much as if each had been turned away a little.
+const HELD_ANGER_PER_MIN := 0.006
+const CAUTION_ICON := preload("res://assets/models/warning_icon.glb")
+
+const WALL_GIVE := 0.35  # full compression of a wing-wall fender
 const STRAIGHTEN := 0.6  # per second, straightening against the apron once alongside
 # She lies over as far as it takes to reach the dolphins (a narrow hull in a wide
 # slip, further); this only keeps a freak fit from spinning her round.
@@ -130,6 +135,8 @@ var stranded_refunds: float:
 
 var sim: Simulation
 var free_sail := false
+var _caution: Node3D
+var _caution_t := 0.0
 var _operating_costs: FerryOperatingCosts
 var dwell: FerryDwell
 var fc: FerryClass
@@ -261,12 +268,12 @@ var _ramp_synced := false
 var _lie := 0.0
 var _askew := 0.0
 var _base_xf := Transform3D.IDENTITY
-var _landing_side := 0.0             # which way (her x) her landing end comes in off centre; 0 until chosen
-var _landing_askew := 0.0            # how far askew (radians)
-var _bounce := 0.0                   # rebound off a dolphin, added to _askew (radians)
-var _struck := false                 # already hit a dolphin this landing
-var _kicked := false                 # already kicked off a wing wall this landing
-var _runs := {}                   # "route id|at_a" -> _corridor_runs() for that direction
+var _landing_side := 0.0  # which way (her x) her landing end comes in off centre; 0 until chosen
+var _landing_askew := 0.0  # how far askew (radians)
+var _bounce := 0.0  # rebound off a dolphin, added to _askew (radians)
+var _struck := false  # already hit a dolphin this landing
+var _kicked := false  # already kicked off a wing wall this landing
+var _runs := {}  # "route id|at_a" -> _corridor_runs() for that direction
 # Flexible slip ends (stage 5): each route has its own slip at either end, but a boat
 # coming in whose slip is taken takes another free working slip there that fits her,
 # rather than wait offshore. Her track eases across to it over the last stretch in
@@ -776,7 +783,11 @@ func _tick_unloading(delta: float) -> void:
 	)
 	if not _unload_queue.is_empty():
 		var term := here()
-		if pax_clear and _dispatch_timer <= 0.0 and (term.unloading_ferry == null or term.unloading_ferry == self):
+		if (
+			pax_clear
+			and _dispatch_timer <= 0.0
+			and (term.unloading_ferry == null or term.unloading_ferry == self)
+		):
 			term.unloading_ferry = self
 			var car: Vehicle = _unload_queue.pop_front()
 			_dispatch_timer = _gap_after(car)
@@ -1568,6 +1579,75 @@ func _straight_xf() -> Transform3D:
 	return _base_xf * Transform3D(Basis(Vector3.UP, _askew), Vector3.ZERO)
 
 
+## Cars or walk-ons aboard her at a tie-up, which has no apron: they can't get off
+## until she's back at a working slip. Shows a caution sign over her, sours the
+## terminal while it lasts, and she can't be sold.
+func held_aboard() -> bool:
+	return (
+		(berth == Berth.TIED_UP or berth == Berth.TO_TIE_UP)
+		and (not aboard.is_empty() or not passengers_aboard.is_empty())
+	)
+
+
+## Sent by hand straight into a tie-up: she lies there with everyone still aboard,
+## bound to get off at the next working slip she comes into.
+func _tie_up_held() -> void:
+	_orders._manual_set_down()
+	for car in aboard:
+		car.dest = -1
+	for p in passengers_aboard:
+		p["dest"] = -1
+	var i := slip_at(here())
+	_end_slip[1 if term_b == here() else 0] = -1  # (her way back is to a working slip)
+	_begin_loading()
+	_lay_up.tie_up = i
+	berth = Berth.TIED_UP
+	for run in _corridor_runs():
+		for e in run[2]:
+			if e[1].owner == self:
+				e[1].owner = null
+
+
+func _tick_held(delta: float) -> void:
+	var held := held_aboard()
+	if held:
+		var t := here()
+		if t:
+			t.turned_recent += (
+				(aboard.size() + passengers_aboard.size() * 0.5)
+				* HELD_ANGER_PER_MIN
+				* Units.game_minutes(delta)
+			)
+	if not held:
+		if _caution:
+			_caution.visible = false
+		return
+	if _caution == null:
+		_caution = CAUTION_ICON.instantiate()
+		_caution.top_level = true
+		add_child(_caution)
+	_caution.visible = true
+	# Rocks slowly 20 degrees either way and bobs, turned to face the camera.
+	_caution_t += delta
+	var cam := get_viewport().get_camera_3d()
+	var yaw := 0.0
+	if cam:
+		var to := cam.global_position - global_position
+		yaw = atan2(to.x, to.z)
+	yaw += deg_to_rad(20.0) * sin(_caution_t * 0.9)
+	var size := maxf(fc.half_beam * 0.9, 4.0)
+	var at := (
+		global_position
+		+ Vector3(0.0, fc.half_length * 0.35 + 15.0 + sin(_caution_t * 1.4) * 0.6, 0.0)
+	)
+	_caution.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at)
+
+
+func town_slip_is_tie_up(town_id: int, slip: int) -> bool:
+	var slips := sim.map.towns[town_id].slips
+	return slip >= 0 and slip < slips.size() and slips[slip].tie_up
+
+
 ## Approaching the slip: within GUIDE_CONTACT_RUN her hull can contact the dolphins or
 ## wing walls; in the last LAND_RUN metres she comes in askew as her captain lands her,
 ## riding the wing wall on that side in if it's a rough landing.
@@ -1620,7 +1700,10 @@ func _choose_landing(g: SlipGuides) -> void:
 	var per := (turned - straight) / probe
 	if rough_landings or landing_rng.randf() > captain.landing:
 		_landing_askew = (landing_rng.randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
-		if landing_rng.randf() < BOTCH_CHANCE * (1.0 - captain.landing) or (rough_landings and landing_rng.randf() < 0.5):
+		if (
+			landing_rng.randf() < BOTCH_CHANCE * (1.0 - captain.landing)
+			or (rough_landings and landing_rng.randf() < 0.5)
+		):
 			# Botched: far enough round to strike the dolphins.
 			_landing_askew *= landing_rng.randf_range(2.0, 3.0)
 	else:
@@ -3129,7 +3212,7 @@ func _tick_berth(delta: float) -> void:
 			if aboard.is_empty() and passengers_aboard.is_empty():
 				_begin_loading()
 			else:
-				_begin_unloading()   # (held aboard at the tie-up: they get off here)
+				_begin_unloading()  # (held aboard at the tie-up: they get off here)
 
 
 ## Length of the way between her working slip and slip `i` at the terminal she is at.
@@ -3244,76 +3327,3 @@ func _follow_shift(delta: float) -> bool:
 		xf.basis = Basis(Vector3.UP, _shift_yaw) * _shift_basis
 	global_transform = xf
 	return _shift_s >= length - 0.01
-
-
-## Cars or walk-ons aboard her at a tie-up, which has no apron: they can't get off
-## until she's back at a working slip. Shows a caution sign over her, sours the
-## terminal while it lasts, and she can't be sold.
-func held_aboard() -> bool:
-	return (
-		(berth == Berth.TIED_UP or berth == Berth.TO_TIE_UP)
-		and (not aboard.is_empty() or not passengers_aboard.is_empty())
-	)
-
-
-## Sent by hand straight into a tie-up: she lies there with everyone still aboard,
-## bound to get off at the next working slip she comes into.
-func _tie_up_held() -> void:
-	_orders._manual_set_down()
-	for car in aboard:
-		car.dest = -1
-	for p in passengers_aboard:
-		p["dest"] = -1
-	var i := slip_at(here())
-	_end_slip[1 if term_b == here() else 0] = -1   # (her way back is to a working slip)
-	_begin_loading()
-	_lay_up.tie_up = i
-	berth = Berth.TIED_UP
-	for run in _corridor_runs():
-		for e in run[2]:
-			if e[1].owner == self:
-				e[1].owner = null
-
-
-## Each game minute held, cars and walk-ons aboard count against the terminal
-## much as if each had been turned away a little.
-const HELD_ANGER_PER_MIN := 0.006
-const CAUTION_ICON := preload("res://assets/models/warning_icon.glb")
-var _caution: Node3D
-var _caution_t := 0.0
-
-
-func _tick_held(delta: float) -> void:
-	var held := held_aboard()
-	if held:
-		var t := here()
-		if t:
-			t.turned_recent += (
-				(aboard.size() + passengers_aboard.size() * 0.5)
-				* HELD_ANGER_PER_MIN * Units.game_minutes(delta)
-			)
-	if not held:
-		if _caution:
-			_caution.visible = false
-		return
-	if _caution == null:
-		_caution = CAUTION_ICON.instantiate()
-		_caution.top_level = true
-		add_child(_caution)
-	_caution.visible = true
-	# Rocks slowly 20 degrees either way and bobs, turned to face the camera.
-	_caution_t += delta
-	var cam := get_viewport().get_camera_3d()
-	var yaw := 0.0
-	if cam:
-		var to := cam.global_position - global_position
-		yaw = atan2(to.x, to.z)
-	yaw += deg_to_rad(20.0) * sin(_caution_t * 0.9)
-	var size := maxf(fc.half_beam * 0.9, 4.0)
-	var at := global_position + Vector3(0.0, fc.half_length * 0.35 + 15.0 + sin(_caution_t * 1.4) * 0.6, 0.0)
-	_caution.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at)
-
-
-func town_slip_is_tie_up(town_id: int, slip: int) -> bool:
-	var slips := sim.map.towns[town_id].slips
-	return slip >= 0 and slip < slips.size() and slips[slip].tie_up

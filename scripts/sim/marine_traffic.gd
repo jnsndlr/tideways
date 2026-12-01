@@ -20,6 +20,9 @@ extends Node
 
 signal vessel_registered(vessel: Vessel)
 
+const SHARE_MAX := 3
+const SHARE_BERTHS_APART := 30.0
+const SHARE_BOATS_APART := 40.0
 const SAIL_NAMES := ["Windsong", "Blue Heron", "Sea Otter", "Kittiwake", "Halcyon", "Second Wind",
 	"Puffin", "Moonraker", "Tern", "Salt Spray", "Whimbrel", "Northern Light", "Selkie", "Dovekie",
 	"Sandpiper", "Wayfarer", "Petrel", "Fair Isle", "Larkspur", "Merganser", "Loon", "Skerry",
@@ -69,8 +72,8 @@ var corridors := {}         # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
 var tall_ship: TallShip  # the Lady Washington, if the map keeps her
 var _grouped_berths := false
-var _shared := {}           # route id -> true if two or more boats sail it (each keeps to her own lane)
-var _lock := {}             # harbour -> the vessels manoeuvring there (see try_lock)
+var _shared := {}  # route id -> true if two or more boats sail it (each keeps to her own lane)
+var _lock := {}  # harbour -> the vessels manoeuvring there (see try_lock)
 var _neighborhood: VesselNeighborhood
 var _clearance := MarineClearance.new()
 var _wake_sources: Array[Vessel] = []
@@ -461,8 +464,6 @@ func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 			y.start_at_anchor()
 
 
-
-
 func _spawn_slip_boats(names: Array, yacht_names: Array) -> void:
 	var sail_types := VesselTypes.sailboats().filter(
 		func(t: VesselSpec) -> bool: return t.id != "cruiser"
@@ -537,9 +538,7 @@ func release_berth(m: MapData.Marina, b: int, boat: MarinaBoat) -> void:
 ## berths lie well apart and none is near another (the hull check still keeps
 ## them clear as they pass). Boats waiting their turn to come in (see queue_for)
 ## go in the order they got there, before any boat leaving.
-const SHARE_MAX := 3
-const SHARE_BERTHS_APART := 30.0
-const SHARE_BOATS_APART := 40.0
+
 
 func try_lock(h: MapData.Harbour, who: Vessel) -> bool:
 	var holders := _holders(h)
