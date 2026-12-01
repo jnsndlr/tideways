@@ -232,7 +232,7 @@ func _pivot(delta: float) -> void:
 		_phase = ""
 
 
-func _place() -> void:
+func _place(_delta := 0.0) -> void:
 	var pose := rail_pose(path, s, spec.half_length * 0.4)
 	var p: Vector2 = pose[0]
 	var h: Vector2 = pose[1]

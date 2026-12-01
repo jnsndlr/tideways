@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 	if s >= path.length:
 		_leave()
 		return
-	_place()
+	_place(delta)
 	var h := heading2()
 	var under := _dive()
 	visible = under < 1.0
@@ -159,11 +159,18 @@ func _dive() -> float:
 
 
 func _leave() -> void:
+	# Once the lead is beyond the map, retire its flankers at their stations.
+	# A surviving escort would acquire the centreline when the leader is freed.
+	if lead == null:
+		for escort: NavalVessel in traffic.convoy.duplicate():
+			if escort.lead == self:
+				escort._leave()
+	set_process(false)
 	traffic.remove(self)
 	queue_free()
 
 
-func _place() -> void:
+func _place(delta := 0.0) -> void:
 	var p := path.sample(s)
 	var t := path.tangent(s, spec.half_length * 0.4)
 	p += starboard(t) * dodge
@@ -180,7 +187,7 @@ func _place() -> void:
 		yaw = atan2(h.x, h.y)
 	# Keep the long hull's turn continuous when a sidestep begins at low speed.
 	if lead == null and _yaw != INF:
-		yaw = rotate_toward(_yaw, yaw, 0.04 * get_process_delta_time())
+		yaw = rotate_toward(_yaw, yaw, 0.04 * delta)
 	_yaw = yaw
 	# Nose down as it goes under, levelling off once it's down.
 	basis = (

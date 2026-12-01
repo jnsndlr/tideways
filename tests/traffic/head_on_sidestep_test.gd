@@ -25,6 +25,10 @@ func _initialize() -> void:
 		# Already nose to nose and stopped: the jam breaker has to part them.
 		error = await _run(sim, traffic, 0.0)
 	if error.is_empty():
+		error = _retire_formation(sim, traffic)
+	sim.free()
+	traffic.free()
+	if error.is_empty():
 		print("TEST PASSED")
 	else:
 		push_error(error)
@@ -85,3 +89,16 @@ func _tug(sim: Simulation, t: MarineTraffic, from: Vector2, to: Vector2, nm: Str
 	t.register(v, MarineTraffic.RANK_CARGO)
 	v._place()
 	return v
+
+
+func _retire_formation(sim: Simulation, traffic: MarineTraffic) -> String:
+	var lead := _tug(sim, traffic, Vector2.ZERO, Vector2(0, 1000), "Lead")
+	var escort := NavalVessel.new()
+	sim.add_child(escort)
+	escort.setup(traffic, "Escort", "tug", lead.path, 0.0, lead, Vector2(40, 20))
+	traffic.convoy.append_array([lead, escort])
+	traffic.register(escort, MarineTraffic.RANK_CARGO)
+	lead._leave()
+	if not traffic.convoy.is_empty() or traffic.vessels.has(escort):
+		return "An escort left its station for the centreline after the convoy departed"
+	return ""
