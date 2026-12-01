@@ -1563,7 +1563,10 @@ func _come_in(rem: float) -> void:
 ## clear of the wing walls, or (as likely as her captain is unsure, 1 - Captain.landing)
 ## one that rides the wall that side up to WALL_GIVE in.
 func _choose_landing(g: SlipGuides) -> void:
-	_landing_side = 1.0 if randf() < 0.5 else -1.0
+	# These voyage identifiers survive save/restore. Keep landing rolls independent of demand.
+	var landing_rng := RandomNumberGenerator.new()
+	landing_rng.seed = hash([sim.map.map_seed, fleet_key, trips])
+	_landing_side = 1.0 if landing_rng.randf() < 0.5 else -1.0
 	_landing_askew = 0.0
 	# Lying at the dock: how far clear of that wall she is straight, and how much
 	# nearer a degree askew brings her (turning her landing end, +Z if _minus coming
@@ -1580,10 +1583,12 @@ func _choose_landing(g: SlipGuides) -> void:
 	if straight == -INF or turned <= straight:
 		return
 	var per := (turned - straight) / probe
-	if rough_landings or randf() > captain.landing:
-		_landing_askew = (randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
+	if rough_landings or landing_rng.randf() > captain.landing:
+		_landing_askew = (landing_rng.randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
 	else:
-		_landing_askew = randf() * 0.4 * (1.0 - captain.landing) * maxf(-straight, 0.0) / per
+		_landing_askew = (
+			landing_rng.randf() * 0.4 * (1.0 - captain.landing) * maxf(-straight, 0.0) / per
+		)
 
 
 ## The index in g.walls of the wing wall on her `side` (her x), posed `xf`.
