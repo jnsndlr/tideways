@@ -53,6 +53,7 @@ check vehicle-contact-samples test --script tests/traffic/vehicle_contact_sample
 check session-launch-options test --script tests/session/session_launch_options_test.gd
 check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
+check ferry-corridor-run test --script tests/traffic/ferry_corridor_run_test.gd
 check region-voyage test --script tests/world/art_free_region_test.gd
 check opening-scenery test --script tests/world/opening_scenery_test.gd
 check terminal-refit test --script tests/rules/terminal_refit_test.gd
@@ -78,6 +79,7 @@ check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd
 check helm-hull-gap test --script tests/traffic/helm_hull_gap_test.gd
+check vessel-stall-limit test --script tests/traffic/vessel_stall_limit_test.gd
 check vessel-neighborhood test --script tests/traffic/vessel_neighborhood_test.gd
 check motor-yacht-anchor test --script tests/world/motor_yacht_anchor_test.gd
 check vessel-hull test --script tests/world/vessel_hull_view_test.gd
@@ -116,6 +118,7 @@ check lay-up-restore test --script tests/session/ferry_lay_up_snapshot_test.gd
 check working-slip-restore test --script tests/session/working_slip_history_test.gd
 check outbound-traffic-restore test --script tests/session/outbound_traffic_snapshot_test.gd
 check tiny-region test --fixed-fps 30 --script tests/world/tiny_region_test.gd
+check convoy-clearance test --script tests/traffic/convoy_clearance_test.gd
 check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
@@ -160,6 +163,7 @@ check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=120 --verify-opening
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
+check finger-berth-clearance test --script tests/traffic/finger_berth_clearance_test.gd
 check berth-group test --script tests/traffic/berth_group_test.gd
 check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
 check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd

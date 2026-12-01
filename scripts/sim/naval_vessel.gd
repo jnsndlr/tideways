@@ -18,6 +18,8 @@ var lead: NavalVessel  # null for the lead
 var offset := Vector2.ZERO  # (across to starboard, back) from the lead's track
 var _bob := 0.0
 var _drift := Vector3.ZERO  # phases of its slow wander about its station
+var _formation_blocker: Vessel
+var _station_across := 0.0  # actual signed lateral offset, including current drift
 var _yaw := INF  # its heading, easing after the track's (flankers lag a little in turns)
 var _waterline := PackedFloat32Array()
 
@@ -119,6 +121,19 @@ func _process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, cruise, (spec.accel if cruise > speed else spec.decel) * delta)
 		speed = minf(speed, yield_speed())
+		# The escorts follow this vessel's progress along the shared route.
+		# A clearance limit on either flank must therefore slow the formation.
+		_formation_blocker = null
+		for escort in traffic.convoy:
+			var obstacle := escort.blocker
+			if escort.lead != self or not is_instance_valid(obstacle) or obstacle == self:
+				continue
+			if obstacle is NavalVessel and obstacle.lead == self:
+				continue
+			var cap := escort.yield_speed()
+			if cap < speed:
+				speed = cap
+				_formation_blocker = obstacle
 		s += speed * delta
 	# Out at the end of its path (and never run past it: pinned there, its wake would
 	# keep counting distance and smear into a streak).
@@ -160,10 +175,10 @@ func _leave() -> void:
 func _place() -> void:
 	var p := path.sample(s)
 	var t := path.tangent(s, spec.half_length * 0.4)
-	var across := offset.x
+	_station_across = offset.x
 	if lead != null:
-		across += 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
-	p += Vector2(-t.y, t.x) * across
+		_station_across += 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
+	p += Vector2(-t.y, t.x) * _station_across
 	var under := _dive()
 	position = Vector3(
 		p.x, sin(_bob * 0.6) * 0.2 * (1.0 - under) - DIVE_DEPTH * smoothstep(0.0, 1.0, under), p.y
@@ -186,8 +201,21 @@ func wants_to_move() -> bool:
 	return true
 
 
+func waiting_on() -> Array[Vessel]:
+	var out := super()
+	if is_instance_valid(_formation_blocker) and _formation_blocker not in out:
+		out.append(_formation_blocker)
+	return out
+
+
 func ahead(d: float) -> Vector2:
-	return path.sample(s + d)
+	if _station_across == 0.0:
+		return path.sample(s + d)
+	if d == 0.0:
+		return pos2()
+	var p := path.sample(s + d)
+	var tangent := path.tangent(s + d, spec.half_length * 0.4)
+	return p + Vector2(-tangent.y, tangent.x) * _station_across
 
 
 func path_left() -> float:
