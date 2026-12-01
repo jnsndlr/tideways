@@ -123,6 +123,13 @@ func _check_failures(saved: Dictionary, live: Simulation) -> void:
 		_last_target.get_ref() == null and _save(live) == saved,
 		"Discard the failed private world and keep the live company intact"
 	)
+	for key in ["fuel_today", "crew_today", "last_fuel", "crossing_fuel", "crew_owed"]:
+		var invalid_cost := saved.duplicate(true)
+		invalid_cost.voyages[live.ferries[0].fleet_key][key] = -0.01
+		var rejected := CompanySnapshot.restore(invalid_cost, _world, VehicleFactory.from_parts)
+		check(rejected == null, "Reject negative hull expense in %s" % key)
+		if rejected:
+			rejected.free()
 	var older := saved.duplicate(true)
 	older.version = 1
 	older.erase("sale_tows")

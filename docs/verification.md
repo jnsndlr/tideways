@@ -1,6 +1,6 @@
 # Verification by player outcome
 
-Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. The full hosted job has a separate forty-minute deadline.
+Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. The hosted fast job has a forty-minute deadline. The longer traffic job has sixty minutes so the final marine soak can report its result.
 
 Run `bash tools/fast_ci.sh` with Godot 4.7.2. The same command runs on ready PRs targeting main. These checks describe the shared Godot game. Earlier iPad builds and prototype tests are evidence about their own versions.
 
@@ -25,6 +25,8 @@ Read each row across when choosing evidence for a change. The fast suite runs on
 ModelParts has a GLB import contract checked against the current source asset. It verifies indexed triangles, colors, independent editable copies and both shader UV channels. Intentional changes to the artwork can pass without freezing vertex hashes. The terminal departure check compares multiple boats serving one route, ignores unrelated boats, preserves tie order and follows fleet reassignment.
 
 VehicleFactory has focused classic and model-backed spawn checks. Separate live simulations also have a regression that verifies a car in another world cannot block a local driver. The rule checks exercise wind conventions for eight compass directions and holding-lane capacity with queued and approaching vehicles.
+
+For a frame-budget failure, compare the raw game-frame median and p95, the calibration samples and the CPU model on the same seed. The gate divides the game median by the fastest calibration sample. At a similar game median, a faster calibration increases the ratio. The frame-cost probe can then identify which simulation group to measure on a matched runner. [Seed 123 runner comparison](https://linear.app/tideways/issue/TID-369) · [Frame-cost probe](../tools/frame_cost.gd)
 
 Run `python3 -B -m unittest discover -s tests/tooling` for the dependency checker and iPad frame report. Run `bash tests/tooling/fast_ci_runner_test.sh` to verify the runner itself. Fast CI, the traffic suite and the isolated asset-free check validate each Godot process separately using `tools/godot_result.awk`. Only the region recovery phase permits its expected missing-resource errors. The runner test rejects a silent zero exit, script errors, leaked objects and failed processes, and compares the executed scripts with the test inventory. Each script-based suite prints its completion marker only after all expected checks. The fast lane runs on ready PRs and on main after merge. For changed road or marine traffic use `bash tools/fast_ci.sh traffic` locally or **Actions → Fast CI → Run workflow** for a longer hosted run.
 

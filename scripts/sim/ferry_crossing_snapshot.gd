@@ -12,11 +12,6 @@ const NUMBERS := [
 	"loading_since",
 	"dispatch",
 	"elapsed",
-	"crossing_fuel",
-	"crew_owed",
-	"fuel_today",
-	"crew_today",
-	"last_fuel",
 	"late_by",
 	"lane_fraction",
 	"bob",
@@ -74,11 +69,6 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"dispatch": ferry._dispatch_timer,
 		"last_departure": ferry.itinerary.clock.last_departure,
 		"round_start": ferry.itinerary.clock._round_start,
-		"crossing_fuel": ferry._crossing_fuel,
-		"crew_owed": ferry._crew_owed,
-		"fuel_today": ferry.fuel_today,
-		"crew_today": ferry.crew_today,
-		"last_fuel": ferry.last_crossing_fuel,
 		"late_by": ferry.late_by,
 		"lane_fraction": ferry._lane_k,
 		"bob": ferry._bob_time,
@@ -95,6 +85,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
 		"homeward_walkers": FerryWalkOnSnapshot.capture_walkers(ferry._homeward_walkers),
 	}
+	ferry.expenses.write_record(record)
 	ferry.captain_assignment.write_crossing_history(record)
 	if not lay_up.is_empty():
 		record.version = VERSION if lay_up.has("departure_due") else 6
@@ -263,11 +254,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry.trips = int(record.trips)
 	ferry._loading_since = record.loading_since
 	ferry._dispatch_timer = record.dispatch
-	ferry._crossing_fuel = record.crossing_fuel
-	ferry._crew_owed = record.crew_owed
-	ferry.fuel_today = record.fuel_today
-	ferry.crew_today = record.crew_today
-	ferry.last_crossing_fuel = record.last_fuel
+	ferry.expenses.install(record)
 	ferry.late_by = record.late_by
 	ferry.itinerary.clock.last_departure = record.last_departure
 	ferry.itinerary.clock._round_start = record.round_start
@@ -376,8 +363,7 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 		and r.distance <= ferry.run_length() + 0.000001
 		and r.speed >= 0
 		and r.state_minutes >= 0
-		and r.crossing_fuel >= 0
-		and r.crew_owed >= 0
+		and FerryExpenses.supports(r)
 		and r.lane_fraction >= 0
 		and r.lane_fraction <= 1
 	)
