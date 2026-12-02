@@ -9,6 +9,7 @@ func _initialize() -> void:
 	var fixture := FileAccess.get_file_as_string(
 		"res://tests/fixtures/company/opening-496e79c.json"
 	)
+	_before_first_continue(dir, fixture)
 	check(slot.replace(fixture) == OK, "Create the original company")
 	var digest := FileAccess.get_sha256(path)
 	var newer: Dictionary = JSON.parse_string(fixture)
@@ -85,3 +86,41 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(dir + "/" + file)
 	DirAccess.remove_absolute(dir)
 	finish()
+
+
+func _before_first_continue(dir: String, fixture: String) -> void:
+	var path := dir + "/fresh.json"
+	var slot := CompanySaveSlot.new(path)
+	var damaged: Dictionary = JSON.parse_string(fixture)
+	damaged.snapshot.ledger = {}
+	# Model an older installation with a primary and previous backup only.
+	check(SavedText.replace(path + ".previous", fixture) == OK, "Seed original company")
+	var original := FileAccess.get_sha256(path + ".previous")
+	check(SavedText.replace(path, JSON.stringify(damaged)) == OK, "Seed unreadable company")
+	var recent := FileAccess.get_sha256(path)
+	damaged.company = "Later autosave"
+	var next := JSON.stringify(damaged)
+	DirAccess.make_dir_absolute(path + ".initial")
+	check(slot.replace(next) != OK, "Report a failed initial backup")
+	check(
+		(
+			FileAccess.get_sha256(path) == recent
+			and FileAccess.get_sha256(path + ".previous") == original
+		),
+		"Failed backup preserves both older candidates"
+	)
+	DirAccess.remove_absolute(path + ".initial")
+	check(slot.replace(next) == OK, "Autosave while the company has never been reopened")
+	check(FileAccess.get_sha256(path + ".previous") == recent, "Retain the latest previous slot")
+	for source: String in [path, path + ".previous"]:
+		var selected := slot.read_for_continue()
+		check(selected.get("_source") == source, "Offer most recent candidate first")
+		check(slot.finish_load(source, selected.get("_digest", ""), false) == OK, "Record refusal")
+	var fallback := slot.read_for_continue()
+	check(
+		fallback.get("_source") == path + ".initial" and fallback.get("_digest") == original,
+		"Two refused autosaves still leave the original company available"
+	)
+	check(not FileAccess.file_exists(path + ".confirmed"), "Only a completed load can certify")
+	check(slot.finish_load(path + ".initial", original, true) == OK, "Confirm recovered company")
+	check(FileAccess.get_sha256(path + ".confirmed") == original, "Confirm exact original bytes")
