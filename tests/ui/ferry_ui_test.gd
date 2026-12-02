@@ -122,7 +122,7 @@ func exercise_shortcuts(hud: Hud) -> bool:
 	if Engine.time_scale != 8.0:
 		return fail("A named speed action must work independently of its physical key")
 	key(KEY_1)
-	if Engine.time_scale != 1.0:
+	if Engine.time_scale != 4.0:
 		return fail("The physical 1 shortcut should restore normal speed")
 	return true
 
@@ -357,10 +357,10 @@ func exercise_touch_camera(rig: CameraRig) -> bool:
 
 
 func exercise_speed_slider(hud: Hud) -> bool:
-	const LABELS := ["Paused", "Real time", "1x", "8x", "16x", "32x"]
-	const RATES := [0.0, 1.0 / 30.0, 1.0, 8.0, 16.0, 32.0]
+	const LABELS := ["Paused", "Real time", "4x", "8x", "16x", "32x"]
+	const RATES := [0.0, 1.0 / 30.0, 4.0, 8.0, 16.0, 32.0]
 	const WAVE_RATES := [0.0, 1.0, 1.0, 2.0, 3.0, 3.0]
-	const ROAD_RATES := [0.0, 1.0 / Units.SPEED_UP, 1.0, 8.0, 16.0, 32.0]
+	const ROAD_RATES := [0.0, 1.0 / Units.SPEED_UP, 4.0, 8.0, 16.0, 32.0]
 	for stop in LABELS.size():
 		if not await click_speed_stop(stop):
 			return false
@@ -444,8 +444,8 @@ func exercise_speed_drag(hud: Hud) -> bool:
 	if (
 		slider.has_focus()
 		or slider.value != 2
-		or hud._speed_label.text != "1x"
-		or Engine.time_scale != 1.0
+		or hud._speed_label.text != "4x"
+		or Engine.time_scale != 4.0
 	):
 		return fail("The normal-speed shortcut should still work after a slider drag")
 	return true
