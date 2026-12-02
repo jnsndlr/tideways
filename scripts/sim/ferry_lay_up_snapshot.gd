@@ -4,6 +4,34 @@ extends RefCounted
 ## voyage owns cargo and money; this record owns the suspended orders and shift.
 
 
+## Older opening reserves retained the preview fleet's second call when moved
+## back to their first stop. Repair only that empty reserve before its first sailing.
+static func normalize_opening_call(record: Dictionary, ferry: Ferry) -> Dictionary:
+	var berth: Variant = record.get("lay_up")
+	if (
+		ferry.schedule != null
+		and ferry.schedule.laid_up
+		and not ferry.schedule.stops.is_empty()
+		and record.get("version") == 6
+		and record.get("call") == 1
+		and record.get("from") == ferry.schedule.stops[0]
+		and record.get("phase") == "walk_ons"
+		and record.get("trips") == 0
+		and record.get("last_departure") == -1
+		and record.get("last_crossing") == -1
+		and record.get("vehicles") == []
+		and record.get("passengers") == []
+		and berth is Dictionary
+		and berth.get("berth") == "TIED_UP"
+		and not berth.has("order")
+		and berth.get("positioning") == false
+	):
+		var normalized := record.duplicate()
+		normalized.call = 0
+		return normalized
+	return record
+
+
 static func needed(f: Ferry) -> bool:
 	return (
 		f.manual
