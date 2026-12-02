@@ -1,6 +1,37 @@
 extends "res://tests/rule_test_case.gd"
 
 
+func _check_damaged_bytes(slot: CompanySaveSlot, fixture: String, confirmed: String) -> void:
+	var unicode := fixture.replace("Island Ferries", "Fähre ⛴ �")
+	var marked := PackedByteArray([0xef, 0xbb, 0xbf])
+	marked.append_array(unicode.to_utf8_buffer())
+	check(
+		SaveGame.decode_bytes(marked).get("company") == "Fähre ⛴ �", "Read Unicode and a UTF-8 BOM"
+	)
+	var trailing := fixture.to_utf8_buffer()
+	trailing.append_array(PackedByteArray([0, 123, 125]))
+	var parts := fixture.split("Island Ferries", true, 1)
+	var bad_name := parts[0].to_utf8_buffer()
+	bad_name.append(0xff)
+	bad_name.append_array(parts[1].to_utf8_buffer())
+	for bytes: PackedByteArray in [trailing, bad_name]:
+		var file := FileAccess.open(slot.path, FileAccess.WRITE)
+		file.store_buffer(bytes)
+		file.close()
+		var digest := FileAccess.get_sha256(slot.path)
+		check(SaveGame.read_at(slot.path).is_empty(), "Reject lossy decoding on direct read")
+		check(
+			slot.read_for_continue().get("_source") == slot.path + ".confirmed",
+			"Offer the intact company"
+		)
+		check(slot.replace(fixture) == OK, "Save again after rejecting damaged bytes")
+		check(
+			FileAccess.get_sha256(slot.path + ".rejected-" + digest) == digest,
+			"Keep original bytes"
+		)
+		check(FileAccess.get_sha256(slot.path + ".confirmed") == confirmed, "Keep confirmed bytes")
+
+
 func _initialize() -> void:
 	var dir := "user://slot-recovery-%d" % OS.get_process_id()
 	DirAccess.make_dir_absolute(dir)
@@ -82,6 +113,10 @@ func _initialize() -> void:
 		"A failed backup leaves the current file intact"
 	)
 	DirAccess.remove_absolute(path + ".previous")
+	check(
+		slot.finish_load(path, FileAccess.get_sha256(path), true) == OK, "Confirm current company"
+	)
+	_check_damaged_bytes(slot, fixture, FileAccess.get_sha256(path))
 	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + file)
 	DirAccess.remove_absolute(dir)

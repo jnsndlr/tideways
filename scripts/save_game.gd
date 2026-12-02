@@ -71,7 +71,20 @@ static func read_at(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		return {}
-	return decode(file.get_as_text())
+	return decode_bytes(file.get_buffer(file.get_length()))
+
+
+static func decode_bytes(bytes: PackedByteArray) -> Dictionary:
+	# A raw NUL truncates the engine's UTF-8 conversion. An invalid sequence can
+	# become a replacement character inside otherwise valid company JSON.
+	if bytes.has(0):
+		return {}
+	if bytes.size() >= 3 and bytes[0] == 0xef and bytes[1] == 0xbb and bytes[2] == 0xbf:
+		bytes = bytes.slice(3)
+	var contents := bytes.get_string_from_utf8()
+	if contents.to_utf8_buffer() != bytes:
+		return {}
+	return decode(contents)
 
 
 static func decode(contents: String) -> Dictionary:
