@@ -37,11 +37,20 @@ case "$OUTCOME" in
       echo 'ERROR: user://region_retry_17.tscn:3 - Parse Error: [ext_resource] referenced non-existent resource at: user://region_part_17.tscn.'
       echo 'ERROR: Failed loading resource: user://region_retry_17.tscn.'
     fi ;;
+  budget-exceeded|budget-crash)
+    if [[ " $* " == *" tests/world/frame_budget_test.gd "* ]]; then
+      if [[ $OUTCOME == budget-exceeded ]]; then
+        echo 'ERROR: Game code per frame is 2.58 times the yardstick, over the budget of 2.30.'
+      fi
+      exit 1
+    fi ;;
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
 echo 'TEST PASSED'
 ENGINE
 chmod +x "$fixture/engine"
+export GITHUB_OUTPUT="$fixture/step-output"
+touch "$GITHUB_OUTPUT"
 export TEST_INVENTORY="$fixture/invoked"
 for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
@@ -64,6 +73,16 @@ for outcome in unrelated-load-error recovery-error-other-phase early-exit script
     exit 1
   fi
 done
+if OUTCOME=budget-crash GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh > "$fixture/result" 2>&1; then
+  echo "Runner accepted a crashing frame-budget test" >&2
+  exit 1
+fi
+test ! -s "$GITHUB_OUTPUT"
+if OUTCOME=budget-exceeded GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh > "$fixture/result" 2>&1; then
+  echo "CPU comparison suppressed the original budget failure" >&2
+  exit 1
+fi
+test "$(cat "$GITHUB_OUTPUT")" = frame_budget_exceeded=true
 OUTCOME=pass GODOT_BIN="$fixture/engine" bash tests/tooling/art_free_region_test.sh > "$fixture/control"
 for outcome in import-marker-only import-error script-error one-leak process-failure; do
   if OUTCOME="$outcome" GODOT_BIN="$fixture/engine" bash tests/tooling/art_free_region_test.sh > "$fixture/result" 2>&1; then

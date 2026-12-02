@@ -149,9 +149,42 @@ func _run_case(reverse: bool) -> void:
 	if boarding.is_empty() or casting_off.is_empty() or crossing.is_empty():
 		check(false, "Paid boarding, casting off and crossing all produced JSON")
 	else:
+		_check_boarding_leaders(boarding.voyage)
 		_compare_resume(boarding, expected)
 		_compare_resume(casting_off, expected, departure_minute)
 		_compare_resume(crossing, expected)
+
+
+func _check_boarding_leaders(voyage: Dictionary) -> void:
+	var sim := _world()
+	var ferry := sim.ferries[0]
+	var record := voyage.duplicate(true)
+	# Store the moving rig before the sedan it follows.
+	record.vehicles.reverse()
+	var follower: Dictionary = record.vehicles[0].boarding
+	for invalid in [0, record.vehicles.size()]:
+		follower.leader = invalid
+		check(
+			not FerryCrossingSnapshot.restore(record, ferry, VehicleFactory.from_parts),
+			"Reject self and missing leaders before installing the manifest"
+		)
+	follower.leader = 1
+	var cycle := record.duplicate(true)
+	cycle.vehicles[1].boarding = follower.duplicate(true)
+	cycle.vehicles[1].boarding.leader = 0
+	check(
+		not FerryCrossingSnapshot.restore(cycle, ferry, VehicleFactory.from_parts),
+		"Reject two boarding vehicles that follow each other"
+	)
+	var restored := FerryCrossingSnapshot.restore(record, ferry, VehicleFactory.from_parts)
+	check(restored, "A paid boarding vehicle can follow a later manifest entry")
+	if restored:
+		var rig := ferry._last_sent
+		check(
+			is_instance_valid(rig) and ferry.aboard.size() == 1 and rig.leader == ferry.aboard[0],
+			"Reconnect the rig to the saved sedan"
+		)
+	sim.free()
 
 
 func _world() -> Simulation:

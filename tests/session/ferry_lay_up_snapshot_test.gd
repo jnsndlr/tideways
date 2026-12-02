@@ -6,12 +6,23 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _ports(both := false) -> Simulation:
+func _ports(both := false, relief := false) -> Simulation:
 	var region := TinyRegion.build()
 	if both:
 		region.map.towns[0].slips.append(MapData.Slip.new(3, true))
 	region.map.towns[1].slips.append(MapData.Slip.new(3, true))
 	var scenario := Scenario.from_network(region.map, ["Working ferry"], [3])
+	if relief:
+		var boat := Scenario.Boat.new()
+		boat.key = "relief"
+		boat.name = "Reserve"
+		boat.size = 2
+		scenario.fleet.append(boat)
+		var schedule := Scenario.Schedule.new()
+		schedule.boat = boat.key
+		schedule.stops = scenario.schedules[0].stops.duplicate()
+		schedule.laid_up = true
+		scenario.schedules.append(schedule)
 	var sim := Simulation.new(VehicleFactory.create, true, false)
 	root.add_child(sim)
 	sim.setup(region.map, region.terrain, scenario)
@@ -89,7 +100,38 @@ func _reject(saved: Dictionary, message: String) -> void:
 		broken.free()
 
 
+func _opening_relief() -> void:
+	var make_world := _ports.bind(true, true)
+	var live: Simulation = make_world.call()
+	var saved := _save(live)
+	var record: Dictionary = saved.voyages.relief
+	check(
+		record.call == 0 and record.from == record.service.stops[0],
+		"Reserve starts at its first call"
+	)
+	var old := saved.duplicate(true)
+	old.voyages.relief.call = 1
+	for source: Dictionary in [saved, old]:
+		var restored := CompanySnapshot.restore(source, make_world, VehicleFactory.from_parts)
+		check(restored != null, "Reopen the company with its original reserve tied up")
+		if restored:
+			var actual := _save(restored)
+			check(
+				actual.voyages.relief == record and actual.ledger == saved.ledger,
+				"Restore berth, service and money"
+			)
+			restored.free()
+	check(old.voyages.relief.call == 1, "Migration preserves original input")
+	old.voyages.relief.trips = 1
+	var invalid := CompanySnapshot.restore(old, make_world, VehicleFactory.from_parts)
+	check(invalid == null, "Reject a mismatched call after the reserve has sailed")
+	if invalid:
+		invalid.free()
+	live.free()
+
+
 func _run() -> void:
+	_opening_relief()
 	var sim := _ports()
 	_empty_queues(sim)
 	var f := sim.ferries[0]

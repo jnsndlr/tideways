@@ -225,6 +225,7 @@ class Corridor:
 	var boats: Array[Ferry] = []    # every boat on its routes
 	var owner: Ferry = null
 	var key := ""                   # the same for the corridor found afresh
+	var holding_point := Vector2.INF  # offshore queue for a shared slip approach
 
 
 ## Finds the corridors afresh, for the boats on the routes now (after one takes
@@ -292,11 +293,26 @@ func _find_corridors() -> void:
 		)
 		for end_a in [true, false]:
 			var c := Corridor.new()
+			var point := r.curve.sample_baked(reach if end_a else r.length - reach)
+			c.holding_point = Vector2(point.x, point.z)
 			c.key = JSON.stringify(["approach", r.key, sim.map.towns[r.a if end_a else r.b].key])
 			c.span[r.id] = Vector2(-60.0, reach) if end_a else Vector2(r.length - reach, r.length + 60.0)
 			c.docked[r.id] = Vector2i(1, 0) if end_a else Vector2i(0, 1)
 			c.boats = boats
 			corridors[r.id].append(c)
+
+
+## A deep-draft patrol crossing a queue can trap the departing ferry behind it.
+## Allow room for the waiting hull on either lane and the patrolling ship's turn.
+func ferry_holding_areas(patrol_half_length: float) -> Array[Vector3]:
+	var areas: Array[Vector3] = []
+	var radius := patrol_half_length + FerryHullDimensions.MAX_HALF_LENGTH + Ferry.lane_width()
+	for passages: Array in corridors.values():
+		for corridor: Corridor in passages:
+			var point := corridor.holding_point
+			if point != Vector2.INF:
+				areas.append(Vector3(point.x, point.y, radius))
+	return areas
 
 
 ## Whether two or more boats sail `r`, each on her own lane.

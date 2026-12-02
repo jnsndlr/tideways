@@ -1,7 +1,7 @@
 class_name CompanySaveSlot
 extends RefCounted
 ## Keep the last company that actually reached its playable world. A separately
-## retained previous candidate covers the first two saves before any Continue.
+## retained initial candidate survives repeated autosaves before the first Continue.
 
 var path: String
 
@@ -10,14 +10,18 @@ func _init(primary: String) -> void:
 	path = primary
 
 
+func _sources() -> Array[String]:
+	return [path, path + ".confirmed", path + ".previous", path + ".initial"]
+
+
 func read_for_continue() -> Dictionary:
 	var rejected_primary := {}
-	for source: String in [path, path + ".confirmed", path + ".previous"]:
+	for source in _sources():
 		var file := FileAccess.open(source, FileAccess.READ)
 		if file == null:
 			continue
 		var bytes := file.get_buffer(file.get_length())
-		var data := SaveGame.decode(bytes.get_string_from_utf8())
+		var data := SaveGame.decode_bytes(bytes)
 		if data.is_empty():
 			continue
 		var hash := HashingContext.new()
@@ -43,7 +47,12 @@ func replace(contents: String) -> Error:
 		if SaveGame.read_at(path).is_empty() or FileAccess.file_exists(rejected):
 			error = _preserve(path, rejected, digest)
 		elif not FileAccess.file_exists(path + ".confirmed"):
-			error = _preserve(path, path + ".previous", digest)
+			var previous := path + ".previous"
+			var initial := path + ".initial"
+			if FileAccess.file_exists(previous) and not FileAccess.file_exists(initial):
+				error = _preserve(previous, initial)
+			if error == OK:
+				error = _preserve(path, previous, digest)
 		if error != OK:
 			return error
 	return SavedText.replace(path, contents)
@@ -51,7 +60,7 @@ func replace(contents: String) -> Error:
 
 func finish_load(source: String, digest: String, accepted: bool) -> Error:
 	# A suspended load must not certify or quarantine a different on-disk save.
-	if source not in [path, path + ".previous", path + ".confirmed"] or digest.is_empty():
+	if source not in _sources() or digest.is_empty():
 		return ERR_INVALID_PARAMETER
 	if not FileAccess.file_exists(source):
 		return ERR_FILE_CANT_READ

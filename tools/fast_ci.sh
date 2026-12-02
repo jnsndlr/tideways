@@ -9,8 +9,15 @@ check() {
   local phase=$1 expected=$2 start=$SECONDS
   shift 2
   echo "Running $phase"
-  python3 tools/run_ci_phase.py "$phase" "$engine" --headless --path . "$@" 2>&1 | tee "$log"
-  awk -v phase="$phase" -v expected="$expected" -f tools/godot_result.awk "$log"
+  if python3 tools/run_ci_phase.py "$phase" "$engine" --headless --path . "$@" 2>&1 | tee "$log"; then
+    awk -v phase="$phase" -v expected="$expected" -f tools/godot_result.awk "$log"
+  else
+    local status=$?
+    if [[ $phase == frame-budget && -n ${GITHUB_OUTPUT:-} ]] && grep -Fq 'times the yardstick, over the budget of' "$log"; then
+      echo 'frame_budget_exceeded=true' >> "$GITHUB_OUTPUT"
+    fi
+    return "$status"
+  fi
   echo "Passed $phase in $((SECONDS - start))s"
 }
 
@@ -109,6 +116,7 @@ check crossing-restore test --script tests/session/ferry_crossing_snapshot_test.
 check company-network test --script tests/session/company_network_test.gd
 check town-growth-restore test --script tests/session/town_growth_snapshot_test.gd
 check company-restore test --script tests/session/company_snapshot_test.gd
+check company-map-revision test --script tests/session/company_map_revision_test.gd
 check changed-service-restore test --script tests/session/changed_service_snapshot_test.gd
 check free-sailing-restore test --script tests/session/free_sailing_snapshot_test.gd
 check purchased-fleet-restore test --script tests/session/purchased_fleet_snapshot_test.gd

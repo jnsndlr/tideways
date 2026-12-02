@@ -2970,6 +2970,7 @@ func start_tied_up(term: Terminal) -> bool:
 	passengers_aboard.clear()
 	deck.clear()
 	at_a = term == term_a
+	itinerary.call = stops.find(term.town.id)
 	_begin_loading()
 	_place(_dock_s())
 	_lay_up.tie_up = i

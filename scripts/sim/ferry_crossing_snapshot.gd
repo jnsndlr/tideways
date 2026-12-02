@@ -190,7 +190,10 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 		or not ferry._pax_walkers.is_empty()
 	):
 		return false
-	if not record is Dictionary or not _valid_state(record, ferry):
+	if not record is Dictionary:
+		return false
+	record = FerryLayUpSnapshot.normalize_opening_call(record, ferry)
+	if not _valid_state(record, ferry):
 		return false
 	var passengers: Array[Dictionary] = []
 	if not _read_passengers(record.get("passengers"), ferry, passengers):
@@ -290,7 +293,12 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	)
 	if walking:
 		FerryWalkOnSnapshot.install(record.walk_ons, ferry)
-	return not record.has("lay_up") or FerryLayUpSnapshot.install(record.lay_up, ferry)
+	if record.has("lay_up"):
+		# Dock placement recalculates the lane offset for a working boat. A laid-up
+		# hull resumes its own saved pose and offset.
+		ferry._lane_k = record.lane_fraction
+		return FerryLayUpSnapshot.install(record.lay_up, ferry)
+	return true
 
 
 static func _empty_hull(ferry: Ferry) -> bool:
