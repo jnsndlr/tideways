@@ -68,15 +68,23 @@ func _process(delta: float) -> bool:
 	var sim: Simulation = main.sim
 	_watch_wildlife(sim)
 	var vs: Array[Vessel] = sim.marine.vessels
+	# All pairs in this frame observe the same hull poses.
+	var positions := PackedVector2Array()
+	var reaches := PackedFloat64Array()
+	positions.resize(vs.size())
+	reaches.resize(vs.size())
+	for i in vs.size():
+		positions[i] = vs[i].pos2()
+		reaches[i] = vs[i].half_seg + vs[i].hull_radius
 	for i in vs.size():
 		var a := vs[i]
-		var pa := a.pos2()
+		var pa := positions[i]
 		var ha := a.heading2() * a.half_seg
 		for j in range(i + 1, vs.size()):
-			var b := vs[j]
-			var pb := b.pos2()
-			if pa.distance_to(pb) > a.half_seg + b.half_seg + a.hull_radius + b.hull_radius + 6.0:
+			var pb := positions[j]
+			if pa.distance_to(pb) > reaches[i] + reaches[j] + 6.0:
 				continue
+			var b := vs[j]
 			var hb := b.heading2() * b.half_seg
 			var gap := MarineTraffic._seg_dist(pa - ha, pa + ha, pb - hb, pb + hb) - a.hull_radius - b.hull_radius
 			if a is Sailboat or b is Sailboat:
