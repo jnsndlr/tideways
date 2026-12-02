@@ -191,8 +191,31 @@ func _run() -> void:
 	)
 	_check_point(empty, "sailing empty to lay-up")
 	empty.free()
+	_check_explicit_tie_up()
 	_check_scheduled_return()
 	finish()
+
+
+func _check_explicit_tie_up() -> void:
+	var sim := _ports()
+	_empty_queues(sim)
+	var f := sim.ferries[0]
+	_enqueue(f.here(), 4)
+	for step in 15000:
+		_step(f)
+		if f.state == Ferry.State.SAILING and f.traveled > 140:
+			break
+	var destination := f.destination()
+	check(f.aboard.size() == 1, "A vehicle is aboard before the explicit Move")
+	check(f.order_move(destination.town.id, f.free_tie_up(destination)), "Order a direct tie-up")
+	for step in 16000:
+		_step(f)
+		if f.berth == Ferry.Berth.TIED_UP:
+			break
+	check(f.held_aboard() and f.aboard.size() == 1, "Direct Move keeps the vehicle aboard")
+	check(not f.can_sell(), "A ferry with a held vehicle cannot be sold")
+	check(_save(sim).is_empty(), "Decline an unsupported held-load save before replacing the slot")
+	sim.free()
 
 
 func _check_scheduled_return() -> void:
