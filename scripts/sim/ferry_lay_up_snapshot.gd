@@ -21,6 +21,7 @@ static func capture(f: Ferry) -> Dictionary:
 		not f.assigned
 		or f.berth == Ferry.Berth.DELIVERING
 		or f.holding
+		or f.held_aboard()
 		or o._turn_t >= 0
 		or not o._manual_pending.is_empty()
 		or not f.next_stops.is_empty()
@@ -62,6 +63,7 @@ static func capture(f: Ferry) -> Dictionary:
 		record.order = {
 			"target": f.sim.map.towns[o.manual_target].key,
 			"slip": o.manual_slip,
+			"unload_first": o.unload_before_tie_up,
 			"landed": o._manual_landed,
 			"resume": o._manual_resume_due,
 			"stops": plan.stops.map(func(i): return f.sim.map.towns[i].key),
@@ -106,6 +108,7 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 	var target := f.term_a if order.target == keys[0] else f.term_b
 	if (
 		not _slip(order.get("slip"), target, f)
+		or not order.get("unload_first", true) is bool
 		or not order.get("landed") is bool
 		or not order.get("resume") is bool
 		or not order.get("departures") is Array
@@ -128,6 +131,7 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 	f._orders.manual = true
 	f._orders.manual_target = target.town.id
 	f._orders.manual_slip = int(order.slip)
+	f._orders.unload_before_tie_up = order.get("unload_first", true)
 	f._orders._manual_landed = order.landed
 	f._orders._manual_resume_due = order.resume
 	return true

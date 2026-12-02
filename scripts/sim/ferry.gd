@@ -2641,7 +2641,7 @@ func request_lay_up(town_id := -1) -> void:
 			else here().town.id
 		)
 	var slip := best_slip(town_id)
-	if slip < 0 or not _orders.order_move(town_id, slip):
+	if slip < 0 or not _orders.order_move(town_id, slip, true):
 		_lay_up.lay_up_requested = berth == Berth.WORKING  # (the old way: at her next tie-up)
 
 
@@ -2738,6 +2738,7 @@ func _free_to_dock(town_id: int, slip: int) -> bool:
 	_plan_free()
 	_orders.manual_target = town_id
 	_orders.manual_slip = slip
+	_orders.unload_before_tie_up = false
 	return true
 
 
@@ -2885,6 +2886,7 @@ func _rejoin_route() -> void:
 	_orders.manual = true
 	_orders.manual_target = to_id
 	_orders.manual_slip = slip
+	_orders.unload_before_tie_up = false
 	_orders._manual_landed = false
 	sim.marine.refresh_corridors()
 	_place(_route_s(traveled))

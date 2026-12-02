@@ -116,6 +116,8 @@ func _run() -> void:
 		if f.berth == Ferry.Berth.TIED_UP:
 			break
 	check(f.berth == Ferry.Berth.TIED_UP, "Reach the parking slip")
+	check(f.aboard.is_empty() and f.passengers_aboard.is_empty(), "Lay Up unloads before parking")
+	check(f.can_sell(), "The emptied ferry is eligible for sale")
 	_check_point(sim, "parked")
 	f.request_return()
 	for step in 8000:
