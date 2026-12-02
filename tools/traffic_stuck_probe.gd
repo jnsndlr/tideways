@@ -38,15 +38,15 @@ func _process(delta: float) -> bool:
 		return false
 	next_sample = t + 5.0
 	var shared := 0
-	for h in sim.marine._lock.keys():
-		if sim.marine._holders(h).size() > 1:
+	for h in sim.marine.harbour_manoeuvres._lock.keys():
+		if sim.marine.harbour_manoeuvres._holders(h).size() > 1:
 			shared += 1
 	if shared > 0:
 		print("SHARED t=%.0f marinas=%d" % [t, shared])
 	if int(t / 120.0) != int((t - 5.0) / 120.0):
 		var mt: MarineTraffic = sim.marine
-		for h in mt._queue.keys():
-			var q: Array = mt._queue[h]
+		for h in mt.harbour_manoeuvres._queue.keys():
+			var q: Array = mt.harbour_manoeuvres._queue[h]
 			if q.is_empty():
 				continue
 			var hold := mt.lock_holder(h)
