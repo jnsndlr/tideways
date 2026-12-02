@@ -138,6 +138,8 @@ static func prepare(
 			and (sailing or not manifest._prepare_boarding(entry.boarding, departure))
 		):
 			return null
+	if not manifest._valid_leaders():
+		return null
 	return manifest
 
 
@@ -179,13 +181,30 @@ func _prepare_car(
 func _prepare_boarding(data: Variant, departure: Terminal) -> bool:
 	if not data is Dictionary or not _scalar(data.get("lane")) or not _integer(data.get("leader")):
 		return false
-	if data.leader < -1 or data.leader >= _cars.size() - 1 or departure == null:
+	if data.leader < -1 or departure == null:
 		return false
 	var lane := departure.lane_at_offset(data.lane)
 	if lane == null or not VehicleMotionSnapshot.restore(data, _cars[-1]):
 		return false
 	_lanes[-1] = lane
 	_leaders[-1] = int(data.leader)
+	return true
+
+
+## Moving vehicles can be registered before the car they follow. Validate the
+## complete manifest before attaching any car or resuming a paid booking.
+func _valid_leaders() -> bool:
+	var visited := PackedInt32Array()
+	visited.resize(_leaders.size())
+	for start in _leaders.size():
+		var index := start
+		while index >= 0:
+			if index >= _leaders.size() or visited[index] == start + 1:
+				return false
+			if visited[index] != 0:
+				break
+			visited[index] = start + 1
+			index = _leaders[index]
 	return true
 
 
