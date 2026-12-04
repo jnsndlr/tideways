@@ -84,6 +84,7 @@ check fare-and-deck test --script tests/simulation/fare_deck_test.gd
 check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_test.gd
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
+check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd
 check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd
 check helm-hull-gap test --script tests/traffic/helm_hull_gap_test.gd
 check vessel-stall-limit test --script tests/traffic/vessel_stall_limit_test.gd
