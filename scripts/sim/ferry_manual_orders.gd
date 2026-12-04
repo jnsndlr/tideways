@@ -323,7 +323,7 @@ func _manual_tick() -> void:
 	if not manual or not _manual_landed:
 		return
 	if _boat.berth == FerryLayUp.Berth.WORKING and _boat.state == FerryVoyage.State.LOADING:
-		if _boat._boarding > 0:
+		if _boat.boarding.count > 0:
 			return
 		if not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty():
 			_boat._begin_unloading()  # (any who came aboard as the order was given)

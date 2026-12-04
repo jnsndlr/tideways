@@ -1,0 +1,43 @@
+class_name FerryVehicleBoarding
+extends RefCounted
+## In-flight vehicle bookings for one ferry. A restored booking has already paid.
+
+var count := 0
+var spaces := 0
+
+
+func dispatch(ferry: Ferry, car: Vehicle, terminal: Terminal, slot: int) -> void:
+	var park := ferry._park_xform(slot, car)
+	car.drive(ferry.boarding_path(car, terminal, slot, park))
+	_begin(ferry, car, terminal, slot, park, ferry._last_sent)
+	ferry._last_sent = car
+	car.fare_paid = ferry.sim.collect_fare(car, ferry._fare_route_id(car.dest))
+
+
+func resume_paid(
+	ferry: Ferry, car: Vehicle, slot: int, lane: TerminalLane, leader: Vehicle
+) -> void:
+	var terminal := ferry.here()
+	terminal.resume_boarding(car, lane)
+	_begin(ferry, car, terminal, slot, ferry._park_xform(slot, car), leader)
+	ferry.sim.traffic.add_child(car)
+
+
+func _begin(
+	ferry: Ferry, car: Vehicle, terminal: Terminal, slot: int, park: Transform3D, leader: Vehicle
+) -> void:
+	ferry._take_slots(slot, car)
+	count += 1
+	spaces += car.slots
+	car.leader = leader
+	car.resume_drive(_finish.bind(ferry, terminal, park))
+
+
+func _finish(car: Vehicle, ferry: Ferry, terminal: Terminal, park: Transform3D) -> void:
+	car.reparent(ferry)
+	terminal.finish_boarding(car)
+	ferry._set_parked(car, park)
+	ferry.aboard.append(car)
+	count -= 1
+	spaces -= car.slots
+	ferry.boarding_finished()

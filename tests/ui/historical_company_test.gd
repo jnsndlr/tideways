@@ -28,6 +28,8 @@ func _run() -> void:
 		var session := current_scene as WorldSession
 		session.sim.process_mode = Node.PROCESS_MODE_INHERIT
 		ok = await _receipts(session.sim)
+		if ok:
+			ok = await _continue_paid_boarding(session)
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
@@ -85,3 +87,27 @@ func _receipts(sim: Simulation) -> bool:
 				and ledger.passengers_total == original.passengers_total + 1
 			)
 	return false
+
+
+## Save between dispatch and parking, while the follower still has a live leader.
+func _continue_paid_boarding(session: WorldSession) -> bool:
+	var ferry := session.sim.ferries[0]
+	var deadline := Time.get_ticks_msec() + 90000
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var car := ferry._last_sent
+		if ferry.state != Ferry.State.LOADING or not is_instance_valid(car):
+			continue
+		if car.path.is_empty() or not is_instance_valid(car.leader):
+			continue
+		if session.save_company() != OK:
+			return fail("Could not save the paid boarding vehicle")
+		_checkpoint = SaveGame.read().snapshot
+		var entries: Array = _checkpoint.voyages[ferry.fleet_key].vehicles
+		for entry: Dictionary in entries:
+			if entry.last_sent and entry.has("boarding") and entry.boarding.leader >= 0:
+				_matched = false
+				change_scene_to_file(Scenes.MENU)
+				await scene_changed
+				return await enter_game("Continue", Scenes.MAIN_MAP) and _matched
+	return fail("No paid boarding vehicle with a saved leader")

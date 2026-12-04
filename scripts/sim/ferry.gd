@@ -72,6 +72,7 @@ const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
 static var rough_landings := "--rough-landings" in OS.get_cmdline_user_args()
 static var _lane_w := -1.0
 
+var boarding := FerryVehicleBoarding.new()
 var expenses := FerryExpenses.new()
 var fuel_today: float:
 	get:
@@ -225,8 +226,6 @@ var _shift_basis := Basis()   # her basis as she set off
 var _shift_shore := Vector3.ZERO  # her shoreward heading as she set off
 var _shift_churn := 0.0       # how hard her props work moving slips, 0..1
 var _shift_yaw := 0.0         # how far she has turned from _shift_basis (eased)
-var _boarding := 0
-var _boarding_spaces := 0  # deck slots taken by cars still driving on
 var _pax_walkers: Array[Passenger] = []  # walk-ons still on their way aboard
 var _homeward_walkers: Array[Passenger] = []  # walk-ons still crossing the destination pier
 var _walk_ons_since := -1.0  # when walk-ons started boarding at this call
@@ -1035,7 +1034,7 @@ func _tick_loading(delta: float) -> void:
 			or dwell.ready_to_lift(_state_time, now, due_at, _loading_since, full or queue_empty)
 		)
 	)
-	if _casting_off or (_boarding == 0 and loaded):
+	if _casting_off or (boarding.count == 0 and loaded):
 		# Apron up before she goes.
 		_casting_off = true
 		var ramp := _ramp(term)
@@ -1062,11 +1061,12 @@ func _tick_loading(delta: float) -> void:
 
 
 func _drive_on(car: Vehicle, term: Terminal) -> void:
-	var slot := _free_slot(car)
-	_take_slots(slot, car)
-	_boarding += 1
-	_boarding_spaces += car.slots
-	var park := _park_xform(slot, car)
+	boarding.dispatch(self, car, term, _free_slot(car))
+
+
+func boarding_path(
+	car: Vehicle, term: Terminal, slot: int, park: Transform3D
+) -> PackedVector3Array:
 	var local := park.origin
 	var entry_z := -fc.end_z if _minus else fc.end_z
 	var path := term.boarding_path(car, slip_at(term))
@@ -1092,17 +1092,10 @@ func _drive_on(car: Vehicle, term: Terminal) -> void:
 			# Into a wing lane: in through the apron's opening, then out round the fork's end.
 			path.append(to_global(Vector3(local.x, Layout.DECK_Y, signf(entry_z) * fc.turn_z)))
 	path.append(to_global(local))
-	_send(car, path, _on_boarded.bind(park, term))
-	car.fare_paid = sim.collect_fare(car, _fare_route_id(car.dest))
+	return path
 
 
-func _on_boarded(car: Vehicle, park: Transform3D, term: Terminal) -> void:
-	car.reparent(self)
-	term.finish_boarding(car)
-	_set_parked(car, park)
-	aboard.append(car)
-	_boarding -= 1
-	_boarding_spaces -= car.slots
+func boarding_finished() -> void:
 	if state == State.UNLOADING:
 		if _orders.manual and here().town.id == _orders.manual_target:
 			_orders._manual_set_down()
@@ -1978,7 +1971,7 @@ func stern_push() -> float:
 ## Deck spaces in use (of fc.capacity), aboard or driving on: a car takes one, a
 ## van or box truck two, a rig three or four by its length.
 func load_count() -> int:
-	var n := _boarding_spaces
+	var n := boarding.spaces
 	for car in aboard:
 		n += car.slots
 	return n
@@ -2255,7 +2248,7 @@ func off_shift() -> bool:
 	# (or at a tie-up between sailings, from when she is tied up)
 	var d := _lay_up.gap_due
 	if d < 0.0:
-		if berth != Berth.WORKING or state != State.LOADING or _boarding > 0:
+		if berth != Berth.WORKING or state != State.LOADING or boarding.count > 0:
 			return false
 		d = due()
 	elif berth != Berth.TIED_UP:
@@ -2357,7 +2350,7 @@ func can_sell() -> bool:
 		and aboard.is_empty()
 		and passengers_aboard.is_empty()
 		and state != State.UNLOADING
-		and _boarding <= 0
+		and boarding.count <= 0
 		and _orders._manual_pending.is_empty()
 	)
 

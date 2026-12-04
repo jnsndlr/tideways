@@ -46,7 +46,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 	)
 	if (
 		ferry._casting_off
-		and (walking or ferry.state != Ferry.State.LOADING or ferry._boarding != 0)
+		and (walking or ferry.state != Ferry.State.LOADING or ferry.boarding.count != 0)
 	):
 		return {}
 	if not walking and not ferry._pax_walkers.is_empty():
@@ -295,7 +295,7 @@ static func _empty_hull(ferry: Ferry) -> bool:
 	return (
 		ferry.aboard.is_empty()
 		and ferry.passengers_aboard.is_empty()
-		and ferry._boarding == 0
+		and ferry.boarding.count == 0
 		and ferry._homeward_walkers.is_empty()
 		and ferry._unload_queue.is_empty()
 		and ferry._pax_unload_queue.is_empty()

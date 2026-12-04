@@ -149,13 +149,14 @@ func _run_case(reverse: bool) -> void:
 	if boarding.is_empty() or casting_off.is_empty() or crossing.is_empty():
 		check(false, "Paid boarding, casting off and crossing all produced JSON")
 	else:
-		_check_boarding_leaders(boarding.voyage)
-		_compare_resume(boarding, expected)
+		var forward_leader := _check_boarding_leaders(boarding.voyage)
+		_compare_resume(boarding, expected, departure_minute)
+		_compare_resume(boarding, expected, departure_minute, forward_leader)
 		_compare_resume(casting_off, expected, departure_minute)
 		_compare_resume(crossing, expected)
 
 
-func _check_boarding_leaders(voyage: Dictionary) -> void:
+func _check_boarding_leaders(voyage: Dictionary) -> Dictionary:
 	var sim := _world()
 	var ferry := sim.ferries[0]
 	var record := voyage.duplicate(true)
@@ -176,15 +177,8 @@ func _check_boarding_leaders(voyage: Dictionary) -> void:
 		not FerryCrossingSnapshot.restore(cycle, ferry, VehicleFactory.from_parts),
 		"Reject two boarding vehicles that follow each other"
 	)
-	var restored := FerryCrossingSnapshot.restore(record, ferry, VehicleFactory.from_parts)
-	check(restored, "A paid boarding vehicle can follow a later manifest entry")
-	if restored:
-		var rig := ferry._last_sent
-		check(
-			is_instance_valid(rig) and ferry.aboard.size() == 1 and rig.leader == ferry.aboard[0],
-			"Reconnect the rig to the saved sedan"
-		)
 	sim.free()
+	return record
 
 
 func _world() -> Simulation:
@@ -266,7 +260,12 @@ func _save(ferry: Ferry) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(record, "", true, true))
 
 
-func _compare_resume(saved: Dictionary, expected: Dictionary, departure_minute := -1.0) -> void:
+func _compare_resume(
+	saved: Dictionary,
+	expected: Dictionary,
+	departure_minute := -1.0,
+	forward_leader: Dictionary = {}
+) -> void:
 	var sim := _world()
 	var ferry := sim.ferries[0]
 	sim.ledger = CompanyLedgerSnapshot.restore(saved.ledger, sim.map.routes)
@@ -308,12 +307,26 @@ func _compare_resume(saved: Dictionary, expected: Dictionary, departure_minute :
 			not FerryCrossingSnapshot.restore(impossible, ferry, VehicleFactory.from_parts),
 			"Reject a span raised before its apron cleared"
 		)
-	var restored := FerryCrossingSnapshot.restore(saved.voyage, ferry, VehicleFactory.from_parts)
+	var voyage: Dictionary = saved.voyage if forward_leader.is_empty() else forward_leader
+	var restored := FerryCrossingSnapshot.restore(voyage, ferry, VehicleFactory.from_parts)
 	check(restored, "Restore %s into a fresh simulation" % saved.voyage.phase)
 	if restored:
+		var checkpoint := saved.duplicate(true)
+		if not forward_leader.is_empty():
+			var rig := ferry._last_sent
+			check(
+				(
+					is_instance_valid(rig)
+					and ferry.aboard.size() == 1
+					and rig.leader == ferry.aboard[0]
+				),
+				"Reconnect the moving rig to its saved sedan"
+			)
+			# Capture writes parked cars first. The rig now points back to the sedan at zero.
+			checkpoint.voyage.vehicles[1].boarding.leader = 0.0
 		var replay := _save(ferry)
 		check(
-			replay == saved,
+			replay == checkpoint,
 			"Restored position, paths, slots, vehicles and ledger match serialized checkpoint"
 		)
 		check(
