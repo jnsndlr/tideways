@@ -165,7 +165,8 @@ func crabbing() -> bool:
 
 
 func pos2() -> Vector2:
-	return Vector2(global_position.x, global_position.z)
+	var p := global_position
+	return Vector2(p.x, p.z)
 
 
 func heading2() -> Vector2:

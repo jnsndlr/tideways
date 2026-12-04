@@ -117,13 +117,15 @@ class Claim:
 				break
 			d = minf(d + v.claim_step, look)
 		var h0 := v.heading2()
+		var crabbing := v.crabbing()
 		for k in pts.size():
 			var h := h0
-			if k > 0 and not v.crabbing():
+			if k > 0 and not crabbing:
 				var t := pts[mini(k + 1, pts.size() - 1)] - pts[k - 1]
 				if t.length_squared() > 1e-6:
 					# Either way along the hull: keep the pose's ends where they were.
-					h = t.normalized() * signf(t.normalized().dot(h0) + 1e-3)
+					h = t.normalized()
+					h *= signf(h.dot(h0) + 1e-3)
 			a.append(pts[k] - h * v.half_seg)
 			b.append(pts[k] + h * v.half_seg)
 		stern = a[0]

@@ -100,6 +100,8 @@ var _minimap_panel: PanelContainer
 var _top_bar: PanelContainer
 var _help: Label
 var _minimap_overlay: Control
+var _minimap_markers: Control
+var _marker_refresh := 0.0
 var _refresh := 0.0
 var _last_hour := -1.0
 
@@ -1788,6 +1790,11 @@ func _build_minimap(env: Environment) -> void:
 	_minimap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_overlay.draw.connect(_draw_minimap)
 	_minimap_rect.add_child(_minimap_overlay)
+	_minimap_markers = Control.new()
+	_minimap_markers.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_minimap_markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap_markers.draw.connect(_draw_minimap_markers)
+	_minimap_overlay.add_child(_minimap_markers)
 
 
 func _to_minimap(p: Vector3) -> Vector2:
@@ -1810,6 +1817,10 @@ func _draw_minimap() -> void:
 		pts.append(pts[0])
 		o.draw_polyline(pts, Color(1, 1, 1, 0.9), 1.5)
 	o.draw_circle(_to_minimap(rig.position), 2.5, Color(1, 1, 1, 0.9))
+
+
+func _draw_minimap_markers() -> void:
+	var o := _minimap_markers
 	for v in sim.marine.vessels:
 		if v is Ferry:
 			continue
@@ -1860,6 +1871,11 @@ func _process(delta: float) -> void:
 		_place_map_controls()
 
 	var real_dt := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale > 0.0 else 1.0 / 60.0
+	# The camera footprint follows every frame. Fleet dots cross the regional chart slowly.
+	_marker_refresh -= real_dt
+	if _marker_refresh <= 0.0:
+		_marker_refresh = 0.1
+		_minimap_markers.queue_redraw()
 	if _toast.visible:
 		_place_toast()
 		_toast_time -= real_dt
