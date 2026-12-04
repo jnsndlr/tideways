@@ -17,6 +17,8 @@ func _run() -> void:
 			break
 	check(boat.aboard.size() == 1 and live.ledger.cars_total == 1, "Start with a paid crossing")
 	boat.set_timetable([420, 780])
+	boat.here()._spawn_car()
+	check(live.moving_vehicles.size() == 1, "A vehicle is still approaching when service changes")
 	boat.here()._spawn_passenger()
 	check(not boat.here().passenger_queue.is_empty(), "A customer is waiting when service changes")
 	check(boat.order_sail_to(boat.global_position + Vector3(50, 0, 100)), "Order a free sailing")
@@ -51,8 +53,27 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 	if returning:
 		var town := boat.sim.map.towns[int(boat._free_join[3])]
 		expected_status = "Manual · heading for %s · back in service once she's there" % town.name
+	var expected_reason := (
+		FerryStatus.Reason.MANUAL_HEADING if returning else FerryStatus.Reason.FREE_SAILING
+	)
+	var restored := boat.status()
+	check(
+		restored.reason == expected_reason and restored.reason == ferry.status().reason,
+		"Continue restores the active manual order ahead of ordinary sailing status"
+	)
+	check(
+		restored.resume_due == returning and restored.town == ferry.status().town,
+		"Continue restores the return destination and intent"
+	)
 	check(ferry.status_text() == expected_status, "Describe the active order away from the route")
 	check(boat.status_text() == expected_status, "Keep the same order status after Continue")
+	check(
+		(
+			TerminalHoldingSnapshot.capture(boat.here())
+			== TerminalHoldingSnapshot.capture(ferry.here())
+		),
+		"Restore the approaching vehicle and its reserved space after its service disappears"
+	)
 	check(boat.free_sail and boat.berth == Ferry.Berth.FREE, "Restore the steering mode")
 	check(boat.global_transform.is_equal_approx(ferry.global_transform), "Restore the precise pose")
 	check(

@@ -91,8 +91,9 @@ func _check_blocked_return(sim: Simulation, hiyu: Ferry, rhodo: Ferry) -> bool:
 		return _fail("Rhododendron left the tie-up into the slip Hiyu lies laid up in")
 	if frames - _mark > 900:
 		_log(sim, "Rhododendron held: " + rhodo.status_text())
-		if "Hiyu" not in rhodo.status_text():
-			return _fail("Status doesn't say Hiyu holds her slip")
+		var status := rhodo.status()
+		if status.reason != FerryStatus.Reason.WAIT_WORKING_SLIP or status.blocker != hiyu:
+			return _fail("The working slip should be blocked by Hiyu")
 		hiyu.request_return()
 		phase = 3
 	return false
