@@ -14,6 +14,44 @@ static func capture(sim: Simulation) -> Dictionary:
 	return {"version": 1, "seed": str(sim.map.map_seed), "sites": sites}
 
 
+## Before scenery and traffic are built, keep a newly free site closed when the
+## saved company had no terminal there. Restore validates its network and timer
+## independently, then open_terminal runs normally when construction finishes.
+static func prepare_authored_opening(snapshot: Variant, map: MapData, scenario: Scenario) -> bool:
+	if not snapshot is Dictionary or not snapshot.get("terminals") is Dictionary:
+		return false
+	for town in map.terminal_towns():
+		var has_terminal: bool = snapshot.terminals.has(town.key)
+		var sites := map.island_of(town).dock_sites
+		var eligible := (
+			town.site >= 0 and town.site < sites.size() and not town.route_ids().is_empty()
+		)
+		if eligible:
+			eligible = sites[town.site].price() > 0
+		for schedule in scenario.schedules:
+			if town.key in schedule.stops:
+				eligible = false
+				break
+		if not eligible:
+			if not has_terminal:
+				return false
+			continue
+		if has_terminal:
+			# Old saves record the lanes themselves, not whether this was a paid site.
+			# Holding restore still checks every offset and every paid addition.
+			var terminal: Variant = snapshot.terminals[town.key]
+			if (
+				terminal is Dictionary
+				and TerminalHoldingSnapshot.has_purchased_site_lanes(terminal.get("holding"))
+			):
+				town.open_lanes = MapData.Town.PURCHASED_SITE_LANES
+		else:
+			town.built = false
+			town.open_lanes = MapData.Town.PURCHASED_SITE_LANES
+			scenario.terminals.erase(town.key)
+	return true
+
+
 ## A zero remaining time denotes an open terminal. Validate against the rebuilt
 ## region before creating any terminals or installing any pending timers.
 static func restore(record: Variant, sim: Simulation) -> bool:

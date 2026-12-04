@@ -117,12 +117,9 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 			WorldBuilder.prepare_nav_aids(nav_aids, gen.is_cancelled)
 	if not await _generate_region(gen, prepare):
 		return
-	if gen.map == null or gen.terrain == null:
-		_fail_start.call_deferred("Couldn’t prepare this region. Choose another region.")
+	if not _accept_region(gen):
 		return
 	var bake: BackdropBake = horizon.front() if not horizon.is_empty() else null
-	map = gen.map
-	terrain = gen.terrain
 	_setup_environment()
 	# Render the sky and camera effects while the near shore is assembled.
 	rig = CameraRig.new()
@@ -193,6 +190,23 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	Music.set_mood(get_tree(), Music.Mood.SOFT)
 	RadioChatter.on_game(get_tree())
 	UiSounds.install(get_tree())
+
+
+func _accept_region(gen: MapGenerator) -> bool:
+	if gen.map == null or gen.terrain == null:
+		_fail_start.call_deferred("Couldn’t prepare this region. Choose another region.")
+		return false
+	if (
+		scenario
+		and _resume_data.has("snapshot")
+		and not DockSiteSnapshot.prepare_authored_opening(_resume_data.snapshot, gen.map, scenario)
+	):
+		_finish_slot_load(false)
+		_fail_start.call_deferred(SaveGame.INVALID)
+		return false
+	map = gen.map
+	terrain = gen.terrain
+	return true
 
 
 func _fail_start(message: String) -> void:
