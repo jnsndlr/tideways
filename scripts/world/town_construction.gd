@@ -480,16 +480,14 @@ func _level_lot_runtime(
 	builder.terrain.level_now(
 		Vector3(pos.x, 0.0, pos.z),
 		dir,
-		-half_d - WorldBuilder.KIT_LOT_MARGIN,
-		half_d + WorldBuilder.KIT_LOT_MARGIN,
-		-half_w - WorldBuilder.KIT_LOT_MARGIN,
-		half_w + WorldBuilder.KIT_LOT_MARGIN,
+		-half_d - TownLotFit.PAD_MARGIN,
+		half_d + TownLotFit.PAD_MARGIN,
+		-half_w - TownLotFit.PAD_MARGIN,
+		half_w + TownLotFit.PAD_MARGIN,
 		target_y,
-		WorldBuilder.KIT_LOT_BLEND
+		TownLotFit.PAD_BLEND
 	)
-	var reach := (
-		maxf(half_w, half_d) + WorldBuilder.KIT_LOT_MARGIN + WorldBuilder.KIT_LOT_BLEND + 2.0
-	)
+	var reach := maxf(half_w, half_d) + TownLotFit.PAD_MARGIN + TownLotFit.PAD_BLEND + 2.0
 	var i0 := clampi(
 		floori((pos.x - reach + builder.terrain.half_size) / Terrain.CELL), 0, builder.terrain.n
 	)
