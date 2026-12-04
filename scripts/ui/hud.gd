@@ -8,7 +8,7 @@ extends CanvasLayer
 signal dock_site_selected(town: MapData.Town)
 
 # Speed IDs are also used by launch options and device probes.
-enum Speed { PAUSED, NORMAL, FAST, FASTER, MAXIMUM, REAL_TIME }
+enum Speed { PAUSED, NORMAL, FAST, FASTER, MAXIMUM, REAL_TIME, FOUR_X }
 
 const PANEL_BG := Color(0.07, 0.11, 0.13, 0.9)
 # By path, so the editor resolves it even before its class list catches up.
@@ -17,10 +17,16 @@ const TEXT := Color(0.9, 0.94, 0.95)
 const MUTED := Color(0.58, 0.66, 0.68)
 const ACCENT := Color(0.47, 0.86, 0.6)
 const SLIDER_SPEEDS := [
-	Speed.PAUSED, Speed.REAL_TIME, Speed.NORMAL, Speed.FAST, Speed.FASTER, Speed.MAXIMUM
+	Speed.PAUSED,
+	Speed.REAL_TIME,
+	Speed.NORMAL,
+	Speed.FOUR_X,
+	Speed.FAST,
+	Speed.FASTER,
+	Speed.MAXIMUM
 ]
-const SPEEDS := [0.0, 4.0, 8.0, 16.0, 32.0, Units.REAL_TIME_SCALE]
-const SPEED_LABELS := ["Paused", "4x", "8x", "16x", "32x", "Real time"]
+const SPEEDS := [0.0, 1.0, 8.0, 16.0, 32.0, Units.REAL_TIME_SCALE, 4.0]
+const SPEED_LABELS := ["Paused", "1x", "8x", "16x", "32x", "Real time", "4x"]
 const WILD := Color(0.98, 0.78, 0.42)
 
 const COST_TAG_SECONDS := 2.6
@@ -396,7 +402,7 @@ func _build_help() -> void:
 	var text := (
 		"Drag: pan · Right-drag / Q E: rotate & tilt · Wheel / pinch: zoom · "
 		+ "Click: select (or photograph wildlife)\n"
-		+ "Space: pause · 1-4: speed · Tab: next ferry · Esc: deselect · "
+		+ "Space: pause · 1-4: speed · 5: 4x · Tab: next ferry · Esc: deselect · "
 		+ "G: new map · [ ]: time of day · T: follow clock · V: weather"
 	)
 	if DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"):
@@ -651,6 +657,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_speed(_last_running_speed if _speed_index == Speed.PAUSED else Speed.PAUSED)
 	elif event.is_action(&"hud_speed_normal"):
 		set_speed(Speed.NORMAL)
+	elif event.is_action(&"hud_speed_four_x"):
+		set_speed(Speed.FOUR_X)
 	elif event.is_action(&"hud_speed_fast"):
 		set_speed(Speed.FAST)
 	elif event.is_action(&"hud_speed_fastest"):

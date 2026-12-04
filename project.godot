@@ -34,6 +34,11 @@ hud_speed_normal={
 "events": [Object(InputEventKey,"physical_keycode":49)]
 }
 
+hud_speed_four_x={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":53)]
+}
+
 hud_speed_fast={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":50)]
