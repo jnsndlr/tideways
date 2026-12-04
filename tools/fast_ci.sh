@@ -83,6 +83,7 @@ check baked-hiyu test --script tools/bake_hiyu.gd -- --check
 check authored-ferry-hull test --script tests/world/ferry_hull_model_test.gd
 check classic-ferry-hull test --script tests/world/ferry_hull_model_test.gd -- --classic-ferry
 check ferry-view test --script tests/world/ferry_view_test.gd
+check service-interpolation test --fixed-fps 60 --script tests/world/service_interpolation_test.gd
 check ferry-walk-on-restore test --script tests/session/ferry_walk_on_snapshot_test.gd
 check fare-and-deck test --script tests/simulation/fare_deck_test.gd
 check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_test.gd
@@ -197,6 +198,7 @@ check frame-budget test --fixed-fps 30 --script tests/world/frame_budget_test.gd
 check vehicle-journey test --fixed-fps 30 --script tests/simulation/vehicle_journey_test.gd -- --seed=123
 check simulation-shutdown test --fixed-fps 30 --script tests/session/simulation_shutdown_test.gd
 check marine-shutdown test --fixed-fps 30 --script tests/session/marine_shutdown_test.gd
+check scenery-attachment test --script tests/session/scenery_attachment_test.gd
 check scenery-reveal-shutdown test --fixed-fps 30 --script tests/session/scenery_reveal_shutdown_test.gd
 check backdrop-shutdown test --fixed-fps 30 --script tests/session/backdrop_shutdown_test.gd
 check world-build-shutdown test --fixed-fps 30 --script tests/session/world_build_shutdown_test.gd

@@ -15,6 +15,10 @@ var _stand_yaw := NAN
 var _walking := false
 
 
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+
+
 static func create(model_variant: int) -> Passenger:
 	var passenger := Passenger.new()
 	passenger.variant = absi(model_variant) % VARIANT_COUNT
@@ -33,6 +37,7 @@ func stand_facing(pos: Vector3, yaw: float) -> void:
 	_on_arrive = Callable()
 	_stand_yaw = NAN
 	_set_walking(false)
+	reset_physics_interpolation()
 
 
 func walk(

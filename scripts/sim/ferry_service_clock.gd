@@ -15,6 +15,12 @@ func _init() -> void:
 	process_physics_priority = -100
 
 
+## Most scenery, the map camera and background traffic update at render cadence.
+## Service actors opt into interpolation where their physics transforms are shown.
+func _enter_tree() -> void:
+	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 func _physics_process(_delta: float) -> void:
 	step_seconds = 0.0
 	if Engine.time_scale <= 0.0:

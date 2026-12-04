@@ -178,3 +178,8 @@ focus_distance={
 "type": "float",
 "value": 380.0
 }
+
+[physics]
+
+common/physics_ticks_per_second=30
+common/physics_interpolation=true

@@ -301,6 +301,7 @@ var _free_stuck := 0.0
 
 
 func _init(operating_costs := FerryOperatingCosts.new(), dwell_timing := FerryDwell.new()) -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	dwell = dwell_timing
 	_operating_costs = operating_costs
 
@@ -881,6 +882,7 @@ func _drive_off(car: Vehicle) -> void:
 		x = clampf(x, -fc.throat_x, fc.throat_x)
 	path.append(_over_apron(Vector3(x, Layout.DECK_Y, exit_z)))
 	car.reparent(sim.traffic)
+	car.reset_physics_interpolation()
 	path.append_array(here().exit_path(slip_at(here())))
 	_send(car, path, car.finish_road_exit)
 
@@ -917,6 +919,7 @@ func _walk_off(variant: int, jitter := 0.0) -> void:
 	var pax := sim.make_passenger(variant)
 	var start := to_global(Vector3(walk_x, Layout.DECK_Y, exit_z * 0.72))
 	pax.position = start
+	pax.reset_physics_interpolation()
 	var path := PackedVector3Array([_over_apron(Vector3(walk_x, Layout.DECK_Y, exit_z))])
 	path.append_array(here().passenger_exit_path(slip_at(here())))
 	_homeward_walkers.append(pax)
@@ -935,6 +938,7 @@ func _walk_on(pax_data: Dictionary, term: Terminal) -> void:
 			return
 		node = sim.make_passenger(int(pax_data["variant"]))
 		node.position = term._passenger_door_pos()
+		node.reset_physics_interpolation()
 	_pax_walkers_sent += 1
 	_pax_walkers.append(node)
 	var jitter := ((_pax_walkers_sent % 3) - 1) * 0.45
@@ -1146,6 +1150,7 @@ func _set_parked(car: Vehicle, park: Transform3D) -> void:
 	car.position = park.origin
 	car.rotation = Vector3(0.0, park.basis.get_euler().y, 0.0)
 	car.straighten()
+	car.reset_physics_interpolation()
 
 
 func _tick_sailing(delta: float) -> void:
@@ -2714,6 +2719,7 @@ func start_tied_up(term: Terminal) -> bool:
 	_lay_up.tie_up = i
 	berth = Berth.TIED_UP
 	global_position = _tie_up_point(i)
+	reset_physics_interpolation()
 	return true
 
 

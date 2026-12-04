@@ -16,7 +16,7 @@ func _ready() -> void:
 	rear_wheels = find_children("Rear*", "Node3D", true, false)
 
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
 	# Both vehicles ease off on the headlands and accelerate along the straight.
 	var straightness := absf(global_basis.z.x)
 	var distance := cruising_speed * lerpf(0.65, 1.0, straightness) * delta

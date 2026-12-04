@@ -72,6 +72,10 @@ var _held := 0.0               # seconds held up behind traffic
 var _creep := 0.0              # seconds left edging on regardless
 
 
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+
+
 ## Real bumper-to-bumper metres for a model-backed vehicle, including a trailer.
 func length_metres() -> float:
 	return length / Units.VEHICLE_MODEL_SCALE
