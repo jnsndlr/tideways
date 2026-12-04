@@ -82,9 +82,16 @@ func service_stops() -> Array[int]:
 
 
 func service_times() -> Array[int]:
-	if suspended != null:
-		return suspended.times
-	return pending.times if not pending.stops.is_empty() else clock.departures
+	return suspended.times if suspended != null else planned_times()
+
+
+## The timetable quoted in the editor, including an edit due at the next call.
+func planned_stops() -> Array[int]:
+	return stops if pending.stops.is_empty() else pending.stops
+
+
+func planned_times() -> Array[int]:
+	return clock.departures if pending.stops.is_empty() else pending.times
 
 
 ## Carry riders to each distinct destination before the circuit returns to their boarding stop.

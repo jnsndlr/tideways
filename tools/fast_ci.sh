@@ -33,6 +33,7 @@ check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_t
 check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
 if [[ $suite == traffic ]]; then
+  check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip

@@ -12,6 +12,10 @@ var frames := 0
 var _plan := {}
 var _fuel0 := 0.0
 var _crew0 := 0.0
+var _pending_fuel0 := 0.0
+var _pending_crew0 := 0.0
+var _posted_fuel0 := 0.0
+var _posted_crew0 := 0.0
 var _departures := 0
 var _was_sailing := false
 
@@ -42,6 +46,37 @@ func _crew(f: Ferry) -> float:
 	return f.crew_today + f.expenses.pending_crew
 
 
+func _compare_berths(ferry: Ferry, ids: Array[int], times: Array[int]) -> bool:
+	var port: Terminal = ferry.sim.terminals[ids[0]]
+	var tie := ferry.free_tie_up(port)
+	if tie < 0:
+		return false
+	var offsets := ferry.plan_offsets(ids)
+	var short_gap: Array[int] = [0, Timetable.DAY - ceili(offsets[-1])]
+	var normal := ferry.daily_cost(ids, short_gap)
+	var free := ferry.daily_cost(ids, times)
+	var other := Ferry.new()
+	other.term_a = port
+	other.at_a = true
+	other._lay_up.leave_working_slip(tie)
+	other._lay_up.finish_shift()
+	ferry.sim.ferries.append(other)
+	var occupied := ferry.daily_cost(ids, times)
+	ferry.sim.ferries.erase(other)
+	other.free()
+	print(
+		"QUOTES ",
+		JSON.stringify([offsets, short_gap, times, normal, free, occupied], "", true, true)
+	)
+	return (
+		normal.morning_fuel == 0.0
+		and occupied.morning_fuel == 0.0
+		and free.morning_fuel > 0.0
+		and free.fuel > occupied.fuel
+		and free.hours > occupied.hours
+	)
+
+
 func _process(_delta: float) -> bool:
 	frames += 1
 	if frames < 5 or main.sim == null:
@@ -62,6 +97,8 @@ func _process(_delta: float) -> bool:
 			return _fail("Refused a timetable a round apart")
 		if not hiyu.daily_cost([], times).is_empty() or not hiyu.daily_cost(ids, []).is_empty():
 			return _fail("An incomplete timetable should have no daily quote")
+		if not _compare_berths(hiyu, ids, times):
+			return _fail("Only a long gap with a free tie-up should include the overnight moves")
 		_plan = hiyu.daily_cost(ids, times)
 		var slow := hiyu.daily_cost(ids, times, 0)
 		print("Projected: fuel $%.2f, crew $%.2f (%.2f h), economy fuel $%.2f, at %s" % [
@@ -76,6 +113,10 @@ func _process(_delta: float) -> bool:
 			return _fail("Crew are on 40 min before her first sailing")
 		_fuel0 = _fuel(hiyu)
 		_crew0 = _crew(hiyu)
+		_pending_fuel0 = hiyu.expenses.pending_fuel
+		_pending_crew0 = hiyu.expenses.pending_crew
+		_posted_fuel0 = sim.ledger.today.fuel
+		_posted_crew0 = sim.ledger.today.crew
 		return false
 	if frames < 48:
 		return false
@@ -88,6 +129,17 @@ func _process(_delta: float) -> bool:
 		var fuel := _fuel(hiyu) - _fuel0
 		var crew := _crew(hiyu) - _crew0
 		print("Actual at %s: fuel $%.2f, crew $%.2f" % [sim.clock_text(), fuel, crew])
+		var posted_fuel: float = sim.ledger.today.fuel - _posted_fuel0
+		var posted_crew: float = sim.ledger.today.crew - _posted_crew0
+		var unposted_fuel := hiyu.expenses.pending_fuel - _pending_fuel0
+		var unposted_crew := hiyu.expenses.pending_crew - _pending_crew0
+		var charges := [fuel, crew, posted_fuel, posted_crew, unposted_fuel, unposted_crew]
+		print("CHARGES ", JSON.stringify(charges, "", true, true))
+		if (
+			not is_equal_approx(posted_fuel + unposted_fuel, fuel)
+			or not is_equal_approx(posted_crew + unposted_crew, crew)
+		):
+			return _fail("Ledger charges and outstanding meter amounts must reconcile")
 		var expected_fuel: float = _plan.fuel - _plan.morning_fuel
 		if absf(fuel - expected_fuel) > expected_fuel * 0.02:
 			return _fail("Fuel $%.2f is off the projected $%.2f" % [fuel, expected_fuel])
