@@ -111,6 +111,22 @@ static func _key(term: Terminal, dest: int) -> String:
 	return "" if dest == MapData.NO_ROUTE else term.sim.map.towns[dest].key
 
 
+## The saved queue groups include every open lane, including later purchases.
+static func has_purchased_site_lanes(holding: Variant) -> bool:
+	if (
+		not holding is Dictionary
+		or not holding.get("lanes") is Dictionary
+		or not holding.get("paved") is Array
+	):
+		return false
+	var total := 0
+	for rows in holding.lanes.values():
+		if not rows is Array:
+			return false
+		total += rows.size()
+	return total - holding.paved.size() == MapData.Town.PURCHASED_SITE_LANES
+
+
 ## Stage and validate the entire lot before replacing freshly prefilled queues.
 static func restore(record: Variant, term: Terminal, make_vehicle: Callable) -> bool:
 	if not _valid_header(record, term) or not make_vehicle.is_valid():

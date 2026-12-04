@@ -58,6 +58,8 @@ class Island:
 ## builds it in place: `built` turns on when it opens. A town with no dock
 ## site (`has_dock` false) is just houses.
 class Town:
+	const PURCHASED_SITE_LANES := 2
+
 	var key := ""                   # "<island key>/<n>": n is its dock site (or 0)
 	var id := 0
 	var island := 0                 # island id
