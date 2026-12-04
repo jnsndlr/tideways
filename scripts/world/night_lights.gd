@@ -201,7 +201,7 @@ func _update_cars() -> void:
 			buf[o + 9] = b.y.z
 			buf[o + 10] = b.z.z
 			buf[o + 11] = t.origin.z
-			buf[o + 12] = 1.0 if v.is_processing() else 0.0
+			buf[o + 12] = 1.0 if v.is_physics_processing() else 0.0
 			k += 1
 		_bufs[model] = buf
 		mm.buffer = buf

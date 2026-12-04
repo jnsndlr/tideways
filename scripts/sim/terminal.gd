@@ -690,7 +690,12 @@ func _close_up(lane: Lane) -> void:
 		k += c.slots
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	var dmin := Units.game_minutes(delta)
 	if build_remaining > 0.0:
 		_advance_construction(dmin)

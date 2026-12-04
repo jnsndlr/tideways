@@ -406,7 +406,7 @@ func check_motion_rates(session: WorldSession, wave_rate: float, road_rate: floa
 	session.add_child(car)
 	car.position = Vector3(0, 1000, 0)
 	car.drive(PackedVector3Array([car.position + Vector3.FORWARD * 200]))
-	car._process(delta)
+	car.advance_service(delta)
 	var distance := -car.position.z
 	var expected := car.speed * 0.1 * road_rate
 	car.free()
@@ -419,7 +419,7 @@ func check_motion_rates(session: WorldSession, wave_rate: float, road_rate: floa
 func exercise_real_time(hud: Hud) -> bool:
 	var clock_before := hud.sim.clock_text()
 	var before := hud.sim.abs_minutes()
-	hud.sim._process(60.0 * Engine.time_scale)
+	hud.sim.advance_service(60.0 * Engine.time_scale)
 	if not is_equal_approx(hud.sim.abs_minutes() - before, 1.0):
 		return fail("A real minute should advance the clock by one game minute")
 	for frame in 16:

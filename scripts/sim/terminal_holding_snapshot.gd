@@ -29,7 +29,7 @@ static func capture(term: Terminal) -> Dictionary:
 				if not car.path.is_empty():
 					_save_motion(record, car, motions)
 					record.follows_previous = (
-						is_instance_valid(car.leader) and car.leader.is_processing()
+						is_instance_valid(car.leader) and car.leader.is_physics_processing()
 					)
 				cars.append(record)
 			var inbound := []

@@ -16,7 +16,7 @@ func _advance(ferry: Ferry) -> void:
 	_step(ferry)
 	for walker: Passenger in ferry.sim.passengers.get_children():
 		if not walker.is_queued_for_deletion() and not walker.path.is_empty():
-			walker._process(DT)
+			walker.advance_service(DT)
 
 
 func _crossing(reverse: bool) -> void:

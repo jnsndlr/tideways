@@ -58,17 +58,18 @@ func run() -> void:
 	inspector.refresh()
 	check(layouts == 2 and sim.available_cash == cash - 150 and titles.has("Construction"), "One purchase rebuilds the rows once and charges once")
 	check(term.buy_refit(0), "Buy a simultaneous working-slip refit")
-	term._process(0.01) # Both sites clear: the crew and crane are arriving.
+	# With both sites clear, the crew and crane arrive.
+	term.advance_service(0.01)
 	inspector.refresh()
 	check(titles.has("Lane opens in") and titles.has("Slip reopens in"), "Show both active construction clocks")
 	changes.clear()
-	term._process(1.0 / Units.MINUTES_PER_SECOND)
+	term.advance_service(1.0 / Units.MINUTES_PER_SECOND)
 	inspector.refresh()
 	inspector.refresh()
 	check(changes.count("Lane opens in: 119 game min") == 1 and changes.count("Slip reopens in: 189 game min") == 1,
 		"Both countdown rows advance exactly once")
 	changes.clear()
-	term._process(0.1)
+	term.advance_service(0.1)
 	inspector.refresh()
 	check(changes.is_empty(), "No writes before the next displayed countdown minute")
 	inspector = null

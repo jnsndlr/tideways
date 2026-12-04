@@ -123,7 +123,9 @@ func _process(_delta: float) -> bool:
 			if d < 2.0 * HALF_W:
 				var a: Vehicle = vs[i]
 				var b: Vehicle = vs[j]
-				var key := "%s(%s)/%s(%s)" % [a.model, "m" if a.is_processing() else "p", b.model, "m" if b.is_processing() else "p"]
+				var a_motion := "m" if a.is_physics_processing() else "p"
+				var b_motion := "m" if b.is_physics_processing() else "p"
+				var key := "%s(%s)/%s(%s)" % [a.model, a_motion, b.model, b_motion]
 				if not pairs.has(key):
 					var rel := Vector2(b.global_position.x - a.global_position.x, b.global_position.z - a.global_position.z)
 					var fa := Vector2(a.global_transform.basis.z.x, a.global_transform.basis.z.z).normalized()

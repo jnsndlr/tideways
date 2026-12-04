@@ -339,7 +339,7 @@ func _crossing_room(tail_world: Vector3, nose_world: Vector3, half_width := FOLL
 func _room_ahead() -> float:
 	var room := INF
 	if leader != null:
-		if is_instance_valid(leader) and leader.is_processing() and leader.is_inside_tree():
+		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
 			if lane_v != leader.lane_v and not leader.trailer and leader.model != "":
 				var size: Vector3 = VehicleData.VARIANTS[leader.model].size
@@ -368,7 +368,7 @@ func _room_ahead() -> float:
 
 
 func _set_moving(on: bool) -> void:
-	set_process(on)
+	set_physics_process(on)
 	_list(on and is_inside_tree())
 
 
@@ -429,7 +429,12 @@ func _round_corners(points: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	# At Real time, drive in metres per wall second without the map speed-up.
 	# Apply the same interval to steering, following and the start of a drive.
 	if is_equal_approx(Engine.time_scale, Units.REAL_TIME_SCALE):

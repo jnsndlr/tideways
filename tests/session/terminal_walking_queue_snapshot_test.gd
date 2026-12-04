@@ -42,7 +42,7 @@ func _check_walking_queue() -> void:
 	var port: Terminal = live.terminals[0]
 	port._spawn_passenger()
 	var entering: Passenger = port.passenger_queue.back().node
-	entering._process(0.13)
+	entering.advance_service(0.13)
 	_compare_walking(port)
 	var serves: Array[int] = [port.lane_keys()[0]]
 	var boarded := port.board_next_passenger(serves)
@@ -81,11 +81,11 @@ func _compare_walking(port: Terminal) -> void:
 		)
 		if not original.path.is_empty():
 			walking += 1
-			original._process(0.015)
-			copy._process(0.015)
+			original.advance_service(0.015)
+			copy.advance_service(0.015)
 			check(original.position.is_equal_approx(copy.position), "Next walking step matches")
 			var spot := copy.path[0] if not copy.path.is_empty() else copy.position
-			copy._process(10.0)
+			copy.advance_service(10.0)
 			check(
 				copy.path.is_empty() and copy.position.is_equal_approx(spot), "Finish at saved spot"
 			)

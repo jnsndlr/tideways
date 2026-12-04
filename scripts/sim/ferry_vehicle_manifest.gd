@@ -62,7 +62,7 @@ static func capture(ferry: Ferry) -> Variant:
 			if (
 				entry.boarding.leader == -1
 				and is_instance_valid(car.leader)
-				and car.leader.is_processing()
+				and car.leader.is_physics_processing()
 			):
 				return null
 		accounted += expected_cells

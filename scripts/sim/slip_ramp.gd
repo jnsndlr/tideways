@@ -107,7 +107,12 @@ func is_clear() -> bool:
 	return apron_fraction >= 1.0
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	var was := Vector2(span_fraction, apron_fraction)
 	# The apron only comes down onto a span already at the deck, and the span only
 	# lifts with the apron folded up.

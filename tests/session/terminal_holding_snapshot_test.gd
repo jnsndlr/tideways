@@ -103,7 +103,7 @@ func _check_moving_traffic() -> void:
 			source.queue.erase(source.queue.back())
 			port._redirect_guest(car)
 			check(car.lot_arrival == previous, "Changing lanes keeps the original arrival")
-		car._process(0.05)
+		car.advance_service(0.05)
 		for parking in [false, true]:
 			check(
 				car.entering_lot == (not transfer and not parking),
@@ -114,11 +114,11 @@ func _check_moving_traffic() -> void:
 				for frame in 4000:
 					if _reserved_lane(port, car) == null:
 						break
-					car._process(0.05)
+					car.advance_service(0.05)
 		for frame in 4000:
 			if car.path.is_empty():
 				break
-			car._process(0.05)
+			car.advance_service(0.05)
 		check(car.path.is_empty(), "Uninterrupted vehicle finishes parking")
 	live.free()
 
@@ -148,9 +148,9 @@ func _check_two_arrivals() -> void:
 		for frame in 4000:
 			for i in 2:
 				if not original[i].path.is_empty():
-					original[i]._process(0.05)
+					original[i].advance_service(0.05)
 				if not copy[i].path.is_empty():
-					copy[i]._process(0.05)
+					copy[i].advance_service(0.05)
 			if live.moving_vehicles.is_empty() and fresh.moving_vehicles.is_empty():
 				break
 		for i in 2:
@@ -213,8 +213,8 @@ func _compare_moving(port: Terminal, car: Vehicle, parking: bool) -> void:
 	)
 	# Drive the reconstructed car on until settled; compare with the uninterrupted
 	# car's next road step, then leave the live car at that step for the next checkpoint.
-	car._process(0.025)
-	restored._process(0.025)
+	car.advance_service(0.025)
+	restored.advance_service(0.025)
 	check(
 		restored.position.is_equal_approx(car.position),
 		"The next driving step matches live traffic"
@@ -222,7 +222,7 @@ func _compare_moving(port: Terminal, car: Vehicle, parking: bool) -> void:
 	for frame in 4000:
 		if restored.path.is_empty():
 			break
-		restored._process(0.05)
+		restored.advance_service(0.05)
 	check(
 		restored.path.is_empty() and lane != null and lane.enroute == 0,
 		"The original arrival callback consumes the reservation once and parks"
@@ -267,8 +267,8 @@ func _check_overnight_wait() -> void:
 	port._spawn_passenger()
 	var walker: Passenger = port.passenger_queue.front().node
 	for frame in 300:
-		car._process(0.1)
-		walker._process(0.1)
+		car.advance_service(0.1)
+		walker.advance_service(0.1)
 		if car.path.is_empty() and walker.path.is_empty():
 			break
 	var holding := _record(port).holding as Dictionary
@@ -281,7 +281,7 @@ func _check_overnight_wait() -> void:
 		"Restore late-night vehicle and walk-on queues"
 	)
 	for term in [port, restored] as Array[Terminal]:
-		term.sim._process(1442.0 / Units.game_minutes(1.0))
+		term.sim.advance_service(1442.0 / Units.game_minutes(1.0))
 		var dispatch := term._dispatch(term.lanes[dest][0])
 		term.finish_boarding(dispatch)
 		dispatch.free()

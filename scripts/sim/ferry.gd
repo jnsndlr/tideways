@@ -676,7 +676,12 @@ func _free_slot(car: Vehicle) -> int:
 	return deck.find_space(car.slots, car.is_tall, _minus)
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	_state_time += Units.game_minutes(delta)
 	_tick_held(delta)
 	if free_sail:

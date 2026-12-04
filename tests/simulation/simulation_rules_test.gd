@@ -301,7 +301,7 @@ func check_cross_midnight_build() -> void:
 	var sim := Simulation.new(Vehicle.new.unbind(2))
 	sim.minutes = 1439.0
 	sim.docks_building[7] = 10.0
-	sim._process(4.0 / Units.MINUTES_PER_SECOND)
+	sim.advance_service(4.0 / Units.MINUTES_PER_SECOND)
 	expect(sim.docks_building[7] == 6.0, "Dock construction advances on both sides of midnight")
 	sim.free()
 
@@ -316,8 +316,8 @@ func check_walk_on() -> void:
 		PackedVector3Array([Vector3.RIGHT, Vector3.BACK]),
 		func(arrived: Passenger): arrivals.append(arrived)
 	)
-	passenger._process(1.0)
-	passenger._process(1.0)
+	passenger.advance_service(1.0)
+	passenger.advance_service(1.0)
 	expect(
 		passenger.variant == 3 and passenger.position == Vector3.BACK,
 		"Walk-on reaches its destination without imported art"

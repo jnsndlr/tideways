@@ -66,12 +66,12 @@ func _step(ferry: Ferry) -> void:
 			term._advance_construction(minutes)
 		for ramp in term.slip_ramps:
 			if ramp:
-				ramp._process(DT)
+				ramp.advance_service(DT)
 	ferry.pay_crew(minutes)
-	ferry._process(DT)
+	ferry.advance_service(DT)
 	for car: Vehicle in sim.traffic.get_children():
 		if not car.path.is_empty() and not car.is_queued_for_deletion():
-			car._process(DT)
+			car.advance_service(DT)
 
 
 func _save(sim: Simulation) -> Dictionary:

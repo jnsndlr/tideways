@@ -89,9 +89,9 @@ func _check(sim: Simulation) -> String:
 		return "The first guest should reserve the last space and the second should turn away"
 	for step in 1200:
 		if not turned.is_queued_for_deletion():
-			turned._process(0.1)
+			turned.advance_service(0.1)
 		if own.queue.is_empty():
-			returning._process(0.1)
+			returning.advance_service(0.1)
 		if not own.queue.is_empty() and turned.is_queued_for_deletion():
 			break
 	if own.enroute != 0 or own.queue.size() != 1 or own.queue[0].vehicle_id != returning.get_instance_id() or not turned.is_queued_for_deletion():

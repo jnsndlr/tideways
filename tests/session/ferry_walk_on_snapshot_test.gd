@@ -12,11 +12,11 @@ func _step(ferry: Ferry) -> void:
 	ferry.sim.minutes += Units.game_minutes(DT)
 	for ramp in ferry.here().slip_ramps:
 		if ramp:
-			ramp._process(DT)
-	ferry._process(DT)
+			ramp.advance_service(DT)
+	ferry.advance_service(DT)
 	for person: Passenger in ferry.sim.passengers.get_children():
 		if not person.is_queued_for_deletion() and not person.path.is_empty():
-			person._process(DT)
+			person.advance_service(DT)
 
 
 func _save(ferry: Ferry) -> Dictionary:
