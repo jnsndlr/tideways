@@ -79,7 +79,10 @@ func check_periodic_save(session: WorldSession, path: String) -> bool:
 	timer.start(WorldSession.AUTOSAVE_SECONDS)
 	var saved := SaveGame.read()
 	return (
-		(saved.minutes >= 730 and saved.snapshot.ledger.today.purchases == 150)
+		(
+			saved.minutes >= 730
+			and saved.snapshot.ledger.today.purchases == MapData.HOLDING_LANE_PRICE
+		)
 		or fail("Periodic save lost the clock or the paid lane")
 	)
 
@@ -126,7 +129,7 @@ func check_invalid_slot(path: String) -> bool:
 			return (
 				(
 					sim.day == 23
-					and sim.ledger.today.purchases == 150
+					and sim.ledger.today.purchases == MapData.HOLDING_LANE_PRICE
 					and FileAccess.get_file_as_string(path) == contents
 				)
 				or fail("Recovery changed the original file or lost the paid lane")
@@ -313,7 +316,7 @@ func reopen_slot() -> bool:
 	if not await enter_game("Continue", Scenes.MAIN_MAP):
 		return false
 	var loaded: WorldSession = current_scene
-	if loaded.sim.ledger.today.purchases != 150.0:
+	if loaded.sim.ledger.today.purchases != MapData.HOLDING_LANE_PRICE:
 		return fail("Continue lost or duplicated the paid holding lane")
 	if loaded.sim.day != 23 or absf(loaded.sim.minutes - 740.5) > 2.0:
 		return fail("Loading the slot did not restore the saved clock")

@@ -4,6 +4,8 @@ extends RefCounted
 ## Produced by MapGenerator today (and by a map editor later); WorldBuilder and
 ## Simulation only read from it, so hand-authored maps can plug straight in.
 
+## Provisional construction price for seven additional holding spaces.
+const HOLDING_LANE_PRICE := 2500
 const TALL_SHIP_ISLAND := "Eagle Island"
 
 
