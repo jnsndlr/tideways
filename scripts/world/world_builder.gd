@@ -159,11 +159,7 @@ const KIT_MAX_DROP := 3.5
 const KIT_LOT_MARGIN := 1.5
 const KIT_LOT_BLEND := 6.0
 ## Street stages (road_detail's road_stage): a street shows once a building stands on
-## it, as dirt, then gravel, then its zone's paving as its lots fill. The core is paved
-## first: its streets get a head start on the share of lots built.
-const STREET_GRAVEL_AT := 0.4
-const STREET_PAVED_AT := 0.8
-const STREET_ZONE_HEAD_START := [0.3, 0.1, 0.0, 0.3]  # by StreetPlan.Zone
+## it or it leads to a developed street. Its lamps light up when paved.
 ## Sodium lamps every LAMP_GAP along a road, alternating sides, none in the
 ## junction at `crossing`.
 const STREETLIGHT := "res://assets/models/streetlight.glb"
@@ -1644,7 +1640,7 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	var stages := street_stages(isl)
+	var stages := TownStreetSurface.stages(isl)
 	for li in isl.street_plan.edges.size():
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
@@ -1654,9 +1650,9 @@ func refresh_streets(isl: MapData.Town) -> void:
 		(node.get_node("Road") as GeometryInstance3D).set_instance_shader_parameter(
 			"road_stage", float(maxi(stage, 0))
 		)
-		(node.get_node("Lamps") as Node3D).visible = stage >= 2
+		(node.get_node("Lamps") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
 		if node.has_meta("glow"):
-			(node.get_meta("glow") as Node3D).visible = stage >= 2
+			(node.get_meta("glow") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
 	for key: Vector2i in junction_nodes:
 		if key.x != isl.id:
 			continue
@@ -1666,69 +1662,6 @@ func refresh_streets(isl: MapData.Town) -> void:
 			best = maxi(best, stages[li])
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
-
-
-## Each plan street's stage, grown outward from the square: a street's own stage
-## comes from its lots (street_stage), but every street shown also shows the way back
-## to the square, at least as good a surface as anything beyond it. So no street sits
-## cut off, and paving only ever joins paving. Streets the square can't reach stay hidden.
-static func street_stages(isl: MapData.Town) -> PackedInt32Array:
-	var plan := isl.street_plan
-	var ne := plan.edges.size()
-	var out := PackedInt32Array()
-	out.resize(ne)
-	out.fill(-1)
-	if ne == 0 or plan.nodes.is_empty():
-		return out
-	# The square: the plan node nearest where the lot road ends (as _junctions finds it).
-	var root := 0
-	if isl.road_main_a.size() > 0:
-		var end := isl.road_main_a[isl.road_main_a.size() - 1]
-		for i in plan.nodes.size():
-			if plan.nodes[i].distance_to(end) < plan.nodes[root].distance_to(end):
-				root = i
-	var at := {}  # node → edges meeting there
-	for li in ne:
-		for n: int in [plan.edges[li].a, plan.edges[li].b]:
-			if n >= 0:
-				(at.get_or_add(n, []) as Array).append(li)
-	# Breadth-first from the square: each street's parent is the one it's reached by.
-	var parent := PackedInt32Array()
-	parent.resize(ne)
-	parent.fill(-2)  # -2 unreached, -1 leaves the square
-	var order: Array[int] = []
-	var queue: Array = [[root, -1]]
-	var seen := {root: true}
-	while not queue.is_empty():
-		var q: Array = queue.pop_front()
-		for li: int in at.get(q[0], []):
-			if parent[li] != -2:
-				continue
-			parent[li] = q[1]
-			order.append(li)
-			for n: int in [plan.edges[li].a, plan.edges[li].b]:
-				if n >= 0 and not seen.has(n):
-					seen[n] = true
-					queue.append([n, li])
-	# Leaves first: a street needs at least what anything beyond it needs.
-	for li in order:
-		out[li] = 2 if isl.street_pinned.has(li) else street_stage(isl, li)
-	for i in range(order.size() - 1, -1, -1):
-		var li := order[i]
-		if parent[li] >= 0:
-			out[parent[li]] = maxi(out[parent[li]], out[li])
-	return out
-
-
-## This street's own stage from its lots alone: -1 hidden, 0 dirt, 1 gravel, 2 paved.
-static func street_stage(isl: MapData.Town, edge: int) -> int:
-	var built := int(isl.street_built.get(edge, 0))
-	if built <= 0:
-		return -1
-	var total := maxi(int(isl.street_lots.get(edge, 0)), 1)
-	var zone: int = isl.street_plan.edges[edge].zone
-	var k := float(built) / float(total) + float(STREET_ZONE_HEAD_START[zone])
-	return 2 if k >= STREET_PAVED_AT else (1 if k >= STREET_GRAVEL_AT else 0)
 
 
 ## A building finished on `lot`: count it on its street and repave.

@@ -87,7 +87,7 @@ func _process(_delta: float) -> bool:
 			" need ",
 			lot.need_pop,
 			" street stage ",
-			WorldBuilder.street_stages(town)[lot.street]
+			TownStreetSurface.stages(town)[lot.street]
 		)
 		mark = frames
 		return false
@@ -120,7 +120,7 @@ func _advance_shot() -> bool:
 					"BUILT after ",
 					frames - mark,
 					" frames; street stage ",
-					WorldBuilder.street_stages(town)[lot.street]
+					TownStreetSurface.stages(town)[lot.street]
 				)
 				step = 3
 				mark = frames
