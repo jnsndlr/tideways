@@ -11,8 +11,8 @@ const BOATHOUSES := [
 	"res://assets/models/dock_kit/boathouse_enclosed.glb",
 ]
 
-const RUN := 6.0
-const MAIN_WIDTH := 4.0
+const RUN := MarinaDockLayout.RUN
+const MAIN_WIDTH := MarinaDockLayout.MAIN_WIDTH
 const FINGER_WIDTH := 2.0
 const LOW := 0.48
 const HIGH := 1.98
