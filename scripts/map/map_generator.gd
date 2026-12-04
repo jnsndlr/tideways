@@ -643,7 +643,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 		var lat := isl.lateral()
 		here.sort_custom(func(ra, rb): return _departure_lateral(isl, ra, lat) < _departure_lateral(isl, rb, lat))
 		_assign_slips(isl, here)
-		isl.lane_extension_price = 150 if not here.is_empty() else 0
+		isl.lane_extension_price = MapData.HOLDING_LANE_PRICE if not here.is_empty() else 0
 		isl.construction_staging_lanes = 2 if isl.working_slips() > 1 else 1
 		isl.lot_half_width = maxf(36.0, (isl.working_slips() - 1) * Layout.SLIP_SPACING * 0.5 + 15.0)
 		_add_slip_zones(isl)

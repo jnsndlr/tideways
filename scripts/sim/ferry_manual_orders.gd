@@ -14,7 +14,7 @@ var unload_before_tie_up := false
 var stranded_cars := 0
 var stranded_walk_ons := 0
 var stranded_refunds := 0.0
-var resume_blocked := ""  # why Return to service couldn't send her anywhere
+var resume_blocked := false  # no route back to her stops
 var _hold_at := 0.0  # where along her run she comes to a stop
 var _held_for := 0.0  # game minutes she's held
 var _manual_landed := false  # she's at manual_target and has set everyone down
@@ -143,7 +143,7 @@ func order_move(town_id: int, slip: int, unload_first := false) -> bool:
 	manual_slip = slip
 	unload_before_tie_up = unload_first
 	_manual_landed = false
-	resume_blocked = ""
+	resume_blocked = false
 	_manual_resume_due = false
 	_boat._lay_up.lay_up_requested = false
 	_boat._lay_up.return_requested = false
@@ -394,10 +394,10 @@ func _manual_resume() -> void:
 				)
 			if slip >= 0 and order_move(hop, slip):
 				_manual_resume_due = true
-				resume_blocked = ""
+				resume_blocked = false
 			else:
 				_manual_resume_due = false
-				resume_blocked = "no way back to her stops from here"
+				resume_blocked = true
 			_boat.sim.stops_changed(_boat)
 			return
 	manual = false
@@ -434,62 +434,56 @@ func _manual_resume() -> void:
 
 
 ## An active order takes precedence over the normal sailing and berth status.
-func status_text() -> String:
+func status() -> FerryStatus:
 	if holding:
-		return (
-			"Pulled aside, bound for %s · %d min · Return to service when ready"
-			% [_boat.destination().town.name, int(_held_for)]
-		)
+		var held := FerryStatus.new(FerryStatus.Reason.PULLED_ASIDE, _boat.destination().town.name)
+		held.minutes = int(_held_for)
+		return held
 	if not manual:
-		return ""
+		return null
 	if _boat.free_sail and manual_target < 0:
-		return "Manual · free sailing"
-	var where: String = _boat.sim.map.towns[manual_target].name
-	var back := " · back in service once she's there" if _manual_resume_due else ""
+		return FerryStatus.new(FerryStatus.Reason.FREE_SAILING)
+	var town := _boat.sim.map.towns[manual_target]
+	var report := FerryStatus.new(FerryStatus.Reason.MANUAL_HEADING, town.name)
+	report.resume_due = _manual_resume_due
 	if _boat.free_sail:
-		return "Manual · heading for %s%s" % [where, back]
-	return _dock_order_status(where, back)
-
-
-func _dock_order_status(where: String, back: String) -> String:
-	var slip_name := ""
-	for s in manual_slips(manual_target):
-		if s[0] == manual_slip:
-			slip_name = s[1].to_lower() + " at "
+		return report
+	for choice in manual_slips(manual_target):
+		if choice[0] == manual_slip:
+			report.slip = choice[1]
+			break
 	match _boat.berth:
 		FerryLayUp.Berth.TO_TIE_UP:
-			return "Manual · moving to %s%s%s" % [slip_name, where, back]
+			report.reason = FerryStatus.Reason.MANUAL_MOVING
 		FerryLayUp.Berth.TO_WORKING:
-			return "Manual · leaving the tie-up for %s%s" % [where, back]
+			report.reason = FerryStatus.Reason.MANUAL_LEAVING
 		FerryLayUp.Berth.TIED_UP:
-			if _manual_landed and _boat.tie_up == manual_slip:
-				return "Manual · lying at %s%s · Return to service when ready" % [slip_name, where]
-			return "Manual · waiting for clear water to leave for %s" % where
-	return _working_status(where, slip_name, back)
+			report.reason = (
+				FerryStatus.Reason.MANUAL_LYING
+				if _manual_landed and _boat.tie_up == manual_slip
+				else FerryStatus.Reason.MANUAL_WAIT_WATER
+			)
+		_:
+			_working_status(report)
+	return report
 
 
-func _working_status(where: String, slip_name: String, back: String) -> String:
+func _working_status(report: FerryStatus) -> void:
 	if _boat.state == FerryVoyage.State.SAILING:
-		var via := (
-			""
-			if _boat.destination().town.id == manual_target
-			else " via %s" % _boat.destination().town.name
-		)
-		return (
-			"Manual · under way to %s%s (%d min)%s" % [where, via, ceili(_boat.eta_minutes()), back]
-		)
-	if not _manual_landed:
-		return "Manual · casting off for %s" % where
-	if _boat.state == FerryVoyage.State.UNLOADING:
-		return "Manual · setting everyone down at %s" % where
-	if manual_slip != _boat.slip_at(_boat.here()):
-		return (
-			"Manual · alongside at %s · waiting for %sto clear"
-			% [where, slip_name.trim_suffix("at ")]
-		)
-	if resume_blocked != "":
-		return "Manual · alongside at %s · %s" % [where, resume_blocked]
-	return "Manual · alongside at %s · Return to service when ready" % where
+		report.reason = FerryStatus.Reason.MANUAL_UNDER_WAY
+		report.minutes = ceili(_boat.eta_minutes())
+		if _boat.destination().town.id != manual_target:
+			report.via = _boat.destination().town.name
+	elif not _manual_landed:
+		report.reason = FerryStatus.Reason.MANUAL_CASTING_OFF
+	elif _boat.state == FerryVoyage.State.UNLOADING:
+		report.reason = FerryStatus.Reason.MANUAL_UNLOADING
+	elif manual_slip != _boat.slip_at(_boat.here()):
+		report.reason = FerryStatus.Reason.MANUAL_WAIT_SLIP
+	elif resume_blocked:
+		report.reason = FerryStatus.Reason.MANUAL_NO_ROUTE
+	else:
+		report.reason = FerryStatus.Reason.MANUAL_ALONGSIDE
 
 
 ## The slip she makes for coming in to `term`: the one she was sent to, if it's a

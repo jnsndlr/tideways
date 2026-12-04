@@ -27,7 +27,7 @@ const BUILD_MINUTES := 120.0
 const ARRIVAL_MINUTES := 20.0
 const DEPARTURE_MINUTES := 20.0
 # Price of refitting a slip up to each size (by the size it becomes: medium, large).
-const REFIT_PRICE := [0, 0, 8000, 20000]
+const REFIT_PRICE := TerminalUpgradeCatalog.REFIT_PRICE
 const REFIT_ARRIVAL := TerminalRefit.ARRIVAL
 const REFIT_WORK := TerminalRefit.WORK
 const REFIT_DEPARTURE := TerminalRefit.DEPARTURE
@@ -37,8 +37,6 @@ const REFIT_HOLD := 320.0      # how far out boats for a closed slip hold off (m
 # be, and are built small.
 const MAX_WORKING_SLIPS := Layout.MAX_WORKING_SLIPS
 const MAX_TIE_UPS := Layout.MAX_TIE_UPS
-const SLIP_PRICE := [0, 0, 12000, 18000]   # by the working slip it makes (2nd, 3rd)
-const TIE_UP_PRICE := [0, 4000, 6000]      # by the tie-up it makes (1st, 2nd)
 const SLIP_WORK := 440.0      # game minutes the crew works on a new working slip (8 h in all)
 const TIE_UP_WORK := 200.0    # and on a tie-up (4 h)
 # A route moved to a new slip keeps straight out of it this far past the berth,
@@ -47,8 +45,6 @@ const REAIM_HOLD := 150.0
 const REAIM_BLEND := 500.0
 # A boat leaving a slip keeps it until she is this far out (m).
 const SLIP_LEAVE_CLEAR := 200.0
-const DREDGE_PRICE := 0.25      # $ per cubic metre (rounded up to $500, at least $1,000)
-const DREDGE_RATE := 12000.0    # cubic metres an hour, added to the build
 # Walk-on passengers wait outside the passenger terminal and board along the trestle walkway.
 const PASSENGER_CAPACITY := 1000
 const MAX_VISIBLE_PASSENGERS := 24
@@ -145,6 +141,7 @@ var _outbound: Array[PackedVector3Array] = []
 var _streets_open := -1  # open streets when the road paths were last built
 var _spawn_acc := 0.0
 var _pax_spawn_acc := 0.0
+var _catalog := TerminalUpgradeCatalog.new(self)
 
 
 func _init() -> void:
@@ -171,78 +168,12 @@ func buy_holding_lane() -> bool:
 
 # --- The purchase catalogue (stage 5) -----------------------------------------------
 
-## Every upgrade this terminal can take, with its price, build time and what (if
-## anything) stops it being bought now. One that can never be had here again (a
-## third slip once there are three) is left out.
 func upgrades() -> Array[TerminalUpgrade]:
-	var out: Array[TerminalUpgrade] = []
-	if town.lane_extension_price > 0 and not (extra_lane != null and site_lanes.is_empty()):
-		var lane := TerminalUpgrade.new(TerminalUpgrade.Kind.LANE, "Holding lane (+%d spaces)" % slots_per_lane,
-			town.lane_extension_price, BUILD_MINUTES)
-		lane.blocked = _lane_blocked()
-		out.append(lane)
-	var working := _slip_count(false)
-	if working < MAX_WORKING_SLIPS:
-		out.append_array(_slip_offers(TerminalUpgrade.Kind.SLIP, ["", "", "Second", "Third"][working + 1] + " working slip",
-			SLIP_PRICE[working + 1], REFIT_ARRIVAL + SLIP_WORK + REFIT_DEPARTURE))
-	var ties := _slip_count(true)
-	if ties < MAX_TIE_UPS:
-		out.append_array(_slip_offers(TerminalUpgrade.Kind.TIE_UP, "Tie-up slip" if ties == 0 else "Second tie-up slip",
-			TIE_UP_PRICE[ties + 1], REFIT_ARRIVAL + TIE_UP_WORK + REFIT_DEPARTURE))
-	for i in town.slips.size():
-		var price := refit_price(i)
-		if price <= 0 or town.slips[i].building:
-			continue
-		var s := town.slips[i]
-		var kind := TerminalUpgrade.Kind.TIE_UP_REFIT if s.tie_up else TerminalUpgrade.Kind.REFIT
-		var refit := TerminalUpgrade.new(kind, "Refit %s %d to %s" % ["tie-up" if s.tie_up else "slip", slip_number(i),
-			MapData.Slip.SIZE_NAMES[s.size + 1]], price, REFIT_ARRIVAL + REFIT_WORK + REFIT_DEPARTURE)
-		refit.slip = i
-		refit.blocked = _crane_busy()
-		out.append(refit)
-	return out
+	return _catalog.upgrades()
 
 
-## A new slip (or tie-up) for each side of the slips it can go on, cheapest side
-## first, each with the dredging it needs there; or one entry saying why it can't.
-func _slip_offers(kind: TerminalUpgrade.Kind, title: String, price: int, minutes: float) -> Array[TerminalUpgrade]:
-	var out: Array[TerminalUpgrade] = []
-	var sites := site_survey.sites(kind == TerminalUpgrade.Kind.TIE_UP)
-	for site in sites:
-		var u := TerminalUpgrade.new(kind, title + (", %s side" % _side_name(site.x) if sites.size() > 1 else ""),
-			price, minutes)
-		u.v = site.x
-		u.dredge_m3 = site.y
-		if site.y > 0.0:
-			u.dredge_price = maxi(1000, ceili(site.y * DREDGE_PRICE / 500.0) * 500)
-			u.price += u.dredge_price
-			u.build_minutes += ceilf(site.y / DREDGE_RATE) * 60.0
-		u.blocked = _crane_busy()
-		out.append(u)
-	if out.is_empty():
-		var none := TerminalUpgrade.new(kind, title, price, minutes)
-		none.blocked = _crane_busy() if _crane_busy() != "" else "No room beside the slips, even dredged"
-		out.append(none)
-	return out
-
-
-## Which way (a compass point) a slip at `v` lies from the others.
-func _side_name(v: float) -> String:
-	var mid := 0.0
-	for i in town.slips.size():
-		mid += town.slip_offset(i) / town.slips.size()
-	var d := town.lateral() * signf(v - mid)
-	var a := fposmod(rad_to_deg(atan2(d.x, -d.z)) + 22.5, 360.0)
-	return ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][int(a / 45.0)]
-
-
-## The catalogue's `kind` entry (for a refit, of slip `i`; for a new slip, the one
-## at `v` if given), or null if there is none.
 func find_upgrade(kind: TerminalUpgrade.Kind, i := -1, v := NAN) -> TerminalUpgrade:
-	for u in upgrades():
-		if u.kind == kind and u.slip == i and (is_nan(v) or is_equal_approx(u.v, v)):
-			return u
-	return null
+	return _catalog.find_upgrade(kind, i, v)
 
 
 ## Buys `offer` (from upgrades()): checks it afresh, pays for it and starts the work.
@@ -272,32 +203,6 @@ func slip_number(i: int) -> int:
 		if j != i and town.slips[j].tie_up == town.slips[i].tie_up and town.slip_offset(j) < town.slip_offset(i):
 			n += 1
 	return n
-
-
-## Working slips (or tie-ups) here, counting one being built.
-func _slip_count(tie_up: bool) -> int:
-	var n := 0
-	for slip in town.slips:
-		if slip.tie_up == tie_up:
-			n += 1
-	return n
-
-
-func _crane_busy() -> String:
-	if refit_stage == RefitStage.NONE:
-		return ""
-	return "Building slip %d" % slip_number(refit_slip) if refit_new else "Wait until the slip refit is done"
-
-
-func _lane_blocked() -> String:
-	# An idle terminal (no boat scheduled to call) has nobody to queue in a new lane.
-	if not has_service():
-		return "No boat calls here yet"
-	if not (work_stage == WorkStage.IDLE or work_stage == WorkStage.OPEN and not site_lanes.is_empty()):
-		return "A lane is being built"
-	if not can_stage_construction():
-		return "Keep one lane open for service"
-	return ""
 
 
 func _start_lane() -> void:
@@ -359,10 +264,7 @@ func _advance_construction(delta: float) -> void:
 ## What refitting slip `i` (working or tie-up) to the next size up costs (0 if it
 ## can't be: already large).
 func refit_price(i: int) -> int:
-	var slip := town.slips[i]
-	if slip.size >= MapData.Slip.LARGEST_BOAT.size() - 1:
-		return 0
-	return REFIT_PRICE[slip.size + 1]
+	return TerminalUpgradeCatalog.refit_price(town.slips[i])
 
 
 ## The working slip (or with `tie_up`, the tie-up slip) to offer a refit for: the

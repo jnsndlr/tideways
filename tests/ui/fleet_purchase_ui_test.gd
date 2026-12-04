@@ -25,6 +25,8 @@ func exercise() -> bool:
 	var hud: Hud = current_scene.hud
 	var sim: Simulation = current_scene.sim
 	var panel: FleetPanel = hud._fleet_panel
+	if panel._list.get_child(0).text != "Hiyu  ·  0/26  ·  Boarding walk-ons at Port Rosario":
+		return fail("The opening fleet row lost its boarding status")
 	var starting_cash := sim.available_cash
 	var initial_count := sim.ferries.size()
 	if not await press("Size 3", true):
@@ -42,6 +44,9 @@ func exercise() -> bool:
 	var bought := sim.ferries[-1]
 	if hud.selected_ferry != bought or bought.berth != Ferry.Berth.DELIVERING:
 		return fail("The purchase did not select the new ferry under tow")
+	var delivery := "Under tow to Port Rosario · ~%d min" % ceili(bought.tow.minutes_left())
+	if hud._ferry_panel._status_label.text != "● " + delivery:
+		return fail("The selected ferry inspector lost its delivery status")
 	var tow_hull := bought.tow.get_node_or_null("VesselHullView") as VesselHullView
 	if not tow_hull or tow_hull.mesh != Models.tug(bought.tow.model_variant):
 		return fail("The delivery tug should be visible with its escort hull")
@@ -56,6 +61,9 @@ func exercise() -> bool:
 		return fail("Finances did not show the boat purchase")
 	if not await press("FINANCES") or not await press("FLEET") or not await press("Buy a boat") or not await press("Size 1", true):
 		return false
+	var expected_row := "%s  ·  0/14  ·  %s" % [bought.ferry_name, delivery]
+	if panel._list.get_child(initial_count).text != expected_row:
+		return fail("The fleet list lost the selected ferry's delivery status")
 	if not panel._confirm.disabled or sim.ledger.today["purchases"] != 30000:
 		return fail("The catalogue must recheck remaining cash before a second purchase")
 	return true
