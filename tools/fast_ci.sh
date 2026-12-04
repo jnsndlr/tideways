@@ -37,6 +37,7 @@ if [[ $suite == traffic ]]; then
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
+  check shared-slip-continue test --fixed-fps 30 --script tests/ui/shared_slip_continue_test.gd
   check same-route-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- --scenario=shared_slip
   check manual-move test --fixed-fps 30 --script tests/traffic/manual_move_test.gd -- --scenario=tie_up_pier
   check tie-up-reposition test --fixed-fps 30 --script tests/traffic/tie_up_reposition_test.gd -- --scenario=tie_up_pier

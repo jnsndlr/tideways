@@ -7,7 +7,13 @@ func _initialize() -> void:
 
 func run() -> void:
 	root.size = Vector2i(1366, 1024)
+	var folder := DirAccess.create_temp("opening-economy-ui")
+	if not folder:
+		quit(1)
+		return
+	SaveGame._path = folder.get_current_dir().path_join("company.json")
 	var passed := await play_opening()
+	SaveGame._path = SaveGame.PATH
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
 	if passed:
@@ -36,9 +42,16 @@ func play_opening() -> bool:
 			break
 	if boat.trips != 1 or not boat.here().town.key.begins_with("island-2/"):
 		return fail("Hiyu did not complete her first sailing to Madrona")
+	return (
+		await check_finances(hud, sim.ledger)
+		and await inspect_port(hud, port)
+		and await buy_lane(hud, port, sim.ledger)
+	)
+
+
+func check_finances(hud: Hud, ledger: CompanyLedger) -> bool:
 	if not await click_speed_stop(0) or not await press("FINANCES"):
 		return false
-	var ledger := sim.ledger
 	var panel := hud._finance_panel
 	if not panel.is_visible_in_tree() or panel._cash.text != Hud.fmt_money(ledger.cash):
 		return fail("Finances did not show the company's current cash")
@@ -53,8 +66,10 @@ func play_opening() -> bool:
 	var displayed_net := ("+" if net > 0.0 else "") + Hud.fmt_money(net)
 	if panel._cells[["net", 0]].text != displayed_net:
 		return fail("Finances did not show the net after operating costs")
-	if not await press("FINANCES"):
-		return false
+	return await press("FINANCES")
+
+
+func inspect_port(hud: Hud, port: Terminal) -> bool:
 	# Frame the port before clicking its map label, independent of the opening camera.
 	hud.rig.focus_on(port.town.town_center, 390.0)
 	hud.rig.snap()
@@ -74,11 +89,7 @@ func play_opening() -> bool:
 		return fail("Opening Details should populate the current port rows")
 	if hud._upgrades_box._rows.get_child_count() != 0:
 		return fail("Viewing Details populated the hidden Upgrades page")
-	if not await press("Upgrades"):
-		return false
-	if not await buy_lane(hud, port, ledger):
-		return false
-	return await buy_working_slip(hud, port, ledger)
+	return await press("Upgrades")
 
 
 func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
@@ -89,7 +100,7 @@ func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	await process_frame
 	var lane_button: Button
 	for button: Button in hud.find_children("*", "Button", true, false):
-		if button.text == "Holding lane (+7 spaces) · $150" and button.is_visible_in_tree():
+		if button.text == "Holding lane (+7 spaces) · $2.5K" and button.is_visible_in_tree():
 			lane_button = button
 			break
 	if lane_button == null:
@@ -113,19 +124,44 @@ func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	var up := down.duplicate() as InputEventMouseButton
 	up.pressed = false
 	root.push_input(up, true)
-	if absf(ledger.cash - (cash_before - 150.0)) > 0.0001 or ledger.today["purchases"] != 150.0:
-		return fail("Buying one lane should debit exactly $150 from cash and purchases")
+	if absf(ledger.cash - (cash_before - 2500.0)) > 0.0001 or ledger.today["purchases"] != 2500.0:
+		return fail("Buying one lane should debit exactly $2,500 from cash and purchases")
 	if port.work_stage != Terminal.WorkStage.DRAINING or port.capacity() != 14:
 		return fail("Construction should start before the extra spaces open")
 	if not await click_speed_stop(Hud.SLIDER_SPEEDS.find(Hud.Speed.FAST)):
 		return false
 	for frame in 1200:
 		await process_frame
+		if port.work_stage == Terminal.WorkStage.PAVING:
+			break
+	if port.work_stage != Terminal.WorkStage.PAVING:
+		return fail("Lane never reached paving before saving")
+	hud.set_speed(0)
+	var key := port.town.key
+	var remaining := port.build_remaining
+	if current_scene.save_company() != OK:
+		return fail("Could not save the company during paving")
+	change_scene_to_file(Scenes.MENU)
+	await scene_changed
+	if not await enter_game("Continue", Scenes.MAIN_MAP):
+		return false
+	var restored: WorldSession = current_scene
+	hud = restored.hud
+	ledger = restored.sim.ledger
+	port = restored.sim.terminals[restored.sim.map.town_by_key(key).id]
+	if port.work_stage != Terminal.WorkStage.PAVING or absf(port.build_remaining - remaining) > 2.0:
+		return fail("Continue failed to restore paving progress")
+	if ledger.today["purchases"] != 2500.0 or port.buy_holding_lane():
+		return fail("Continue lost the lane purchase or allowed a duplicate")
+	hud.select_town(port.town, true)
+	hud.set_speed(Hud.Speed.FAST)
+	for frame in 1200:
+		await process_frame
 		if port.work_stage == Terminal.WorkStage.OPEN:
 			break
 	if port.work_stage != Terminal.WorkStage.OPEN or port.capacity() != 21:
 		return fail("Construction did not open all 21 holding spaces")
-	if ledger.today["purchases"] != 150.0:
+	if ledger.today["purchases"] != 2500.0:
 		return fail("Finishing construction should not charge for the lane again")
 	var expected_cash := CompanyLedger.STARTING_CASH + CompanyLedger.net(ledger.today)
 	if absf(ledger.cash - expected_cash) > 0.0001:
@@ -137,7 +173,7 @@ func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	for i in range(0, hud._info_grid.get_child_count(), 2):
 		if hud._info_grid.get_child(i).text == "Holding capacity":
 			if hud._info_grid.get_child(i + 1).text == "21 car spaces":
-				return true
+				return await buy_working_slip(hud, port, ledger)
 			break
 	return fail("The Port Rosario inspector did not show 21 usable car spaces")
 
