@@ -351,7 +351,7 @@ func positioning_hop(f: Ferry, ids: Array[int]) -> int:
 
 ## A boat other than `except` lying out of service in slip `slip` at `term`, or
 ## being towed into it or out of it close in (a boat bought, or one sold). Boats
-## for that slip hold off until she's gone (Ferry._occupied_wait).
+## for that slip hold off until she's gone (FerryRightOfWay).
 func occupant(term: Terminal, slip: int, except: Ferry) -> Ferry:
 	for boat in ferries:
 		if _occupies(boat, term, slip, except):
