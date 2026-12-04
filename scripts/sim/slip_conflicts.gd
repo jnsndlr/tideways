@@ -4,7 +4,7 @@ class_name SlipConflicts
 ## from when she is due in until she leaves: at her first stop from the last
 ## round's arrival back until the sailing after. When two boats' times there
 ## overlap, whoever comes in second holds offshore until the slip is clear
-## (the sim's shared-slip rules, Ferry._corridor_wait). These only warn: the
+## (the sim's shared-slip rules, FerryRightOfWay). These only warn: the
 ## editor never refuses a timetable for them.
 
 ## Minutes after she casts off before the next boat can come in (she has to

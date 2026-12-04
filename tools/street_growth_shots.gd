@@ -120,9 +120,7 @@ func _process(_delta: float) -> bool:
 		return false
 	var file := "%s/%s_%d.png" % [out, t.name.replace(" ", "_"), STAGES[i]]
 	root.get_viewport().get_texture().get_image().save_png(file)
-	var stages := []
-	for e in t.street_plan.edges.size():
-		stages.append(WorldBuilder.street_stages(t)[e])
+	var stages := TownStreetSurface.stages(t)
 	print("Saved %s  streets %s" % [file, stages])
 	_jobs.pop_front()
 	return false

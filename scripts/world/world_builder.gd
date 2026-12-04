@@ -154,16 +154,8 @@ const LIFT_CELL := 2.0
 # The most the ground may fall (m) across a building's plan; steeper lots are
 # left empty rather than graded.
 const KIT_MAX_DROP := 3.5
-# A building's graded lot reaches this far past its plan, then eases back to the
-# hillside over KIT_LOT_BLEND (m).
-const KIT_LOT_MARGIN := 1.5
-const KIT_LOT_BLEND := 6.0
 ## Street stages (road_detail's road_stage): a street shows once a building stands on
-## it, as dirt, then gravel, then its zone's paving as its lots fill. The core is paved
-## first: its streets get a head start on the share of lots built.
-const STREET_GRAVEL_AT := 0.4
-const STREET_PAVED_AT := 0.8
-const STREET_ZONE_HEAD_START := [0.3, 0.1, 0.0, 0.3]  # by StreetPlan.Zone
+## it or it leads to a developed street. Its lamps light up when paved.
 ## Sodium lamps every LAMP_GAP along a road, alternating sides, none in the
 ## junction at `crossing`.
 const STREETLIGHT := "res://assets/models/streetlight.glb"
@@ -192,13 +184,6 @@ const YARD_MIN := 4.0
 const YARD_MAX := 11.0
 ## Place towns on TownLots (blocks + frontage lots from the StreetPlan) instead of the grid.
 const USE_PLAN_LOTS := true
-## For a TownLots candidate: the variant (preferring `want`, then the rest of the
-## first `count`) and scale whose footprint fits the lot's frontage and depth, and
-## where to put it so its front sits LOT_SETBACK behind the street face, centred.
-## Grid candidates (no lot size) pass straight through. Empty if nothing fits.
-const LOT_SETBACK := 1.0
-const LOT_SIDE_GAP := 0.6  # total, split between the two sides
-const LOT_MIN_SCALE := 0.8
 ## Gap kept between neighbouring buildings, and the clear ground round city hall.
 const BUILDING_GAP := 0.75
 const CITY_HALL_CLEAR := 4.0
@@ -1644,7 +1629,7 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	var stages := street_stages(isl)
+	var stages := TownStreetSurface.stages(isl)
 	for li in isl.street_plan.edges.size():
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
@@ -1654,9 +1639,9 @@ func refresh_streets(isl: MapData.Town) -> void:
 		(node.get_node("Road") as GeometryInstance3D).set_instance_shader_parameter(
 			"road_stage", float(maxi(stage, 0))
 		)
-		(node.get_node("Lamps") as Node3D).visible = stage >= 2
+		(node.get_node("Lamps") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
 		if node.has_meta("glow"):
-			(node.get_meta("glow") as Node3D).visible = stage >= 2
+			(node.get_meta("glow") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
 	for key: Vector2i in junction_nodes:
 		if key.x != isl.id:
 			continue
@@ -1666,69 +1651,6 @@ func refresh_streets(isl: MapData.Town) -> void:
 			best = maxi(best, stages[li])
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
-
-
-## Each plan street's stage, grown outward from the square: a street's own stage
-## comes from its lots (street_stage), but every street shown also shows the way back
-## to the square, at least as good a surface as anything beyond it. So no street sits
-## cut off, and paving only ever joins paving. Streets the square can't reach stay hidden.
-static func street_stages(isl: MapData.Town) -> PackedInt32Array:
-	var plan := isl.street_plan
-	var ne := plan.edges.size()
-	var out := PackedInt32Array()
-	out.resize(ne)
-	out.fill(-1)
-	if ne == 0 or plan.nodes.is_empty():
-		return out
-	# The square: the plan node nearest where the lot road ends (as _junctions finds it).
-	var root := 0
-	if isl.road_main_a.size() > 0:
-		var end := isl.road_main_a[isl.road_main_a.size() - 1]
-		for i in plan.nodes.size():
-			if plan.nodes[i].distance_to(end) < plan.nodes[root].distance_to(end):
-				root = i
-	var at := {}  # node → edges meeting there
-	for li in ne:
-		for n: int in [plan.edges[li].a, plan.edges[li].b]:
-			if n >= 0:
-				(at.get_or_add(n, []) as Array).append(li)
-	# Breadth-first from the square: each street's parent is the one it's reached by.
-	var parent := PackedInt32Array()
-	parent.resize(ne)
-	parent.fill(-2)  # -2 unreached, -1 leaves the square
-	var order: Array[int] = []
-	var queue: Array = [[root, -1]]
-	var seen := {root: true}
-	while not queue.is_empty():
-		var q: Array = queue.pop_front()
-		for li: int in at.get(q[0], []):
-			if parent[li] != -2:
-				continue
-			parent[li] = q[1]
-			order.append(li)
-			for n: int in [plan.edges[li].a, plan.edges[li].b]:
-				if n >= 0 and not seen.has(n):
-					seen[n] = true
-					queue.append([n, li])
-	# Leaves first: a street needs at least what anything beyond it needs.
-	for li in order:
-		out[li] = 2 if isl.street_pinned.has(li) else street_stage(isl, li)
-	for i in range(order.size() - 1, -1, -1):
-		var li := order[i]
-		if parent[li] >= 0:
-			out[parent[li]] = maxi(out[parent[li]], out[li])
-	return out
-
-
-## This street's own stage from its lots alone: -1 hidden, 0 dirt, 1 gravel, 2 paved.
-static func street_stage(isl: MapData.Town, edge: int) -> int:
-	var built := int(isl.street_built.get(edge, 0))
-	if built <= 0:
-		return -1
-	var total := maxi(int(isl.street_lots.get(edge, 0)), 1)
-	var zone: int = isl.street_plan.edges[edge].zone
-	var k := float(built) / float(total) + float(STREET_ZONE_HEAD_START[zone])
-	return 2 if k >= STREET_PAVED_AT else (1 if k >= STREET_GRAVEL_AT else 0)
 
 
 ## A building finished on `lot`: count it on its street and repave.
@@ -2230,25 +2152,25 @@ func _build_towns() -> void:
 			var p: Vector3 = c["p"]
 			var yaw: float = float(c["yaw"])
 			var sc := town_rng.randf_range(0.92, 1.08)
-			var fit := []
+			var fit: TownLotFit
 			var civic := false
 			for ci in civics:
 				var one: Array[Rect2] = [shop_plans[ci]]
-				fit = _fit_lot(c, one, 0, 1, 1.0)
-				if not fit.is_empty():
-					fit[0] = ci
+				fit = TownLotFit.choose(c, one, 0, 1, 1.0)
+				if fit != null:
+					fit.variant = ci
 					civic = true
 					break
-			if fit.is_empty():
+			if fit == null:
 				var shop_idx := town_rng.randi_range(0, regular_shop_count - 1)
 				if not has_grocery and int(c.get("zone", -1)) == StreetPlan.Zone.CORE:
 					shop_idx = grocery_idx
-				fit = _fit_lot(c, shop_plans, shop_idx, regular_shop_count, sc)
-			if fit.is_empty():
+				fit = TownLotFit.choose(c, shop_plans, shop_idx, regular_shop_count, sc)
+			if fit == null:
 				continue
-			var shop_idx: int = fit[0]
-			sc = fit[1]
-			p = fit[2]
+			var shop_idx: int = fit.variant
+			sc = fit.scale
+			p = fit.position
 			if shop_idx == grocery_idx:
 				has_grocery = true
 			var vi := houses + shop_idx
@@ -2267,7 +2189,7 @@ func _build_towns() -> void:
 			if civic:
 				civics.erase(shop_idx)
 			if civic or placed_comm < want_commercial:
-				var pad := _lot_pad(c, plan, sc)
+				var pad := TownLotFit.pad(c, plan, sc)
 				terrain.level_now(
 					Vector3(p.x, 0, p.z),
 					basis.z.normalized(),
@@ -2276,7 +2198,7 @@ func _build_towns() -> void:
 					pad.position.x,
 					pad.end.x,
 					lot.z,
-					_lot_blend(c)
+					TownLotFit.blend(c)
 				)
 				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
 				(per_variant[vi] as Array[Transform3D]).append(xf)
@@ -2321,12 +2243,12 @@ func _build_towns() -> void:
 			var p: Vector3 = c["p"]
 			var yaw: float = float(c["yaw"])
 			var vi := town_rng.randi_range(0, houses - 1)
-			var fit := _fit_lot(c, house_plans, vi, houses, 1.0)
-			if fit.is_empty():
+			var fit := TownLotFit.choose(c, house_plans, vi, houses, 1.0)
+			if fit == null:
 				continue
-			vi = fit[0]
-			var hsc: float = fit[1]
-			p = fit[2]
+			vi = fit.variant
+			var hsc: float = fit.scale
+			p = fit.position
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * hsc)
 			var plan: Rect2 = Models.kit_footprint(kit_names[vi])
 			var lot := _kit_lot_heights(p, basis, plan)
@@ -2338,7 +2260,7 @@ func _build_towns() -> void:
 			taken.append(foot)
 			used_idx[idx] = true
 			if placed_houses < want_houses:
-				var pad := _lot_pad(c, plan, hsc)
+				var pad := TownLotFit.pad(c, plan, hsc)
 				terrain.level_now(
 					Vector3(p.x, 0, p.z),
 					basis.z.normalized(),
@@ -2347,7 +2269,7 @@ func _build_towns() -> void:
 					pad.position.x,
 					pad.end.x,
 					lot.z,
-					_lot_blend(c)
+					TownLotFit.blend(c)
 				)
 				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
 				(per_variant[vi] as Array[Transform3D]).append(xf)
@@ -2414,7 +2336,7 @@ func _build_towns() -> void:
 func _yard_extent(c: Dictionary, plan: Rect2, sc: float) -> Vector2:
 	if not c.has("lot_w"):
 		return Vector2.ZERO
-	var front_z := plan.end.y * sc + LOT_SETBACK
+	var front_z := plan.end.y * sc + TownLotFit.SETBACK
 	var lot_back := front_z - float(c["lot_d"]) + 0.6
 	var house_back := plan.position.y * sc
 	if house_back - lot_back < YARD_MIN:
@@ -2639,52 +2561,6 @@ func _hits(taken: Array[PackedVector2Array], foot: PackedVector2Array) -> bool:
 	return false
 
 
-func _fit_lot(c: Dictionary, plans: Array[Rect2], want: int, count: int, sc: float) -> Array:
-	if not c.has("lot_w"):
-		return [want, sc, c["p"]]
-	var lot_w: float = c["lot_w"]
-	var lot_d: float = c["lot_d"]
-	# The wanted model if it fits; otherwise spread over every model that does, so
-	# narrow lots don't all fall to whichever small shop follows a run of wide ones.
-	var fits: Array[int] = []
-	for i in count:
-		var pl: Rect2 = plans[i]
-		var fs := minf(
-			sc, minf((lot_w - LOT_SIDE_GAP) / pl.size.x, (lot_d - LOT_SETBACK) / pl.size.y)
-		)
-		if fs >= LOT_MIN_SCALE:
-			fits.append(i)
-	if fits.is_empty():
-		return []
-	var order: Array[int] = [want if want in fits else fits[want % fits.size()]]
-	for vi in order:
-		var plan: Rect2 = plans[vi]
-		var s := minf(
-			sc, minf((lot_w - LOT_SIDE_GAP) / plan.size.x, (lot_d - LOT_SETBACK) / plan.size.y)
-		)
-		var facing: Vector2 = c["facing"]
-		var front: Vector2 = c["front"]
-		var right := Vector2(facing.y, -facing.x)  # Basis(UP, yaw).x in XZ
-		var at := (
-			front - facing * (LOT_SETBACK + plan.end.y * s) - right * (plan.get_center().x * s)
-		)
-		return [vi, s, Vector3(at.x, 0.0, at.y)]
-	return []
-
-
-## A building's levelled pad. On a street lot the pad stops at the building's front
-## and blends out within the setback + verge, so it never lifts ground over the road.
-func _lot_pad(c: Dictionary, plan: Rect2, sc: float) -> Rect2:
-	var pad := Rect2(plan.position * sc, plan.size * sc).grow(KIT_LOT_MARGIN)
-	if c.has("lot_w"):
-		pad.size.y = plan.end.y * sc - pad.position.y
-	return pad
-
-
-func _lot_blend(c: Dictionary) -> float:
-	return LOT_SETBACK + 0.5 if c.has("lot_w") else KIT_LOT_BLEND
-
-
 ## Reserves a hilltop radio tower pad on each inhabited island and builds the
 ## starting tower on Madrona Island immediately (other islands build at 6k pop).
 func _build_radio_towers() -> void:
@@ -2738,7 +2614,7 @@ func _build_radio_towers() -> void:
 				-6.5,
 				6.5,
 				best_pos.y,
-				KIT_LOT_BLEND
+				TownLotFit.PAD_BLEND
 			)
 			var mesh := landmarks.mesh_for("radio_tower")
 			if mesh != null:
@@ -3164,7 +3040,7 @@ func _marina_gate(m: MapData.Marina) -> void:
 			continue
 		var yaw := -s2 * PI * 0.5  # front (+Z) turned to face the pier
 		var basis := xf.basis * Basis(Vector3.UP, yaw)
-		terrain.level_now(c, basis.z, -4.5, 4.5, -4.5, 4.5, h, KIT_LOT_BLEND)
+		terrain.level_now(c, basis.z, -4.5, 4.5, -4.5, 4.5, h, TownLotFit.PAD_BLEND)
 		var office := Models._cached(
 			MARINA_OFFICE,
 			func():

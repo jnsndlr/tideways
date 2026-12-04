@@ -34,9 +34,11 @@ check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
 if [[ $suite == traffic ]]; then
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
+  check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
+  check shared-slip-continue test --fixed-fps 30 --script tests/ui/shared_slip_continue_test.gd
   check same-route-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- --scenario=shared_slip
   check manual-move test --fixed-fps 30 --script tests/traffic/manual_move_test.gd -- --scenario=tie_up_pier
   check tie-up-reposition test --fixed-fps 30 --script tests/traffic/tie_up_reposition_test.gd -- --scenario=tie_up_pier
@@ -132,8 +134,10 @@ check convoy-clearance test --script tests/traffic/convoy_clearance_test.gd
 check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
 check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
+check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
 check town-survey-cancel test --script tests/world/town_survey_cancellation_test.gd
+check town-lot-fit test --script tests/rules/town_lot_fit_test.gd
 check coastal-town test --script tests/world/coastal_town_test.gd
 check authored-tree-model test --script tests/world/tree_model_test.gd
 check classic-tree-model test --script tests/world/tree_model_test.gd -- --classic-trees
