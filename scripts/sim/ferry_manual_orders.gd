@@ -333,7 +333,7 @@ func _manual_tick() -> void:
 	if not manual or not _manual_landed:
 		return
 	if _boat.berth == FerryLayUp.Berth.WORKING and _boat.state == FerryVoyage.State.LOADING:
-		if _boat._boarding > 0:
+		if _boat.boarding.count > 0:
 			return
 		var to_tie_up := (
 			manual_slip >= 0 and _boat.town_slip_is_tie_up(_boat.here().town.id, manual_slip)

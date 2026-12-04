@@ -69,7 +69,7 @@ static func capture(ferry: Ferry) -> Variant:
 		records.append(entry)
 	if (
 		accounted + cells.count(0) != cells.size()
-		or cars.size() - ferry.aboard.size() - ferry._unload_queue.size() != ferry._boarding
+		or cars.size() - ferry.aboard.size() - ferry._unload_queue.size() != ferry.boarding.count
 	):
 		return null
 	return records
@@ -212,25 +212,17 @@ func install(ferry: Ferry) -> void:
 	for i in _cars.size():
 		var car := _cars[i]
 		car.road_traffic = ferry.sim.road_traffic
-		if not _released[i]:
-			ferry.deck.reserve(_slots[i], car.slots, _park_from_minus[i], car.get_instance_id())
-		if _lanes[i] == null:
-			ferry.add_child(car)
-			ferry._set_parked(car, ferry.parked_pose(_slots[i], car, _park_from_minus[i]))
-			if _released[i]:
-				ferry._unload_queue.append(car)
-			else:
-				ferry.aboard.append(car)
+		if _lanes[i] != null:
+			var leader := _cars[_leaders[i]] if _leaders[i] >= 0 else null
+			ferry.boarding.resume_paid(ferry, car, _slots[i], _lanes[i], leader)
+			continue
+		ferry.add_child(car)
+		ferry._set_parked(car, ferry.parked_pose(_slots[i], car, _park_from_minus[i]))
+		if _released[i]:
+			ferry._unload_queue.append(car)
 		else:
-			var terminal := ferry.here()
-			terminal.resume_boarding(car, _lanes[i])
-			var parked := ferry._park_xform(_slots[i], car)
-			car.resume_drive(ferry._on_boarded.bind(parked, terminal))
-			if _leaders[i] >= 0:
-				car.leader = _cars[_leaders[i]]
-			ferry._boarding += 1
-			ferry._boarding_spaces += car.slots
-			ferry.sim.traffic.add_child(car)
+			ferry.deck.reserve(_slots[i], car.slots, _park_from_minus[i], car.get_instance_id())
+			ferry.aboard.append(car)
 	ferry._last_sent = _cars[_last] if _last >= 0 else null
 	_cars.clear()
 

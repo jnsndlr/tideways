@@ -227,7 +227,7 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 			or f.state != (Ferry.State.UNLOADING if scheduled else Ferry.State.LOADING)
 			or not f.aboard.is_empty()
 			or not f.passengers_aboard.is_empty()
-			or f._boarding != 0
+			or f.boarding.count != 0
 			or f._casting_off
 		):
 			return false

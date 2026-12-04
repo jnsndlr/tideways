@@ -68,7 +68,7 @@ func _run() -> void:
 					Ferry.State.keys()[ferry.state],
 					ferry.berth,
 					ferry.aboard.size(),
-					ferry._boarding,
+					ferry.boarding.count,
 					ferry.route.key
 				]
 			)
