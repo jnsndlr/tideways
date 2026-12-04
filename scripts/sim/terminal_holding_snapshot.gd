@@ -314,7 +314,7 @@ func _read_cars(
 func _read_car(
 	row: Variant, lane: TerminalLane, term: Terminal, make_vehicle: Callable, approaching: bool
 ) -> bool:
-	if not _valid_waiter(row, term):
+	if not _valid_waiter(row, term, approaching):
 		return false
 	var car := VehiclePartsSnapshot.rebuild(row, make_vehicle)
 	if car == null:
@@ -414,7 +414,7 @@ static func _read_passenger_pose(row: Dictionary, pax: Dictionary, term: Termina
 	return true
 
 
-static func _valid_waiter(row: Variant, term: Terminal) -> bool:
+static func _valid_waiter(row: Variant, term: Terminal, approaching := false) -> bool:
 	if (
 		not row is Dictionary
 		or not _number(row.get("arrival"))
@@ -422,7 +422,11 @@ static func _valid_waiter(row: Variant, term: Terminal) -> bool:
 	):
 		return false
 	var town := term.sim.map.town_by_key(row.destination)
-	return town != null and town != term.town and term.lanes.has(town.id)
+	if town == null or town == term.town:
+		return false
+	# An inbound car keeps its destination when service changes mid-drive.
+	# On reaching the lot, Terminal redirects it using the current lane assignments.
+	return term.lanes.has(town.id) or (approaching and term.sim.terminals.has(town.id))
 
 
 ## Discard only a newly constructed staging terminal’s prefill before restoring its live lanes.

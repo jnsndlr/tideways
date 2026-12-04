@@ -2175,78 +2175,12 @@ func kind_text() -> String:
 	return fc.label
 
 
+func status() -> FerryStatus:
+	return FerryStatus.observe(self)
+
+
 func status_text() -> String:
-	var order_status := _orders.status_text()
-	if not order_status.is_empty():
-		return order_status
-	match berth:
-		Berth.DELIVERING:
-			if tow and tow.outbound:
-				return "Sold · under tow out to sea"
-			if tow and tow.waiting:
-				return "Under tow · holding off %s until the slip is clear" % here().town.name
-			return "Under tow to %s · ~%d min" % [here().town.name, ceili(tow.minutes_left())] if tow else "Under tow"
-		Berth.TO_TIE_UP:
-			return "Moving to the tie-up slip at " + here().town.name
-		Berth.TIED_UP:
-			if return_requested:
-				var o := (
-					here().slip_user(slip_at(here()), self) if tie_up != slip_at(here()) else null
-				)
-				if o:
-					return (
-						"Tied up at %s · waiting for %s to clear her slip"
-						% [here().town.name, o.ferry_name]
-					)
-				return "Tied up at %s · waiting for her slip" % here().town.name
-			if between_sailings():
-				return "Tied up at %s until her %s sailing" % [here().town.name, Timetable.text(int(round(fmod(_lay_up.gap_due, Timetable.DAY))))]
-			if not assigned:
-				return "Laid up at %s · give her stops" % here().town.name
-			return ("Tied up at " if here().town.slips[tie_up].tie_up else "Laid up in her slip at ") + here().town.name
-		Berth.TO_WORKING:
-			return "Returning to service at " + here().town.name
-	if lay_up_requested and state != State.UNLOADING:
-		return ("Laying up at the next tie-up · " if can_lay_up() else "Laying up · ") + _service_text()
-	return _service_text()
-
-
-func _service_text() -> String:
-	if _positioning and state != State.SAILING:
-		return "Casting off empty at %s for her new stops" % here().town.name
-	if state == State.SAILING and speed < 0.6 and _lying_in_slip:
-		return "Holding off %s · %s lies in her slip" % [destination().town.name, _lying_in_slip.ferry_name]
-	if state == State.SAILING and speed < 0.6 and _refit_wait() < 30.0:
-		return "Holding off %s while her slip is refitted" % destination().town.name
-	if state == State.SAILING and speed < 0.6 and _giving_way and _waiting_for:
-		return "Holding in for %s to come in" % _waiting_for.ferry_name
-	var channel_owner := channel_blocker()
-	if speed < 0.6 and channel_owner != null:
-		return "Waiting for %s to clear the channel" % channel_owner.ferry_name
-	var wait_reason := holding_text()
-	if wait_reason != "":
-		return wait_reason
-	var due_at := due()
-	match state:
-		State.UNLOADING:
-			return "Unloading at " + here().town.name
-		State.LOADING:
-			var phase := (
-				"Boarding walk-ons" if _load_phase != LoadPhase.VEHICLES else "Loading vehicles"
-			)
-			if due_at < 0.0:
-				return "%s at %s" % [phase, here().town.name]
-			if off_shift():
-				return "Alongside at %s, crew off · first sailing %s" % [here().town.name, Timetable.text(due_at)]
-			if sim.abs_minutes() < due_at - dwell.maximum_loading:
-				return "Alongside at %s · sails %s" % [here().town.name, Timetable.text(due_at)]
-			return "%s at %s · sails %s" % [phase, here().town.name, Timetable.text(due_at)]
-	var text := "En route to %s (%d min)" % [destination().town.name, ceili(eta_minutes())]
-	if _positioning:
-		text += " · empty, to start her new stops"
-	if late_by >= 2.0:
-		text += " · %d min late" % roundi(late_by)
-	return text
+	return FerryStatusText.describe(status())
 
 
 func eta_minutes() -> float:
