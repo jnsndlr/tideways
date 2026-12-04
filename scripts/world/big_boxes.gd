@@ -288,7 +288,7 @@ static func level(b: WorldBuilder, lot: MapData.TownLot) -> void:
 		foot.position.x - 2.0,
 		foot.end.x + 2.0,
 		lot.lot_y,
-		WorldBuilder.KIT_LOT_BLEND
+		TownLotFit.PAD_BLEND
 	)
 
 
