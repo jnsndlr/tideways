@@ -5,6 +5,11 @@ extends MeshInstance3D
 func _init(vessel: Vessel) -> void:
 	name = "VesselHullView"
 	var spec := vessel.spec
+	if spec.art_textured:
+		var art: Node3D = (load(spec.art_path) as PackedScene).instantiate()
+		art.rotation.y = spec.art_yaw
+		add_child(art)
+		return
 	mesh = VesselAppearance.hull(spec, vessel.model_variant)
 	scale = Vector3.ONE * VesselAppearance.model_scale(spec)
 	material_override = Models.hull_material()

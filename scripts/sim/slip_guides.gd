@@ -10,7 +10,7 @@ const LIE_SWING := deg_to_rad(2.0)
 const INNER_REACH := 0.55
 # Each wing wall stands this far clear of the landed end of the widest hull the slip
 # takes, so a landing off the centre of the slip rides it.
-const WALL_CLEAR := 0.3
+const WALL_CLEAR := 0.6
 const WALL_ANGLES := Vector2i(14, 60)   # the splays (degrees off the centreline) a wall may take
 # Its corner stands just off the apron's side (6.55 m out), so the bow nestles in.
 const WALL_V_MIN := 6.9

@@ -286,9 +286,13 @@ func _berth_in(delta: float) -> void:
 	var target := minf(spec.motor_speed * 0.6, 0.9 + sqrt(2.0 * 0.9 * left))
 	target = minf(target, yield_speed())
 	speed = minf(target, speed + spec.accel * delta)
-	s = minf(s + speed * delta, path.length)
 	var t := path.tangent(s)
 	_yaw = rotate_toward(_yaw, atan2(t.x, t.y), spec.motor_turn * delta)
+	# Into a slip it swings round at the corner before it makes much way, as it
+	# does leaving: turning as it goes, its stern swept into the next slip's boat.
+	var into_slip := dest_berth >= Layout.MARINA_BERTHS and left < 24.0
+	var aligned := absf(angle_difference(_yaw, atan2(t.x, t.y))) < 0.35
+	s = minf(s + (speed if aligned or not into_slip else speed * 0.15) * delta, path.length)
 	var p := path.sample(s)
 	position = Vector3(p.x, sin(_bob * 1.6) * 0.15, p.y)
 	_pose(delta)
@@ -310,6 +314,18 @@ func waiting_on() -> Array[Vessel]:
 		if h != null:
 			out.append(h)
 	return out
+
+
+func lock_point(h: MapData.Harbour) -> Vector2:
+	if not _moored() and h == dest and dest != null:
+		return _berth_pos(dest, dest_berth, Layout.MARINA_BERTH_U)
+	if h == marina:
+		return _berth_pos(marina, berth, Layout.MARINA_BERTH_U)
+	return Vector2.INF
+
+
+func queued_at(h: MapData.Harbour) -> bool:
+	return waiting_for_berth() and dest == h
 
 
 func heading2() -> Vector2:

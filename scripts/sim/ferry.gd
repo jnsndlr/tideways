@@ -30,6 +30,8 @@ const MAX_VISIBLE_WALKERS := 16
 ## Real seconds (at 1x) for every walk-on aboard to step off; a big load files off
 ## several abreast to fit.
 const PAX_UNLOAD_SECONDS := 12.0
+## Longest unloading cars wait (real seconds) for walk-ons to clear the ramp.
+const PAX_CLEAR_TIMEOUT := 25.0
 ## Her resale value is this share of her price new, times her condition.
 const RESALE_SHARE := 0.8
 # Alongside at her slip she pushes ahead on her seaward prop at HOLD_THROTTLE to keep
@@ -45,7 +47,12 @@ const HOLD_THROTTLE := 0.1
 # swung _lie about her landing end (radians about +Y).
 const LAND_RUN := 40.0  # metres out she starts coming in askew
 const GUIDE_CONTACT_RUN := 150.0  # contact range from the apron (metres)
-const WALL_GIVE := 0.20  # riding this far into a wing wall presses its face right in
+## Each game minute held, cars and walk-ons aboard count against the terminal
+## much as if each had been turned away a little.
+const HELD_ANGER_PER_MIN := 0.006
+const CAUTION_ICON := preload("res://assets/models/warning_icon.glb")
+
+const WALL_GIVE := 0.35  # full compression of a wing-wall fender
 const STRAIGHTEN := 0.6  # per second, straightening against the apron once alongside
 # She lies over as far as it takes to reach the dolphins (a narrow hull in a wide
 # slip, further); this only keeps a freak fit from spinning her round.
@@ -54,6 +61,14 @@ const SHORT_LIE := deg_to_rad(1.2)  # a hull too short to reach the dolphins lie
 const LIE_PRESS := 0.32  # how far into the fenders she leans
 const FENDER_GIVE := 0.35  # leaning this far in presses a fender right in
 const LIE_EASE := 0.6  # per second
+# Wear and knocks (condition). A botched landing comes in far enough askew to strike
+# the dolphins: she bounces off, swinging back past straight, and takes damage.
+const WEAR_PER_M := 2.0e-6  # condition lost per metre at cruise (~500 km to worn out)
+const BOTCH_CHANCE := 0.35  # of a rough landing, times how unsure her captain is
+const STRIKE_DAMAGE := Vector2(0.01, 0.05)  # condition lost striking lightly .. hard
+const BOUNCE_BACK := 0.7  # of the overshoot she rebounds the other way
+const BOUNCE_EASE := deg_to_rad(3.0)  # per second, the rebound dying away
+const WALL_KICK := deg_to_rad(0.5)  # rebound riding a wing wall hard in
 const YAW_PAD := 120.0
 # Lanes: two boats on one route pass each other mid-crossing, each keeping to her
 # own starboard lane off the line joining the docks (see lane_offset_on).
@@ -128,6 +143,8 @@ var stranded_refunds: float:
 
 var sim: Simulation
 var free_sail := false
+var _caution: Node3D
+var _caution_t := 0.0
 var _operating_costs: FerryOperatingCosts
 var dwell: FerryDwell
 var fc: FerryClass
@@ -195,8 +212,9 @@ var _lay_up := FerryLayUp.new()
 var berth: FerryLayUp.Berth:
 	get: return _lay_up.berth
 	set(value): _lay_up.berth = value
-## 1 as good as new. Wear and tear will bring it down and maintenance back up;
-## for now it is a stub that stays at 1, so every sale returns RESALE_SHARE.
+## 1 as good as new. Every metre under way wears her a little (more, driven hard
+## near her top speed), and striking a dolphin on a botched landing knocks a chunk
+## off. Nothing repairs her yet.
 var condition := 1.0
 ## False for a boat bought in play until she is first given stops: her stops are
 ## only a placeholder (the route she was delivered on) and draw no service.
@@ -236,6 +254,7 @@ var _unload_queue: Array[Vehicle] = []
 var _pax_unload_queue: Array[Dictionary] = []
 var _dispatch_timer := 0.0
 var _pax_dispatch_timer := 0.0
+var _pax_clear_wait := 0.0
 var _pax_walkers_sent := 0
 var _last_sent: Vehicle  # the last car sent on or off, which the next one follows
 var _state_time: float:
@@ -253,9 +272,12 @@ var _ramp_synced := false
 var _lie := 0.0
 var _askew := 0.0
 var _base_xf := Transform3D.IDENTITY
-var _landing_side := 0.0             # which way (her x) her landing end comes in off centre; 0 until chosen
-var _landing_askew := 0.0            # how far askew (radians)
-var _runs := {}                   # "route id|at_a" -> _corridor_runs() for that direction
+var _landing_side := 0.0  # which way (her x) her landing end comes in off centre; 0 until chosen
+var _landing_askew := 0.0  # how far askew (radians)
+var _bounce := 0.0  # rebound off a dolphin, added to _askew (radians)
+var _struck := false  # already hit a dolphin this landing
+var _kicked := false  # already kicked off a wing wall this landing
+var _runs := {}  # "route id|at_a" -> _corridor_runs() for that direction
 # Flexible slip ends (stage 5): each route has its own slip at either end, but a boat
 # coming in whose slip is taken takes another free working slip there that fits her,
 # rather than wait offshore. Her track eases across to it over the last stretch in
@@ -659,6 +681,7 @@ func _free_slot(car: Vehicle) -> int:
 
 func _process(delta: float) -> void:
 	_state_time += Units.game_minutes(delta)
+	_tick_held(delta)
 	if free_sail:
 		_tick_free(delta)
 		_update_trail(delta)
@@ -698,6 +721,7 @@ func _process(delta: float) -> void:
 	else:
 		_push = 0.0
 	wake.hold = _push > 0.0
+	_bounce = move_toward(_bounce, 0.0, delta * maxf(BOUNCE_EASE, absf(_bounce) * 1.5))
 	_update_lie(delta)
 	_update_trail(delta)
 
@@ -731,6 +755,7 @@ func _queue_disembarking() -> void:
 	_pax_unload_queue.append_array(pax_off)
 	_pax_unload_per_tick = maxi(1, ceili(pax_off.size() * PAX_DISPATCH_GAP / PAX_UNLOAD_SECONDS))
 	_pax_dispatch_timer = 0.0
+	_pax_clear_wait = 0.0
 	var exit_sign := -1.0 if _minus else 1.0
 	_unload_queue.sort_custom(func(a: Vehicle, b: Vehicle): return a.position.z * exit_sign > b.position.z * exit_sign)
 	for car in newly_unloading:
@@ -748,9 +773,20 @@ func _tick_unloading(delta: float) -> void:
 		for k in mini(_pax_unload_per_tick, _pax_unload_queue.size()):
 			var pax: Dictionary = _pax_unload_queue.pop_front()
 			_walk_off(int(pax["variant"]), (k % 3 - 1) * 0.7)
+	# Cars wait until every walk-on is off and clear of the ramp (a stuck walker
+	# holds them at most PAX_CLEAR_TIMEOUT).
+	_pax_clear_wait += delta
+	var pax_clear := (
+		_pax_unload_queue.is_empty() and _homeward_walkers.is_empty()
+		or _pax_clear_wait > PAX_CLEAR_TIMEOUT
+	)
 	if not _unload_queue.is_empty():
 		var term := here()
-		if _dispatch_timer <= 0.0 and (term.unloading_ferry == null or term.unloading_ferry == self):
+		if (
+			pax_clear
+			and _dispatch_timer <= 0.0
+			and (term.unloading_ferry == null or term.unloading_ferry == self)
+		):
 			term.unloading_ferry = self
 			var car: Vehicle = _unload_queue.pop_front()
 			_dispatch_timer = _gap_after(car)
@@ -1144,6 +1180,7 @@ func _tick_sailing(delta: float) -> void:
 	# further (or less far) to go, at the same speed through the water.
 	voyage.advance(delta, speed / _lane_stretch(_route_s(traveled)), run_length())
 	_burn(traveled - was)
+	_wear(traveled - was)
 	_bob_time += delta
 	place_underway()
 	if voyage.has_arrived(run_length()):
@@ -1155,7 +1192,10 @@ func _tick_sailing(delta: float) -> void:
 		captain_assignment.arrive()
 		expenses.last_crossing_fuel = expenses.pending_fuel
 		post_costs(true)
-		_begin_unloading()
+		if here().town.slips[slip_at(here())].tie_up:
+			_tie_up_held()
+		else:
+			_begin_unloading()
 
 
 ## The corridors this crossing passes through, in order, grouped into runs where
@@ -1503,6 +1543,72 @@ func _straight_xf() -> Transform3D:
 	return _base_xf * Transform3D(Basis(Vector3.UP, _askew), Vector3.ZERO)
 
 
+## Cars or walk-ons aboard her at a tie-up, which has no apron: they can't get off
+## until she's back at a working slip. Shows a caution sign over her, sours the
+## terminal while it lasts, and she can't be sold.
+func held_aboard() -> bool:
+	return (
+		(berth == Berth.TIED_UP or berth == Berth.TO_TIE_UP)
+		and (not aboard.is_empty() or not passengers_aboard.is_empty())
+	)
+
+
+## Sent by hand straight into a tie-up: she lies there with everyone still aboard,
+## bound to get off at the next working slip she comes into.
+func _tie_up_held() -> void:
+	_orders._manual_set_down()
+	for car in aboard:
+		car.dest = -1
+	for p in passengers_aboard:
+		p["dest"] = -1
+	var i := slip_at(here())
+	_end_slip[1 if term_b == here() else 0] = -1  # (her way back is to a working slip)
+	_begin_loading()
+	_lay_up.tie_up = i
+	berth = Berth.TIED_UP
+	release_corridors()
+
+
+func _tick_held(delta: float) -> void:
+	var held := held_aboard()
+	if held:
+		var t := here()
+		if t:
+			t.turned_recent += (
+				(aboard.size() + passengers_aboard.size() * 0.5)
+				* HELD_ANGER_PER_MIN
+				* Units.game_minutes(delta)
+			)
+	if not held:
+		if _caution:
+			_caution.visible = false
+		return
+	if _caution == null:
+		_caution = CAUTION_ICON.instantiate()
+		_caution.top_level = true
+		add_child(_caution)
+	_caution.visible = true
+	# Rocks slowly 20 degrees either way and bobs, turned to face the camera.
+	_caution_t += delta
+	var cam := get_viewport().get_camera_3d()
+	var yaw := 0.0
+	if cam:
+		var to := cam.global_position - global_position
+		yaw = atan2(to.x, to.z)
+	yaw += deg_to_rad(20.0) * sin(_caution_t * 0.9)
+	var size := maxf(fc.half_beam * 0.9, 4.0)
+	var at := (
+		global_position
+		+ Vector3(0.0, fc.half_length * 0.35 + 15.0 + sin(_caution_t * 1.4) * 0.6, 0.0)
+	)
+	_caution.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at)
+
+
+func town_slip_is_tie_up(town_id: int, slip: int) -> bool:
+	var slips := sim.map.towns[town_id].slips
+	return slip >= 0 and slip < slips.size() and slips[slip].tie_up
+
+
 ## Approaching the slip: within GUIDE_CONTACT_RUN her hull can contact the dolphins or
 ## wing walls; in the last LAND_RUN metres she comes in askew as her captain lands her,
 ## riding the wing wall on that side in if it's a rough landing.
@@ -1511,14 +1617,20 @@ func _come_in(rem: float) -> void:
 	if g == null or rem > GUIDE_CONTACT_RUN:
 		_landing_side = 0.0
 		_askew = 0.0
+		_struck = false
+		_kicked = false
 		return
 	if rem <= LAND_RUN:
 		if _landing_side == 0.0:
 			_choose_landing(g)
-		_askew = _landing_askew * (1.0 - smoothstep(LAND_RUN - 10.0, LAND_RUN, rem))
+		var ramp := 1.0 - smoothstep(LAND_RUN - 10.0, LAND_RUN, rem)
+		_askew = _landing_askew * ramp + _bounce
+		_fend_off(g, ramp)
 	else:
 		_landing_side = 0.0
 		_askew = 0.0
+		_struck = false
+		_kicked = false
 	_press_walls(g)
 	_press(g)
 
@@ -1549,10 +1661,73 @@ func _choose_landing(g: SlipGuides) -> void:
 	var per := (turned - straight) / probe
 	if rough_landings or landing_rng.randf() > captain.landing:
 		_landing_askew = (landing_rng.randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
+		if (
+			landing_rng.randf() < BOTCH_CHANCE * (1.0 - captain.landing)
+			or (rough_landings and landing_rng.randf() < 0.5)
+		):
+			# Botched: far enough round to strike the dolphins.
+			_landing_askew *= landing_rng.randf_range(2.0, 3.0)
 	else:
 		_landing_askew = (
 			landing_rng.randf() * 0.4 * (1.0 - captain.landing) * maxf(-straight, 0.0) / per
 		)
+
+
+## Keeps her hull out of the dolphins coming in: the first time this landing she
+## reaches past a fender's give she strikes it, taking damage and bouncing back
+## past straight; her landing askew is cut back so she never goes through one.
+func _fend_off(g: SlipGuides, ramp: float) -> void:
+	# Riding a wing wall hard in, she kicks back off it a touch.
+	if not _kicked and _landing_askew != 0.0:
+		for pen in _wall_pens(g, _pose()):
+			if pen > WALL_GIVE * 0.8:
+				_kicked = true
+				_bounce -= signf(_landing_askew) * WALL_KICK
+				_askew = _landing_askew * ramp + _bounce
+				break
+	var over := _dolphin_overrun(g)
+	if over <= 0.0:
+		return
+	var was := _landing_askew
+	for i in 16:
+		_landing_askew *= 0.85
+		_askew = _landing_askew * ramp + _bounce
+		if _dolphin_overrun(g) <= 0.0:
+			break
+	if not _struck:
+		_struck = true
+		_bounce -= (was - _landing_askew) * ramp * BOUNCE_BACK
+		_askew = _landing_askew * ramp + _bounce
+		_take_damage(lerpf(STRIKE_DAMAGE.x, STRIKE_DAMAGE.y, clampf(over / 1.0, 0.0, 1.0)))
+
+
+## How far past a fender's (or wing wall's) give her posed hull reaches into the
+## furthest one (<= 0 clear).
+func _dolphin_overrun(g: SlipGuides) -> float:
+	var g_to_ferry := _pose().affine_inverse() * g.global_transform
+	var most := -INF
+	for f in g.fenders:
+		var at := g_to_ferry * Vector3(f.side * f.face, 0.0, f.u)
+		var inward := g_to_ferry.basis * Vector3(-f.side, 0.0, 0.0)
+		var hb := fc.half_width_at(at.z)
+		if hb > 0.0 and at.x * inward.x < 0.0:
+			most = maxf(most, hb - absf(at.x) - FENDER_GIVE)
+	# The wing walls give only so far too.
+	for pen in _wall_pens(g, _pose()):
+		most = maxf(most, pen - WALL_GIVE)
+	return most
+
+
+## Wear for `metres` under way, harder driven harder.
+func _wear(metres: float) -> void:
+	if metres <= 0.0 or fc.cruise <= 0.0:
+		return
+	var effort := speed / fc.cruise
+	_take_damage(metres * WEAR_PER_M * maxf(0.25, effort * effort))
+
+
+func _take_damage(amount: float) -> void:
+	condition = maxf(0.0, condition - amount)
 
 
 ## The index in g.walls of the wing wall on her `side` (her x), posed `xf`.
@@ -1664,8 +1839,27 @@ func _lie_target(g: SlipGuides) -> float:
 		if absf(turn) < absf(best):
 			best = turn
 	if best == INF:
-		return side * sea * SHORT_LIE
-	return clampf(best, -MAX_LIE, MAX_LIE)
+		best = side * sea * SHORT_LIE
+	best = clampf(best, -MAX_LIE, MAX_LIE)
+	# A small hull in a big slip, clear of the wing walls lying straight, would have
+	# to go well through a wall to reach a dolphin: she lies against the wall
+	# instead. A bigger hull swings on to the dolphin, leaning on the walls as well.
+	if _max_wall_pen(g, 0.0) < 0.0 and _max_wall_pen(g, best) > WALL_GIVE * 3.0:
+		for i in 24:
+			if _max_wall_pen(g, best) <= WALL_GIVE:
+				break
+			best *= 0.85
+	return best
+
+
+## How far her hull, swung `lie` about her landing end, reaches into the furthest wing wall.
+func _max_wall_pen(g: SlipGuides, lie: float) -> float:
+	var pivot := Vector3(0, 0, -fc.half_length if _minus else fc.half_length)
+	var turn := Basis(Vector3.UP, lie)
+	var most := -INF
+	for pen in _wall_pens(g, _straight_xf() * Transform3D(turn, pivot - turn * pivot)):
+		most = maxf(most, pen)
+	return most
 
 
 ## Presses in each fender as far as her posed hull reaches into it.
@@ -2342,6 +2536,8 @@ func resale_value() -> int:
 
 ## Only a boat lying laid up (not between sailings, not on her way) can be sold.
 func can_sell() -> bool:
+	if held_aboard():
+		return false
 	if _lay_up.can_sell():
 		return true
 	# Out of service by hand and empty, wherever she lies (at a slip or held off).
@@ -2438,7 +2634,7 @@ func request_lay_up(town_id := -1) -> void:
 			else here().town.id
 		)
 	var slip := best_slip(town_id)
-	if slip < 0 or not _orders.order_move(town_id, slip):
+	if slip < 0 or not _orders.order_move(town_id, slip, true):
 		_lay_up.lay_up_requested = berth == Berth.WORKING  # (the old way: at her next tie-up)
 
 
@@ -2535,6 +2731,7 @@ func _free_to_dock(town_id: int, slip: int) -> bool:
 	_plan_free()
 	_orders.manual_target = town_id
 	_orders.manual_slip = slip
+	_orders.unload_before_tie_up = false
 	return true
 
 
@@ -2608,7 +2805,9 @@ func _tick_free(delta: float) -> void:
 	pos.y = sin(_bob_time * 1.3) * 0.21
 	global_transform = Transform3D(Basis(Vector3.UP, _free_yaw), pos)
 	_burn(was.distance_to(pos))
-	_thrust = move_toward(_thrust, 1.0 if speed > 0.5 else 0.0, delta * 0.8)
+	# Reverse thrust (bow wash) only while braking in to her target, as on a run.
+	var braking := speed > 0.5 and dist < FerryVoyage.DOCKING_ZONE and dist > 1.5
+	_thrust = move_toward(_thrust, 1.0 if braking else 0.0, delta * 0.8)
 	if dist < 6.0 and not _free_join.is_empty():
 		_rejoin_route()
 
@@ -2680,6 +2879,7 @@ func _rejoin_route() -> void:
 	_orders.manual = true
 	_orders.manual_target = to_id
 	_orders.manual_slip = slip
+	_orders.unload_before_tie_up = false
 	_orders._manual_landed = false
 	sim.marine.refresh_corridors()
 	_place(_route_s(traveled))
@@ -2954,7 +3154,10 @@ func _tick_berth(delta: float) -> void:
 			_place(_dock_s())
 			if _ramp(here()):
 				_ramp(here()).land()
-			_begin_loading()
+			if aboard.is_empty() and passengers_aboard.is_empty():
+				_begin_loading()
+			else:
+				_begin_unloading()  # (held aboard at the tie-up: they get off here)
 
 
 ## Length of the way between her working slip and slip `i` at the terminal she is at.

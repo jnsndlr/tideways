@@ -374,6 +374,9 @@ func _spawn_finished_building(job: TownGrowth.BuildJob) -> void:
 			mi.transform = xf
 			add_child(mi)
 			var shop_name := builder.shop_names_list[idx]
+			var dressing := {}
+			ShopDressing.dress(shop_name, xf, dressing)
+			ShopDressing.emit(self, dressing, "ShopDressing_%d" % job.id)
 			var front_z: float = WorldBuilder.SHOP_SHELLS[shop_name].y * 0.5
 			if shop_name == "glass_hall":
 				front_z += 0.46

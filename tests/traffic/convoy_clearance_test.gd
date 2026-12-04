@@ -19,7 +19,7 @@ func run() -> void:
 		var escort := NavalVessel.new()
 		root.add_child(escort)
 		escort.setup(traffic, "Escort", "tug", path, 80, lead, Vector2(48.0 * side, 20))
-		var station := escort.pos2() - path.sample(80)
+		var station := escort.pos2() - lead.pos2()
 		check(station.y * side > 45.0, "Escort occupies its side, including its drift")
 		check(escort.ahead(0).is_equal_approx(escort.pos2()), "Claim starts on the actual hull")
 		check(
@@ -27,7 +27,7 @@ func run() -> void:
 			"Nearby claims travel along the escort track"
 		)
 		check(
-			escort.ahead(150).is_equal_approx(path.sample(230) + Vector2(-station.y, 0)),
+			escort.ahead(150).is_equal_approx(lead.ahead(150) + Vector2(-station.y, station.x)),
 			"The lateral offset turns with the track"
 		)
 		traffic.convoy.append(escort)

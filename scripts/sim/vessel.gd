@@ -15,6 +15,8 @@ extends Node3D
 ## ship (ferries and cargo ships, which everything smaller keeps clear of).
 enum Road { MOORED, MANOEUVRING, RESTRICTED, FISHING, SAIL, POWER, SHIP }
 
+const DODGE_SLOPE := 0.3  # metres across per metre run while sidestepping
+const DODGE_CRAB := 0.7  # m/s across when barely moving (thrusters)
 var vessel_name := ""
 var spec: VesselSpec      # its type (ferries don't have one)
 var speed := 0.0
@@ -46,6 +48,14 @@ var blocked_by_hull := false  # (rather than by giving way to another's path)
 var cpa_cap := INF  # speed it may make and still keep a passing ship's CPA open
 var stuck_t := 0.0  # how long it has been held up without making way
 var go_t := 0.0  # while > 0, it has stopped giving way (only hulls count) to work free
+var contact_t := 0.0  # how long it has sat pressed against another hull
+
+# Sidestep off a fixed path (m, + to starboard), for vessels on rails that can't
+# otherwise steer round anything: MarineClearance sets dodge_want to keep a CPA
+# open or to work free of a hull it is jammed against; it eases back once clear.
+var dodge := 0.0
+var dodge_want := 0.0
+var dodge_hold := 0.0  # seconds dodge_want stays before easing back to the path
 
 var neighborhood: VesselNeighborhood
 var neighborhood_order := 0
@@ -91,6 +101,63 @@ func path_left() -> float:
 	return 0.0
 
 
+## Whether it can sidestep off its path (see dodge).
+func can_dodge() -> bool:
+	return false
+
+
+## Whether open water lies along its path sidestepped `off` metres.
+func dodge_room(_off: float) -> bool:
+	return false
+
+
+## Starboard of a heading.
+static func starboard(t: Vector2) -> Vector2:
+	return Vector2(-t.y, t.x)
+
+
+func step_dodge(delta: float) -> void:
+	dodge_hold -= delta
+	if dodge_hold <= 0.0:
+		dodge_want = 0.0
+	dodge = move_toward(dodge, dodge_want, _dodge_rate() * delta)
+
+
+func _dodge_rate() -> float:
+	return maxf(speed * DODGE_SLOPE, DODGE_CRAB)
+
+
+## Its sidestep after `d` further along the path.
+func dodge_at(d: float) -> float:
+	if d <= 0.0:
+		return dodge
+	return move_toward(dodge, dodge_want, d * DODGE_SLOPE + 0.5)
+
+
+## Pose on a rail path with the sidestep: [centre, heading].
+func rail_pose(path: NavPath, at: float, span: float) -> Array:
+	var t := path.tangent(at, span)
+	var p := path.sample(at) + starboard(t) * dodge
+	var lat := signf(dodge_want - dodge) * _dodge_rate() if absf(dodge_want - dodge) > 0.05 else 0.0
+	var h := t * maxf(speed, 0.5) + starboard(t) * lat
+	return [p, h.normalized()]
+
+
+## The sidestepped path ahead, checked for depth every 30 m over `run`.
+func rail_room(path: NavPath, at: float, off: float, run: float, terrain, deep: float) -> bool:
+	var d := 0.0
+	while d <= run:
+		var a := at + d
+		var q := (
+			path.sample(a)
+			+ starboard(path.tangent(a, 4.5)) * move_toward(dodge, off, d * DODGE_SLOPE + 0.5)
+		)
+		if terrain.height_at(q.x, q.y) > -deep:
+			return false
+		d += 30.0
+	return true
+
+
 ## Moving sideways along its path (a fishing boat coming alongside), rather than
 ## ahead or astern.
 func crabbing() -> bool:
@@ -98,7 +165,8 @@ func crabbing() -> bool:
 
 
 func pos2() -> Vector2:
-	return Vector2(global_position.x, global_position.z)
+	var p := global_position
+	return Vector2(p.x, p.z)
 
 
 func heading2() -> Vector2:
@@ -163,6 +231,17 @@ func waiting_on() -> Array[Vessel]:
 ## Whether `a` and `b` are working together alongside (their hulls may lie close).
 static func paired(a: Vessel, b: Vessel) -> bool:
 	return a.consort == b or b.consort == a
+
+
+## Where at `h` it is going to or from, so others may manoeuvre there at the
+## same time well clear of it (MarineTraffic.try_lock); INF to have it alone.
+func lock_point(_h: MapData.Harbour) -> Vector2:
+	return Vector2.INF
+
+
+## Whether it is still waiting its turn at `h` (see MarineTraffic.try_lock).
+func queued_at(_h: MapData.Harbour) -> bool:
+	return true
 
 
 func road() -> Road:

@@ -39,6 +39,8 @@ func exercise_layout() -> bool:
 	if not await enter_game("Sandbox", Scenes.SANDBOX):
 		return false
 	var hud: Hud = current_scene.hud
+	if Engine.time_scale != 1.0 or hud._speed_label.text != "1x":
+		return fail("The region should open at 1x")
 	var boat: Ferry = current_scene.sim.ferries[0]
 	if not await sandbox_save_enabled(hud):
 		return false
@@ -121,6 +123,9 @@ func exercise_shortcuts(hud: Hud) -> bool:
 	root.push_input(action)
 	if Engine.time_scale != 8.0:
 		return fail("A named speed action must work independently of its physical key")
+	key(KEY_5)
+	if Engine.time_scale != 4.0:
+		return fail("The physical 5 shortcut should select 4x")
 	key(KEY_1)
 	if Engine.time_scale != 1.0:
 		return fail("The physical 1 shortcut should restore normal speed")
@@ -357,10 +362,23 @@ func exercise_touch_camera(rig: CameraRig) -> bool:
 
 
 func exercise_speed_slider(hud: Hud) -> bool:
-	const LABELS := ["Paused", "Real time", "1x", "8x", "16x", "32x"]
-	const RATES := [0.0, 1.0 / 30.0, 1.0, 8.0, 16.0, 32.0]
-	const WAVE_RATES := [0.0, 1.0, 1.0, 2.0, 3.0, 3.0]
-	const ROAD_RATES := [0.0, 1.0 / Units.SPEED_UP, 1.0, 8.0, 16.0, 32.0]
+	const LABELS := ["Paused", "Real time", "1x", "4x", "8x", "16x", "32x"]
+	const RATES := [0.0, 1.0 / 30.0, 1.0, 4.0, 8.0, 16.0, 32.0]
+	const WAVE_RATES := [0.0, 1.0, 1.0, 1.0, 2.0, 3.0, 3.0]
+	const ROAD_RATES := [0.0, 1.0 / Units.SPEED_UP, 1.0, 4.0, 8.0, 16.0, 32.0]
+	var slider := hud._speed_slider
+	var middle := slider.get_global_transform_with_canvas() * (slider.size * 0.5)
+	var point := root.get_final_transform() * middle
+	for pressed: bool in [true, false]:
+		var tap := InputEventScreenTouch.new()
+		tap.index = 0
+		tap.position = point
+		tap.pressed = pressed
+		Input.parse_input_event(tap)
+		Input.flush_buffered_events()
+		await process_frame
+	if Engine.time_scale != 4.0 or hud._speed_label.text != "4x":
+		return fail("Tapping the middle speed stop should select 4x")
 	for stop in LABELS.size():
 		if not await click_speed_stop(stop):
 			return false

@@ -76,6 +76,10 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"askew": ferry._askew,
 		"landing_side": ferry._landing_side,
 		"landing_askew": ferry._landing_askew,
+		"condition": ferry.condition,
+		"landing_bounce": ferry._bounce,
+		"landing_struck": ferry._struck,
+		"landing_kicked": ferry._kicked,
 		"slip_chosen": ferry._slip_chosen,
 		"vehicles": vehicles,
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
@@ -108,6 +112,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 			"owns_terminal": ferry.here().unloading_ferry == ferry,
 			"passengers": _capture_passengers(ferry._pax_unload_queue, ferry),
 			"passenger_dispatch": ferry._pax_dispatch_timer,
+			"passenger_clear_wait": ferry._pax_clear_wait,
 			"passengers_per_tick": ferry._pax_unload_per_tick,
 		}
 	if ferry._casting_off:
@@ -240,6 +245,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 			departure.unloading_ferry = ferry
 		ferry._pax_unload_queue = waiting_to_leave
 		ferry._pax_dispatch_timer = off.passenger_dispatch
+		ferry._pax_clear_wait = off.get("passenger_clear_wait", 0.0)
 		ferry._pax_unload_per_tick = int(off.passengers_per_tick)
 	ferry.at_a = at_a
 	ferry._rev = record.reversed
@@ -262,6 +268,10 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry._askew = record.askew
 	ferry._landing_side = record.landing_side
 	ferry._landing_askew = record.landing_askew
+	ferry.condition = record.get("condition", 1.0)
+	ferry._bounce = record.get("landing_bounce", 0.0)
+	ferry._struck = record.get("landing_struck", false)
+	ferry._kicked = record.get("landing_kicked", false)
 	ferry._slip_chosen = record.slip_chosen
 	if sailing:
 		if ferry.free_sail:
@@ -340,6 +350,13 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 	var call_town := ferry.sim.map.towns[ferry.stops[int(r.call)]].key
 	if not ferry.free_sail and (r.phase != "crossing") != (call_town == r.from):
 		return false
+	var condition: Variant = r.get("condition", 1.0)
+	if not _number(condition) or condition < 0.0 or condition > 1.0:
+		return false
+	if not _number(r.get("landing_bounce", 0.0)):
+		return false
+	if not r.get("landing_struck", false) is bool or not r.get("landing_kicked", false) is bool:
+		return false
 	for key in NUMBERS:
 		if not _number(r.get(key)):
 			return false
@@ -373,6 +390,8 @@ static func _valid_unloading(
 		return false
 	if (
 		not _number(off.get("passenger_dispatch"))
+		or not _number(off.get("passenger_clear_wait", 0.0))
+		or off.get("passenger_clear_wait", 0.0) < 0.0
 		or not _integer(off.get("passengers_per_tick"), ferry.fc.passenger_capacity)
 	):
 		return false

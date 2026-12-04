@@ -8,7 +8,7 @@ extends CanvasLayer
 signal dock_site_selected(town: MapData.Town)
 
 # Speed IDs are also used by launch options and device probes.
-enum Speed { PAUSED, NORMAL, FAST, FASTER, MAXIMUM, REAL_TIME }
+enum Speed { PAUSED, NORMAL, FAST, FASTER, MAXIMUM, REAL_TIME, FOUR_X }
 
 const PANEL_BG := Color(0.07, 0.11, 0.13, 0.9)
 # By path, so the editor resolves it even before its class list catches up.
@@ -17,10 +17,16 @@ const TEXT := Color(0.9, 0.94, 0.95)
 const MUTED := Color(0.58, 0.66, 0.68)
 const ACCENT := Color(0.47, 0.86, 0.6)
 const SLIDER_SPEEDS := [
-	Speed.PAUSED, Speed.REAL_TIME, Speed.NORMAL, Speed.FAST, Speed.FASTER, Speed.MAXIMUM
+	Speed.PAUSED,
+	Speed.REAL_TIME,
+	Speed.NORMAL,
+	Speed.FOUR_X,
+	Speed.FAST,
+	Speed.FASTER,
+	Speed.MAXIMUM
 ]
-const SPEEDS := [0.0, 1.0, 8.0, 16.0, 32.0, Units.REAL_TIME_SCALE]
-const SPEED_LABELS := ["Paused", "1x", "8x", "16x", "32x", "Real time"]
+const SPEEDS := [0.0, 1.0, 8.0, 16.0, 32.0, Units.REAL_TIME_SCALE, 4.0]
+const SPEED_LABELS := ["Paused", "1x", "8x", "16x", "32x", "Real time", "4x"]
 const WILD := Color(0.98, 0.78, 0.42)
 
 const COST_TAG_SECONDS := 2.6
@@ -94,11 +100,21 @@ var _minimap_panel: PanelContainer
 var _top_bar: PanelContainer
 var _help: Label
 var _minimap_overlay: Control
+var _minimap_markers: Control
+var _marker_refresh := 0.0
 var _refresh := 0.0
 var _last_hour := -1.0
 
 var _select_ring: MeshInstance3D
 var _hover_ring: MeshInstance3D
+var _ghost: Node3D  # see-through copy of the selected ferry where an order would put her
+var _ghost_of: Ferry
+var _path_line: MeshInstance3D  # dotted line from her to the ghost
+var _path_pts := PackedVector2Array()  # last planned way there (nav grid), reused between plans
+var _path_key := Vector2i(1 << 30, 0)
+var _path_from := Vector3.INF
+var _path_of: Ferry
+var _path_at := -100000
 
 
 func setup(session: WorldSession, offers_dock_sites := false) -> void:
@@ -388,7 +404,7 @@ func _build_help() -> void:
 	var text := (
 		"Drag: pan · Right-drag / Q E: rotate & tilt · Wheel / pinch: zoom · "
 		+ "Click: select (or photograph wildlife)\n"
-		+ "Space: pause · 1-4: speed · Tab: next ferry · Esc: deselect · "
+		+ "Space: pause · 1-4: speed · 5: 4x · Tab: next ferry · Esc: deselect · "
 		+ "G: new map · [ ]: time of day · T: follow clock · V: weather"
 	)
 	if DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"):
@@ -643,6 +659,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_speed(_last_running_speed if _speed_index == Speed.PAUSED else Speed.PAUSED)
 	elif event.is_action(&"hud_speed_normal"):
 		set_speed(Speed.NORMAL)
+	elif event.is_action(&"hud_speed_four_x"):
+		set_speed(Speed.FOUR_X)
 	elif event.is_action(&"hud_speed_fast"):
 		set_speed(Speed.FAST)
 	elif event.is_action(&"hud_speed_fastest"):
@@ -804,7 +822,7 @@ func _ring(color: Color) -> MeshInstance3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.no_depth_test = true
+	# Depth-tested so hulls, dolphins and piers hide it; drawn after the water so the sea never does.
 	mat.render_priority = 10
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -825,24 +843,177 @@ func _update_order_rings() -> void:
 	var on := f != null and is_instance_valid(f)
 	_select_ring.visible = on
 	_hover_ring.visible = false
+	if _ghost and (not on or _ghost_of != f):
+		_ghost.queue_free()
+		_ghost = null
+	if _ghost:
+		_ghost.visible = false
+	if _path_line:
+		_path_line.visible = false
 	if not on:
 		return
 	var r := f.fc.half_length + 6.0
 	_select_ring.global_transform = Transform3D(
-		Basis().scaled(Vector3(r, 2.0, r)), Vector3(f.global_position.x, 0.6, f.global_position.z)
+		Basis().scaled(Vector3(r, 2.0, r)), Vector3(f.global_position.x, 0.4, f.global_position.z)
 	)
+	if get_viewport().gui_get_hovered_control() != null:
+		return
 	var mouse := get_viewport().get_mouse_position()
 	var pick := _dock_under(mouse)
-	if pick.is_empty():
-		return
-	var term: Terminal = pick[0]
-	var c: Vector3 = term.global_transform * Vector3(term.town.slip_offset(pick[1]), 0.0, 0.0)
-	var hr := 26.0
+	var c: Vector3
+	var yaw: Basis
+	if not pick.is_empty():
+		# Where she'd lie on that slip: on its axis, hull centre in from the route's end.
+		var term: Terminal = pick[0]
+		var txf := term.global_transform
+		c = txf * Vector3(term.town.slip_offset(pick[1]), 0.0, Layout.DOCK_U - f.dock_inset())
+		yaw = Basis(Vector3.UP, txf.basis.get_euler().y)
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+	else:
+		# Open water: she sails straight there, so she'd lie along the line from here.
+		c = _water_point(mouse)
+		if not c.is_finite():
+			return
+		var d := c - f.global_position
+		yaw = (
+			Basis(Vector3.UP, atan2(d.x, d.z))
+			if Vector2(d.x, d.z).length() > 1.0
+			else f.global_basis
+		)
+	var hr := f.fc.half_length + 6.0
 	_hover_ring.global_transform = Transform3D(
-		Basis().scaled(Vector3(hr, 2.0, hr)), Vector3(c.x, 1.0, c.z)
+		Basis().scaled(Vector3(hr, 2.0, hr)), Vector3(c.x, 0.4, c.z)
 	)
 	_hover_ring.visible = true
-	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+	if _ghost == null:
+		_ghost = _make_ghost(f)
+		_ghost_of = f
+	_ghost.global_transform = Transform3D(yaw.orthonormalized(), Vector3(c.x, 0.0, c.z))
+	_ghost.visible = true
+	_draw_order_path(f, c)
+
+
+## A dotted yellow line on the water from the ferry to where the order would put
+## her, bowed gently: it leaves along her heading, the way she'd actually turn.
+func _draw_order_path(f: Ferry, to: Vector3) -> void:
+	if _path_line == null:
+		_path_line = MeshInstance3D.new()
+		_path_line.mesh = ImmediateMesh.new()
+		_path_line.top_level = true
+		_path_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.85, 0.3, 0.8)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.render_priority = 10
+		_path_line.material_override = mat
+		sim.add_child(_path_line)
+	var im := _path_line.mesh as ImmediateMesh
+	im.clear_surfaces()
+	var a := Vector3(f.global_position.x, 0.0, f.global_position.z)
+	var b := Vector3(to.x, 0.0, to.z)
+	var span := a.distance_to(b)
+	if span < 2.0 * (f.fc.half_length + 6.0) + 15.0:  # too close for any dash to show
+		_path_line.visible = false
+		return
+	# Her real way there round the land, re-planned only when the pointer moves to
+	# another nav cell or she has come a fair way, and at most a couple of times a
+	# second; in between the last plan is reused with its ends pinned to her and to b.
+	var key := Vector2i((b / NavGrid.CELL).round().x, (b / NavGrid.CELL).round().z)
+	var now := Time.get_ticks_msec()
+	var stale := key != _path_key or a.distance_to(_path_from) > 60.0 or _path_of != f
+	if stale and now - _path_at >= 450:
+		_path_key = key
+		_path_from = a
+		_path_of = f
+		_path_at = now
+		var found := sim.marine.nav.find_path(Vector2(a.x, a.z), Vector2(b.x, b.z), true)
+		_path_pts = NavGrid.smooth(found, 2) if found.size() >= 2 else PackedVector2Array()
+	var pts := PackedVector3Array([Vector3(a.x, 0.45, a.z)])
+	if _path_pts.size() > 2 and _path_of == f:
+		for i in range(1, _path_pts.size() - 1):
+			pts.append(Vector3(_path_pts[i].x, 0.45, _path_pts[i].y))
+	pts.append(Vector3(b.x, 0.45, b.z))
+	_dash_along(im, pts, f.fc.half_length + 6.0)
+	_path_line.visible = true
+
+
+## Even dashes along polyline `pts`, measured back from its far end so they stay put
+## on the water as the near end moves; `clear` metres left bare at each end.
+func _dash_along(im: ImmediateMesh, pts: PackedVector3Array, clear: float) -> void:
+	var cum := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		cum.append(cum[i - 1] + pts[i - 1].distance_to(pts[i]))
+	var total := cum[cum.size() - 1]
+	var dash := 9.0
+	var gap := 7.0
+	var w := 1.1
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var e := total - clear
+	var any := false
+	while e - dash > clear:
+		var s := e - dash
+		# The dash as a short strip through every corner it spans.
+		var strip := PackedVector3Array([_at(pts, cum, s)])
+		for i in pts.size():
+			if cum[i] > s and cum[i] < e:
+				strip.append(pts[i])
+		strip.append(_at(pts, cum, e))
+		for j in strip.size() - 1:
+			var p0 := strip[j]
+			var p1 := strip[j + 1]
+			if p0.distance_squared_to(p1) < 1e-4:
+				continue
+			var side := (p1 - p0).cross(Vector3.UP).normalized() * w * 0.5
+			im.surface_add_vertex(p0 - side)
+			im.surface_add_vertex(p0 + side)
+			im.surface_add_vertex(p1 + side)
+			im.surface_add_vertex(p0 - side)
+			im.surface_add_vertex(p1 + side)
+			im.surface_add_vertex(p1 - side)
+			any = true
+		e -= dash + gap
+	if not any:  # an empty surface is an error; one degenerate triangle is not
+		for k in 3:
+			im.surface_add_vertex(pts[0])
+	im.surface_end()
+
+
+static func _at(pts: PackedVector3Array, cum: PackedFloat32Array, d: float) -> Vector3:
+	for i in range(1, pts.size()):
+		if cum[i] >= d:
+			var seg := cum[i] - cum[i - 1]
+			return pts[i - 1].lerp(pts[i], (d - cum[i - 1]) / seg if seg > 0.0 else 0.0)
+	return pts[pts.size() - 1]
+
+
+## A see-through copy of the ferry's hull and cabins (her own meshes, not the cars
+## aboard), to show where an order would put her.
+func _make_ghost(f: Ferry) -> Node3D:
+	var g := Node3D.new()
+	g.top_level = true
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.9, 0.45, 0.2)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = 10
+	var inv := f.global_transform.affine_inverse()
+	var stack: Array[Node] = [f]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Vehicle:
+			continue
+		if n is MeshInstance3D and n.visible and n.mesh:
+			var m := MeshInstance3D.new()
+			m.mesh = n.mesh
+			m.material_override = mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.transform = inv * (n as MeshInstance3D).global_transform
+			g.add_child(m)
+		stack.append_array(n.get_children())
+	sim.add_child(g)
+	return g
 
 
 ## Send the selected ferry by hand to `slip` at `town_id` (TID-328).
@@ -1619,6 +1790,11 @@ func _build_minimap(env: Environment) -> void:
 	_minimap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_overlay.draw.connect(_draw_minimap)
 	_minimap_rect.add_child(_minimap_overlay)
+	_minimap_markers = Control.new()
+	_minimap_markers.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_minimap_markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap_markers.draw.connect(_draw_minimap_markers)
+	_minimap_overlay.add_child(_minimap_markers)
 
 
 func _to_minimap(p: Vector3) -> Vector2:
@@ -1641,6 +1817,10 @@ func _draw_minimap() -> void:
 		pts.append(pts[0])
 		o.draw_polyline(pts, Color(1, 1, 1, 0.9), 1.5)
 	o.draw_circle(_to_minimap(rig.position), 2.5, Color(1, 1, 1, 0.9))
+
+
+func _draw_minimap_markers() -> void:
+	var o := _minimap_markers
 	for v in sim.marine.vessels:
 		if v is Ferry:
 			continue
@@ -1649,6 +1829,9 @@ func _draw_minimap() -> void:
 		if small and not v.wants_to_move() and v != selected_vessel:
 			continue
 		var at := _to_minimap(v.global_position)
+		# Ships entering or leaving the map sail beyond its edge.
+		if not Rect2(Vector2.ZERO, o.size).has_point(at):
+			continue
 		var vc := ACCENT if v == selected_vessel else (Color(0.85, 0.9, 0.95, 0.8) if small else Color(0.95, 0.6, 0.35))
 		var r := 1.5 if small else (2.2 if v.spec and v.spec.half_length < 36.0 else 3.0)
 		o.draw_circle(at, r, vc)
@@ -1688,6 +1871,11 @@ func _process(delta: float) -> void:
 		_place_map_controls()
 
 	var real_dt := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale > 0.0 else 1.0 / 60.0
+	# The camera footprint follows every frame. Fleet dots cross the regional chart slowly.
+	_marker_refresh -= real_dt
+	if _marker_refresh <= 0.0:
+		_marker_refresh = 0.1
+		_minimap_markers.queue_redraw()
 	if _toast.visible:
 		_place_toast()
 		_toast_time -= real_dt

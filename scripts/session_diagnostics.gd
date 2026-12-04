@@ -1,7 +1,8 @@
 class_name SessionDiagnostics
 extends Node
 ## Debug args (after `--` on the command line):
-##   --seed=N  --speed=0..3  --cam=x,z,dist,yaw_deg,pitch_deg  --select=K (Kth terminal island)
+##   --seed=N  --cam=x,z,dist,yaw_deg,pitch_deg  --select=K (Kth terminal island)
+##   --speed=ID (0 pause, 1 normal, 2–4 faster speeds, 5 real time, 6 fourfold)
 ##   --follow=K (Kth ferry)  --time=H (pin time of day, e.g. 19.5)  --shot=path.png  --shot-delay=seconds
 ##   --bench=seconds (print frame/GPU time and render stats, then quit)
 ##   --orcas (start an orca visit now and follow it)  --wildlife=ID (the same for any species:
