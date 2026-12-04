@@ -680,7 +680,8 @@ func _assign_slips(isl: MapData.Town, routes: Array[int]) -> void:
 	for size in _plan.tie_ups.get(isl.key, []):
 		isl.slips.append(MapData.Slip.new(size, true))
 	# A site bought in play opens with one small slip and two paved lanes.
-	isl.open_lanes = _plan.lanes.get(isl.key, 0 if _plan.terminals.has(isl.key) else 2)
+	var starting_lanes := 0 if _owned(isl) else MapData.Town.PURCHASED_SITE_LANES
+	isl.open_lanes = _plan.lanes.get(isl.key, starting_lanes)
 
 
 ## The scenario's scheduled links as edges ([distance, i, j] into `mains`), then
