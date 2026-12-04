@@ -2104,7 +2104,7 @@ func plan_offsets(ids: Array[int], p := pace) -> Array[float]:
 ## unloaded, for a round with `offsets` (plan_offsets): her crew's shift ends
 ## this long after the day's last sailing.
 func shift_tail(offsets: Array[float]) -> float:
-	return offsets[-1] - planned_dwell() + planned_unload()
+	return FerryServiceForecast.shift_tail(offsets, dwell, fc.capacity)
 
 
 ## Fuel for one complete round of a validated stop list.
@@ -2123,32 +2123,26 @@ func daily_cost(ids: Array[int], times: Array[int], p := pace) -> Dictionary:
 	var routes := _planned_legs(ids)
 	if routes.is_empty():
 		return {}
-	var forecast := _service_forecast(p)
-	var offsets := forecast.offsets(routes)
-	return forecast.daily_cost(
-		routes, times, shift_tail(offsets), _overnight_distance(ids, times, offsets)
-	)
+	var distance := _available_tie_up_distance(ids[0], routes[0])
+	return _service_forecast(p).daily_cost(routes, times, distance)
 
 
-## Metres moving to the tie-up at her first stop after the day's last sailing,
-## if the night is long enough to lie there (FerryLayUp.GAP_TIE_UP) and one is free; 0 if not.
-func _overnight_distance(ids: Array[int], times: Array[int], o: Array[float]) -> float:
-	if not sim.terminals.has(ids[0]):
+## Geometry of the move to a free, suitable berth at the first stop.
+func _available_tie_up_distance(first_stop: int, first_leg: MapData.Route) -> float:
+	var term: Terminal = sim.terminals.get(first_stop)
+	if term == null:
 		return 0.0
-	var term: Terminal = sim.terminals[ids[0]]
 	var tie := free_tie_up(term)
-	if tie < 0 or Timetable.DAY - float(times.max() - times.min()) - shift_tail(o) < FerryLayUp.GAP_TIE_UP:
+	if tie < 0:
 		return 0.0
-	var r := sim.route_between(ids[0], ids[1])
 	var town := term.town
-	return _move_length(town.berth_center(tie), town.berth_center(town.slip_index(r.id)), town)
+	var working := town.berth_center(town.slip_index(first_leg.id))
+	return _move_length(town.berth_center(tie), working, town)
 
 
 ## daily_cost of the timetable she runs now (or is taking at her next call).
 func planned_daily_cost() -> Dictionary:
-	if not next_stops.is_empty():
-		return daily_cost(next_stops, itinerary.pending.times)
-	return daily_cost(stops, timetable)
+	return daily_cost(itinerary.planned_stops(), itinerary.planned_times())
 
 
 func _round_offsets() -> Array[float]:

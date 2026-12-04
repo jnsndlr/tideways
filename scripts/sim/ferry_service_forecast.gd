@@ -81,9 +81,22 @@ func shift_fuel(distance: float) -> float:
 	return fuel
 
 
+## Minutes from the last scheduled departure until the crew finish unloading at home.
+static func shift_tail(round_offsets: Array[float], timing: FerryDwell, capacity: int) -> float:
+	return round_offsets[-1] - timing.planned_dwell(capacity) + timing.planned_unload(capacity)
+
+
 func daily_cost(
-	legs: Array[MapData.Route], times: Array[int], shift_tail: float, overnight_distance: float
+	legs: Array[MapData.Route], times: Array[int], available_tie_up_distance: float
 ) -> Dictionary:
+	if legs.is_empty() or times.is_empty():
+		return {}
+	var tail := shift_tail(offsets(legs), dwell, hull.capacity)
+	var departure_span := float(times.max() - times.min())
+	var overnight_gap := Timetable.DAY - departure_span - tail
+	var overnight_distance := (
+		available_tie_up_distance if overnight_gap >= FerryLayUp.GAP_TIE_UP else 0.0
+	)
 	var night := shift_minutes(overnight_distance, captain.cruise(cruise))
 	var move_fuel := shift_fuel(overnight_distance)
 	var morning := (
@@ -91,7 +104,7 @@ func daily_cost(
 		if night > 0.0
 		else 0.0
 	)
-	var span := float(times.max() - times.min()) + dwell.crew_call + shift_tail
+	var span := departure_span + dwell.crew_call + tail
 	span += night + morning
 	var hours := minf(span, Timetable.DAY) / 60.0
 	var wages := costs.crew_per_hour(hull)

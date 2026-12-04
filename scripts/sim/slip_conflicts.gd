@@ -58,10 +58,12 @@ static func _tie_up_for(f: Ferry, isl: MapData.Town, gap: float) -> int:
 static func plan_of(f: Ferry) -> Dictionary:
 	if not f.in_service():
 		return {}
-	var pending := not f.next_stops.is_empty()
-	var ids: Array[int] = f.next_stops if pending else f.stops
-	var times: Array[int] = f.itinerary.pending.times if pending else f.timetable
-	return {"ferry": f, "ids": ids, "times": times, "pace": f.pace}
+	return {
+		"ferry": f,
+		"ids": f.itinerary.planned_stops(),
+		"times": f.itinerary.planned_times(),
+		"pace": f.pace
+	}
 
 
 ## Clashes between boat `f` on (`ids`, `times`, pace `p`) and every other boat
