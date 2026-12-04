@@ -13,15 +13,20 @@ static func model_scale(spec: VesselSpec) -> float:
 
 
 ## A real-size model (VesselSpec.art_path), baked once.
-static func art_mesh(path: String) -> ArrayMesh:
-	if not _art.has(path):
-		_art[path] = ModelParts.baked(path).commit()
-	return _art[path]
+static func art_mesh(path: String, yaw := 0.0) -> ArrayMesh:
+	var key := "%s@%.3f" % [path, yaw]
+	if not _art.has(key):
+		var mb := MeshBuilder.new()
+		Models._append_part(
+			mb, ModelParts.baked(path), Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+		)
+		_art[key] = mb.commit()
+	return _art[key]
 
 
 static func hull(spec: VesselSpec, variant: int) -> ArrayMesh:
 	if spec.art_path != "":
-		return art_mesh(spec.art_path)
+		return art_mesh(spec.art_path, spec.art_yaw)
 	match spec.hull:
 		VesselSpec.Hull.SLOOP:
 			return Models.sailboat()

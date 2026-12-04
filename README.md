@@ -25,7 +25,7 @@ Companies opened from the title screen save every two minutes of active real tim
 | Rotate / tilt | Right- or middle-drag | Q E / R F |
 | Zoom (toward cursor) | Wheel, pinch | Z X or + − |
 | Select island / vessel | Click (or click an island label) | Tab = next ferry, Esc = deselect |
-| Time | Stepped slider in the top bar: Paused, Real time, 1x, 8x, 16x, 32x | Space = pause/resume, 1–4 = speed |
+| Time | Stepped slider in the top bar: Paused, Real time, 1x (opening speed), 4x, 8x, 16x, 32x | Space = pause/resume, keys 1–4 = 1x/8x/16x/32x, key 5 = 4x |
 | New random map | | G |
 | Back to menu | | M (sandbox), Esc (main map) |
 

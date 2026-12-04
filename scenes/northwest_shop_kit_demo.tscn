@@ -1,0 +1,209 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/cedar_chandlery.glb" id="cedar_chandlery"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/brick_exchange.glb" id="brick_exchange"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/spruce_loft.glb" id="spruce_loft"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/kiln_block.glb" id="kiln_block"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/fog_shingle_market.glb" id="fog_shingle_market"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/sailcloth_stripe.glb" id="sailcloth_stripe"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/standing_seam.glb" id="standing_seam"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/barrel_canvas.glb" id="barrel_canvas"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/timber_brackets.glb" id="timber_brackets"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/glazed_marquee.glb" id="glazed_marquee"]
+
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/cinema.glb" id="cinema"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/cinema_marquee.glb" id="cinema_marquee"]
+[ext_resource type="Texture2D" path="res://assets/textures/northwest_shop_signs/port_light.png" id="port_light"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/arcade.glb" id="arcade"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/arcade_visor.glb" id="arcade_visor"]
+[ext_resource type="Texture2D" path="res://assets/textures/northwest_shop_signs/orbit.png" id="orbit"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/pottery.glb" id="pottery"]
+[ext_resource type="PackedScene" path="res://assets/models/northwest_shop_kit/studio_canopy.glb" id="studio_canopy"]
+[ext_resource type="Texture2D" path="res://assets/textures/northwest_shop_signs/mudlark.png" id="mudlark"]
+
+[ext_resource type="Script" path="res://scripts/world/shop_sign.gd" id="shop_sign"]
+
+[sub_resource type="QuadMesh" id="sign_face"]
+size = Vector2(2.94, 0.84)
+
+[sub_resource type="Environment" id="daylight"]
+background_mode = 1
+background_color = Color(0.50, 0.60, 0.65, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.91, 0.94, 1, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="StandardMaterial3D" id="turf"]
+albedo_color = Color(0.40, 0.46, 0.35, 1)
+
+[sub_resource type="BoxMesh" id="ground"]
+material = SubResource("turf")
+size = Vector3(400, 0.3, 400)
+
+[node name="NorthwestShopKit" type="Node3D"]
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("daylight")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+shadow_enabled = true
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(29, 25, 67)
+rotation_degrees = Vector3(-17.4, 11.8, 0)
+projection = 1
+keep_aspect = 0
+size = 82
+current = true
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.15, 0)
+mesh = SubResource("ground")
+
+[node name="CedarChandlery" type="Node3D" parent="."]
+position = Vector3(-19.0, 0, 0)
+
+[node name="Shell" type="Node3D" parent="CedarChandlery"]
+position = Vector3(0, 0, 0)
+
+[node name="cedar_chandlery" parent="CedarChandlery/Shell" instance=ExtResource("cedar_chandlery")]
+
+[node name="Awning" type="Node3D" parent="CedarChandlery"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="sailcloth_stripe" parent="CedarChandlery/Awning" instance=ExtResource("sailcloth_stripe")]
+
+[node name="Sign" type="MeshInstance3D" parent="CedarChandlery"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+
+[node name="BrickExchange" type="Node3D" parent="."]
+position = Vector3(-9.5, 0, 0)
+
+[node name="Shell" type="Node3D" parent="BrickExchange"]
+position = Vector3(0, 0, 0)
+
+[node name="brick_exchange" parent="BrickExchange/Shell" instance=ExtResource("brick_exchange")]
+
+[node name="Awning" type="Node3D" parent="BrickExchange"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="standing_seam" parent="BrickExchange/Awning" instance=ExtResource("standing_seam")]
+
+[node name="Sign" type="MeshInstance3D" parent="BrickExchange"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+
+[node name="SpruceLoft" type="Node3D" parent="."]
+position = Vector3(0.0, 0, 0)
+
+[node name="Shell" type="Node3D" parent="SpruceLoft"]
+position = Vector3(0, 0, 0)
+
+[node name="spruce_loft" parent="SpruceLoft/Shell" instance=ExtResource("spruce_loft")]
+
+[node name="Awning" type="Node3D" parent="SpruceLoft"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="barrel_canvas" parent="SpruceLoft/Awning" instance=ExtResource("barrel_canvas")]
+
+[node name="Sign" type="MeshInstance3D" parent="SpruceLoft"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+
+[node name="KilnBlock" type="Node3D" parent="."]
+position = Vector3(9.5, 0, 0)
+
+[node name="Shell" type="Node3D" parent="KilnBlock"]
+position = Vector3(0, 0, 0)
+
+[node name="kiln_block" parent="KilnBlock/Shell" instance=ExtResource("kiln_block")]
+
+[node name="Awning" type="Node3D" parent="KilnBlock"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="timber_brackets" parent="KilnBlock/Awning" instance=ExtResource("timber_brackets")]
+
+[node name="Sign" type="MeshInstance3D" parent="KilnBlock"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+
+[node name="FogShingleMarket" type="Node3D" parent="."]
+position = Vector3(19.0, 0, 0)
+
+[node name="Shell" type="Node3D" parent="FogShingleMarket"]
+position = Vector3(0, 0, 0)
+
+[node name="fog_shingle_market" parent="FogShingleMarket/Shell" instance=ExtResource("fog_shingle_market")]
+
+[node name="Awning" type="Node3D" parent="FogShingleMarket"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="glazed_marquee" parent="FogShingleMarket/Awning" instance=ExtResource("glazed_marquee")]
+
+[node name="Sign" type="MeshInstance3D" parent="FogShingleMarket"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+
+[node name="Cinema" type="Node3D" parent="."]
+position = Vector3(29, 0, 0)
+
+[node name="Shell" type="Node3D" parent="Cinema"]
+position = Vector3(0, 0, 0)
+
+[node name="cinema" parent="Cinema/Shell" instance=ExtResource("cinema")]
+
+[node name="Awning" type="Node3D" parent="Cinema"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="cinema_marquee" parent="Cinema/Awning" instance=ExtResource("cinema_marquee")]
+
+[node name="Sign" type="MeshInstance3D" parent="Cinema"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+artwork = ExtResource("port_light")
+
+[node name="Arcade" type="Node3D" parent="."]
+position = Vector3(39, 0, 0)
+
+[node name="Shell" type="Node3D" parent="Arcade"]
+position = Vector3(0, 0, 0)
+
+[node name="arcade" parent="Arcade/Shell" instance=ExtResource("arcade")]
+
+[node name="Awning" type="Node3D" parent="Arcade"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="arcade_visor" parent="Arcade/Awning" instance=ExtResource("arcade_visor")]
+
+[node name="Sign" type="MeshInstance3D" parent="Arcade"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+artwork = ExtResource("orbit")
+
+[node name="PotteryStudio" type="Node3D" parent="."]
+position = Vector3(49, 0, 0)
+
+[node name="Shell" type="Node3D" parent="PotteryStudio"]
+position = Vector3(0, 0, 0)
+
+[node name="pottery" parent="PotteryStudio/Shell" instance=ExtResource("pottery")]
+
+[node name="Awning" type="Node3D" parent="PotteryStudio"]
+position = Vector3(0, 3.15, 3.12)
+
+[node name="studio_canopy" parent="PotteryStudio/Awning" instance=ExtResource("studio_canopy")]
+
+[node name="Sign" type="MeshInstance3D" parent="PotteryStudio"]
+position = Vector3(0, 4.3, 3.225)
+mesh = SubResource("sign_face")
+script = ExtResource("shop_sign")
+artwork = ExtResource("mudlark")

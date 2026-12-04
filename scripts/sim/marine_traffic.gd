@@ -67,14 +67,14 @@ var pilotage: Pilotage
 var berths := {}            # marina id -> Array of the MarinaBoat holding each berth (or null)
 var corridors := {}         # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
+var tall_ship: TallShip  # the Lady Washington, if the map keeps her
+var harbour_manoeuvres := HarbourManoeuvres.new()
 var _grouped_berths := false
-var _shared := {}           # route id -> true if two or more boats sail it (each keeps to her own lane)
-var _lock := {}             # harbour -> the vessel manoeuvring there
+var _shared := {}  # route id -> true if two or more boats sail it (each keeps to her own lane)
 var _neighborhood: VesselNeighborhood
 var _clearance := MarineClearance.new()
 var _wake_sources: Array[Vessel] = []
 var _wake_sources_dirty := true
-var _queue := {}            # harbour -> the vessels waiting to go in, in the order they got there
 var _wait_spots := {}       # harbour -> where boats wait to go in (see wait_spot)
 var _cargo_timer := 0.0
 var _next := 0
@@ -121,6 +121,7 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 	if frames and not await frames.can_continue():
 		return
 	_spawn_fishing_boats()
+	tall_ship = TallShip.spawn(self)
 	pilotage = Pilotage.new(self)
 	coast_guard = CoastGuardBoat.spawn_fleet(self)
 	if not s.map.shipping_channels.is_empty():
@@ -442,8 +443,6 @@ func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 		yacht_names[j] = t
 	for m in sim.map.marinas:
 		for b in Layout.MARINA_BERTHS:
-			if rng.randf() > 0.6:
-				continue
 			# About a third of the boats kept at the marinas are motor yachts.
 			if rng.randf() < 0.35:
 				var y := MotorYacht.new()
@@ -475,8 +474,6 @@ func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 			return
 		if rng.randf() < 0.3:
 			y.start_at_anchor()
-
-
 
 
 func _spawn_slip_boats(names: Array, yacht_names: Array) -> void:
@@ -548,45 +545,24 @@ func release_berth(m: MapData.Marina, b: int, boat: MarinaBoat) -> void:
 		berths[m.id][b] = null
 
 
-## One boat at a time backs out of, or noses into, a harbour's berths: they turn
-## across each other's lanes there. Boats waiting their turn to come in (see
-## queue_for) go in the order they got there, before any boat leaving.
 func try_lock(h: MapData.Harbour, who: Vessel) -> bool:
-	var holder := lock_holder(h)
-	if holder != null and holder != who:
-		return false
-	var q: Array = _queue.get(h, [])
-	while not q.is_empty() and not is_instance_valid(q[0]):
-		q.pop_front()
-	if not q.is_empty() and q[0] != who:
-		return false
-	q.erase(who)
-	_lock[h] = who
-	return true
+	return harbour_manoeuvres.try_lock(h, who)
 
 
-## Joins the line of boats waiting to go in to `h`.
 func queue_for(h: MapData.Harbour, who: Vessel) -> void:
-	if not _queue.has(h):
-		_queue[h] = []
-	if not _queue[h].has(who):
-		_queue[h].append(who)
+	harbour_manoeuvres.queue_for(h, who)
 
 
-## Leaves the line for `h` (it has somewhere else to be).
 func leave_queue(h: MapData.Harbour, who: Vessel) -> void:
-	if _queue.has(h):
-		_queue[h].erase(who)
+	harbour_manoeuvres.leave_queue(h, who)
 
 
 func lock_holder(h: MapData.Harbour) -> Vessel:
-	var who: Variant = _lock.get(h)
-	return who if is_instance_valid(who) else null
+	return harbour_manoeuvres.lock_holder(h)
 
 
 func unlock(h: MapData.Harbour, who: Vessel) -> void:
-	if h != null and _lock.get(h) == who:
-		_lock.erase(h)
+	harbour_manoeuvres.unlock(h, who)
 
 
 # --- Fishing boats ------------------------------------------------------------------
@@ -879,8 +855,16 @@ func wait_spot(h: MapData.Harbour, b: int) -> Vector2:
 			best = Vector2(p3.x, p3.z)
 		_wait_spots[h] = best
 	var spot: Vector2 = _wait_spots[h]
+	# Spread a little for each berth: a block five wide off the approach, a few
+	# rows deep. (Spread across every berth, a big marina's waiters lay hundreds
+	# of metres either side of it, round headlands and a long way to come in.)
 	var lat := Vector2(h.lateral().x, h.lateral().z)
-	return spot + lat * (b - (h.berths() - 1) * 0.5) * h.wait_spacing()
+	var out := Vector2(h.dir.x, h.dir.z)
+	var n := mini(h.berths(), 5)
+	var col := b % n
+	var row := (b / n) % 3
+	var p := spot + lat * (col - (n - 1) * 0.5) * h.wait_spacing() + out * row * h.wait_spacing()
+	return p if nav.open_at(p, false) else spot
 
 
 ## True if `p` is within `r` of a harbour: a marina's T-head, a wharf's face, or a

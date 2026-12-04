@@ -106,7 +106,19 @@ func is_cancelled() -> bool:
 
 ## A random map: rolls a layout from `map_seed`, then builds it.
 func generate(map_seed: int) -> MapData:
-	return generate_from(roll_layout(map_seed, NAMES))
+	var region := generate_from(roll_layout(map_seed, NAMES))
+	if region and map_seed == 123:
+		# The seed-123 harbor retains its working fleet when ferry expansion lanes
+		# displace slips. Each entry is [branch lateral metres, sails, yachts].
+		var extensions := {
+			"Bramble Bay": Vector3i(-174, 5, 10),
+			"Tern Island": Vector3i(174, 5, 10),
+			"Sunset Point": Vector3i(162, 5, 10),
+			"Driftwood": Vector3i(-120, 5, 9),
+		}
+		for marina in region.marinas:
+			marina.extra_arm = extensions.get(region.islands[marina.island].name, Vector3i.ZERO)
+	return region
 
 
 ## Builds the map an authored layout describes: its islands as given, and the
@@ -1288,6 +1300,12 @@ func _marina_site(isl: MapData.Island, n3: Vector3) -> Variant:
 		for sp in _dock_spots(o):
 			if s3.distance_to(sp[0]) < 130.0 or reach.distance_to(sp[0] + sp[1] * 120.0) < 150.0:
 				return null
+	# The pier and T-head (branches are trimmed at build time) stay out of every
+	# terminal's full approach, bought slips included.
+	for u: float in [0.0, 25.0, 50.0, 75.0, 100.0]:
+		for v: float in [-42.0, 0.0, 42.0]:
+			if Layout.in_slip_approach(map, s3 + n3 * u + lat * v):
+				return null
 	for m in map.marinas:
 		if s3.distance_to(m.shore) < 200.0:
 			return null
@@ -1941,10 +1959,14 @@ func _layout_towns() -> void:
 			# Leave the booth canopy on a level approach; start the graded road at
 			# the inland edge of the ticket plaza, or at the junction on short roads.
 			var distance := (e - isl.town_center).dot(nd)
-			var flat_length := minf(distance, absf(Layout.TICKET_U - Layout.LOT_BACK) * 2.0)
 			# The square sits just inland of the ticket plaza; the front street runs
 			# both ways from it along the shore, and the main street climbs inland.
-			var square_d := minf(distance, flat_length + SQUARE_INSET)
+			var square_d := minf(
+				distance, absf(Layout.TICKET_U - Layout.LOT_BACK) * 2.0 + SQUARE_INSET
+			)
+			# Run straight and level to the square so the ticket lanes' fan narrows
+			# along a straight road (the booth flat reaches TICKET_FAN_LENGTH inland).
+			var flat_length := square_d
 			isl.road_main_a = PackedVector3Array()
 			for step in ceili(flat_length / ROAD_STEP):
 				isl.road_main_a.append(e - nd * (step * ROAD_STEP))

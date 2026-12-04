@@ -523,7 +523,9 @@ func path_to_node(n: int) -> PackedVector3Array:
 
 ## Drives for cars: from the square out along the streets to up to `count` junctions
 ## spread through the town (farthest first), each as one polyline of street points.
-func drives_from_square(count := 10) -> Array[PackedVector3Array]:
+## With `built` (edge → buildings standing), each drive stops at the last street on
+## it that has a building, so cars keep to streets the town has opened.
+func drives_from_square(count := 10, built = null) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
 	if nodes.is_empty() or edges.is_empty():
 		return out
@@ -540,6 +542,13 @@ func drives_from_square(count := 10) -> Array[PackedVector3Array]:
 	for r in range(0, reach.size(), stride):
 		var path := PackedVector3Array()
 		var n: int = reach[r]
+		if built != null:
+			# Back off to the farthest built street; those nearer the square show too.
+			while n != start and int(built.get(prev_e[n], 0)) <= 0:
+				var e0: Dictionary = edges[prev_e[n]]
+				n = e0.a if e0.b == n else e0.b
+			if n == start:
+				continue
 		while n != start:
 			var e: Dictionary = edges[prev_e[n]]
 			var pts: PackedVector3Array = e.pts.duplicate()

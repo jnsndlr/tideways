@@ -331,6 +331,24 @@ func positioning_stop(f: Ferry, ids: Array[int]) -> int:
 	return -1
 
 
+## The first stop on the shortest chain of legs she can sail from where she is to
+## any of `ids` (-1 if none reaches). For getting back to service from off her route.
+func positioning_hop(f: Ferry, ids: Array[int]) -> int:
+	var from := f.here().town.id
+	var first := {from: -1}
+	var queue: Array[int] = [from]
+	while not queue.is_empty():
+		var at: int = queue.pop_front()
+		if at != from and at in ids:
+			return first[at]
+		for id: int in terminals.keys():
+			if first.has(id) or route_between(at, id) == null or leg_problem(f, at, id) != "":
+				continue
+			first[id] = id if at == from else first[at]
+			queue.append(id)
+	return -1
+
+
 ## A boat other than `except` lying out of service in slip `slip` at `term`, or
 ## being towed into it or out of it close in (a boat bought, or one sold). Boats
 ## for that slip hold off until she's gone (Ferry._occupied_wait).

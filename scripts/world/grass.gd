@@ -8,7 +8,7 @@ extends MultiMeshInstance3D
 
 const SHADER := "res://shaders/grass.gdshader"
 ## Clumps a side of the patch, and metres between them.
-const SIDE := 150
+const SIDE := 300
 const SPACING := 0.9
 ## Shown while the camera is nearer its focus than this.
 const SHOW_WITHIN := 420.0
@@ -60,7 +60,13 @@ func setup(terrain: Terrain, builder: WorldBuilder, camera_rig: CameraRig, sim: 
 func _process(_dt: float) -> void:
 	visible = rig.distance < SHOW_WITHIN
 	if visible:
-		_mat.set_shader_parameter("centre", Vector2(rig.target_pos.x, rig.target_pos.z))
+		# Centred just ahead of the camera on its line to the focus, not on the focus:
+		# zoomed out, the focus is far past the patch and the near ground went bare.
+		var cam := rig.camera.global_position
+		var eye := Vector2(cam.x, cam.z)
+		var focus := Vector2(rig.target_pos.x, rig.target_pos.z)
+		var ahead := minf(SIDE * SPACING * 0.5 * 0.45, eye.distance_to(focus))
+		_mat.set_shader_parameter("centre", eye + (focus - eye).normalized() * ahead)
 
 
 ## A clump of blades a metre tall at most (the shader scales it): each one a single

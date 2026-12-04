@@ -109,6 +109,11 @@ float hash13(vec3 p) {
 }
 
 void vertex() {
+#ifdef AWNING
+	if (distance(COLOR.rgb, vec3(1.0, 0.0, 1.0)) < 0.05) {
+		COLOR.rgb = INSTANCE_CUSTOM.rgb;
+	}
+#endif
 #ifdef NET
 	VERTEX = net_flap(VERTEX, COLOR.a, MODEL_MATRIX[3].xyz);
 #endif

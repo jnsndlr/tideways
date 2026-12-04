@@ -66,6 +66,7 @@ func _landing(sim: Simulation, verify_legacy := false) -> Dictionary:
 				check(sim.rng.state == demand_state, "Landing leaves the traffic RNG alone")
 				if verify_legacy:
 					_check_legacy_choice(sim)
+					_check_rebound(sim)
 			side = ferry._landing_side
 			angle = ferry._landing_askew
 			approach.append(ferry.global_transform)
@@ -106,5 +107,26 @@ func _check_legacy_choice(sim: Simulation) -> void:
 				and ferry._landing_askew == voyage.landing_askew
 			),
 			"Keep the side and angle rolled by the older game"
+		)
+		restored.free()
+
+
+func _check_rebound(sim: Simulation) -> void:
+	var ferry := sim.ferries[0]
+	var saved := _save(sim)
+	var voyage: Dictionary = saved.voyages[ferry.fleet_key]
+	voyage.landing_bounce = -0.02
+	voyage.landing_struck = true
+	voyage.landing_kicked = true
+	voyage.condition = 0.78
+	var restored := CompanySnapshot.restore(
+		saved, _world.bind(false, true), VehicleFactory.from_parts
+	)
+	check(restored != null, "Reopen during a fender rebound")
+	if restored != null:
+		var hull := restored.ferries[0]
+		check(
+			hull._bounce == -0.02 and hull._struck and hull._kicked and hull.condition == 0.78,
+			"The ongoing rebound, previous strike and hull damage survive reopening"
 		)
 		restored.free()

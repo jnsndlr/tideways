@@ -6,6 +6,7 @@ extends RefCounted
 
 ## About 4 m between samples. 1600 cells across the map: the Backdrop's rings halve
 ## the edge's sample count twice, so the count must divide by 4.
+const TOWN_BLUR := 6
 const CELL := 6600.0 / 1600.0
 const SEA_FLOOR := -16.5
 const DREDGE_MAX_HEIGHT := 1.5
@@ -55,6 +56,7 @@ var hills := FastNoiseLite.new()
 var flats: Array[Dictionary] = []
 ## Under a graded road the ground may not rise above the road bed again (lot pads,
 ## later flats): NAN where no road claims the cell.
+var pinned := PackedByteArray()  # per h_grid cell: under a building's levelled pad
 var road_cap := PackedFloat32Array()
 ## The land past the grid's edge (heights there come from it, see outer_height).
 var mainland: Mainland
@@ -487,9 +489,40 @@ func _apply_roads(f: Dictionary) -> void:
 ## Levels the ground right away (not kept in `flats`): a house lot, the rect
 ## `u0..u1` along `dir` and `v0..v1` across it from `origin`, at `height`, easing
 ## back to the ground around it over `blend`.
-func level_now(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, height: float, blend: float) -> void:
-	_apply_flat({"o": origin, "n": dir, "t": Vector3.UP.cross(dir), "u0": u0, "u1": u1,
-		"v0": v0, "v1": v1, "h": height, "blend": blend})
+## `strength` < 1 only eases the ground toward `height` (a softened yard, not a pad).
+## A full-strength pad pins its cells: later lots' blends and yards leave them be, so
+## levelling a neighbour never buries a building already standing.
+func level_now(
+	origin: Vector3,
+	dir: Vector3,
+	u0: float,
+	u1: float,
+	v0: float,
+	v1: float,
+	height: float,
+	blend: float,
+	strength := 1.0
+) -> void:
+	if pinned.size() != h_grid.size():
+		pinned.resize(h_grid.size())
+		pinned.fill(0)
+	_apply_flat(
+		{
+			"o": origin,
+			"n": dir,
+			"t": Vector3.UP.cross(dir),
+			"u0": u0,
+			"u1": u1,
+			"v0": v0,
+			"v1": v1,
+			"h": height,
+			"blend": blend,
+			"strength": strength,
+			"pin": true
+		}
+	)
+
+
 
 
 func _apply_flat(f: Dictionary) -> void:
@@ -505,6 +538,8 @@ func _apply_flat(f: Dictionary) -> void:
 	var target: float = f.h
 	var slope: float = f.get("slope", 0.0)  # height gained per metre along u
 	var under: Callable = f.get("under", Callable())
+	var strength: float = f.get("strength", 1.0)
+	var pin: bool = f.get("pin", false) and pinned.size() == h_grid.size()
 	var reach := maxf(absf(u0), absf(u1)) + maxf(absf(v0), absf(v1)) + blend
 	var i0 := _index_of(o.x - reach)
 	var i1 := _index_of(o.x + reach)
@@ -521,16 +556,22 @@ func _apply_flat(f: Dictionary) -> void:
 			if dd >= blend:
 				continue
 			var k := j * (n + 1) + i
+			if pin and pinned[k] != 0 and (dd > 0.0 or strength < 1.0):
+				continue
 			if under.is_valid():
 				var cap: float = under.call(clampf(u, u0, u1))
 				if h_grid[k] > cap:
 					h_grid[k] = lerpf(h_grid[k], cap, 1.0 - smoothstep(0.0, blend, dd))
 				continue
 			h_grid[k] = lerpf(
-				h_grid[k], target + slope * clampf(u, u0, u1), 1.0 - smoothstep(0.0, blend, dd)
+				h_grid[k],
+				target + slope * clampf(u, u0, u1),
+				(1.0 - smoothstep(0.0, blend, dd)) * strength
 			)
 			if k < road_cap.size() and not is_nan(road_cap[k]):
 				h_grid[k] = minf(h_grid[k], road_cap[k])
+			if pin and dd == 0.0 and strength >= 1.0:
+				pinned[k] = 1
 
 
 ## Dredging (a slip bought where the water is shallow, Terminal): the ground over
@@ -593,7 +634,6 @@ func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, de
 ## twice (about TOWN_BLUR cells either way), full strength out to `radius`, easing
 ## back to the raw ground over `fade`. Low ground (shore cliffs, beaches, the
 ## ferry lot) keeps its shape.
-const TOWN_BLUR := 6
 func smooth_town(center: Vector3, radius: float, fade: float) -> void:
 	height_revision += 1
 	var reach := radius + fade

@@ -19,7 +19,6 @@ var offset := Vector2.ZERO  # (across to starboard, back) from the lead's track
 var _bob := 0.0
 var _drift := Vector3.ZERO  # phases of its slow wander about its station
 var _formation_blocker: Vessel
-var _station_across := 0.0  # actual signed lateral offset, including current drift
 var _yaw := INF  # its heading, easing after the track's (flankers lag a little in turns)
 var _waterline := PackedFloat32Array()
 
@@ -135,12 +134,13 @@ func _process(delta: float) -> void:
 				speed = cap
 				_formation_blocker = obstacle
 		s += speed * delta
+		step_dodge(delta)
 	# Out at the end of its path (and never run past it: pinned there, its wake would
 	# keep counting distance and smear into a streak).
 	if s >= path.length:
 		_leave()
 		return
-	_place()
+	_place(delta)
 	var h := heading2()
 	var under := _dive()
 	visible = under < 1.0
@@ -168,26 +168,35 @@ func _dive() -> float:
 
 
 func _leave() -> void:
+	# Once the lead is beyond the map, retire its flankers at their stations.
+	# A surviving escort would acquire the centreline when the leader is freed.
+	if lead == null:
+		for escort: NavalVessel in traffic.convoy.duplicate():
+			if escort.lead == self:
+				escort._leave()
+	set_process(false)
 	traffic.remove(self)
 	queue_free()
 
 
-func _place() -> void:
+func _place(delta := 0.0) -> void:
 	var p := path.sample(s)
 	var t := path.tangent(s, spec.half_length * 0.4)
-	_station_across = offset.x
+	p += starboard(t) * dodge
 	if lead != null:
-		_station_across += 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
-	p += Vector2(-t.y, t.x) * _station_across
+		t = lead.heading2()
+		p = lead.pos2() + _station(t)
 	var under := _dive()
 	position = Vector3(
 		p.x, sin(_bob * 0.6) * 0.2 * (1.0 - under) - DIVE_DEPTH * smoothstep(0.0, 1.0, under), p.y
 	)
 	var yaw := atan2(t.x, t.y)
-	if lead != null and _yaw != INF:
-		# Comes round a beat behind, plus the small heading its sideways wander needs.
-		var dt := get_process_delta_time()
-		yaw = lerp_angle(_yaw, yaw + 0.012 * cos(_bob * 0.045 + _drift.z), 1.0 - exp(-dt * 0.9))
+	if lead == null:
+		var h: Vector2 = rail_pose(path, s, spec.half_length * 0.4)[1]
+		yaw = atan2(h.x, h.y)
+	# Keep the long hull's turn continuous when a sidestep begins at low speed.
+	if lead == null and _yaw != INF:
+		yaw = rotate_toward(_yaw, yaw, 0.04 * delta)
 	_yaw = yaw
 	# Nose down as it goes under, levelling off once it's down.
 	basis = (
@@ -209,13 +218,29 @@ func waiting_on() -> Array[Vessel]:
 
 
 func ahead(d: float) -> Vector2:
-	if _station_across == 0.0:
-		return path.sample(s + d)
-	if d == 0.0:
+	if d <= 0.0:
 		return pos2()
-	var p := path.sample(s + d)
-	var tangent := path.tangent(s + d, spec.half_length * 0.4)
-	return p + Vector2(-tangent.y, tangent.x) * _station_across
+	if lead != null:
+		var point := lead.ahead(d)
+		var direction := (lead.ahead(d + 4.0) - point).normalized()
+		if direction.is_zero_approx():
+			direction = lead.heading2()
+		return point + _station(direction)
+	return path.sample(s + d) + starboard(path.tangent(s + d, spec.half_length * 0.4)) * dodge_at(d)
+
+
+func _station(direction: Vector2) -> Vector2:
+	var across := offset.x + 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
+	var lag := offset.y + 3.5 * sin(_bob * 0.06 + _drift.x) + 1.5 * sin(_bob * 0.17 + _drift.y)
+	return starboard(direction) * across - direction * lag
+
+
+func can_dodge() -> bool:
+	return lead == null and wants_to_move() and _dive() <= 0.0
+
+
+func dodge_room(off: float) -> bool:
+	return rail_room(path, s, off, minf(240.0, path_left()), traffic.sim.terrain, spec.draft + 2.0)
 
 
 func path_left() -> float:

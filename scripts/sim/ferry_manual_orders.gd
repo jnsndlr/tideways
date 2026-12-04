@@ -10,9 +10,11 @@ var holding := false
 var manual := false  # under the player's own orders: her timetable is paused
 var manual_target := -1  # town id she's sent to
 var manual_slip := -1  # the slip there she's to lie in
+var unload_before_tie_up := false
 var stranded_cars := 0
 var stranded_walk_ons := 0
 var stranded_refunds := 0.0
+var resume_blocked := ""  # why Return to service couldn't send her anywhere
 var _hold_at := 0.0  # where along her run she comes to a stop
 var _held_for := 0.0  # game minutes she's held
 var _manual_landed := false  # she's at manual_target and has set everyone down
@@ -115,7 +117,7 @@ func manual_strands(town_id: int) -> Vector2i:
 
 ## Sends her by hand to slip `slip` at `town_id` (one of manual_reach()). False if
 ## she can't go there from where she is.
-func order_move(town_id: int, slip: int) -> bool:
+func order_move(town_id: int, slip: int, unload_first := false) -> bool:
 	if (
 		_boat.berth == FerryLayUp.Berth.DELIVERING
 		or not _boat.assigned
@@ -131,7 +133,7 @@ func order_move(town_id: int, slip: int) -> bool:
 	):
 		return false
 	if _boat.berth == FerryLayUp.Berth.TO_TIE_UP or _boat.berth == FerryLayUp.Berth.TO_WORKING:
-		_manual_pending = [town_id, slip]  # (once she's done moving between slips)
+		_manual_pending = [town_id, slip, unload_first]  # (once she's done moving between slips)
 		return true
 	_manual_pending = []
 	holding = false
@@ -139,7 +141,9 @@ func order_move(town_id: int, slip: int) -> bool:
 	manual = true
 	manual_target = town_id
 	manual_slip = slip
+	unload_before_tie_up = unload_first
 	_manual_landed = false
+	resume_blocked = ""
 	_manual_resume_due = false
 	_boat._lay_up.lay_up_requested = false
 	_boat._lay_up.return_requested = false
@@ -167,7 +171,13 @@ func order_move(town_id: int, slip: int) -> bool:
 		if town_id == here_id:
 			_boat._casting_off = false
 			_boat._positioning = false
-			if _boat.state == FerryVoyage.State.LOADING:
+			if (
+				not unload_before_tie_up
+				and _boat.town_slip_is_tie_up(town_id, slip)
+				and _boat.state == FerryVoyage.State.LOADING
+			):
+				_manual_set_down()  # (straight over with everyone aboard: held there)
+			elif _boat.state == FerryVoyage.State.LOADING:
 				_boat._begin_unloading()  # (sets everyone down: _manual_set_down)
 			else:
 				_manual_set_down()
@@ -318,14 +328,20 @@ func _manual_tick() -> void:
 		if _boat.berth == FerryLayUp.Berth.WORKING or _boat.berth == FerryLayUp.Berth.TIED_UP:
 			var order: Array = _manual_pending
 			_manual_pending = []
-			order_move(order[0], order[1])
+			order_move(order[0], order[1], order[2])
 		return
 	if not manual or not _manual_landed:
 		return
 	if _boat.berth == FerryLayUp.Berth.WORKING and _boat.state == FerryVoyage.State.LOADING:
 		if _boat._boarding > 0:
 			return
-		if not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty():
+		var to_tie_up := (
+			manual_slip >= 0 and _boat.town_slip_is_tie_up(_boat.here().town.id, manual_slip)
+		)
+		if (
+			(unload_before_tie_up or not to_tie_up)
+			and (not _boat.aboard.is_empty() or not _boat.passengers_aboard.is_empty())
+		):
 			_boat._begin_unloading()  # (any who came aboard as the order was given)
 			return
 		if _manual_resume_due:
@@ -368,8 +384,22 @@ func _manual_resume() -> void:
 	if here_id not in ids:
 		target = _boat.sim.positioning_stop(_boat, ids)
 		if target < 0:
-			_manual_resume_due = false
-			return  # (no route on from here: she stays under manual orders)
+			# None of her stops a leg away: on toward the nearest by way of others,
+			# picking this up again at each one.
+			var hop := _boat.sim.positioning_hop(_boat, ids)
+			var slip := -1
+			if hop >= 0:
+				slip = _boat.sim.fitting_slip(
+					hop, _boat.sim.route_between(here_id, hop), _boat.fc.size
+				)
+			if slip >= 0 and order_move(hop, slip):
+				_manual_resume_due = true
+				resume_blocked = ""
+			else:
+				_manual_resume_due = false
+				resume_blocked = "no way back to her stops from here"
+			_boat.sim.stops_changed(_boat)
+			return
 	manual = false
 	manual_target = -1
 	manual_slip = -1
@@ -457,6 +487,8 @@ func _working_status(where: String, slip_name: String, back: String) -> String:
 			"Manual · alongside at %s · waiting for %sto clear"
 			% [where, slip_name.trim_suffix("at ")]
 		)
+	if resume_blocked != "":
+		return "Manual · alongside at %s · %s" % [where, resume_blocked]
 	return "Manual · alongside at %s · Return to service when ready" % where
 
 
@@ -467,7 +499,7 @@ func _manual_arrival(term: Terminal, own: int) -> int:
 		manual
 		and term.town.id == manual_target
 		and manual_slip >= 0
-		and not term.town.slips[manual_slip].tie_up
+		and not (unload_before_tie_up and _boat.town_slip_is_tie_up(manual_target, manual_slip))
 	):
 		return manual_slip
 	return own
