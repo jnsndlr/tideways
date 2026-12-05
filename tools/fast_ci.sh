@@ -36,6 +36,7 @@ check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_tes
 if [[ $suite == traffic ]]; then
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
+  check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
@@ -149,6 +150,7 @@ check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test
 check town-survey-cancel test --script tests/world/town_survey_cancellation_test.gd
 check town-lot-fit test --script tests/rules/town_lot_fit_test.gd
 check commercial-placement test --script tests/rules/town_commercial_placement_test.gd
+check house-placement test --script tests/rules/town_house_placement_test.gd
 check coastal-town test --script tests/world/coastal_town_test.gd
 check authored-tree-model test --script tests/world/tree_model_test.gd
 check classic-tree-model test --script tests/world/tree_model_test.gd -- --classic-trees
