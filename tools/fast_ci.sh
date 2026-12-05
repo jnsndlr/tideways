@@ -48,6 +48,7 @@ if [[ $suite == traffic ]]; then
   compare_service midnight-1x --day-end --speed=1
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
+  check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
