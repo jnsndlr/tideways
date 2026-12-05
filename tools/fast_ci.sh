@@ -22,6 +22,16 @@ check() {
   echo "Passed $phase in $((SECONDS - start))s"
 }
 
+compare_service() {
+  local scenario=$1 fps
+  shift
+  for fps in 30 60; do
+    check "service-cadence-$scenario-$fps" test --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- \
+      "$@" "--records=$logs/$scenario-$fps.jsonl"
+  done
+  diff -u "$logs/$scenario-30.jsonl" "$logs/$scenario-60.jsonl"
+}
+
 suite=${1:-fast}
 if [[ $suite != fast && $suite != traffic ]]; then
   echo "Usage: bash tools/fast_ci.sh [fast|traffic]" >&2
@@ -33,13 +43,23 @@ check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
 check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
 check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
+compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
+  compare_service midnight-1x --day-end --speed=1
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
   check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
+  check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
+  for exit_mode in menu quit; do
+    for phase in "$exit_mode" reopen; do
+      TIDEWAYS_CONTINUE_PHASE="$phase" TIDEWAYS_TEST_COMPANY_SLOT="$logs/continue-$exit_mode.json" \
+        check "continue-$exit_mode-$phase" test \
+        --fixed-fps 30 --script tests/session/interrupted_continue_test.gd
+    done
+  done
   check shared-slip-continue test --fixed-fps 30 --script tests/ui/shared_slip_continue_test.gd
   check same-route-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- --scenario=shared_slip
   check manual-move test --fixed-fps 30 --script tests/traffic/manual_move_test.gd -- --scenario=tie_up_pier
@@ -89,13 +109,8 @@ check ferry-walk-on-restore test --script tests/session/ferry_walk_on_snapshot_t
 check fare-and-deck test --script tests/simulation/fare_deck_test.gd
 check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_test.gd
 check terminal-arrival-clock test --script tests/simulation/terminal_arrival_clock_test.gd
-for layout in opening triangle; do
-  for fps in 30 60; do
-    check "service-cadence-$layout-$fps" test --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- \
-      "--$layout" "--records=$logs/$layout-$fps.jsonl"
-  done
-  diff -u "$logs/$layout-30.jsonl" "$logs/$layout-60.jsonl"
-done
+compare_service opening --opening
+compare_service triangle --triangle
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd
@@ -192,7 +207,9 @@ check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=120 --verify-opening
 check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_test.gd -- --seed=123
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
+check fish-quay-wait test --script tests/traffic/fish_quay_wait_test.gd
 check finger-berth-clearance test --script tests/traffic/finger_berth_clearance_test.gd
+check pilot-transfer test --fixed-fps 30 --script tests/traffic/pilot_transfer_test.gd
 check berth-group test --script tests/traffic/berth_group_test.gd
 check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
 check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd
