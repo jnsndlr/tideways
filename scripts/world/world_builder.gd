@@ -2029,16 +2029,19 @@ func _build_towns() -> void:
 	var shop_names := SHOP_SHELLS.keys()
 	shop_names.erase(CITY_HALL)
 	shop_names.erase(GROCERY)
-	var civic_names: Array[String] = []
 	for kind: Array in CIVIC_KINDS:
 		for civic: String in kind:
-			civic_names.append(civic)
 			shop_names.erase(civic)
 	var regular_shop_count := shop_names.size()
 	shop_names.append(GROCERY)
-	var civic_first := shop_names.size()
-	shop_names.append_array(civic_names)
-	var city_hall_variant := houses + shop_names.size()
+	var civic_groups := []
+	for kind: Array in CIVIC_KINDS:
+		var indices: Array[int] = []
+		for civic: String in kind:
+			indices.append(shop_names.size())
+			shop_names.append(civic)
+		civic_groups.append(indices)
+	var city_hall_index := shop_names.size()
 	shop_names.append(CITY_HALL)
 	var shop_plans: Array[Rect2] = []
 	for shop_name: String in shop_names:
@@ -2099,15 +2102,10 @@ func _build_towns() -> void:
 
 		# Every lot the land gives is kept for growth: about one shop to three houses.
 		var want_houses := TownGrowth.target_houses_for(isl.population)
-		var want_commercial := TownGrowth.target_commercial_for(isl.population)
-		var reserve_commercial := maxi(0, ceili(candidates.size() * 0.24) - want_commercial)
 		var reserve_houses := candidates.size()
-		var has_city_hall := false
 		var taken: Array[PackedVector2Array] = []  # footprints placed or reserved so far
 		var streets := _street_hash(isl)
-		var placed_comm := 0
 		var placed_houses := 0
-		var reserved_comm := 0
 		var reserved_houses := 0
 		var used_idx := {}
 
@@ -2131,48 +2129,28 @@ func _build_towns() -> void:
 		for kn in kit_names:
 			house_plans.append(Models.kit_footprint(kn))
 
-		# 2. Place initial commercial buildings (1 per 333 pop) and reserve commercial growth lots.
-		var grocery_idx := regular_shop_count
-		var has_grocery := false
-		# Civic buildings still to place here: city hall, then one model of each kind.
-		var civics: Array[int] = [city_hall_variant - houses]
-		for kind: Array in CIVIC_KINDS:
-			var pick: String = kind[town_rng.randi_range(0, kind.size() - 1)]
-			civics.append(civic_first + civic_names.find(pick))
+		var commercial := TownCommercialPlacement.new(
+			isl.population,
+			candidates.size(),
+			shop_plans,
+			regular_shop_count,
+			city_hall_index,
+			civic_groups,
+			town_rng
+		)
 		for idx in candidates.size():
 			if used_idx.has(idx):
 				continue
-			if (
-				placed_comm >= want_commercial
-				and reserved_comm >= reserve_commercial
-				and civics.is_empty()
-			):
+			if commercial.complete():
 				break
 			var c: Dictionary = candidates[idx]
-			var p: Vector3 = c["p"]
-			var yaw: float = float(c["yaw"])
-			var sc := town_rng.randf_range(0.92, 1.08)
-			var fit: TownLotFit
-			var civic := false
-			for ci in civics:
-				var one: Array[Rect2] = [shop_plans[ci]]
-				fit = TownLotFit.choose(c, one, 0, 1, 1.0)
-				if fit != null:
-					fit.variant = ci
-					civic = true
-					break
-			if fit == null:
-				var shop_idx := town_rng.randi_range(0, regular_shop_count - 1)
-				if not has_grocery and int(c.get("zone", -1)) == StreetPlan.Zone.CORE:
-					shop_idx = grocery_idx
-				fit = TownLotFit.choose(c, shop_plans, shop_idx, regular_shop_count, sc)
+			var yaw := float(c["yaw"])
+			var fit := commercial.choose_fit(c)
 			if fit == null:
 				continue
 			var shop_idx: int = fit.variant
-			sc = fit.scale
-			p = fit.position
-			if shop_idx == grocery_idx:
-				has_grocery = true
+			var sc := fit.scale
+			var p := fit.position
 			var vi := houses + shop_idx
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc)
 			var plan: Rect2 = shop_plans[shop_idx]
@@ -2180,15 +2158,13 @@ func _build_towns() -> void:
 			if lot.x - lot.y > KIT_MAX_DROP or lot.y < 2.4:
 				continue
 			var foot := _footprint(
-				p, yaw, plan, sc, CITY_HALL_CLEAR if vi == city_hall_variant else BUILDING_GAP
+				p, yaw, plan, sc, CITY_HALL_CLEAR if shop_idx == city_hall_index else BUILDING_GAP
 			)
 			if _hits(taken, foot) or _lot_on_street(streets, c, p, yaw, plan, sc, foot):
 				continue
 			taken.append(foot)
 			used_idx[idx] = true
-			if civic:
-				civics.erase(shop_idx)
-			if civic or placed_comm < want_commercial:
+			if commercial.claim_initial(shop_idx):
 				var pad := TownLotFit.pad(c, plan, sc)
 				terrain.level_now(
 					Vector3(p.x, 0, p.z),
@@ -2202,8 +2178,6 @@ func _build_towns() -> void:
 				)
 				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
 				(per_variant[vi] as Array[Transform3D]).append(xf)
-				if vi == city_hall_variant:
-					has_city_hall = true
 				var shop_name: String = shop_names[shop_idx]
 				ShopDressing.dress(shop_name, xf, town_dressing, recent_dress)
 				var front_z: float = SHOP_SHELLS[shop_name].y / 2
@@ -2217,8 +2191,6 @@ func _build_towns() -> void:
 				)
 				_block(p, 7.8)
 				_count_street(isl, c, true)
-				if not civic:
-					placed_comm += 1
 			else:
 				var clot := MapData.TownLot.new()
 				clot.pos = Vector3(p.x, lot.z, p.z)
@@ -2231,7 +2203,6 @@ func _build_towns() -> void:
 				clot.waterfront = float(c["h"]) < 15.0
 				isl.growth_lots.append(clot)
 				_block(p, 5.5)
-				reserved_comm += 1
 
 		# 3. Place initial houses (1 per 100 pop) and reserve residential expansion lots.
 		for idx in candidates.size():
@@ -2316,7 +2287,7 @@ func _build_towns() -> void:
 				reserved_houses += 1
 
 		isl.initial_houses = placed_houses
-		isl.initial_commercial = placed_comm
+		isl.initial_commercial = commercial.initial_count
 
 	_save_lots_cache()
 	for isl in map.towns:
