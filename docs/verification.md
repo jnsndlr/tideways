@@ -65,7 +65,7 @@ With the development build installed, use Xcode's device identifier and its bund
 
 `frames.csv` gives the frame-weighted mean interval, its equivalent FPS and GPU active time for each process, Metal layer and thermal state. The first two seconds of the trace are excluded. Windows crossing thermal boundaries have their own row. The trace contains system-wide Instruments data and can stay on the profiling Mac. To recalculate an existing single-run trace, use `python3 tools/ipad_frame_report.py /path/to/game.trace`.
 
-The road and marine traffic diagnostics also run nightly on main, and on demand from the Actions tab.
+The traffic suite also runs nightly on main and on demand from the Actions tab. Both the fast and traffic suites replay the seed 7 opening through midnight at 8×. The traffic suite also runs the longer 1× pair. At each speed, the ordered bookings, per-ferry sailing counts and closing ledger, including crew and fuel charges, must match at 30 and 60 FPS.
 
 
 During an experiment, run the narrow check that answers today's question. For a tiny text edit, reading the rendered text can be enough. During a refactor, first run a case on current behavior. Where a bug is reproducible, keep the failing case, fix the owner, then confirm the same case passes. When an agreed behavior changes, record the reason on the ticket and update the expectation in the same PR.

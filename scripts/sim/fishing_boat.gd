@@ -220,6 +220,7 @@ func _navigate(delta: float) -> void:
 					return
 				state = State.WAITING
 				traffic.queue_for(quay, self)
+				helm.set_goal(_holding_position())
 		State.WAITING:
 			if traffic.try_lock(quay, self):
 				_begin_arriving()
@@ -284,6 +285,17 @@ func _begin_shooting() -> void:
 	work = Work.SHOOTING
 	_timer = traffic.rng.randf_range(SHOOT_TIME.x, SHOOT_TIME.y)
 	helm.set_goal(_tow_target())
+
+
+## Leave the arrival track to the lock holder. Approach from the usual sea
+## passage, then hold farther offshore if the quay is busy.
+func _holding_position() -> Vector2:
+	var station := traffic.wait_spot(quay, berth)
+	var seaward := Vector2(quay.dir.x, quay.dir.z)
+	var outside := station + seaward * quay.wait_spacing()
+	if traffic.nav.open_at(outside, false) and traffic.nav.clear_line(pos2(), outside, false):
+		return outside
+	return pos2()
 
 
 func _head_home() -> void:
