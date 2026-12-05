@@ -49,8 +49,7 @@ func run() -> void:
 	# Rounded local coordinates and yaw from the failing Linux hull trace.
 	var captured_gap := pilot._ship_gap(Vector2(14.6, -25.9), -0.58)
 	check(absf(captured_gap + 14.55) < 0.1, "Captured hulls must reproduce the hosted contact")
-	pilot._locked = true
-	pilot._gap = pilot._working_gap()
+	pilot._gap = pilot._closing_gap()
 	pilot._yaw = 0.0
 	var station := pilot._station_world(pilot._gap)
 	pilot.position = Vector3(station.x, 0.0, station.y)
