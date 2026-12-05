@@ -43,14 +43,22 @@ check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
 check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
 check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
+compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
   compare_service midnight-1x --day-end --speed=1
-  compare_service midnight-8x --day-end --speed=8
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
+  check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
+  for exit_mode in menu quit; do
+    for phase in "$exit_mode" reopen; do
+      TIDEWAYS_CONTINUE_PHASE="$phase" TIDEWAYS_TEST_COMPANY_SLOT="$logs/continue-$exit_mode.json" \
+        check "continue-$exit_mode-$phase" test \
+        --fixed-fps 30 --script tests/session/interrupted_continue_test.gd
+    done
+  done
   check shared-slip-continue test --fixed-fps 30 --script tests/ui/shared_slip_continue_test.gd
   check same-route-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- --scenario=shared_slip
   check manual-move test --fixed-fps 30 --script tests/traffic/manual_move_test.gd -- --scenario=tie_up_pier

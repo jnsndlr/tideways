@@ -62,6 +62,15 @@ touch "$GITHUB_OUTPUT"
 export TEST_INVENTORY="$fixture/invoked"
 for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
+  for fps in 30 60; do
+    grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"
+    if [[ $suite == traffic ]]; then
+      grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"
+    elif grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"; then
+      echo "Unexpected scheduled 1× replay in fast checks" >&2
+      exit 1
+    fi
+  done
 done
 if ! diff -u <(find tests tools -type f -name '*_test.gd' | LC_ALL=C sort) <(LC_ALL=C sort -u "$TEST_INVENTORY"); then
   echo "Every *_test.gd should be under tests/ and run in the fast or traffic suite." >&2
@@ -75,8 +84,8 @@ else
 fi
 test "$status" -eq 124
 grep -F 'daily-cost timed out after 1s' "$fixture/result" >/dev/null
-if OUTCOME=different-closing-cost GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traffic > "$fixture/result" 2>&1; then
-  echo "Traffic runner accepted a different closing cost" >&2
+if OUTCOME=different-closing-cost GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh fast > "$fixture/result" 2>&1; then
+  echo "Fast runner accepted a different closing cost" >&2
   exit 1
 fi
 grep -q '^+different fuel charge' "$fixture/result"
