@@ -22,6 +22,16 @@ check() {
   echo "Passed $phase in $((SECONDS - start))s"
 }
 
+compare_service() {
+  local scenario=$1 fps
+  shift
+  for fps in 30 60; do
+    check "service-cadence-$scenario-$fps" test --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- \
+      "$@" "--records=$logs/$scenario-$fps.jsonl"
+  done
+  diff -u "$logs/$scenario-30.jsonl" "$logs/$scenario-60.jsonl"
+}
+
 suite=${1:-fast}
 if [[ $suite != fast && $suite != traffic ]]; then
   echo "Usage: bash tools/fast_ci.sh [fast|traffic]" >&2
@@ -34,6 +44,8 @@ check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_t
 check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
 if [[ $suite == traffic ]]; then
+  compare_service midnight-1x --day-end --speed=1
+  compare_service midnight-8x --day-end --speed=8
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
@@ -88,13 +100,8 @@ check ferry-walk-on-restore test --script tests/session/ferry_walk_on_snapshot_t
 check fare-and-deck test --script tests/simulation/fare_deck_test.gd
 check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_test.gd
 check terminal-arrival-clock test --script tests/simulation/terminal_arrival_clock_test.gd
-for layout in opening triangle; do
-  for fps in 30 60; do
-    check "service-cadence-$layout-$fps" test --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- \
-      "--$layout" "--records=$logs/$layout-$fps.jsonl"
-  done
-  diff -u "$logs/$layout-30.jsonl" "$logs/$layout-60.jsonl"
-done
+compare_service opening --opening
+compare_service triangle --triangle
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd
