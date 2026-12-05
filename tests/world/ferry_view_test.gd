@@ -17,11 +17,11 @@ func run() -> void:
 	ferry.add_child(view)
 	check_hull(view, ferry)
 	ferry.state = Ferry.State.LOADING
-	ferry._process(0.0)
+	ferry.advance_service(0.0)
 	check_gates(view, false, true)
 	ferry.remove_child(view)
 	ferry.voyage.depart()
-	ferry._process(0.1)
+	ferry.advance_service(0.1)
 	expect(ferry.traveled > 0.0, "A ferry with its view detached advances on its route")
 	sim.wind_dir = "E"
 	sim.wind_speed = 36
@@ -40,12 +40,12 @@ func run() -> void:
 	var ramp := ferry._ramp(ferry.here())
 	if ramp:
 		ramp.snap_down()
-	ferry._process(0.0)
+	ferry.advance_service(0.0)
 	check_gates(view, true, false)
 	if ramp:
 		ramp.lift()
-		ramp._process(0.25)
-		ferry._process(0.0)
+		ramp.advance_service(0.25)
+		ferry.advance_service(0.0)
 		check_gates(view, true, true)
 	sim.free()
 	if failures == 0:

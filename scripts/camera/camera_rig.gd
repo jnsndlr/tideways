@@ -279,10 +279,10 @@ func _process(_delta: float) -> void:
 
 	if follow != null and is_instance_valid(follow):
 		# Aloft (a plane), look at it rather than the ground under it.
-		var up := follow.global_position.y
-		target_pos = Vector3(
-			follow.global_position.x, up if up > 20.0 else 0.0, follow.global_position.z
-		)
+		var at := follow.global_position
+		if follow.is_physics_interpolated_and_enabled():
+			at = follow.get_global_transform_interpolated().origin
+		target_pos = Vector3(at.x, at.y if at.y > 20.0 else 0.0, at.z)
 
 	var k := 1.0 - exp(-dt * 10.0)
 	position = position.lerp(target_pos, k)

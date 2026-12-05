@@ -15,6 +15,10 @@ run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
 
+[autoload]
+
+ServiceClock="*res://scripts/sim/ferry_service_clock.gd"
+
 [display]
 
 window/size/viewport_width=1600
@@ -174,3 +178,8 @@ focus_distance={
 "type": "float",
 "value": 380.0
 }
+
+[physics]
+
+common/physics_ticks_per_second=30
+common/physics_interpolation=true

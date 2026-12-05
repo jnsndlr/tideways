@@ -160,7 +160,7 @@ func check_fast_ferry_turn() -> void:
 	var craft := Track.new()
 	world.add_child(ferry)
 	world.add_child(craft)
-	ferry.set_process(false)
+	ferry.set_physics_process(false)
 	ferry.free_sail = true
 	ferry.state = Ferry.State.SAILING
 	ferry.speed = 20

@@ -75,8 +75,8 @@ func _midnight() -> void:
 	)
 	check(CompanyClockSnapshot.restore(record, restored), "Read the minute before midnight")
 	var half_minute := 0.5 / Units.MINUTES_PER_SECOND
-	live._process(half_minute)
-	restored._process(half_minute)
+	live.advance_service(half_minute)
+	restored.advance_service(half_minute)
 	check(live.day == 20 and restored.day == 20, "Both companies roll over exactly once")
 	check(
 		restored.minutes == 0.375 and restored.minutes == live.minutes,
@@ -221,12 +221,12 @@ func _step(ferry: Ferry) -> void:
 	for term: Terminal in ferry.sim.terminals.values():
 		for ramp in term.slip_ramps:
 			if ramp:
-				ramp._process(DT)
+				ramp.advance_service(DT)
 	ferry.pay_crew(minutes)
-	ferry._process(DT)
+	ferry.advance_service(DT)
 	for car: Vehicle in ferry.sim.traffic.get_children():
 		if not car.path.is_empty() and not car.is_queued_for_deletion():
-			car._process(DT)
+			car.advance_service(DT)
 
 
 func _save(ferry: Ferry) -> Dictionary:

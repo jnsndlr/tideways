@@ -74,7 +74,7 @@ func _setup_poses() -> void:
 	root.add_child(towers)
 	_ramp = SlipRamp.new(0.0)
 	root.add_child(_ramp)
-	_ramp.set_process(false)
+	_ramp.set_physics_process(false)
 	_ramp.add_child(SlipRampView.new(_ramp))
 	var water := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -111,7 +111,7 @@ func _pose_shots() -> bool:
 		match _pose:
 			"mid":
 				_ramp.lower()
-				_ramp._process(SlipRamp.SPAN_TIME * 0.5)
+				_ramp.advance_service(SlipRamp.SPAN_TIME * 0.5)
 			"down":
 				_ramp.snap_down()
 	var cam: Camera3D = root.get_viewport().get_camera_3d()

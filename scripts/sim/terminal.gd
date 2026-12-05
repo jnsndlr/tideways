@@ -690,7 +690,12 @@ func _close_up(lane: Lane) -> void:
 		k += c.slots
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	var dmin := Units.game_minutes(delta)
 	if build_remaining > 0.0:
 		_advance_construction(dmin)
@@ -790,6 +795,7 @@ func _spawn_car(source := sim.rng) -> void:
 		var d := path[1] - path[0]
 		car.rotation.y = atan2(d.x, d.z)
 		car.straighten()
+	car.reset_physics_interpolation()
 	car.drive(path, _on_car_reached_lot.bind(lane))
 	car.entering_lot = true
 
@@ -836,6 +842,7 @@ func prefill(frames: BuildFrameBudget = null) -> void:
 				car.position = queue_position(lane.v, k, car)
 				car.rotation.y = atan2(town.dock_dir.x, town.dock_dir.z)
 				car.straighten()
+				car.reset_physics_interpolation()
 				car.lane_v = lane.v
 				car.dest = rid
 				car.lot_arrival = sim.abs_minutes() - sim.rng.randf_range(0.0, 20.0)
@@ -893,6 +900,7 @@ func _spawn_passenger(source := sim.rng, minute := sim.abs_minutes()) -> void:
 		var spot := _waiting_spot(_visible_passenger_count())
 		var face := atan2(town.dock_dir.x, town.dock_dir.z)
 		node.position = door
+		node.reset_physics_interpolation()
 		node.walk(PackedVector3Array([spot]), Callable(), 0.0, face)
 	(
 		passenger_queue

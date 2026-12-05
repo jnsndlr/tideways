@@ -93,8 +93,8 @@ func _compare_pair(live: Simulation, rows: Array) -> void:
 			),
 			"Actual source processing order, exact positions and rounded paths survive"
 		)
-		original[i]._process(0.025)
-		copy[i]._process(0.025)
+		original[i].advance_service(0.025)
+		copy[i].advance_service(0.025)
 		check(original[i].position.is_equal_approx(copy[i].position), "Next traffic step matches")
 	check(
 		hull._last_vehicle_clear_of_lot() == ferry._last_vehicle_clear_of_lot(),
@@ -103,7 +103,7 @@ func _compare_pair(live: Simulation, rows: Array) -> void:
 	var ledger := fresh.ledger.snapshot(fresh.map.routes)
 	for frame in 6000:
 		for car in _active_cars(fresh):
-			car._process(DT)
+			car.advance_service(DT)
 		if OutboundTrafficSnapshot.capture(fresh).is_empty():
 			break
 	check(

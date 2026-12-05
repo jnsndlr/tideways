@@ -107,6 +107,7 @@ static func restore(
 	if not _install(data, sim, make_vehicle):
 		sim.free()
 		return null
+	sim.reset_physics_interpolation()
 	return sim
 
 

@@ -32,13 +32,13 @@ func _check_project(tie_up: bool) -> void:
 	var balance := live.available_cash
 	check(term.buy_refit(index), "Buy an existing berth widening from the real catalogue")
 	var checkpoints := [_save(term)]
-	term._process(0)
+	term.advance_service(0)
 	checkpoints.append(_save(term))
-	term._process((TerminalRefit.ARRIVAL + 2) / Units.MINUTES_PER_SECOND)
+	term.advance_service((TerminalRefit.ARRIVAL + 2) / Units.MINUTES_PER_SECOND)
 	checkpoints.append(_save(term))
-	term._process((term.refit_remaining - 10) / Units.MINUTES_PER_SECOND)
+	term.advance_service((term.refit_remaining - 10) / Units.MINUTES_PER_SECOND)
 	checkpoints.append(_save(term))
-	term._process(100 / Units.MINUTES_PER_SECOND)
+	term.advance_service(100 / Units.MINUTES_PER_SECOND)
 	var finished := _save(term)
 	checkpoints.append(finished)
 	check(
@@ -94,9 +94,9 @@ func _compare(saved: Dictionary, expected: Dictionary, index: int) -> void:
 				TerminalRefit.Stage.WORKING
 			]
 		)
-		term._process(0)
-		term._process(1000 / Units.MINUTES_PER_SECOND)
-		term._process(1000 / Units.MINUTES_PER_SECOND)
+		term.advance_service(0)
+		term.advance_service(1000 / Units.MINUTES_PER_SECOND)
+		term.advance_service(1000 / Units.MINUTES_PER_SECOND)
 		check(
 			widened.size() == int(owed),
 			"Apply remaining widening exactly once, including a single long step"

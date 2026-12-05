@@ -93,7 +93,7 @@ func _initialize() -> void:
 		"Daily receipts"
 	)
 	sim.minutes = 1439.0
-	sim._process(2.0)
+	sim.advance_service(2.0)
 	check(
 		(
 			sim.cars_today == 0
@@ -289,7 +289,7 @@ func _check_midnight_costs() -> void:
 	boat._burn(FerryOperatingCosts.METRES_PER_NM)
 	var fuel := 3.6 * boat.fc.burn
 	var half_minute_pay := boat.crew_per_hour() / 120.0
-	sim._process(1.0 / Units.MINUTES_PER_SECOND)
+	sim.advance_service(1.0 / Units.MINUTES_PER_SECOND)
 	check(is_equal_approx(sim.ledger.yesterday["fuel"], fuel), "Midnight posts fuel once")
 	check(is_equal_approx(sim.ledger.yesterday["crew"], half_minute_pay), "Yesterday ends at midnight")
 	boat.post_costs(true)

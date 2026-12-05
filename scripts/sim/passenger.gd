@@ -15,6 +15,10 @@ var _stand_yaw := NAN
 var _walking := false
 
 
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+
+
 static func create(model_variant: int) -> Passenger:
 	var passenger := Passenger.new()
 	passenger.variant = absi(model_variant) % VARIANT_COUNT
@@ -33,6 +37,7 @@ func stand_facing(pos: Vector3, yaw: float) -> void:
 	_on_arrive = Callable()
 	_stand_yaw = NAN
 	_set_walking(false)
+	reset_physics_interpolation()
 
 
 func walk(
@@ -45,7 +50,7 @@ func walk(
 	if path.is_empty():
 		_finish_walk()
 		return
-	set_process(true)
+	set_physics_process(true)
 	if delay <= 0.0:
 		_set_walking(true)
 	else:
@@ -54,7 +59,7 @@ func walk(
 
 func _set_walking(walking: bool) -> void:
 	_walking = walking
-	set_process(true)
+	set_physics_process(true)
 
 
 func _tick_idle(_delta: float) -> void:
@@ -72,7 +77,12 @@ func _finish_walk() -> void:
 		cb.call(self)
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	if delay > 0.0:
 		delay -= delta
 		_tick_idle(delta)

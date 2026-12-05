@@ -34,7 +34,7 @@ func arrivals(fps: int) -> Dictionary:
 	# company RNG between frames as unrelated simulation work can do in play.
 	for frame in range(12 * fps):
 		sim.rng.randi()
-		sim._process(8.0 / fps)
+		sim.advance_service(8.0 / fps)
 	for term: Terminal in sim.terminals.values():
 		for pax: Dictionary in term.passenger_queue.slice(prior_counts[term]):
 			passengers.append([term.town.key, pax.dest, pax.variant, pax.arrival])

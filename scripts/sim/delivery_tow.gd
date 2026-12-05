@@ -118,6 +118,8 @@ func setup(s: Simulation, f: Ferry, pts: PackedVector2Array, away := false) -> v
 	rev.reverse()
 	_out = NavPath.new(rev)
 	f.tow = self
+	# The tug owns the hull pose on render frames while it is under tow.
+	f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# Lying where she will lie (or lies): the pose she ends (or starts) in.
 	_berth = f.global_position
 	_dock_yaw = _yaw_of(Vector2(f.global_basis.z.x, f.global_basis.z.z))
@@ -303,6 +305,8 @@ func _leave() -> void:
 	if is_instance_valid(ferry):
 		ferry.consort = null
 		ferry.tow = null
+		ferry.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		ferry.reset_physics_interpolation()
 	var pts := PackedVector2Array([pos2()])
 	var out := -heading2()
 	if is_instance_valid(ferry):

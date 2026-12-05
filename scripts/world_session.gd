@@ -173,6 +173,7 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	_setup_frames.finish()
 	if _setup_frames.cancelled or not is_instance_valid(sim):
 		return
+	sim.reset_physics_interpolation()
 	process_mode = previous_mode
 	var town_dev := TownDevPanel.new()
 	town_dev.name = "TownDevPanel"
@@ -240,8 +241,8 @@ func _attach_scenery(world: Node3D, backdrop: Backdrop) -> void:
 	# in batches. Preserve sites, route lines and lights that start hidden.
 	var pending: Array[Node3D] = []
 	if async_build:
-		for child: Node3D in world.get_children():
-			if child.visible:
+		for child in world.get_children():
+			if child is Node3D and child.visible:
 				child.hide()
 				pending.append(child)
 		backdrop.hide()

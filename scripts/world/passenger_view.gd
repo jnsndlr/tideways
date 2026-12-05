@@ -153,7 +153,7 @@ static func create_view(model_variant: int) -> Passenger:
 			_enable_walk_loop(pax._anim)
 		if pax._skeleton != null:
 			pax._cache_idle_bones()
-	pax.set_process(true)
+	pax.set_physics_process(true)
 	return pax
 
 

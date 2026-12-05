@@ -584,7 +584,12 @@ func _ferry_sizes() -> Array[int]:
 	return sizes
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	var dmin := Units.game_minutes(delta)
 	weather.step(dmin)
 	const DAY_MINUTES := 24.0 * 60.0

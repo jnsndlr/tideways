@@ -22,7 +22,7 @@ static func capture(sim: Simulation) -> Variant:
 		if car.dest < -1 or car.dest >= sim.map.towns.size():
 			return null
 		var leader := -1
-		if is_instance_valid(car.leader) and car.leader.is_processing():
+		if is_instance_valid(car.leader) and car.leader.is_physics_processing():
 			if not indexes.has(car.leader):
 				return null
 			leader = indexes[car.leader]

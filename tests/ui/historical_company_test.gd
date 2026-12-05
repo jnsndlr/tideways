@@ -109,5 +109,39 @@ func _continue_paid_boarding(session: WorldSession) -> bool:
 				_matched = false
 				change_scene_to_file(Scenes.MENU)
 				await scene_changed
-				return await enter_game("Continue", Scenes.MAIN_MAP) and _matched
+				if not await enter_game("Continue", Scenes.MAIN_MAP) or not _matched:
+					return false
+				return await _finish_paid_boarding(current_scene.sim, entries)
 	return fail("No paid boarding vehicle with a saved leader")
+
+
+## Check the first resumed parking against the receipts of this single-ferry
+## company. Other vehicles can legitimately pay while the follower drives on.
+func _finish_paid_boarding(sim: Simulation, saved: Array) -> bool:
+	var ferry := sim.ferries[0]
+	var follower := ferry._last_sent
+	if not is_instance_valid(follower) or not is_instance_valid(follower.leader):
+		return fail("Continue did not reconnect the paid follower")
+	var paid_slots := {}
+	for entry: Dictionary in saved:
+		paid_slots[int(entry.slot)] = true
+	var cars := sim.ledger.cars_total
+	var fares := sim.ledger.revenue_total
+	sim.process_mode = Node.PROCESS_MODE_INHERIT
+	var deadline := Time.get_ticks_msec() + 90000
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		if not ferry.aboard.has(follower):
+			continue
+		var manifest: Variant = FerryVehicleManifest.capture(ferry)
+		if not manifest is Array:
+			return fail("Could not read the manifest after the restored vehicle parked")
+		for entry: Dictionary in manifest:
+			if not paid_slots.has(int(entry.slot)):
+				cars += 1
+				fares += entry.fare_paid
+		return (
+			(sim.ledger.cars_total == cars and sim.ledger.revenue_total == fares)
+			or fail("Parking the restored follower changed receipts beyond the new bookings")
+		)
+	return fail("The paid vehicle did not finish boarding after Continue")

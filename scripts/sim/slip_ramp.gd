@@ -51,6 +51,7 @@ func crossing(dv: float) -> PackedVector3Array:
 
 
 func _init(v: float) -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	name = "SlipRamp"
 	position.x = v
 
@@ -87,6 +88,7 @@ func _resume_pose(span: float, apron: float) -> void:
 	span_fraction = span
 	apron_fraction = apron
 	pose_changed.emit(span_fraction, apron_fraction)
+	reset_physics_interpolation()
 
 
 ## Down and lying on the ferry's deck, as it is for a boat already in at the start.
@@ -95,6 +97,7 @@ func snap_down() -> void:
 	span_fraction = 0.0
 	apron_fraction = 0.0
 	pose_changed.emit(span_fraction, apron_fraction)
+	reset_physics_interpolation()
 
 
 ## Cars may cross.
@@ -107,7 +110,12 @@ func is_clear() -> bool:
 	return apron_fraction >= 1.0
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if FerryServiceClock.step_seconds > 0.0:
+		advance_service(FerryServiceClock.step_seconds)
+
+
+func advance_service(delta: float) -> void:
 	var was := Vector2(span_fraction, apron_fraction)
 	# The apron only comes down onto a span already at the deck, and the span only
 	# lifts with the apron folded up.
