@@ -85,6 +85,7 @@ check ferry-view test --script tests/world/ferry_view_test.gd
 check ferry-walk-on-restore test --script tests/session/ferry_walk_on_snapshot_test.gd
 check fare-and-deck test --script tests/simulation/fare_deck_test.gd
 check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_test.gd
+check terminal-arrival-clock test --script tests/simulation/terminal_arrival_clock_test.gd
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd

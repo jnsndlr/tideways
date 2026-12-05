@@ -46,6 +46,8 @@ const FERRY_NAMES := [
 ## A dock site's terminal takes this long to build once bought (TID-319: at least 12 h).
 const DOCK_BUILD_MINUTES := 12.0 * 60.0
 
+const ARRIVAL_TICKS_PER_MINUTE := 4
+
 var map: MapData
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -588,6 +590,7 @@ func _process(delta: float) -> void:
 	const DAY_MINUTES := 24.0 * 60.0
 	while minutes + dmin >= DAY_MINUTES:
 		var to_midnight := DAY_MINUTES - minutes
+		_advance_arrivals(minutes, DAY_MINUTES)
 		for ferry in ferries:
 			ferry.pay_crew(to_midnight)
 		_advance_docks(to_midnight)
@@ -604,11 +607,22 @@ func _process(delta: float) -> void:
 			term.served_today = 0
 			term.passengers_served_today = 0
 		town_growth.start_day()
+	_advance_arrivals(minutes, minutes + dmin)
 	minutes += dmin
 	for ferry in ferries:
 		ferry.pay_crew(dmin)
 	_advance_docks(dmin)
 	town_growth.step(dmin)
+
+
+## Both ends use the saved company clock, so resuming between ticks needs no extra cursor.
+func _advance_arrivals(start_minute: float, end_minute: float) -> void:
+	var first := floori(start_minute * ARRIVAL_TICKS_PER_MINUTE) + 1
+	var last := floori(end_minute * ARRIVAL_TICKS_PER_MINUTE)
+	for tick in range(first, last + 1):
+		var absolute_tick := day * 1440 * ARRIVAL_TICKS_PER_MINUTE + tick
+		for term: Terminal in terminals.values():
+			term.advance_arrivals(absolute_tick)
 
 
 ## What building a terminal at `town`'s dock site costs (its tier), or 0 if it can't be bought.
@@ -656,9 +670,11 @@ func post_running_costs(ferry: Ferry, fuel: float, crew: float, trip: bool) -> v
 
 
 func make_vehicle(
-	parent: Node3D = null, truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE
+	parent: Node3D = null,
+	truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE,
+	source: RandomNumberGenerator = null
 ) -> Vehicle:
-	var vehicle: Vehicle = _create_vehicle.call(rng, truck_share)
+	var vehicle: Vehicle = _create_vehicle.call(source if source else rng, truck_share)
 	vehicle.road_traffic = road_traffic
 	(parent if parent else traffic).add_child(vehicle)
 	return vehicle
@@ -749,17 +765,17 @@ func demand_factor() -> float:
 	return TrafficDemand.factor(hour())
 
 
-func demand_rate(isl: MapData.Town) -> float:
+func demand_rate(isl: MapData.Town, at_hour := hour()) -> float:
 	return (
-		TrafficDemand.vehicle_arrivals_per_minute(isl.population, hour(), avg_vehicle_fare_at(isl))
+		TrafficDemand.vehicle_arrivals_per_minute(isl.population, at_hour, avg_vehicle_fare_at(isl))
 		* town_growth.vehicle_demand_multiplier(isl)
 	)
 
 
-func passenger_demand_rate(isl: MapData.Town) -> float:
+func passenger_demand_rate(isl: MapData.Town, at_hour := hour()) -> float:
 	return (
 		TrafficDemand.passenger_arrivals_per_minute(
-			isl.population, hour(), avg_passenger_fare_at(isl)
+			isl.population, at_hour, avg_passenger_fare_at(isl)
 		)
 		* town_growth.passenger_demand_multiplier(isl)
 	)

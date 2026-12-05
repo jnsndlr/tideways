@@ -698,15 +698,30 @@ func _process(delta: float) -> void:
 		_refit.advance(dmin, refit_stage == RefitStage.CLEARING and _refit_slip_clear())
 	if _assignments != null and _assignments.has_moves():
 		_assignments.apply_when_clear()
-	_spawn_acc += sim.demand_rate(town) * dmin
-	while _spawn_acc >= 1.0:
-		_spawn_acc -= 1.0
-		_spawn_car()
-	_pax_spawn_acc += sim.passenger_demand_rate(town) * dmin
-	while _pax_spawn_acc >= 1.0:
-		_pax_spawn_acc -= 1.0
-		_spawn_passenger()
 	turned_recent *= pow(0.985, dmin)
+
+
+func advance_arrivals(tick: int) -> void:
+	const STEP := 1.0 / Simulation.ARRIVAL_TICKS_PER_MINUTE
+	var minute := tick * STEP
+	var hour := fmod(minute, 1440.0) / 60.0
+	_spawn_acc += sim.demand_rate(town, hour) * STEP
+	var cars := floori(_spawn_acc)
+	_spawn_acc -= cars
+	for i in cars:
+		_spawn_car(_arrival_rng(tick, false, i))
+	_pax_spawn_acc += sim.passenger_demand_rate(town, hour) * STEP
+	var passengers := floori(_pax_spawn_acc)
+	_pax_spawn_acc -= passengers
+	for i in passengers:
+		_spawn_passenger(_arrival_rng(tick, true, i), minute)
+
+
+## A full lane or an unrelated actor consuming randomness cannot reroll the next arrival.
+func _arrival_rng(tick: int, walk_on: bool, index: int) -> RandomNumberGenerator:
+	var source := RandomNumberGenerator.new()
+	source.seed = hash([sim.map.map_seed, town.key, tick, walk_on, index])
+	return source
 
 
 ## Whether any route calls at this terminal (an idle slip draws no traffic).
@@ -718,7 +733,7 @@ func has_service() -> bool:
 
 
 ## A destination for a new car, weighted by how many people live there.
-func _pick_destination() -> int:
+func _pick_destination(source: RandomNumberGenerator) -> int:
 	var total := 0.0
 	var weights := {}
 	for dest in lanes.keys():
@@ -729,7 +744,7 @@ func _pick_destination() -> int:
 			(dest_town.population + 600.0) * sim.town_growth.destination_pull_multiplier(dest_town)
 		)
 		total += weights[dest]
-	var pick := sim.rng.randf() * total
+	var pick := source.randf() * total
 	for rid in weights.keys():
 		pick -= weights[rid]
 		if pick <= 0.0:
@@ -750,13 +765,13 @@ func _open_street_count() -> int:
 	return n
 
 
-func _spawn_car() -> void:
+func _spawn_car(source := sim.rng) -> void:
 	if not has_service():
 		return
 	if _open_street_count() != _streets_open:
 		_build_road_paths()
-	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town))
-	car.dest = _pick_destination()
+	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town), source)
+	car.dest = _pick_destination(source)
 	var lane := _pick_lane(car.dest, car.slots)
 	if lane == null:
 		lane = _shared_lane(car.dest, car.slots)
@@ -767,7 +782,7 @@ func _spawn_car() -> void:
 	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
 	if lane == extra_lane:
 		_queue_changed()
-	var path := _inbound[sim.rng.randi() % _inbound.size()].duplicate()
+	var path := _inbound[source.randi() % _inbound.size()].duplicate()
 	path.append(_local(to_local(path[-1]).x, Layout.LOT_BACK + 2.4))
 	path.append(_local(lane.v, Layout.LOT_BACK + 4.8))
 	car.position = path[0]
@@ -863,14 +878,14 @@ func _visible_passenger_count() -> int:
 	return n
 
 
-func _spawn_passenger() -> void:
+func _spawn_passenger(source := sim.rng, minute := sim.abs_minutes()) -> void:
 	if not has_service():
 		return
 	if passenger_queue.size() >= PASSENGER_CAPACITY:
 		turned_recent += 0.5
 		return
-	var dest := _pick_destination()
-	var variant := sim.rng.randi() % Passenger.VARIANT_COUNT
+	var dest := _pick_destination(source)
+	var variant := source.randi() % Passenger.VARIANT_COUNT
 	var node: Passenger = null
 	if _visible_passenger_count() < MAX_VISIBLE_PASSENGERS:
 		node = sim.make_passenger(variant)
@@ -884,7 +899,7 @@ func _spawn_passenger() -> void:
 		. append(
 			{
 				"dest": dest,
-				"arrival": sim.abs_minutes(),
+				"arrival": minute,
 				"variant": variant,
 				"node": node,
 			}
@@ -898,7 +913,7 @@ func _prefill_passengers() -> void:
 	var count := sim.rng.randi_range(4, 10)
 	var face := atan2(town.dock_dir.x, town.dock_dir.z)
 	for i in count:
-		var dest := _pick_destination()
+		var dest := _pick_destination(sim.rng)
 		var variant := sim.rng.randi() % Passenger.VARIANT_COUNT
 		var node := sim.make_passenger(variant)
 		node.stand_at(_waiting_spot(i), face)
