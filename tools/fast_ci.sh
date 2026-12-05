@@ -191,6 +191,7 @@ check holding-lane test --fixed-fps 30 --script tests/simulation/holding_lane_te
 check wind-wave-fallback test --script tests/world/wind_wave_cache_test.gd -- --check-fallback
 check fish-quay-wait test --script tests/traffic/fish_quay_wait_test.gd
 check finger-berth-clearance test --script tests/traffic/finger_berth_clearance_test.gd
+check pilot-transfer test --fixed-fps 30 --script tests/traffic/pilot_transfer_test.gd
 check berth-group test --script tests/traffic/berth_group_test.gd
 check harbor-depth-cache test --script tests/world/harbor_depth_cache_test.gd
 check ipad-render-scale test --script tests/world/ipad_render_scale_test.gd
