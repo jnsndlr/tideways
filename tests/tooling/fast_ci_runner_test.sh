@@ -20,6 +20,9 @@ for arg in "$@"; do
       echo "booking 1" > "${arg#--records=}"
       if [[ "$OUTCOME" == different-booking && " $* " == *" --fixed-fps 60 "* ]]; then
         echo "extra fare" >> "${arg#--records=}"
+      fi
+      if [[ "$OUTCOME" == different-closing-cost && " $* " == *" --day-end "* && " $* " == *" --fixed-fps 60 "* ]]; then
+        echo "different fuel charge" >> "${arg#--records=}"
       fi ;;
   esac
 done
@@ -72,6 +75,11 @@ else
 fi
 test "$status" -eq 124
 grep -F 'daily-cost timed out after 1s' "$fixture/result" >/dev/null
+if OUTCOME=different-closing-cost GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traffic > "$fixture/result" 2>&1; then
+  echo "Traffic runner accepted a different closing cost" >&2
+  exit 1
+fi
+grep -q '^+different fuel charge' "$fixture/result"
 for outcome in different-booking unrelated-load-error recovery-error-other-phase early-exit script-error one-leak multiple-leaks process-failure; do
   if OUTCOME="$outcome" GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh > "$fixture/result" 2>&1; then
     echo "Runner accepted $outcome" >&2
