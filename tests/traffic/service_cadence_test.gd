@@ -40,6 +40,8 @@ var fare_cents := 0
 var vehicle_bookings := 0
 var passenger_bookings := 0
 var triangle := false
+var day_end := false
+var opening_day: int
 var pause_ticks := 0
 var paused_at := 0.0
 var paused_bookings := 0
@@ -59,13 +61,15 @@ func _start() -> void:
 		quit(1)
 		return
 	triangle = options.has("triangle")
+	day_end = options.has("day-end")
 	seed(TinyRegion.SEED)
 	var region := TinyRegion.build(3 if triangle else 2)
 	sim = RecordingSimulation.new(_vehicle, SlipModel.authored_span, SlipModel.authored_guides)
 	sim.record = _booking
 	root.add_child(sim)
 	sim.setup(region.map, region.terrain)
-	Engine.time_scale = 8.0
+	opening_day = sim.day
+	Engine.time_scale = float(options.get("speed", 8))
 	physics_frame.connect(_observe)
 
 
@@ -100,7 +104,8 @@ func _observe() -> void:
 		if pause_ticks == 16:
 			Engine.time_scale = 16.0
 			changed_speed = true
-	if sim.minutes < 720.0 and failure.is_empty():
+	var finished := sim.day > opening_day if day_end else sim.minutes >= 720.0
+	if not finished and failure.is_empty():
 		return
 	var trips: Array[int] = []
 	for ferry: Ferry in sim.ferries:
@@ -108,17 +113,29 @@ func _observe() -> void:
 	if (
 		vehicle_bookings == 0
 		or passenger_bookings == 0
-		or vehicle_bookings != sim.ledger.cars_today
-		or passenger_bookings != sim.ledger.passengers_today
-		or fare_cents != roundi(sim.ledger.today.fares * 100.0)
+		or vehicle_bookings != sim.ledger.cars_total
+		or passenger_bookings != sim.ledger.passengers_total
+		or fare_cents != roundi(sim.ledger.revenue_total * 100.0)
 		or trips.max() == 0
 		or (triangle and (trips.size() < 2 or not changed_speed))
 	):
 		failure = "The per-booking replay did not cover both fares and completed service"
 	var total := [trips, vehicle_bookings, passenger_bookings, fare_cents]
 	records.store_line(JSON.stringify(total))
+	if day_end:
+		var ledger := sim.ledger
+		var closed := ledger.yesterday
+		if (
+			ledger.cars_yesterday + ledger.cars_today != vehicle_bookings
+			or ledger.passengers_yesterday + ledger.passengers_today != passenger_bookings
+			or roundi((closed.fares + ledger.today.fares) * 100.0) != fare_cents
+			or closed.crew <= 0.0
+			or closed.fuel <= 0.0
+		):
+			failure = "Midnight did not preserve the completed service day's receipts and costs"
+		records.store_line(JSON.stringify(ledger.snapshot(sim.map.routes), "", true, true))
 	records.close()
-	print("Noon [trips, vehicles, walk-ons, cents]: ", total)
+	print("Day end" if day_end else "Noon", " [trips, vehicles, walk-ons, cents]: ", total)
 	physics_frame.disconnect(_observe)
 	sim.free()
 	Engine.time_scale = 1.0

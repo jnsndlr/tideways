@@ -32,7 +32,11 @@ var side := 1.0                # the ship's side it works: +1 starboard, -1 port
 var jobs := 0
 var _goal_timer := 0.0
 var _gap := 0.0                # how far off the ship's side its station is now
-var _locked := false           # holding its station
+var _locked := false:
+	set(value):
+		_locked = value
+		# A locked tender follows the ship's completed turn on this frame.
+		process_priority = ship.process_priority + 1 if value else 0
 var _along := 0.0              # how far its station has dropped back along the ship (sheering off)
 var _holding := false          # lying stopped at its standby or waiting spot
 
@@ -350,9 +354,8 @@ func _keep_station(delta: float) -> void:
 			else:
 				_break_off()
 			return
-		var p := pos2().move_toward(st, (ship.speed + 4.5) * delta)
-		position = Vector3(p.x, position.y, p.y)
-		_yaw = rotate_toward(_yaw, ship_yaw, 0.6 * delta)
+		position = Vector3(st.x, position.y, st.y)
+		_yaw = ship_yaw
 		speed = ship.speed
 	else:
 		# Coming up from astern, it swings wide of the ship's quarter first.
@@ -466,7 +469,9 @@ func _water_line(a: Vector2, b: Vector2) -> bool:
 ## the ship's (so its ends can't swing in against the ship's side).
 func _station_world(g: float) -> Vector2:
 	var h := ship.heading2()
-	var swing := half_seg * absf(sin(angle_difference(_yaw, atan2(h.x, h.y)))) + 0.45
+	var swing := 0.45
+	if not _locked:
+		swing += half_seg * absf(sin(angle_difference(_yaw, atan2(h.x, h.y))))
 	var st := _station(g + swing)
 	var right := Vector2(-h.y, h.x)
 	return ship.pos2() + h * (st.x + _along) + right * side * st.y

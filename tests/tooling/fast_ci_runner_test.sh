@@ -20,6 +20,9 @@ for arg in "$@"; do
       echo "booking 1" > "${arg#--records=}"
       if [[ "$OUTCOME" == different-booking && " $* " == *" --fixed-fps 60 "* ]]; then
         echo "extra fare" >> "${arg#--records=}"
+      fi
+      if [[ "$OUTCOME" == different-closing-cost && " $* " == *" --day-end "* && " $* " == *" --fixed-fps 60 "* ]]; then
+        echo "different fuel charge" >> "${arg#--records=}"
       fi ;;
   esac
 done
@@ -59,6 +62,15 @@ touch "$GITHUB_OUTPUT"
 export TEST_INVENTORY="$fixture/invoked"
 for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
+  for fps in 30 60; do
+    grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"
+    if [[ $suite == traffic ]]; then
+      grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"
+    elif grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"; then
+      echo "Unexpected scheduled 1× replay in fast checks" >&2
+      exit 1
+    fi
+  done
 done
 if ! diff -u <(find tests tools -type f -name '*_test.gd' | LC_ALL=C sort) <(LC_ALL=C sort -u "$TEST_INVENTORY"); then
   echo "Every *_test.gd should be under tests/ and run in the fast or traffic suite." >&2
@@ -72,6 +84,11 @@ else
 fi
 test "$status" -eq 124
 grep -F 'daily-cost timed out after 1s' "$fixture/result" >/dev/null
+if OUTCOME=different-closing-cost GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh fast > "$fixture/result" 2>&1; then
+  echo "Fast runner accepted a different closing cost" >&2
+  exit 1
+fi
+grep -q '^+different fuel charge' "$fixture/result"
 for outcome in different-booking unrelated-load-error recovery-error-other-phase early-exit script-error one-leak multiple-leaks process-failure; do
   if OUTCOME="$outcome" GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh > "$fixture/result" 2>&1; then
     echo "Runner accepted $outcome" >&2
