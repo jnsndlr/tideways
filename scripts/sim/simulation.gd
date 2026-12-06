@@ -48,6 +48,7 @@ const DOCK_BUILD_MINUTES := 12.0 * 60.0
 
 const ARRIVAL_TICKS_PER_MINUTE := 4
 
+var launch_settings: SimulationLaunchSettings
 var map: MapData
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -109,8 +110,10 @@ func _init(
 	create_vehicle: Callable,
 	transfer_spans := true,
 	slip_guides := true,
-	create_passenger := Passenger.create
+	create_passenger := Passenger.create,
+	settings := SimulationLaunchSettings.new()
 ) -> void:
+	launch_settings = SimulationLaunchSettings.new(settings.rough_landings, settings.ferry_sizes)
 	uses_transfer_spans = transfer_spans
 	uses_slip_guides = slip_guides
 	_create_vehicle = create_vehicle
@@ -576,11 +579,10 @@ func _ferry_sizes() -> Array[int]:
 			pop += 8000.0 if map.island_of(town).is_mainland else float(town.population)
 		demand.append(pop * 0.5)
 	var sizes := FerryClass.sizes_by_demand(demand)
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--ferry-sizes="):
-			var forced := arg.substr(14).split(",")
-			for i in sizes.size():
-				sizes[i] = clampi(int(forced[i % forced.size()]), 1, FerryClass.MAX_SIZE)
+	var forced := launch_settings.ferry_sizes
+	if not forced.is_empty():
+		for i in sizes.size():
+			sizes[i] = forced[i % forced.size()]
 	return sizes
 
 

@@ -5,7 +5,9 @@ const DT := 0.1
 var _last_target: WeakRef
 
 
-func _world(relief := false, slip_guides := false) -> Simulation:
+func _world(
+	relief := false, slip_guides := false, settings := SimulationLaunchSettings.new()
+) -> Simulation:
 	var region := TinyRegion.build()
 	for town in region.map.towns:
 		town.open_lanes = 2
@@ -21,7 +23,7 @@ func _world(relief := false, slip_guides := false) -> Simulation:
 		second.boat = extra.key
 		second.stops = scenario.schedules.front().stops.duplicate()
 		scenario.schedules.append(second)
-	var sim := Simulation.new(VehicleFactory.create, true, slip_guides)
+	var sim := Simulation.new(VehicleFactory.create, true, slip_guides, Passenger.create, settings)
 	root.add_child(sim)
 	sim.setup(region.map, region.terrain, scenario)
 	_last_target = weakref(sim)

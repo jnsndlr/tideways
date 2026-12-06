@@ -303,7 +303,8 @@ func _setup_simulation(charts: MarineCharts) -> void:
 		VehicleFactory.create,
 		SlipModel.authored_span,
 		SlipModel.authored_guides,
-		PassengerView.create_view
+		PassengerView.create_view,
+		Scenes.launch_options.simulation
 	)
 	var saved := _resume_data
 	if not saved.is_empty() and not saved.has("snapshot"):
