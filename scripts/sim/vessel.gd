@@ -15,6 +15,11 @@ extends Node3D
 ## ship (ferries and cargo ships, which everything smaller keeps clear of).
 enum Road { MOORED, MANOEUVRING, RESTRICTED, FISHING, SAIL, POWER, SHIP }
 
+# Held up this long without making way, a vessel stops giving way to paths and
+# CPAs (only hulls still count) for STUCK_GO seconds and works its own way out.
+const STUCK_AFTER := 8.0
+const STUCK_GO := 10.0
+
 const DODGE_SLOPE := 0.3  # metres across per metre run while sidestepping
 const DODGE_CRAB := 0.7  # m/s across when barely moving (thrusters)
 var vessel_name := ""
@@ -46,6 +51,7 @@ var clear := INF
 var blocker: Vessel = null
 var blocked_by_hull := false  # (rather than by giving way to another's path)
 var cpa_cap := INF  # speed it may make and still keep a passing ship's CPA open
+# Advanced on the movement clock for this vessel.
 var stuck_t := 0.0  # how long it has been held up without making way
 var go_t := 0.0  # while > 0, it has stopped giving way (only hulls count) to work free
 var contact_t := 0.0  # how long it has sat pressed against another hull
@@ -187,6 +193,21 @@ func self_look() -> float:
 func shown_look() -> float:
 	var look := maxf(speed * 6.0 + speed * speed / (2.0 * yield_decel) + half_seg + 9.0, self_look())
 	return minf(look, minf(clear, hold))
+
+
+## The caller supplies this vessel's movement clock, once per movement step.
+func advance_yield_timer(delta: float) -> void:
+	if not wants_to_move():
+		stuck_t = 0.0
+	elif go_t > 0.0:
+		go_t = maxf(0.0, go_t - delta)
+	elif speed < 0.4 and not resting() and path_left() > 20.0 and hold > 20.0:
+		stuck_t += delta
+		if stuck_t > STUCK_AFTER:
+			stuck_t = 0.0
+			go_t = STUCK_GO
+	else:
+		stuck_t = 0.0
 
 
 ## Fastest it may go and still stop within `clear`.

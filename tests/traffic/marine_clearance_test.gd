@@ -148,6 +148,7 @@ func run() -> void:
 	for boat in [follower, crossing, peer]:
 		boat.free()
 	check_fast_ferry_turn()
+	check_ferry_yield_timer()
 	finish()
 
 
@@ -198,3 +199,25 @@ func check_fast_ferry_turn() -> void:
 			"Crossing the ferry path requires yielding until it turns away"
 		)
 	world.free()
+
+
+func check_ferry_yield_timer() -> void:
+	var ferry := Ferry.new()
+	root.add_child(ferry)
+	ferry.set_physics_process(false)
+	ferry.free_sail = true
+	ferry.state = Ferry.State.SAILING
+	ferry._free_path = PackedVector2Array([Vector2.ZERO, Vector2.DOWN * 600])
+	var boats: Array[Vessel] = [ferry]
+	var clearance := MarineClearance.new()
+	var service_step := 8.0 / FerryServiceClock.HZ
+	for draws_per_tick in [1, 2]:
+		ferry.stuck_t = 0.0
+		ferry.go_t = 0.0
+		for tick in range(1, 70):
+			ferry.advance_yield_timer(service_step)
+			for draw in draws_per_tick:
+				clearance.update(boats, service_step / draws_per_tick)
+			check((ferry.go_t > 0.0) == (tick >= 31 and tick < 69),
+				"Ferry override window at tick %d with %d renders" % [tick, draws_per_tick])
+	ferry.free()
