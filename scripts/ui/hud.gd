@@ -1182,40 +1182,11 @@ func _refresh_panels() -> void:
 				show_toast("%s DOCKED AT %s" % [f.ferry_name.to_upper(), f.here().town.name.to_upper()], body, 8.0)
 			_crossings_seen = f.trips
 	elif selected_vessel:
-		var v := selected_vessel
-		_info_title.text = v.vessel_name.to_upper()
-		var rows := [["Status", v.status_text()], ["Speed", "%.1f kn" % Units.knots(v.speed)]]
-		if v is Sailboat:
-			_info_sub.text = "%s · out of %s" % [v.type_text(), (v as Sailboat).marina_name((v as Sailboat).marina)]
-			rows.append(["Passages", str((v as Sailboat).trips)])
-		elif v is MotorYacht:
-			var y := v as MotorYacht
-			_info_sub.text = "%s · out of %s" % [v.type_text(), y.marina_name(y.marina)]
-			rows.append(["Outings", str(y.trips)])
-		elif v is FishingBoat:
-			var f := v as FishingBoat
-			_info_sub.text = "%s · out of %s" % [v.type_text(), f.quay_name()]
-			rows.append(["Hold", "%d%% full" % roundi(f.fish_hold * 100.0)])
-			rows.append(["Trips", str(f.trips)])
-		elif v is PilotBoat:
-			var pb := v as PilotBoat
-			_info_sub.text = "%s · out of %s" % [v.type_text(), pb.wharf_name()]
-			rows.append(["Ships met", str(pb.jobs)])
-		elif v is Tug:
-			var tg := v as Tug
-			_info_sub.text = "%s · out of %s" % [v.type_text(), tg.wharf_name()]
-			rows.append(["Escorts", str(tg.jobs)])
-		else:
-			_info_sub.text = "%s · transiting" % v.type_text()
-			rows.append(["Distance to go", "%.1f km" % (v.path_left() / 1000.0)])
-			if v is CargoShip:
-				var cs := v as CargoShip
-				rows.append(["Pilot", cs.pilot_text()])
-				if cs.needs_escort():
-					var esc := cs.escort.vessel_name if is_instance_valid(cs.escort) else ("Escorted" if cs.escorted else "Awaiting a tug")
-					rows.append(["Escort", esc])
-		_set_rows(rows)
-		_info_button.text = "Stop following" if rig.follow == v else "Follow"
+		var info := VesselInspectorRows.new(selected_vessel, rig.follow == selected_vessel)
+		_info_title.text = info.title
+		_info_sub.text = info.subtitle
+		_set_rows(info.rows)
+		_info_button.text = info.follow_label
 	elif selected_plane:
 		var c := selected_plane
 		_info_title.text = c.tail
