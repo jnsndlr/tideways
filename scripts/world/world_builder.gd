@@ -180,8 +180,6 @@ const FENCE_SPAN := 2.4
 ## and the soft edge around it in metres.
 const YARD_LEVEL := 0.85
 const YARD_BLEND := 4.0
-const YARD_MIN := 4.0
-const YARD_MAX := 11.0
 ## Place towns on TownLots (blocks + frontage lots from the StreetPlan) instead of the grid.
 const USE_PLAN_LOTS := true
 ## Gap kept between neighbouring buildings, and the clear ground round city hall.
@@ -2101,12 +2099,8 @@ func _build_towns() -> void:
 		)
 
 		# Every lot the land gives is kept for growth: about one shop to three houses.
-		var want_houses := TownGrowth.target_houses_for(isl.population)
-		var reserve_houses := candidates.size()
 		var taken: Array[PackedVector2Array] = []  # footprints placed or reserved so far
 		var streets := _street_hash(isl)
-		var placed_houses := 0
-		var reserved_houses := 0
 		var used_idx := {}
 
 		# 1. Reserve up to 4 flat landmark pads (1 near downtown, 3 on the outer apron for
@@ -2204,24 +2198,20 @@ func _build_towns() -> void:
 				isl.growth_lots.append(clot)
 				_block(p, 5.5)
 
-		# 3. Place initial houses (1 per 100 pop) and reserve residential expansion lots.
+		var residential := TownHousePlacement.new(isl.population, house_plans, town_rng)
 		for idx in candidates.size():
 			if used_idx.has(idx):
 				continue
-			if placed_houses >= want_houses and reserved_houses >= reserve_houses:
-				break
 			var c: Dictionary = candidates[idx]
-			var p: Vector3 = c["p"]
 			var yaw: float = float(c["yaw"])
-			var vi := town_rng.randi_range(0, houses - 1)
-			var fit := TownLotFit.choose(c, house_plans, vi, houses, 1.0)
+			var fit := residential.choose_fit(c)
 			if fit == null:
 				continue
-			vi = fit.variant
+			var vi := fit.variant
 			var hsc: float = fit.scale
-			p = fit.position
+			var p := fit.position
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * hsc)
-			var plan: Rect2 = Models.kit_footprint(kit_names[vi])
+			var plan := house_plans[vi]
 			var lot := _kit_lot_heights(p, basis, plan)
 			if lot.x - lot.y > KIT_MAX_DROP or lot.y < 2.4:
 				continue
@@ -2230,7 +2220,8 @@ func _build_towns() -> void:
 				continue
 			taken.append(foot)
 			used_idx[idx] = true
-			if placed_houses < want_houses:
+			var yard := TownHousePlacement.yard_extent(c, plan, hsc)
+			if residential.claim_initial():
 				var pad := TownLotFit.pad(c, plan, hsc)
 				terrain.level_now(
 					Vector3(p.x, 0, p.z),
@@ -2244,22 +2235,21 @@ func _build_towns() -> void:
 				)
 				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
 				(per_variant[vi] as Array[Transform3D]).append(xf)
-				var yd := _yard_extent(c, plan, hsc)
-				if yd.y != 0.0:
+				if yard.y != 0.0:
 					# Ease the back yard partway toward the house's ground so the fence
 					# isn't swallowed by bumps; still keeps some of the hill.
 					terrain.level_now(
 						Vector3(p.x, 0, p.z),
 						basis.z.normalized(),
-						yd.y,
+						yard.y,
 						plan.position.y * hsc,
-						-yd.x,
-						yd.x,
+						-yard.x,
+						yard.x,
 						lot.z,
 						YARD_BLEND,
 						YARD_LEVEL
 					)
-				add_yard(yards, Vector3(p.x, lot.z, p.z), yaw, plan, hsc, yd.x, yd.y)
+				add_yard(yards, Vector3(p.x, lot.z, p.z), yaw, plan, hsc, yard.x, yard.y)
 				_entry_light(
 					xf,
 					Models.kit_marker(kit_names[vi], "PorchLight"),
@@ -2268,7 +2258,6 @@ func _build_towns() -> void:
 				)
 				_block(p, 7.8)
 				_count_street(isl, c, true)
-				placed_houses += 1
 			else:
 				var hlot := MapData.TownLot.new()
 				hlot.pos = Vector3(p.x, lot.z, p.z)
@@ -2278,15 +2267,13 @@ func _build_towns() -> void:
 				hlot.kind = MapData.TownLot.Kind.HOUSE
 				hlot.street = _count_street(isl, c, false)
 				hlot.variant = vi
-				var hyd := _yard_extent(c, plan, hsc)
-				hlot.yard_half = hyd.x
-				hlot.yard_back = hyd.y
+				hlot.yard_half = yard.x
+				hlot.yard_back = yard.y
 				hlot.waterfront = float(c["h"]) < 15.0
 				isl.growth_lots.append(hlot)
 				_block(p, 5.5)
-				reserved_houses += 1
 
-		isl.initial_houses = placed_houses
+		isl.initial_houses = residential.initial_count
 		isl.initial_commercial = commercial.initial_count
 
 	_save_lots_cache()
@@ -2302,21 +2289,7 @@ func _build_towns() -> void:
 		ShopDressing.emit(root, dressing[id], "ShopDressing%d" % id)
 
 
-## [half width, back z] of a house's yard in its own frame (+Z toward the street);
-## back z is 0 when there's no yard.
-func _yard_extent(c: Dictionary, plan: Rect2, sc: float) -> Vector2:
-	if not c.has("lot_w"):
-		return Vector2.ZERO
-	var front_z := plan.end.y * sc + TownLotFit.SETBACK
-	var lot_back := front_z - float(c["lot_d"]) + 0.6
-	var house_back := plan.position.y * sc
-	if house_back - lot_back < YARD_MIN:
-		return Vector2.ZERO
-	var half := maxf(float(c["lot_w"]) * 0.5 - 0.4, plan.size.x * sc * 0.5)
-	return Vector2(half, maxf(lot_back, house_back - YARD_MAX))
-
-
-## Fence and garden for the house at `at`/`yaw` (see _yard_extent) into `mb`.
+## Fence and garden for the house at `at`/`yaw` into `mb`.
 func add_yard(
 	mb: MeshBuilder, at: Vector3, yaw: float, plan: Rect2, sc: float, half: float, back: float
 ) -> void:
