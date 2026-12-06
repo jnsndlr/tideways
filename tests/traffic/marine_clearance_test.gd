@@ -218,6 +218,8 @@ func check_ferry_yield_timer() -> void:
 			ferry.advance_yield_timer(service_step)
 			for draw in draws_per_tick:
 				clearance.update(boats, service_step / draws_per_tick)
-			check((ferry.go_t > 0.0) == (tick >= 31 and tick < 69),
-				"Ferry override window at tick %d with %d renders" % [tick, draws_per_tick])
+			check(
+				(ferry.go_t > 0.0) == (tick >= 31 and tick < 69),
+				"Ferry override window at tick %d with %d renders" % [tick, draws_per_tick]
+			)
 	ferry.free()
