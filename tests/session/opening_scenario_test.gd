@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/support/ui_test_driver.gd"
 ## Verify the company a player gets when Play opens the authored map.
 
 func _initialize() -> void:
@@ -63,14 +63,16 @@ func _check(sim: Simulation, hud: Hud) -> String:
 		return "Gullrock should start idle with no waiting cars or lane purchase"
 	hud.select_town(idle.town, false)
 	if (
-		not hud._terminal_bar.is_visible_in_tree()
-		or hud._tb["terminal"][2].text != "No scheduled service"
+		not ui_control(hud, "TerminalBar").is_visible_in_tree()
+		or ui_label(hud, "TerminalServiceStatus").text != "No scheduled service"
 	):
 		return "The idle terminal should show its service status instead of a wait estimate"
-	hud._port_tabs["Details"].pressed.emit()
-	if not hud._info_grid.is_visible_in_tree() or hud._info_grid.get_child_count() == 0:
+	var details := ui_control(hud, "PortDetails") as Button
+	details.pressed.emit()
+	var rows := ui_control(hud, "InspectorDetails")
+	if not rows.is_visible_in_tree() or rows.get_child_count() == 0:
 		return "Opening Details should show the idle terminal inspector"
-	for label: Label in hud._info_grid.get_children():
+	for label: Label in rows.get_children():
 		if label.text == "Avg. wait":
 			return "The idle terminal inspector should omit its unused wait estimate"
 	return ""
