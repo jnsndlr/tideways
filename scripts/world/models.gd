@@ -407,7 +407,8 @@ static func ferry(fc: FerryClass) -> ArrayMesh:
 			_cache["ferry_thin_shadow_2"] = baked.thin_shadow
 			if FerryNetModel.authored:
 				_cache["ferry_net_mid_2"] = baked.net
-	return _cached("ferry_%d" % fc.size, func(): return FerryHullModel.build(fc))
+	var key := "ferry_%d" if fc.authored_hull else "classic_ferry_%d"
+	return _cached(key % fc.size, func(): return FerryHullModel.build(fc))
 
 
 ## Moving spans and fixed towers share immutable meshes across installed slips.
@@ -418,6 +419,8 @@ static func slip_mesh(part: String) -> ArrayMesh:
 ## Car-deck nets at either end share their class mesh.
 static func ferry_net(fc: FerryClass) -> ArrayMesh:
 	var key := "ferry_net_mid_%d" if FerryNetModel.authored else "ferry_net_%d"
+	if not fc.authored_hull:
+		key = "classic_hull_" + key
 	return _cached(key % fc.size, func(): return FerryNetModel.build(fc))
 
 
@@ -488,7 +491,8 @@ static func spout() -> ArrayMesh:
 
 
 static func ferry_lights(fc: FerryClass) -> ArrayMesh:
-	return _cached("ferry_lights_%d" % fc.size, func(): return FerryHullModel.lights(fc))
+	var key := "ferry_lights_%d" if fc.authored_hull else "classic_ferry_lights_%d"
+	return _cached(key % fc.size, func(): return FerryHullModel.lights(fc))
 
 
 static func sailboat() -> ArrayMesh:

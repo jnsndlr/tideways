@@ -114,7 +114,9 @@ func _init(
 	create_passenger := Passenger.create,
 	settings := SimulationLaunchSettings.new()
 ) -> void:
-	launch_settings = SimulationLaunchSettings.new(settings.rough_landings, settings.ferry_sizes)
+	launch_settings = SimulationLaunchSettings.new(
+		settings.rough_landings, settings.ferry_sizes, settings.hulls
+	)
 	uses_transfer_spans = transfer_spans
 	uses_slip_guides = slip_guides
 	_create_vehicle = create_vehicle

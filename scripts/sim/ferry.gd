@@ -80,7 +80,6 @@ const SHIFT_NEAR := 500.0
 
 const FREE_TURN := 0.35  # rad/s she swings at under her own steering
 const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
-static var _lane_w := -1.0
 
 var boarding := FerryVehicleBoarding.new()
 var expenses := FerryExpenses.new()
@@ -307,7 +306,7 @@ func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	sim = s
 	_lay_up.berth_changed.connect(sim.berths_changed.emit)
 	route = r
-	fc = FerryClass.of(size)
+	fc = sim.launch_settings.hulls.of(size)
 	ferry_name = nm
 	vessel_name = nm
 	name = nm
@@ -1856,11 +1855,11 @@ static func _yaw_in(ys: PackedFloat32Array, s: float) -> float:
 ## (offset to starboard sailing A → B, its rate per metre of s). Nothing for
 ## LANE_OUT out of each slip, then she eases over (smoothstep) across lane_ease()
 ## onto her lane, LANE_WIDTH off the centreline, and back again coming in.
-static func lane_offset_on(r: MapData.Route, s: float) -> Vector2:
+func lane_offset_on(r: MapData.Route, s: float) -> Vector2:
 	var ease := lane_ease(r.length)
 	if ease < 1.0:
 		return Vector2.ZERO
-	var w := minf(lane_width(), ease * 0.3)
+	var w := minf(lane_width(sim.launch_settings.hulls), ease * 0.3)
 	var u := minf(s, r.length - s)
 	var x := clampf((u - LANE_OUT) / ease, 0.0, 1.0)
 	var slope := w * 6.0 * x * (1.0 - x) / ease
@@ -1875,13 +1874,8 @@ static func lane_ease(length: float) -> float:
 
 ## Centreline to the middle of a lane: two of the biggest hulls on opposite lanes
 ## keep LANE_GAP between them.
-static func lane_width() -> float:
-	if _lane_w < 0.0:
-		var biggest := 0.0
-		for size: int in FerryClass.TABLE:
-			biggest = maxf(biggest, FerryClass.of(size).hull_radius)
-		_lane_w = LANE_GAP * 0.5 + biggest + 1.0
-	return _lane_w
+static func lane_width(hulls: FerryHullCatalog) -> float:
+	return LANE_GAP * 0.5 + hulls.largest_radius() + 1.0
 
 
 ## How much further she goes on her lane than along the centreline, about `s`.
