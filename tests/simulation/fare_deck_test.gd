@@ -240,7 +240,15 @@ func _check_operating_rates() -> void:
 	var burn := boat.next_captain.crossing_burn(1852.0, boat.paced_cruise())
 	check(is_equal_approx(boat.leg_fuel(boat.route), 7.0 * hull.burn * burn / (1852.0 * hull.cruise * hull.cruise)), "Configured timetable fuel")
 	var quote := FleetPanel.class_text(hull.size, sim.operating_costs)
-	check(quote.contains("%s / hr · fuel ~%s / nm" % [Hud.fmt_money(crew), Hud.fmt_money(7.0 * hull.burn)]), "Fleet quotes use company rates")
+	check(
+		quote.contains(
+			(
+				"%s / hr · fuel ~%s / nm"
+				% [HudStyle.fmt_money(crew), HudStyle.fmt_money(7.0 * hull.burn)]
+			)
+		),
+		"Fleet quotes use company rates"
+	)
 	boat._burn(1852.0)
 	boat.pay_crew(60.0)
 	boat.post_costs(true)
