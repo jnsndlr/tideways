@@ -202,6 +202,7 @@ check historical-company test --fixed-fps 30 --script tests/ui/historical_compan
 check quick-save-ui test --fixed-fps 30 --script tests/ui/quick_save_ui_test.gd
 check opening-economy-ui test --fixed-fps 30 --script tests/ui/opening_economy_ui_test.gd
 check menu smoke --fixed-fps 30 --quit-after 30 res://scenes/menu.tscn
+check vessel-inspector test --fixed-fps 30 --script tests/ui/vessel_inspector_test.gd
 check hud test --fixed-fps 30 --script tests/ui/ferry_ui_test.gd
 check touch-edit test --fixed-fps 30 --script tests/ui/touch_edit_test.gd
 check sandbox test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --seed=123 --frames=120 --verify-opening
