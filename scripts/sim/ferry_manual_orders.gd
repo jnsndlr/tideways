@@ -256,7 +256,7 @@ func _turn_back() -> void:
 	across.y = 0.0
 	# She heads +Z when _minus (she left from her -Z end), and turning +yaw swings
 	# +Z towards +X: turn towards the side she's crossing to.
-	var heading := 1.0 if _boat._minus else -1.0
+	var heading := 1.0 if _boat.voyage.minus_end_at_port() else -1.0
 	var want := 1.0 if across.length() < 1.0 or across.dot(from.basis.x) * heading >= 0.0 else -1.0
 	if signf(d) != want and absf(d) > PI * 0.5:
 		d -= signf(d) * TAU

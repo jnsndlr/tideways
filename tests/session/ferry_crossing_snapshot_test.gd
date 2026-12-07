@@ -313,7 +313,7 @@ func _compare_resume(
 	if restored:
 		var checkpoint := saved.duplicate(true)
 		if not forward_leader.is_empty():
-			var rig := ferry._last_sent
+			var rig := ferry.dock_service.dispatch_leader
 			check(
 				(
 					is_instance_valid(rig)

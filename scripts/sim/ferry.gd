@@ -149,12 +149,6 @@ var fleet_key := ""                 # follows the hull through renames and route
 var schedule: Scenario.Schedule     # the stops she runs (null when restored from a save)
 var _offsets: Array[float] = []  # plan_offsets(stops), cached
 var late_by := 0.0           # minutes late she left her last stop
-## Her +Z end faces the current route's B → A rather than A → B (she came onto
-## this leg from one running the other way; a double-ended ferry never turns).
-## Her -Z end is the one towards the terminal she is at (or last left).
-var _minus: bool:
-	get:
-		return at_a != voyage.reversed
 var _yaw_cache := {}  # route id -> _yaws for it
 var ferry_name := ""
 var term_a: Terminal
@@ -236,7 +230,6 @@ var _manual_landed: bool:
 var _return_distance := -1.0  # separation used for the cached path length
 var _return_half_length := -1.0
 var _return_length := 0.0
-var _last_sent: Vehicle  # the last car sent on or off, which the next one follows
 var _state_time: float:
 	get: return voyage.state_time
 	set(value): voyage.state_time = value
@@ -309,7 +302,7 @@ func start_staggered(i: int) -> void:
 					car.queue_free()
 					break
 				_take_slots(slot, car)
-				_set_parked(car, _park_xform(slot, car))
+				car.park_on_deck(_park_xform(slot, car))
 				car.dest = destination().town.id
 				car.fare_paid = sim.ledger.vehicle_fare_for(route.id) * car.fare_multiplier()
 				aboard.append(car)
@@ -461,7 +454,7 @@ func _take_leg() -> void:
 	if next == route:
 		return
 	var term := here()
-	var minus := _minus
+	var minus := voyage.minus_end_at_port()
 	# Whatever water she held round the slip on the old route is free.
 	release_corridors()
 	var old := route
@@ -567,7 +560,7 @@ func _park_local(slot: int, car: Vehicle, from_minus: bool) -> Vector3:
 ## Where and which way `car` parks from `slot`: as _park_local, facing along the hull,
 ## or in an arcing lane laid along the arc between its two ends.
 func _park_xform(slot: int, car: Vehicle) -> Transform3D:
-	return parked_pose(slot, car, _minus)
+	return parked_pose(slot, car, voyage.minus_end_at_port())
 
 
 func parked_pose(slot: int, car: Vehicle, from_minus: bool) -> Transform3D:
@@ -634,11 +627,11 @@ func _wing_path(x: float, e: float, out: bool) -> PackedVector3Array:
 
 ## The slots of `car`'s run from `slot`, going back toward the end it boards from.
 func _take_slots(slot: int, car: Vehicle) -> void:
-	deck.reserve(slot, car.slots, _minus, car.get_instance_id())
+	deck.reserve(slot, car.slots, voyage.minus_end_at_port(), car.get_instance_id())
 
 
 func _free_slot(car: Vehicle) -> int:
-	return deck.find_space(car.slots, car.is_tall, _minus)
+	return deck.find_space(car.slots, car.is_tall, voyage.minus_end_at_port())
 
 
 func _physics_process(_delta: float) -> void:
@@ -664,7 +657,7 @@ func advance_service(delta: float) -> void:
 	# Both nets up under way; alongside, the one at the docked end (-Z at A) is down
 	# while cars drive off and on over it, once the apron is down on the deck.
 	var docked := state != State.SAILING and _ramp_down()
-	open_net_end = (-1 if _minus else 1) if docked else 0
+	open_net_end = (-1 if voyage.minus_end_at_port() else 1) if docked else 0
 	if berth != Berth.WORKING:
 		_let_go_of_slip()
 		_tick_berth(delta)
@@ -702,7 +695,7 @@ func _begin_unloading() -> void:
 		ramp_at(here()).land()
 	_state_time = 0.0
 	dock_service.vehicle_dispatch = 0.0
-	_last_sent = null
+	dock_service.dispatch_leader = null
 	_queue_disembarking()
 
 
@@ -721,7 +714,7 @@ func _queue_disembarking() -> void:
 			pax_stay.append(pax)
 	passengers_aboard = pax_stay
 	unloading.queue_passengers(pax_off, PAX_DISPATCH_GAP, PAX_UNLOAD_SECONDS)
-	var exit_sign := -1.0 if _minus else 1.0
+	var exit_sign := -1.0 if voyage.minus_end_at_port() else 1.0
 	unloading.vehicles.sort_custom(
 		func(a: Vehicle, b: Vehicle): return a.position.z * exit_sign > b.position.z * exit_sign
 	)
@@ -797,9 +790,9 @@ func _try_lay_up() -> bool:
 ## Outbound vehicles cross the boarding approaches before joining the central
 ## exit lane. Give the last vehicle room to clear the crossing before loading.
 func _last_vehicle_clear_of_lot() -> bool:
-	if not is_instance_valid(_last_sent):
+	if not is_instance_valid(dock_service.dispatch_leader):
 		return true
-	return here().to_local(_last_sent._tail()).z < Layout.LANE_HEAD
+	return here().to_local(dock_service.dispatch_leader._tail()).z < Layout.LANE_HEAD
 
 
 ## Seconds before the next car may follow `car`: long enough for it to pull its own
@@ -810,12 +803,12 @@ func _gap_after(car: Vehicle) -> float:
 
 func _send(car: Vehicle, path: PackedVector3Array, on_arrive: Callable) -> void:
 	car.drive(path, on_arrive)
-	car.leader = _last_sent
-	_last_sent = car
+	car.leader = dock_service.dispatch_leader
+	dock_service.dispatch_leader = car
 
 
 func _drive_off(car: Vehicle) -> void:
-	var exit_z := -fc.end_z if _minus else fc.end_z
+	var exit_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
 	var path := PackedVector3Array()
 	var x := car.position.x
 	if fc.is_upper(car.position.y):
@@ -875,7 +868,7 @@ func schedule_routes() -> Array[MapData.Route]:
 
 
 func _walk_off(variant: int, jitter := 0.0) -> void:
-	var exit_z := -fc.end_z if _minus else fc.end_z
+	var exit_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
 	var walk_x := -minf(fc.throat_x, 3.8) + jitter
 	var pax := sim.make_passenger(variant)
 	var start := to_global(Vector3(walk_x, Layout.DECK_Y, exit_z * 0.72))
@@ -897,7 +890,7 @@ func _walk_on(pax_data: Dictionary, term: Terminal) -> void:
 		node.reset_physics_interpolation()
 	walk_ons.track(node)
 	var jitter := ((walk_ons.sent % 3) - 1) * 0.45
-	var entry_z := -fc.end_z if _minus else fc.end_z
+	var entry_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
 	var walk_x := -minf(fc.throat_x, 3.8) + jitter * 0.4
 	var path := term.passenger_boarding_path(slip_at(term), jitter)
 	path.append(_over_apron(Vector3(walk_x, Layout.DECK_Y, entry_z)))
@@ -917,7 +910,7 @@ func _begin_loading() -> void:
 	_state_time = 0.0
 	dock_service.loading_since = sim.abs_minutes()
 	dock_service.vehicle_dispatch = 0.0
-	_last_sent = null
+	dock_service.dispatch_leader = null
 	speed = 0.0
 
 
@@ -1044,7 +1037,7 @@ func boarding_path(
 	car: Vehicle, term: Terminal, slot: int, park: Transform3D
 ) -> PackedVector3Array:
 	var local := park.origin
-	var entry_z := -fc.end_z if _minus else fc.end_z
+	var entry_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
 	var path := term.boarding_path(car, slip_at(term))
 	var lane := fc.cols[slot % fc.lanes]
 	if fc.upper.has(slot % fc.lanes):
@@ -1078,13 +1071,6 @@ func boarding_finished() -> void:
 		elif not manual_orders.manual:
 			manual_orders._set_down_short(here().town.id, serves_from_here())
 		_queue_disembarking()
-
-
-func _set_parked(car: Vehicle, park: Transform3D) -> void:
-	car.position = park.origin
-	car.rotation = Vector3(0.0, park.basis.get_euler().y, 0.0)
-	car.straighten()
-	car.reset_physics_interpolation()
 
 
 func _tick_sailing(delta: float) -> void:
@@ -1346,12 +1332,12 @@ func _place(s: float) -> void:
 
 
 ## Her pose: _base_xf turned landing.askew about her middle and swung landing.lie about her landing
-## end (the one towards the terminal she is at or last left: -Z if _minus).
+## end (the one towards the terminal she is at or last left: -Z if voyage.minus_end_at_port()).
 func _pose() -> Transform3D:
 	var xf := _straight_xf()
 	if absf(landing.lie) < 1e-6:
 		return xf
-	var pivot := Vector3(0, 0, -fc.half_length if _minus else fc.half_length)
+	var pivot := Vector3(0, 0, -fc.half_length if voyage.minus_end_at_port() else fc.half_length)
 	var turn := Basis(Vector3.UP, landing.lie)
 	return xf * Transform3D(turn, pivot - turn * pivot)
 
@@ -1459,8 +1445,7 @@ func _choose_landing(g: SlipGuides) -> void:
 	landing.side = 1.0 if landing_rng.randf() < 0.5 else -1.0
 	landing.approach_angle = 0.0
 	# Lying at the dock: how far clear of that wall she is straight, and how much
-	# nearer a degree askew brings her (turning her landing end, +Z if _minus coming
-	# in, towards that side).
+	# nearer a degree of rotation brings her landing end to that wall.
 	var s_end := _route_s(run_length())
 	var p := route_point(s_end)
 	var docked := Transform3D(
@@ -1469,7 +1454,7 @@ func _choose_landing(g: SlipGuides) -> void:
 	var wall := _wall_for(g, docked, landing.side)
 	if wall < 0:
 		return
-	var probe := landing.side * (1.0 if _minus else -1.0) * deg_to_rad(1.0)
+	var probe := landing.side * (1.0 if voyage.minus_end_at_port() else -1.0) * deg_to_rad(1.0)
 	var straight := _wall_pens(g, docked)[wall]
 	var turned := _wall_pens(g, docked * Transform3D(Basis(Vector3.UP, probe), Vector3.ZERO))[wall]
 	if straight == -INF or turned <= straight:
@@ -1639,7 +1624,7 @@ func _fender_local(g: SlipGuides, f: SlipGuides.Fender) -> Vector3:
 ## How far she swings to lie against the dolphins on the side the tide sets her: until
 ## the first fender that side she reaches has her LIE_PRESS into it.
 func _lie_target(g: SlipGuides) -> float:
-	var sea := 1.0 if _minus else -1.0
+	var sea := 1.0 if voyage.minus_end_at_port() else -1.0
 	var pivot_z := -sea * fc.half_length
 	# The tide's side of the slip, as a side of her.
 	var across := _base_xf.basis.inverse() * (g.global_basis * Vector3.RIGHT)
@@ -1673,7 +1658,7 @@ func _lie_target(g: SlipGuides) -> float:
 
 ## How far her hull, swung `lie` about her landing end, reaches into the furthest wing wall.
 func _max_wall_pen(g: SlipGuides, lie: float) -> float:
-	var pivot := Vector3(0, 0, -fc.half_length if _minus else fc.half_length)
+	var pivot := Vector3(0, 0, -fc.half_length if voyage.minus_end_at_port() else fc.half_length)
 	var turn := Basis(Vector3.UP, lie)
 	var most := -INF
 	for pen in _wall_pens(g, _straight_xf() * Transform3D(turn, pivot - turn * pivot)):
@@ -2540,7 +2525,7 @@ func _rejoin_route() -> void:
 	berth = Berth.WORKING
 	select_leg(r)
 	at_a = r.a == from_id
-	voyage.reversed = at_a != _minus
+	voyage.reversed = at_a != voyage.minus_end_at_port()
 	voyage.end_slips = [-1, -1]
 	var dest := destination()
 	if slip >= 0 and slip != dest.town.slip_index(r.id):

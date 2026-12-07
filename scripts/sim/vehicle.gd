@@ -151,6 +151,14 @@ func trailer_xform() -> Transform3D:
 	return transform * trailer.transform * Transform3D(Basis(), Vector3(0, -pin.y, -pin.z))
 
 
+## Settle a boarded vehicle into its assigned space without interpolating across decks.
+func park_on_deck(park: Transform3D) -> void:
+	position = park.origin
+	rotation = Vector3(0.0, park.basis.get_euler().y, 0.0)
+	straighten()
+	reset_physics_interpolation()
+
+
 ## Lines the trailer up behind the tractor (placed, not driven).
 func straighten() -> void:
 	if trailer:

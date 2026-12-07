@@ -27,7 +27,7 @@ func _run() -> void:
 	second._tick_unloading(0.1)
 	ok = ok and first.unloading.vehicles.is_empty() and second.unloading.vehicles.size() == 1
 	if ok:
-		var car := first._last_sent
+		var car := first.dock_service.dispatch_leader
 		car.global_position = terminal.to_global(Vector3(0, Layout.LOT_Y, Layout.LOT_FRONT))
 		first._tick_unloading(4.0)
 		second._tick_unloading(0.1)

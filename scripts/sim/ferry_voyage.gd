@@ -26,6 +26,11 @@ var end_slips: Array[int] = [-1, -1]
 var lane_fraction := 0.0  # how far out on her lane she keeps (1 on a route she shares, 0 alone)
 
 
+## True when the -Z end of this double-ended ferry faces the port it serves or just left.
+func minus_end_at_port() -> bool:
+	return at_a != reversed
+
+
 func depart() -> void:
 	state = State.SAILING
 	traveled = 0.0
