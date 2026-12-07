@@ -1,0 +1,7 @@
+{
+  "artifact_sha256": {
+    "harbor.dll": "185242f8e4bbc345d3a623ed782f24f79c0a40696c45753e0256f25cbca076d3",
+    "libharbor.so": "1a20a1b5b3ec181a81ec0a869ba8a8cc231a2e10d7551ca4f606ff88c5aad658"
+  },
+  "source_sha256": "de726c3db6ff9dde81c929639f3f08b4e68ff6c0c00b519d9f5df5a4d702e3fa"
+}
