@@ -13,10 +13,6 @@ const CPA_RANGE := 400.0
 const CPA_HORIZON := 90.0
 const CPA_KEEP := 40.0
 const CPA_FACTORS := [1.0, 0.7, 0.45, 0.25, 0.1, 0.0]
-# Held up this long without making way, a vessel stops giving way to paths and
-# CPAs (only hulls still count) for STUCK_GO seconds and works its own way out.
-const STUCK_AFTER := 8.0
-const STUCK_GO := 10.0
 # Sidesteps (m to starboard, then port) a vessel on rails tries before slowing to
 # keep a CPA open, and how long it holds one before easing back to its path.
 const DODGE_OFFSETS := [25.0, 50.0, 75.0, 100.0, -25.0, -50.0, -75.0]
@@ -270,19 +266,10 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 		v.cpa_cap = INF
 		v.blocker = null
 		v.blocked_by_hull = false
+		if not v is Ferry:
+			v.advance_yield_timer(dt)
 		if not own.has(v):
-			v.stuck_t = 0.0
 			continue
-		# Stuck breaker: barely moving while it wants to, for long enough.
-		if v.go_t > 0.0:
-			v.go_t -= dt
-		elif v.speed < 0.4 and not v.resting() and v.path_left() > 20.0 and v.hold > 20.0:
-			v.stuck_t += dt
-			if v.stuck_t > STUCK_AFTER:
-				v.stuck_t = 0.0
-				v.go_t = STUCK_GO
-		else:
-			v.stuck_t = 0.0
 		var asserting := v.go_t > 0.0
 		var mine: Claim = own[v]
 		# The helm and the stuck breaker check only current hulls. Path-followers

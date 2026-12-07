@@ -680,6 +680,7 @@ func _free_slot(car: Vehicle) -> int:
 func _physics_process(_delta: float) -> void:
 	if FerryServiceClock.step_seconds > 0.0:
 		advance_service(FerryServiceClock.step_seconds)
+		advance_yield_timer(FerryServiceClock.step_seconds)
 
 
 func advance_service(delta: float) -> void:
