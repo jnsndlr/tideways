@@ -7,11 +7,11 @@ func _initialize() -> void:
 
 func run() -> void:
 	GameSettings._path = "user://test-vessel-inspector-%d.cfg" % OS.get_process_id()
-	preload("res://scripts/sandbox.gd").map_seed = 123
 	for size: Vector2i in [Vector2i(1366, 1024), Vector2i(1133, 744)]:
 		root.size = size
 		change_scene_to_file(Scenes.MENU)
 		await scene_changed
+		current_scene.roll_sandbox_seed = func() -> int: return 123
 		if not await enter_game("Sandbox", Scenes.SANDBOX):
 			quit(1)
 			return
