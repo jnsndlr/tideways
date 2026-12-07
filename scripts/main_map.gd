@@ -109,14 +109,12 @@ func _ready() -> void:
 	RegionEntryState.editor_restore.clear()
 	if scenario and scenario.mission:
 		scenario.mission.start(sim.day)
-		var panel := MissionPanel.new()
-		hud.root.add_child(panel)
-		panel.setup(self, scenario.mission)
+		hud.show_mission(scenario.mission)
 
 
 func _setup_hud() -> void:
 	var material: StandardMaterial3D = _site_bar.mesh.surface_get_material(0)
-	material.albedo_color = Hud.ACCENT
+	material.albedo_color = HudStyle.ACCENT
 	hud.dock_site_selected.connect(show_dock_sites)
 	hud.setup(self, true)
 

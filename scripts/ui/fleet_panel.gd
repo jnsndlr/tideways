@@ -72,10 +72,24 @@ func _pick(size: int) -> void:
 ## Text for class `size`: what she is, what she costs and what she costs to run.
 static func class_text(size: int, costs: FerryOperatingCosts) -> String:
 	var fc := FerryClass.of(size)
-	var slip := "small" if fc.size <= MapData.Slip.LARGEST_BOAT[1] else "medium" if fc.size <= MapData.Slip.LARGEST_BOAT[2] else "large"
-	return "Size %d · %s · %d cars · %s\ncrew %d · %s / hr · fuel ~%s / nm · needs a %s slip" % [
-		size, fc.label, fc.capacity, "$" + Hud.fmt_int(fc.price()),
-		fc.crew, Hud.fmt_money(costs.crew_per_hour(fc)), Hud.fmt_money(costs.fuel_cost(fc, FerryOperatingCosts.METRES_PER_NM, fc.cruise)), slip]
+	var slip := (
+		"small"
+		if fc.size <= MapData.Slip.LARGEST_BOAT[1]
+		else "medium" if fc.size <= MapData.Slip.LARGEST_BOAT[2] else "large"
+	)
+	return (
+		"Size %d · %s · %d cars · %s\ncrew %d · %s / hr · fuel ~%s / nm · needs a %s slip"
+		% [
+			size,
+			fc.label,
+			fc.capacity,
+			"$" + HudStyle.fmt_int(fc.price()),
+			fc.crew,
+			HudStyle.fmt_money(costs.crew_per_hour(fc)),
+			HudStyle.fmt_money(costs.fuel_cost(fc, FerryOperatingCosts.METRES_PER_NM, fc.cruise)),
+			slip
+		]
+	)
 
 
 func _refresh_buy() -> void:
@@ -101,8 +115,13 @@ func _refresh_buy() -> void:
 		elif Ferry.idle_slip(term, _size) == slip:
 			_where_title.text = "No tie-up free: delivered to the slip at %s." % term.town.name
 		else:
-			_where_title.text = "No tie-up free: delivered to the slip at %s. Boats that call there hold off until you give her stops." % term.town.name
-	_confirm.text = "Buy for %s" % ("$" + Hud.fmt_int(FerryClass.of(_size).price())) if why == "" else why
+			_where_title.text = (
+				"No tie-up free: delivered to the slip at %s. " % term.town.name
+				+ "Boats that call there hold off until you give her stops."
+			)
+	_confirm.text = (
+		"Buy for %s" % ("$" + HudStyle.fmt_int(FerryClass.of(_size).price())) if why == "" else why
+	)
 	_confirm.disabled = why != ""
 
 
