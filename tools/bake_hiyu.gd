@@ -3,7 +3,7 @@ extends SceneTree
 
 
 func _initialize() -> void:
-	var fc := FerryClass.of(2)
+	var fc := Scenes.launch_options.simulation.hulls.of(2)
 	if not fc.hiyu or not FerryNetModel.authored:
 		push_error("Baking Hiyu requires the authored hull and deck net.")
 		quit(1)

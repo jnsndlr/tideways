@@ -22,9 +22,7 @@ const MID_PILOT_SIDELIGHT := Vector3(1.1, 1.42, 1.15)
 const MID_PILOT_SIDELIGHT_SCALE := 0.75
 const MID_PILOT_STERN_LIGHT := Vector3(0, 1.45, -4.46)
 
-static var authored := (
-	not "--classic-pilot" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("pilot", ASSET)
 
 
 static func _pilot_red() -> Vector3:

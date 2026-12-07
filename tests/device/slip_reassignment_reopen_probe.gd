@@ -9,7 +9,7 @@ const SCENARIO := "res://maps/shared_slip.json"
 func _run() -> void:
 	if _phase == "record":
 		Scenes.launch_options = SessionLaunchOptions.new(["--scenario=shared_slip"])
-		Scenes.launch_options.entry = SessionLaunchOptions.Entry.MENU
+		Scenes.launch_options.take_initial_entry()
 	await super._run()
 
 

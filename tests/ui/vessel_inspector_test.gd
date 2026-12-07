@@ -7,19 +7,89 @@ func _initialize() -> void:
 
 func run() -> void:
 	GameSettings._path = "user://test-vessel-inspector-%d.cfg" % OS.get_process_id()
-	preload("res://scripts/sandbox.gd").map_seed = 123
 	for size: Vector2i in [Vector2i(1366, 1024), Vector2i(1133, 744)]:
 		root.size = size
 		change_scene_to_file(Scenes.MENU)
 		await scene_changed
+		current_scene.roll_sandbox_seed = func() -> int: return 123
 		if not await enter_game("Sandbox", Scenes.SANDBOX):
 			quit(1)
 			return
-		if not await exercise_vessel_inspector(current_scene.hud):
+		if (
+			not exercise_map_picking(current_scene.hud)
+			or not await exercise_vessel_inspector(current_scene.hud)
+		):
 			quit(1)
 			return
 	print("TEST PASSED")
 	quit(0)
+
+
+func exercise_map_picking(hud: Hud) -> bool:
+	var rig := hud.rig
+	var traffic := hud.sim.marine
+	var sailboat: Sailboat = traffic.sailboats.front()
+	var cargo: CargoShip = traffic.cargo_ships.front()
+	var ferry: Ferry = hud.sim.ferries.front()
+	rig.target_pitch = CameraRig.MAX_PITCH
+	for boat: Vessel in [sailboat, cargo]:
+		rig.focus_on(boat.global_position, 260.0)
+		rig.snap()
+		click_map(rig.camera.unproject_position(boat.global_position))
+		var row := "Passages" if boat == sailboat else "Pilot"
+		if hud.selected_vessel != boat or rig.follow != boat or not has_visible_label(hud, row):
+			return fail("Map click did not inspect %s with its %s row" % [boat.type_text(), row])
+
+	# Move the small boat alongside the ferry for this click only. A point just
+	# on the sailboat's side of halfway distinguishes weighted picking from raw distance.
+	rig.focus_on(ferry.global_position, 260.0)
+	rig.snap()
+	var original := sailboat.global_position
+	sailboat.global_position = ferry.global_position + rig.camera.global_basis.x * 8.0
+	var ferry_point := rig.camera.unproject_position(ferry.global_position)
+	var sailboat_point := rig.camera.unproject_position(sailboat.global_position)
+	click_map(ferry_point.lerp(sailboat_point, 0.55))
+	sailboat.global_position = original
+	if hud.selected_ferry != ferry or rig.follow != ferry:
+		return fail("A nearby small boat stole the ferry click")
+
+	var water := cargo.path.sample(cargo.s + 250.0)
+	rig.focus_on(Vector3(water.x, 0.0, water.y), 260.0)
+	rig.snap()
+	var point := rig.camera.unproject_position(rig.target_pos)
+	var surface: Variant = rig.pick_terrain(point)
+	if surface == null or surface.y >= 0.6:
+		return fail("The cargo channel fixture must provide an open-water click")
+	click_map(point)
+	return (
+		(
+			hud.selected_ferry == null
+			and hud.selected_vessel == null
+			and hud.selected_town == null
+			and hud.selected_plane == null
+			and rig.follow == null
+		)
+		or fail("Clicking open water retained a selection")
+	)
+
+
+func has_visible_label(hud: Hud, text: String) -> bool:
+	for label: Label in hud.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text == text:
+			return true
+	return false
+
+
+func click_map(point: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = point
+	root.push_input(move, true)
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = point
+		click.pressed = down
+		root.push_input(click, true)
 
 
 func exercise_vessel_inspector(hud: Hud) -> bool:

@@ -7,6 +7,8 @@ extends Vessel
 ## length, it docks with its end at the ramp.
 
 signal net_state_changed
+## Held-traveler status at the start of the service tick.
+signal held_aboard_updated(held: bool, delta: float)
 
 
 const State = FerryVoyage.State
@@ -42,7 +44,6 @@ const GUIDE_CONTACT_RUN := 150.0  # contact range from the apron (metres)
 ## Each game minute held, cars and walk-ons aboard count against the terminal
 ## much as if each had been turned away a little.
 const HELD_ANGER_PER_MIN := 0.006
-const CAUTION_ICON := preload("res://assets/models/warning_icon.glb")
 
 const WALL_GIVE := 0.35  # full compression of a wing-wall fender
 const STRAIGHTEN := 0.6  # per second, straightening against the apron once alongside
@@ -74,7 +75,6 @@ const SHIFT_NEAR := 500.0
 
 const FREE_TURN := 0.35  # rad/s she swings at under her own steering
 const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
-static var _lane_w := -1.0
 
 var manual_orders := FerryManualOrders.new(self)
 var free_course := FerryFreeCourse.new()
@@ -139,8 +139,6 @@ var stranded_refunds: float:
 
 var sim: Simulation
 var free_sail := false
-var _caution: Node3D
-var _caution_t := 0.0
 var _operating_costs: FerryOperatingCosts
 var dwell: FerryDwell
 var fc: FerryClass
@@ -260,7 +258,7 @@ func _init(operating_costs := FerryOperatingCosts.new(), dwell_timing := FerryDw
 func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	sim = s
 	lay_up.berth_changed.connect(sim.berths_changed.emit)
-	fc = FerryClass.of(size)
+	fc = sim.launch_settings.hulls.of(size)
 	ferry_name = nm
 	vessel_name = nm
 	name = nm
@@ -1385,29 +1383,7 @@ func _tick_held(delta: float) -> void:
 				* HELD_ANGER_PER_MIN
 				* Units.game_minutes(delta)
 			)
-	if not held:
-		if _caution:
-			_caution.visible = false
-		return
-	if _caution == null:
-		_caution = CAUTION_ICON.instantiate()
-		_caution.top_level = true
-		add_child(_caution)
-	_caution.visible = true
-	# Rocks slowly 20 degrees either way and bobs, turned to face the camera.
-	_caution_t += delta
-	var cam := get_viewport().get_camera_3d()
-	var yaw := 0.0
-	if cam:
-		var to := cam.global_position - global_position
-		yaw = atan2(to.x, to.z)
-	yaw += deg_to_rad(20.0) * sin(_caution_t * 0.9)
-	var size := maxf(fc.half_beam * 0.9, 4.0)
-	var at := (
-		global_position
-		+ Vector3(0.0, fc.half_length * 0.35 + 15.0 + sin(_caution_t * 1.4) * 0.6, 0.0)
-	)
-	_caution.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at)
+	held_aboard_updated.emit(held, delta)
 
 
 func town_slip_is_tie_up(town_id: int, slip: int) -> bool:
@@ -1804,11 +1780,11 @@ static func _yaw_in(ys: PackedFloat32Array, s: float) -> float:
 ## (offset to starboard sailing A → B, its rate per metre of s). Nothing for
 ## LANE_OUT out of each slip, then she eases over (smoothstep) across lane_ease()
 ## onto her lane, LANE_WIDTH off the centreline, and back again coming in.
-static func lane_offset_on(r: MapData.Route, s: float) -> Vector2:
+func lane_offset_on(r: MapData.Route, s: float) -> Vector2:
 	var ease := lane_ease(r.length)
 	if ease < 1.0:
 		return Vector2.ZERO
-	var w := minf(lane_width(), ease * 0.3)
+	var w := minf(lane_width(sim.launch_settings.hulls), ease * 0.3)
 	var u := minf(s, r.length - s)
 	var x := clampf((u - LANE_OUT) / ease, 0.0, 1.0)
 	var slope := w * 6.0 * x * (1.0 - x) / ease
@@ -1823,13 +1799,8 @@ static func lane_ease(length: float) -> float:
 
 ## Centreline to the middle of a lane: two of the biggest hulls on opposite lanes
 ## keep LANE_GAP between them.
-static func lane_width() -> float:
-	if _lane_w < 0.0:
-		var biggest := 0.0
-		for size: int in FerryClass.TABLE:
-			biggest = maxf(biggest, FerryClass.of(size).hull_radius)
-		_lane_w = LANE_GAP * 0.5 + biggest + 1.0
-	return _lane_w
+static func lane_width(hulls: FerryHullCatalog) -> float:
+	return LANE_GAP * 0.5 + hulls.largest_radius() + 1.0
 
 
 ## How much further she goes on her lane than along the centreline, about `s`.
