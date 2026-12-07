@@ -233,7 +233,6 @@ static func house(wall: Color, roof: Color, stories: int) -> ArrayMesh:
 		var r0 := Vector3(hx, y0, -hz)
 		var r1 := Vector3(hx, y0, hz)
 		var t0 := Vector3(0, y1, -hz)
-		var t1 := Vector3(0, y1, hz)
 		# Each slope is a slab with some thickness, so the roof still reads when
 		# seen edge-on from the gable end.
 		_roof_slope(mb, l0, t0, hz, roof)

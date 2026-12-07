@@ -19,6 +19,11 @@ config/icon="res://icon.png"
 
 ServiceClock="*res://scripts/sim/ferry_service_clock.gd"
 
+[debug]
+
+gdscript/warnings/unused_variable=2
+gdscript/warnings/unused_parameter=2
+
 [display]
 
 window/size/viewport_width=1600

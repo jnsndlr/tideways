@@ -28,6 +28,17 @@ VehicleFactory has focused classic and model-backed spawn checks. Separate live 
 
 For a frame-budget failure, compare the raw game-frame median and p95, the calibration samples and the CPU model on the same seed. The gate divides the game median by the fastest calibration sample. At a similar game median, a faster calibration increases the ratio. On a PR that exceeds the budget, the failed job also measures its exact base and the tested merge commit in fresh processes on the same runner. The original result determines the gate. The frame-cost probe can then identify which simulation group to measure on a matched runner. [Seed 123 runner comparison](https://linear.app/tideways/issue/TID-369) · [Frame-cost probe](../tools/frame_cost.gd)
 
+Godot 4.7.2 treats unused local variables and unused parameters as errors. An intentional unused callback argument uses an underscore prefix. The independent editor scan of all 491 scripts on c738a1c found 4 unused locals and 1 unused parameter; the cleanup preserved calls with side effects. Candidate warning counts before cleanup:
+
+| Godot warning | scripts | tests | tools |
+| --- | ---: | ---: | ---: |
+| Untyped declaration | 450 | 168 | 88 |
+| Unsafe property access | 67 | 145 | 415 |
+| Unsafe method access | 514 | 167 | 231 |
+| Shadowed variable | 27 | 3 | 3 |
+| Unused local variable | 2 | 0 | 2 |
+| Unused parameter | 0 | 0 | 1 |
+
 Run `python3 -B -m unittest discover -s tests/tooling` for the dependency checker and iPad frame report. Run `bash tests/tooling/fast_ci_runner_test.sh` to verify the runner itself. Fast CI, the traffic suite and the isolated asset-free check validate each Godot process separately using `tools/godot_result.awk`. Only the region recovery phase permits its expected missing-resource errors. The runner test rejects a silent zero exit, script errors, leaked objects and failed processes, and compares the executed scripts with the test inventory. Each script-based suite prints its completion marker only after all expected checks. The fast lane runs on ready PRs and on main after merge. For changed road or marine traffic use `bash tools/fast_ci.sh traffic` locally or **Actions → Fast CI → Run workflow** for a longer hosted run.
 
 The vehicle-overlap diagnostic samples every five frames. Pair-frames and model-pair totals support comparisons with earlier runs. An episode identifies the same two vehicle instances for at least four consecutive samples. Use `--mesh-contacts` to test actual visible mesh surfaces at each proximity alert, including a trailer in its current pose. This optional check tests triangle edges against the other mesh; inspect suspect events from the player camera. Compare changed traffic on seed 123 for 6,000 frames, including crossings, boarded vehicles, walk-ons and stalls. The earlier proximity baseline reported 615 pair-frames and zero stalls. The separate 20,000-frame marine baseline completed 145 ferry trips with zero reported vessel overlaps or groundings.
