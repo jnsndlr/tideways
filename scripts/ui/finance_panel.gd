@@ -34,6 +34,7 @@ func setup(make_label: Callable) -> void:
 	add_child(column)
 	column.add_child(make_label.call("FINANCES", 13, HudStyle.MUTED, true))
 	_cash = make_label.call("", 26, HudStyle.TEXT, true)
+	_cash.name = "AvailableCash"
 	column.add_child(_cash)
 	_cash_note = make_label.call("Cash on hand", 11, HudStyle.MUTED, false)
 	column.add_child(_cash_note)
@@ -156,6 +157,7 @@ func _add_row(key: String, name_text: String, a: String, b: String, size: int, c
 	_grid.add_child(n)
 	for i in 2:
 		var v: Label = _make_label.call(a if i == 0 else b, size, color, is_bold or key == "head")
+		v.name = "%s_%s" % [key, "today" if i == 0 else "yesterday"]
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		v.custom_minimum_size.x = 78
 		_grid.add_child(v)

@@ -129,6 +129,7 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	add_child(root)
 	# Place labels live in their own layer under every panel (rebuilt labels too).
 	_label_layer = Control.new()
+	_label_layer.name = "TownLabels"
 	_label_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_label_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_label_layer)
@@ -138,6 +139,7 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_build_sidebar()
 	_build_info_panel()
 	_ferry_panel = FerryPanel.new()
+	_ferry_panel.name = "FerryInspector"
 	root.add_child(_ferry_panel)
 	_ferry_panel.setup(sim, _label)
 	_ferry_panel.follow_toggled.connect(_on_info_button)
@@ -154,6 +156,7 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_build_help()
 	_build_toast()
 	_build_map_controls()
+	_layout_editor.name = "LayoutEditor"
 	root.add_child(_layout_editor)
 	var movable_panels := {
 		"company_stats": _top_bar,
@@ -263,6 +266,7 @@ func _build_top_bar() -> void:
 	panel.position = Vector2(20, 16)
 	root.add_child(panel)
 	_top_bar = panel
+	panel.name = "CompanyStats"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	panel.add_child(row)
@@ -281,12 +285,14 @@ func _build_top_bar() -> void:
 	var date_row := HBoxContainer.new()
 	_stat["date"] = _label("", 13, HudStyle.MUTED)
 	_stat["time"] = _label("", 15, HudStyle.TEXT, true)
+	_stat["time"].name = "CompanyClock"
 	date_row.add_child(_stat["date"])
 	date_row.add_child(_stat["time"])
 	date_row.add_theme_constant_override("separation", 10)
 	clock.add_child(date_row)
 	var speeds := HBoxContainer.new()
 	_speed_slider = HSlider.new()
+	_speed_slider.name = "GameSpeedSlider"
 	_speed_slider.max_value = SLIDER_SPEEDS.size() - 1
 	_speed_slider.step = 1
 	_speed_slider.tick_count = SLIDER_SPEEDS.size()
@@ -300,6 +306,7 @@ func _build_top_bar() -> void:
 	)
 	speeds.add_child(_speed_slider)
 	_speed_label = _label("", 13, HudStyle.ACCENT, true)
+	_speed_label.name = "GameSpeedLabel"
 	_speed_label.custom_minimum_size.x = 60
 	speeds.add_child(_speed_label)
 	clock.add_child(speeds)
@@ -335,6 +342,7 @@ func _build_sidebar() -> void:
 		if item[1] == "menu":
 			_menu_button = b
 	_game_menu = PopupMenu.new()
+	_game_menu.name = "GameMenu"
 	_game_menu.add_item("Save game  (F5)", 0)
 	_game_menu.add_item("Settings", 1)
 	_game_menu.add_item("Edit layout", 3)
@@ -368,6 +376,7 @@ func _return_to_menu() -> void:
 		return
 	var dialog := ConfirmationDialog.new()
 	_leave_dialog = dialog
+	dialog.name = "LeaveConfirmation"
 	dialog.title = "Leave without saving?"
 	dialog.dialog_text = (
 		"This service state can’t be saved yet."
@@ -466,6 +475,7 @@ func _build_labels() -> void:
 		p.set_meta("pop_label", pop_label)
 		p.set_meta("pop", isl.population)
 		p.gui_input.connect(_on_label_input.bind(isl))
+		p.name = "Town%d" % isl.id
 		_label_layer.add_child(p)
 		_labels[isl.id] = p
 
@@ -689,6 +699,7 @@ func _step_light_hour(step: float) -> void:
 
 func _build_info_panel() -> void:
 	_info_panel = PanelContainer.new()
+	_info_panel.name = "SelectionInspector"
 	_info_panel.anchor_left = 1.0
 	_info_panel.anchor_right = 1.0
 	_info_panel.offset_left = -300
@@ -698,6 +709,7 @@ func _build_info_panel() -> void:
 	root.add_child(_info_panel)
 	# Scrolls when the inspector is taller than the room above the minimap.
 	_info_scroll = ScrollContainer.new()
+	_info_scroll.name = "InspectorScroll"
 	_info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_info_panel.add_child(_info_scroll)
 	var v := VBoxContainer.new()
@@ -705,11 +717,13 @@ func _build_info_panel() -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info_scroll.add_child(v)
 	_info_title = _label("", 19, HudStyle.TEXT, true)
+	_info_title.name = "InspectorTitle"
 	_info_sub = _label("", 12, HudStyle.MUTED)
 	v.add_child(_info_title)
 	v.add_child(_info_sub)
 	v.add_child(HSeparator.new())
 	_info_grid = GridContainer.new()
+	_info_grid.name = "InspectorDetails"
 	_info_grid.columns = 2
 	_info_grid.add_theme_constant_override("h_separation", 24)
 	_info_grid.add_theme_constant_override("v_separation", 4)
@@ -1221,6 +1235,7 @@ func _refresh_panels() -> void:
 
 func _build_terminal_bar() -> void:
 	_terminal_bar = PanelContainer.new()
+	_terminal_bar.name = "TerminalBar"
 	_terminal_bar.anchor_left = 0.5
 	_terminal_bar.anchor_right = 0.5
 	_terminal_bar.anchor_top = 1.0
@@ -1320,6 +1335,7 @@ func _update_terminal_bar(term: Terminal) -> void:
 
 func _build_finance_panel() -> void:
 	_finance_panel = FinancePanel.new()
+	_finance_panel.name = "Finances"
 	root.add_child(_finance_panel)
 	_finance_panel.setup(_label)
 	_finance_panel.ferry_selected.connect(select_ferry)
@@ -1327,6 +1343,7 @@ func _build_finance_panel() -> void:
 
 func _build_fleet_panel() -> void:
 	_fleet_panel = FleetPanel.new()
+	_fleet_panel.name = "Fleet"
 	root.add_child(_fleet_panel)
 	_fleet_panel.setup(_label("FLEET", 13, HudStyle.MUTED, true), sim)
 	_fleet_panel.ferry_selected.connect(select_ferry)
@@ -1567,6 +1584,7 @@ func _build_toast() -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_child(v)
 	_toast_title = _label("", 15, HudStyle.TEXT, true)
+	_toast_title.name = "ToastTitle"
 	_toast_body = _label("", 13, HudStyle.MUTED)
 	_toast_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_body.custom_minimum_size.x = 300
@@ -1748,7 +1766,9 @@ func _build_minimap(env: Environment) -> void:
 	panel.offset_bottom = -20
 	root.add_child(panel)
 	_minimap_panel = panel
+	panel.name = "Minimap"
 	_minimap_rect = TextureRect.new()
+	_minimap_rect.name = "MinimapMap"
 	_minimap_rect.texture = vp.get_texture()
 	_minimap_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_minimap_rect.stretch_mode = TextureRect.STRETCH_SCALE
