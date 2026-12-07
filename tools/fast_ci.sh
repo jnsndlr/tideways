@@ -182,6 +182,7 @@ check authored-pinnipeds test --script tests/world/pinniped_model_test.gd
 check classic-pinnipeds test --script tests/world/pinniped_model_test.gd -- --classic-seals
 check authored-orca test --script tests/world/orca_model_test.gd
 check classic-orca test --script tests/world/orca_model_test.gd -- --classic-orca
+check capture-gull test --fixed-fps 30 --script tools/gull_shots.gd -- --smoke
 check authored-gull test --script tests/world/seagull_model_test.gd
 check classic-gull test --script tests/world/seagull_model_test.gd -- --classic-gull
 check trailer-paint test --script tests/world/trailer_paint_test.gd
