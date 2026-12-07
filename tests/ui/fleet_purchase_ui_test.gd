@@ -57,7 +57,7 @@ func exercise() -> bool:
 	if not await press("FINANCES"):
 		return false
 	var panel_finance := hud._finance_panel
-	if panel_finance._cells[["purchases", 0]].text != "-" + Hud.fmt_money(30000):
+	if panel_finance._cells[["purchases", 0]].text != "-" + HudStyle.fmt_money(30000):
 		return fail("Finances did not show the boat purchase")
 	if not await press("FINANCES") or not await press("FLEET") or not await press("Buy a boat") or not await press("Size 1", true):
 		return false

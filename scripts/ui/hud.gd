@@ -10,12 +10,8 @@ signal dock_site_selected(town: MapData.Town)
 # Speed IDs are also used by launch options and device probes.
 enum Speed { PAUSED, NORMAL, FAST, FASTER, MAXIMUM, REAL_TIME, FOUR_X }
 
-const PANEL_BG := Color(0.07, 0.11, 0.13, 0.9)
 # By path, so the editor resolves it even before its class list catches up.
 const RefitCrew := preload("res://scripts/world/slip_refit_crew.gd")
-const TEXT := Color(0.9, 0.94, 0.95)
-const MUTED := Color(0.58, 0.66, 0.68)
-const ACCENT := Color(0.47, 0.86, 0.6)
 const SLIDER_SPEEDS := [
 	Speed.PAUSED,
 	Speed.REAL_TIME,
@@ -189,6 +185,13 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	show_toast(intro[0], intro[1])
 
 
+func show_mission(mission: Mission) -> void:
+	var panel := MissionPanel.new()
+	root.add_child(panel)
+	panel.completed.connect(show_toast.bind(8.0))
+	panel.setup(sim, mission, sidebar, _label)
+
+
 # --- Theme & helpers ----------------------------------------------------------------
 
 func _build_theme() -> void:
@@ -202,8 +205,8 @@ func _build_theme() -> void:
 	var th := Theme.new()
 	th.default_font = font
 	th.default_font_size = 14
-	th.set_stylebox("panel", "PanelContainer", _panel_style(PANEL_BG, 10, 14, 10))
-	th.set_color("font_color", "Label", TEXT)
+	th.set_stylebox("panel", "PanelContainer", _panel_style(HudStyle.PANEL_BG, 10, 14, 10))
+	th.set_color("font_color", "Label", HudStyle.TEXT)
 	var bn := StyleBoxFlat.new()
 	bn.bg_color = Color(1, 1, 1, 0.0)
 	bn.set_corner_radius_all(6)
@@ -211,16 +214,16 @@ func _build_theme() -> void:
 	var bh := bn.duplicate() as StyleBoxFlat
 	bh.bg_color = Color(1, 1, 1, 0.08)
 	var bp := bn.duplicate() as StyleBoxFlat
-	bp.bg_color = Color(ACCENT, 0.22)
+	bp.bg_color = Color(HudStyle.ACCENT, 0.22)
 	th.set_stylebox("normal", "Button", bn)
 	th.set_stylebox("hover", "Button", bh)
 	th.set_stylebox("pressed", "Button", bp)
 	th.set_stylebox("hover_pressed", "Button", bp)
 	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	th.set_color("font_color", "Button", TEXT)
+	th.set_color("font_color", "Button", HudStyle.TEXT)
 	th.set_color("font_hover_color", "Button", Color.WHITE)
-	th.set_color("font_pressed_color", "Button", ACCENT)
-	th.set_color("font_hover_pressed_color", "Button", ACCENT)
+	th.set_color("font_pressed_color", "Button", HudStyle.ACCENT)
+	th.set_color("font_hover_pressed_color", "Button", HudStyle.ACCENT)
 	var sep := StyleBoxLine.new()
 	sep.color = Color(1, 1, 1, 0.1)
 	sep.vertical = true
@@ -243,7 +246,7 @@ func _panel_style(bg: Color, radius: int, hm: int, vm: int) -> StyleBoxFlat:
 	return sb
 
 
-func _label(text: String, size := 14, color := TEXT, is_bold := false) -> Label:
+func _label(text: String, size := 14, color := HudStyle.TEXT, is_bold := false) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -251,25 +254,6 @@ func _label(text: String, size := 14, color := TEXT, is_bold := false) -> Label:
 	if is_bold:
 		l.add_theme_font_override("font", bold)
 	return l
-
-
-static func fmt_int(n: int) -> String:
-	var s := str(absi(n))
-	var out := ""
-	while s.length() > 3:
-		out = "," + s.substr(s.length() - 3) + out
-		s = s.substr(0, s.length() - 3)
-	return ("-" if n < 0 else "") + s + out
-
-
-static func fmt_money(v: float) -> String:
-	if v < 0.0:
-		return "-" + fmt_money(-v)
-	if v >= 1e6:
-		return "$%.2fM" % (v / 1e6)
-	if v >= 1e3:
-		return "$%.1fK" % (v / 1e3)
-	return "$%d" % int(v)
 
 
 # --- Top bar, sidebar, help ---------------------------------------------------------
@@ -286,17 +270,17 @@ func _build_top_bar() -> void:
 			["sat", "SATISFACTION"], ["queue", "CARS WAITING"]]:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", -2)
-		var v := _label("-", 22, TEXT, true)
+		var v := _label("-", 22, HudStyle.TEXT, true)
 		box.add_child(v)
-		box.add_child(_label(item[1], 11, MUTED))
+		box.add_child(_label(item[1], 11, HudStyle.MUTED))
 		row.add_child(box)
 		row.add_child(VSeparator.new())
 		_stat[item[0]] = v
 	var clock := VBoxContainer.new()
 	clock.add_theme_constant_override("separation", 0)
 	var date_row := HBoxContainer.new()
-	_stat["date"] = _label("", 13, MUTED)
-	_stat["time"] = _label("", 15, TEXT, true)
+	_stat["date"] = _label("", 13, HudStyle.MUTED)
+	_stat["time"] = _label("", 15, HudStyle.TEXT, true)
 	date_row.add_child(_stat["date"])
 	date_row.add_child(_stat["time"])
 	date_row.add_theme_constant_override("separation", 10)
@@ -315,7 +299,7 @@ func _build_top_bar() -> void:
 		func(stop: float) -> void: set_speed(SLIDER_SPEEDS[int(stop)])
 	)
 	speeds.add_child(_speed_slider)
-	_speed_label = _label("", 13, ACCENT, true)
+	_speed_label = _label("", 13, HudStyle.ACCENT, true)
 	_speed_label.custom_minimum_size.x = 60
 	speeds.add_child(_speed_label)
 	clock.add_child(speeds)
@@ -325,7 +309,7 @@ func _build_top_bar() -> void:
 func _build_sidebar() -> void:
 	sidebar = PanelContainer.new()
 	sidebar.position = Vector2(20, 112)
-	sidebar.add_theme_stylebox_override("panel", _panel_style(PANEL_BG, 10, 6, 6))
+	sidebar.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 6, 6))
 	root.add_child(sidebar)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
@@ -473,10 +457,10 @@ func _build_labels() -> void:
 		var title := HBoxContainer.new()
 		title.add_theme_constant_override("separation", 6)
 		if isl.built:
-			title.add_child(_label("•", 13, ACCENT))
-		title.add_child(_label(isl.name.to_upper(), 13, TEXT, true))
+			title.add_child(_label("•", 13, HudStyle.ACCENT))
+		title.add_child(_label(isl.name.to_upper(), 13, HudStyle.TEXT, true))
 		v.add_child(title)
-		var pop_label := _label("pop. " + fmt_int(isl.population), 12, MUTED)
+		var pop_label := _label("pop. " + HudStyle.fmt_int(isl.population), 12, HudStyle.MUTED)
 		v.add_child(pop_label)
 		p.add_child(v)
 		p.set_meta("pop_label", pop_label)
@@ -512,7 +496,7 @@ func _update_labels() -> void:
 			continue
 		if int(p.get_meta("pop")) != isl.population:
 			p.set_meta("pop", isl.population)
-			(p.get_meta("pop_label") as Label).text = "pop. " + fmt_int(isl.population)
+			(p.get_meta("pop_label") as Label).text = "pop. " + HudStyle.fmt_int(isl.population)
 		p.position = cam.unproject_position(isl.label_pos) - Vector2(p.size.x * 0.5, p.size.y)
 		p.modulate = Color(1.15, 1.25, 1.15) if isl == selected_town else Color.WHITE
 
@@ -720,8 +704,8 @@ func _build_info_panel() -> void:
 	v.add_theme_constant_override("separation", 6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info_scroll.add_child(v)
-	_info_title = _label("", 19, TEXT, true)
-	_info_sub = _label("", 12, MUTED)
+	_info_title = _label("", 19, HudStyle.TEXT, true)
+	_info_sub = _label("", 12, HudStyle.MUTED)
 	v.add_child(_info_title)
 	v.add_child(_info_sub)
 	v.add_child(HSeparator.new())
@@ -731,14 +715,14 @@ func _build_info_panel() -> void:
 	_info_grid.add_theme_constant_override("v_separation", 4)
 	v.add_child(_info_grid)
 	v.add_child(_port_conditions)
-	_port_conditions.add_theme_color_override("font_color", MUTED)
+	_port_conditions.add_theme_color_override("font_color", HudStyle.MUTED)
 	_port_conditions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_button = Button.new()
 	_info_button.focus_mode = Control.FOCUS_NONE
 	_info_button.add_theme_stylebox_override("normal", _panel_style(Color(1, 1, 1, 0.06), 6, 8, 5))
 	_info_button.pressed.connect(_on_info_button)
 	v.add_child(_info_button)
-	_upgrades_box.setup(_label("TERMINAL UPGRADES", 11, MUTED, true))
+	_upgrades_box.setup(_label("TERMINAL UPGRADES", 11, HudStyle.MUTED, true))
 	_upgrades_box.purchase_requested.connect(_buy_upgrade)
 	_upgrades_box.visible = false
 	v.add_child(_upgrades_box)
@@ -1055,7 +1039,7 @@ func _timetable_text(f: Ferry) -> String:
 		text += " · %d late at this pace" % late
 	var cost := f.daily_cost(f.stops, f.timetable)
 	if not cost.is_empty():
-		text += " · ~%s a day" % fmt_money(cost.fuel + cost.crew)
+		text += " · ~%s a day" % HudStyle.fmt_money(cost.fuel + cost.crew)
 	return text
 
 
@@ -1127,8 +1111,8 @@ func _set_rows(rows: Array) -> void:
 		_info_grid.remove_child(c)
 		c.queue_free()
 	while _info_grid.get_child_count() < need:
-		var name_l := _label("", 13, MUTED)
-		var val := _label("", 13, TEXT, true)
+		var name_l := _label("", 13, HudStyle.MUTED)
+		var val := _label("", 13, HudStyle.TEXT, true)
 		val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_info_grid.add_child(name_l)
@@ -1172,7 +1156,7 @@ func _refresh_panels() -> void:
 	if selected_ferry:
 		var f := selected_ferry
 		_ferry_panel.refresh(
-			f, rig.follow == f, _timetable_text(f), _slip_clash_text(f), hours_text
+			f, rig.follow == f, _timetable_text(f), _slip_clash_text(f), HudStyle.hours_text
 		)
 		if f.trips != _crossings_seen:
 			if _crossings_seen >= 0 and f.last_crossing >= 0.0 and f.last_crossing_captain == f.captain:
@@ -1218,7 +1202,7 @@ func _refresh_panels() -> void:
 		if not term and _offers_dock_sites and isl.has_dock and building < 0.0:
 			var price := sim.dock_price(isl)
 			if price > 0:
-				_dock_button.text = "Build terminal · %s" % fmt_money(price)
+				_dock_button.text = "Build terminal · %s" % HudStyle.fmt_money(price)
 				_dock_button.disabled = sim.available_cash < price
 				offer_dock = true
 		_info_button.text = "Center view"
@@ -1253,9 +1237,9 @@ func _build_terminal_bar() -> void:
 	for key in ["terminal", "departure", "capacity"]:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 0)
-		var a := _label("", 11, MUTED, true)
-		var b := _label("", 17, TEXT, true)
-		var c := _label("", 13, MUTED)
+		var a := _label("", 11, HudStyle.MUTED, true)
+		var b := _label("", 17, HudStyle.TEXT, true)
+		var c := _label("", 13, HudStyle.MUTED)
 		v.add_child(a)
 		v.add_child(b)
 		v.add_child(c)
@@ -1344,7 +1328,7 @@ func _build_finance_panel() -> void:
 func _build_fleet_panel() -> void:
 	_fleet_panel = FleetPanel.new()
 	root.add_child(_fleet_panel)
-	_fleet_panel.setup(_label("FLEET", 13, MUTED, true), sim)
+	_fleet_panel.setup(_label("FLEET", 13, HudStyle.MUTED, true), sim)
 	_fleet_panel.ferry_selected.connect(select_ferry)
 	_fleet_panel.buy_requested.connect(_buy_ferry)
 
@@ -1358,8 +1342,19 @@ func _buy_ferry(size: int) -> void:
 		return
 	var term := f.here()
 	select_ferry(f)
-	show_toast("%s BOUGHT" % f.ferry_name.to_upper(), "%s for %s. A tug is towing her in to %s, about %s." % [
-		f.fc.label, "$" + fmt_int(f.fc.price()), term.town.name, hours_text(f.tow.minutes_left())], 8.0)
+	show_toast(
+		"%s BOUGHT" % f.ferry_name.to_upper(),
+		(
+			"%s for %s. A tug is towing her in to %s, about %s."
+			% [
+				f.fc.label,
+				"$" + HudStyle.fmt_int(f.fc.price()),
+				term.town.name,
+				HudStyle.hours_text(f.tow.minutes_left())
+			]
+		),
+		8.0
+	)
 
 
 func _on_ferry_delivered(f: Ferry) -> void:
@@ -1382,7 +1377,14 @@ func _sell_selected() -> void:
 	var nm := f.ferry_name
 	var share := roundi(value * 100.0 / f.fc.price())
 	if sim.sell_ferry(f):
-		show_toast("%s SOLD" % nm.to_upper(), "For %s, %d%% of her price new. A tug is coming to tow her away." % ["$" + fmt_int(value), share], 6.0)
+		show_toast(
+			"%s SOLD" % nm.to_upper(),
+			(
+				"For %s, %d%% of her price new. A tug is coming to tow her away."
+				% ["$" + HudStyle.fmt_int(value), share]
+			),
+			6.0
+		)
 
 
 # --- Floating running costs ----------------------------------------------------------
@@ -1391,7 +1393,12 @@ func _sell_selected() -> void:
 func _on_running_costs(ferry: Ferry, fuel: float, crew: float, trip: bool) -> void:
 	if not trip or not GameSettings.flag("floating_costs"):
 		return
-	var tag := _label("-%s fuel  ·  -%s crew" % [fmt_money(fuel), fmt_money(crew)], 16, FinancePanel.LOSS, true)
+	var tag := _label(
+		"-%s fuel  ·  -%s crew" % [HudStyle.fmt_money(fuel), HudStyle.fmt_money(crew)],
+		16,
+		FinancePanel.LOSS,
+		true
+	)
 	tag.add_theme_color_override("font_outline_color", Color(0.05, 0.07, 0.08, 0.9))
 	tag.add_theme_constant_override("outline_size", 6)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1427,14 +1434,14 @@ func _build_wildlife_panel() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	_wild_panel.add_child(v)
-	v.add_child(_label("RECENT SIGHTINGS", 13, MUTED, true))
-	_wild_empty = _label("Nothing yet. Pods turn up once a day.", 13, MUTED)
+	v.add_child(_label("RECENT SIGHTINGS", 13, HudStyle.MUTED, true))
+	_wild_empty = _label("Nothing yet. Pods turn up once a day.", 13, HudStyle.MUTED)
 	v.add_child(_wild_empty)
 	_wild_list = VBoxContainer.new()
 	_wild_list.add_theme_constant_override("separation", 2)
 	v.add_child(_wild_list)
 	v.add_child(HSeparator.new())
-	v.add_child(_label("WILDLIFE DRAW", 13, MUTED, true))
+	v.add_child(_label("WILDLIFE DRAW", 13, HudStyle.MUTED, true))
 	_wild_islands = _label("", 13)
 	v.add_child(_wild_islands)
 	_wild_panel.visible = false
@@ -1471,7 +1478,7 @@ func _rebuild_wildlife() -> void:
 			seen = "seen from " + ", ".join(names)
 		b.text = "%s%s · %s%s\n%s · %s" % ["• " if v.active() else "", v.title(), v.target.name,
 			"  · photo" if v.photographed else "", when, seen]
-		b.add_theme_color_override("font_color", WILD if v.active() else TEXT)
+		b.add_theme_color_override("font_color", WILD if v.active() else HudStyle.TEXT)
 		b.set_meta("visit", v)
 	var lines := PackedStringArray()
 	var ranked: Array = []
@@ -1480,7 +1487,7 @@ func _rebuild_wildlife() -> void:
 			ranked.append(isl)
 	ranked.sort_custom(func(a, b): return wildlife.reputation(a) > wildlife.reputation(b))
 	for isl: MapData.Island in ranked.slice(0, 5):
-		lines.append("%s   %s" % [isl.name, wildlife_draw_text(wildlife, isl)])
+		lines.append("%s   %s" % [isl.name, HudStyle.wildlife_draw_text(wildlife, isl)])
 	_wild_islands.text = "\n".join(lines) if not lines.is_empty() else "No island has had a sighting this season."
 
 
@@ -1512,13 +1519,6 @@ func _group_word(v: Wildlife.Visit) -> String:
 		Wildlife.Behavior.PERCH:
 			return "pair" if v.members.size() == 2 else "bird"
 	return "pod"
-
-
-static func wildlife_draw_text(wildlife: Wildlife, isl: MapData.Island) -> String:
-	var r := wildlife.standing(isl)
-	if r == null or r.value < 0.05:
-		return "-"
-	return "+%.1f · %s" % [r.value, r.last_species]
 
 
 ## Only the rarer visitors (Species.callout) are announced; the rest just show up in
@@ -1566,8 +1566,8 @@ func _build_toast() -> void:
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_child(v)
-	_toast_title = _label("", 15, TEXT, true)
-	_toast_body = _label("", 13, MUTED)
+	_toast_title = _label("", 15, HudStyle.TEXT, true)
+	_toast_body = _label("", 13, HudStyle.MUTED)
 	_toast_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_body.custom_minimum_size.x = 300
 	v.add_child(_toast_title)
@@ -1617,7 +1617,7 @@ func _place_toast() -> void:
 
 func _build_map_controls() -> void:
 	map_controls = MapControls.new()
-	map_controls.add_theme_stylebox_override("panel", _panel_style(PANEL_BG, 10, 4, 4))
+	map_controls.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 4, 4))
 	root.add_child(map_controls)
 	map_controls.setup(sim, _session.day_cycle, font)
 	map_controls.weather_toggled.connect(_on_weather_toggled)
@@ -1737,7 +1737,7 @@ func _build_minimap(env: Environment) -> void:
 	vp.add_child(cam)
 
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style(PANEL_BG, 10, 6, 6))
+	panel.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 6, 6))
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_top = 1.0
@@ -1803,11 +1803,15 @@ func _draw_minimap_markers() -> void:
 		# Ships entering or leaving the map sail beyond its edge.
 		if not Rect2(Vector2.ZERO, o.size).has_point(at):
 			continue
-		var vc := ACCENT if v == selected_vessel else (Color(0.85, 0.9, 0.95, 0.8) if small else Color(0.95, 0.6, 0.35))
+		var vc := (
+			HudStyle.ACCENT
+			if v == selected_vessel
+			else (Color(0.85, 0.9, 0.95, 0.8) if small else Color(0.95, 0.6, 0.35))
+		)
 		var r := 1.5 if small else (2.2 if v.spec and v.spec.half_length < 36.0 else 3.0)
 		o.draw_circle(at, r, vc)
 	for f in sim.ferries:
-		var col := ACCENT if f == selected_ferry else Color(1, 1, 1)
+		var col := HudStyle.ACCENT if f == selected_ferry else Color(1, 1, 1)
 		o.draw_circle(_to_minimap(f.global_position), 3.5, Color(0, 0, 0, 0.5))
 		o.draw_circle(_to_minimap(f.global_position), 2.5, col)
 	for v in wildlife.active_visits():
@@ -1815,7 +1819,7 @@ func _draw_minimap_markers() -> void:
 		o.draw_circle(at, 4.0, Color(0.05, 0.06, 0.07, 0.9))
 		o.draw_arc(at, 5.5, 0, TAU, 16, WILD, 1.5)
 	if selected_town:
-		o.draw_arc(_to_minimap(selected_town.town_center), 9.0, 0, TAU, 24, ACCENT, 1.5)
+		o.draw_arc(_to_minimap(selected_town.town_center), 9.0, 0, TAU, 24, HudStyle.ACCENT, 1.5)
 
 
 func _on_minimap_input(event: InputEvent) -> void:
@@ -1867,14 +1871,16 @@ func _process(delta: float) -> void:
 	if _refresh > 0.0:
 		return
 	_refresh = 0.25
-	_stat["cash"].text = fmt_money(sim.available_cash)
-	_stat["cash"].add_theme_color_override("font_color", FinancePanel.LOSS if sim.available_cash < 0.0 else TEXT)
-	_stat["revenue"].text = fmt_money(sim.revenue_today)
+	_stat["cash"].text = HudStyle.fmt_money(sim.available_cash)
+	_stat["cash"].add_theme_color_override(
+		"font_color", FinancePanel.LOSS if sim.available_cash < 0.0 else HudStyle.TEXT
+	)
+	_stat["revenue"].text = HudStyle.fmt_money(sim.revenue_today)
 	_stat["vessels"].text = str(sim.ferries.size())
 	_stat["routes"].text = str(map.routes.filter(func(r): return r.in_service).size())
 	_stat["sat"].text = "%d%%" % roundi(sim.satisfaction())
 	if _queue_total_dirty:
-		_stat["queue"].text = fmt_int(sim.total_queued())
+		_stat["queue"].text = HudStyle.fmt_int(sim.total_queued())
 		_queue_total_dirty = false
 	_stat["date"].text = sim.date_text()
 	_stat["time"].text = sim.clock_text()
@@ -1885,11 +1891,3 @@ func _process(delta: float) -> void:
 		_rebuild_wildlife()
 	if _finance_panel.visible:
 		_finance_panel.refresh(sim)
-
-
-## "12 h" or "3 h 20 min" of game time.
-static func hours_text(minutes: float) -> String:
-	var m := ceili(minutes)
-	if m < 60:
-		return "%d min" % m
-	return "%d h" % (m / 60) if m % 60 == 0 else "%d h %d min" % [m / 60, m % 60]
