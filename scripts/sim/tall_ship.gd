@@ -5,9 +5,10 @@ extends HelmVessel
 ## a day sail round the island, then comes back alongside in the afternoon.
 ## While she is kept there the island's town draws more tourists.
 
+signal state_changed
+
 enum State { MOORED, CASTING_OFF, SAILING, COMING_IN, WARPING_IN }
 
-const ART := "res://assets/models/lady_washington.glb"
 const SAIL_AT := 10.0  # casts off at this hour
 const HOME_BY := 14.5  # turns for home at the next mark after this hour
 const TOURISM := 15.0  # added to the town's tourism attractiveness
@@ -16,7 +17,11 @@ const PUSH_OFF := 7.0  # how far she pushes off the head before sailing ahead
 const WARP_SPEED := 0.9
 const GOAL_R := 45.0
 
-var state := State.MOORED
+var state := State.MOORED:
+	set(value):
+		if state != value:
+			state = value
+			state_changed.emit()
 var marina: MapData.Marina
 var _goals: Array[Vector2] = []
 var _sailed_day := -1
@@ -24,8 +29,6 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _t := 0.0
 var _from_yaw := 0.0
-var _anim: AnimationPlayer
-var _sail_clip := ""
 
 
 static func make_spec() -> VesselSpec:
@@ -49,15 +52,12 @@ static func make_spec() -> VesselSpec:
 	s.wash = 0.35
 	s.kelvin = 0.5
 	s.shape = Vector4(8.0, 0.1, 2.6, 0.8)
-	s.art_path = ART
-	s.art_yaw = PI  # (modelled bow to -Z)
-	s.art_textured = true  # (canvas sails and planked deck are image textures)
 	return s
 
 
 static func spawn(t: MarineTraffic) -> TallShip:
 	var m := t.sim.map.tall_ship_marina()
-	if m == null or not m.tall_ship or not ResourceLoader.exists(ART):
+	if m == null or not m.tall_ship:
 		return null
 	var ship := TallShip.new()
 	t.sim.add_child(ship)
@@ -108,7 +108,6 @@ func _off_berth() -> Vector2:
 
 func _process(delta: float) -> void:
 	_bob += delta
-	_set_sails()
 	match state:
 		State.MOORED:
 			_pose_at(_berth(), marina.tall_ship_yaw, 0.08)
@@ -157,32 +156,6 @@ func _cast_off() -> void:
 	_from = _berth()
 	_to = _berth() + Vector2(marina.dir.x, marina.dir.z) * PUSH_OFF
 	_t = 0.0
-
-
-## Furled alongside; set as she gets under way, drawing while sailing, and
-## furled again as she comes in to work alongside.
-func _set_sails() -> void:
-	if _anim == null:
-		var found := find_children("*", "AnimationPlayer", true, false)
-		if found.is_empty():
-			return
-		_anim = found[0]
-		if _anim.has_animation("SailBillow"):
-			_anim.get_animation("SailBillow").loop_mode = Animation.LOOP_LINEAR
-		_anim.play("SailFurl")
-		_anim.seek(_anim.current_animation_length, true)
-		_sail_clip = "SailFurl"
-	var want := "SailFurl"
-	if state == State.SAILING or state == State.COMING_IN:
-		want = (
-			"SailUnfurl" if _sail_clip == "SailFurl" or _sail_clip == "SailUnfurl" else "SailBillow"
-		)
-		if _sail_clip == "SailUnfurl" and not _anim.is_playing():
-			want = "SailBillow"
-	if want == _sail_clip:
-		return
-	_sail_clip = want
-	_anim.play(want)
 
 
 func _warp(delta: float) -> void:

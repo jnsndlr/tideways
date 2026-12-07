@@ -306,6 +306,7 @@ func _setup_simulation(charts: MarineCharts) -> void:
 		PassengerView.create_view,
 		Scenes.launch_options.simulation
 	)
+	sim.includes_tall_ship = ResourceLoader.exists(TallShipView.ART)
 	var saved := _resume_data
 	if not saved.is_empty() and not saved.has("snapshot"):
 		sim.day = int(saved.day)
@@ -735,10 +736,12 @@ func _update_dof() -> void:
 func _dress_vessel(vessel: Vessel, lights: NightLights) -> void:
 	if vessel.spec == null:
 		return
-	if vessel is CoastGuardBoat:
-		return  # (it carries its own art: CoastGuardBoat.setup_berth; check before NavalVessel, its base)
 	if vessel is NavalVessel:
 		NavalVesselView.fit(vessel)
+		return
+	if vessel is TallShip:
+		vessel.add_child(TallShipView.new(vessel))
+		lights.fit_vessel(vessel)
 		return
 	var hull := VesselHullView.new(vessel)
 	vessel.add_child(hull)
