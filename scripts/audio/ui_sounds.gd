@@ -28,9 +28,11 @@ func _ready() -> void:
 	add_child(_player)
 	for b in get_tree().root.find_children("*", "BaseButton", true, false):
 		_hook(b)
-	get_tree().node_added.connect(func(n: Node) -> void:
-		if n is BaseButton:
-			_hook(n))
+	get_tree().node_added.connect(
+		func(n: Node) -> void:
+			if n is BaseButton:
+				_hook(n)
+	)
 
 
 func _hook(b: BaseButton) -> void:
