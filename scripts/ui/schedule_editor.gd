@@ -107,6 +107,7 @@ func setup(s: Simulation, make_label: Callable, is_embedded := false) -> void:
 	_title = make_label.call("", 13, HudStyle.MUTED, true)
 	column.add_child(_title)
 	column.add_child(HSeparator.new())
+	_stops.name = "ScheduleStops"
 	_stops.add_theme_constant_override("separation", 4)
 	column.add_child(_stops)
 	_loop_note = make_label.call("", 12, HudStyle.MUTED, false)
@@ -140,6 +141,8 @@ func setup(s: Simulation, make_label: Callable, is_embedded := false) -> void:
 	_round_note = make_label.call("", 13, HudStyle.MUTED, false)
 	_round_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_round_note)
+	_sailings.name = "SailingRows"
+	_sailings_scroll.name = "SailingScroll"
 	_sailings.add_theme_constant_override("separation", 4)
 	_sailings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sailings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -247,6 +250,7 @@ func _rebuild() -> void:
 		)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.name = "StopName"
 		row.add_child(label)
 		var drop := _button("Remove", 78 if embedded else 104)
 		drop.pressed.connect(_on_drop.bind(i))
@@ -325,6 +329,7 @@ func _rebuild_timetable(offsets: Array[float]) -> void:
 		var colour: Color = FinancePanel.LOSS if red[k] else HudStyle.TEXT
 		var time: Label = _make_label.call(Timetable.text(_times[k]), 18, colour, true)
 		time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		time.name = "DepartureTime"
 		row.add_child(time)
 		for step: int in [-15, -5, 5, 15]:
 			var b := _button("%+d" % step, 56)

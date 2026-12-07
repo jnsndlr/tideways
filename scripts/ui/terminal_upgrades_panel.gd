@@ -13,6 +13,7 @@ func setup(title: Label) -> void:
 	add_theme_constant_override("separation", 4)
 	add_child(title)
 	add_child(HSeparator.new())
+	_rows.name = "UpgradeRows"
 	add_child(_rows)
 
 

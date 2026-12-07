@@ -25,6 +25,7 @@ func setup(items: Dictionary) -> void:
 			positions[key] = saved
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_tools.name = "LayoutToolbar"
 	add_child(_tools)
 	var row := HBoxContainer.new()
 	_tools.add_child(row)

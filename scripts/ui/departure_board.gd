@@ -82,6 +82,7 @@ func _make_row(index: int) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(viewport)
 	var label := Label.new()
+	label.name = "BoardLine%d" % (index + 1)
 	label.add_theme_font_override("font", get_theme_font("font", "Label"))
 	label.add_theme_font_size_override("font_size", [88, 79, 37, 52, 52, 52][index])
 	label.add_theme_color_override("font_color", Color("#ffe8b7"))

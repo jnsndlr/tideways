@@ -45,7 +45,7 @@ func exercise_slot(path: String) -> bool:
 		return fail("Could not purchase the lane before saving")
 	if not await press("MENU"):
 		return false
-	var menu := session.hud._game_menu
+	var menu := game_menu(session.hud)
 	if not menu.visible or menu.is_item_disabled(menu.get_item_index(0)):
 		return fail("The authored map should offer Save game")
 	menu.hide()
@@ -190,7 +190,7 @@ func check_long_company() -> bool:
 		return fail("Could not prepare the long-name save")
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
-	var ink: Label = current_scene.get_node("Board")._ink[2]
+	var ink: Label = ui_label(current_scene.get_node("Board"), "BoardLine3")
 	if not ink.text.begins_with("Day 123") or not ink.text.ends_with(name_text):
 		return fail("The end ellipsis must preserve the day for a maximum-width name")
 	if not await check_name_dialog():
@@ -206,9 +206,9 @@ func leave_after_write_failure(session: WorldSession) -> bool:
 	var path := SaveGame._path
 	var original := FileAccess.get_file_as_bytes(path)
 	SaveGame._path = path.path_join("cannot-write")
-	session.hud._game_menu.id_pressed.emit(2)
+	game_menu(session.hud).id_pressed.emit(2)
 	SaveGame._path = path
-	var dialog := session.hud._leave_dialog
+	var dialog := session.hud.find_child("LeaveConfirmation", true, false) as ConfirmationDialog
 	if not is_instance_valid(dialog) or not dialog.visible:
 		return fail("An unwritable slot must offer the option to stay")
 	dialog.get_ok_button().pressed.emit()
@@ -227,7 +227,7 @@ func check_name_dialog() -> bool:
 	opener.grab_focus()
 	if not await press("New company"):
 		return false
-	var dialog: Control = current_scene._name_dialog
+	var dialog: Control = ui_control(current_scene, "CompanyNameDialog")
 	for step in 4:
 		var event := InputEventAction.new()
 		event.action = &"ui_focus_next"
@@ -254,7 +254,7 @@ func check_slot(session: WorldSession) -> bool:
 		return fail(
 			(
 				"F5 did not write the scenario and exact date: %s, toast %s"
-				% [saved, session.hud._toast_title.text]
+				% [saved, ui_label(session.hud, "ToastTitle").text]
 			)
 		)
 	if saved.get("company") != "Island Ferries" or saved.get("unlimited") != true:
@@ -269,7 +269,7 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 	menu.id_pressed.emit(0)
 	ferry._orders.holding = false
 	if (
-		session.hud._toast_title.text != "SAVE UNAVAILABLE"
+		ui_label(session.hud, "ToastTitle").text != "SAVE UNAVAILABLE"
 		or FileAccess.get_file_as_bytes(path) != bytes
 	):
 		return fail("An unsupported state replaced the saved company")
@@ -277,13 +277,13 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 	menu.id_pressed.emit(0)
 	SaveGame._path = path
 	if (
-		session.hud._toast_title.text != "SAVE FAILED"
+		ui_label(session.hud, "ToastTitle").text != "SAVE FAILED"
 		or FileAccess.get_file_as_bytes(path) != bytes
 	):
 		return fail("A failed save must report failure and preserve the previous slot")
 	ferry._orders.holding = true
 	menu.id_pressed.emit(2)
-	var dialog := session.hud._leave_dialog
+	var dialog := session.hud.find_child("LeaveConfirmation", true, false) as ConfirmationDialog
 	if (
 		not is_instance_valid(dialog)
 		or not dialog.visible
@@ -293,7 +293,12 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 	dialog.get_cancel_button().pressed.emit()
 	await process_frame
 	await process_frame
-	if current_scene != session or is_instance_valid(session.hud._leave_dialog):
+	if (
+		current_scene != session
+		or is_instance_valid(
+			session.hud.find_child("LeaveConfirmation", true, false) as ConfirmationDialog
+		)
+	):
 		return fail("Keep playing must return to the same company")
 	ferry._orders.holding = false
 	session.sim.minutes = 740.5
