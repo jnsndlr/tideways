@@ -22,6 +22,8 @@ The [WorldSession](../scripts/world_session.gd) scene root is the **composition 
 
 At `581853b`, 7 direct project-script dependencies ran from map to simulation and 29 from simulation to world. The current baseline also keeps map, simulation and world independent of UI. Run `python3 -B tools/layer_dependencies.py` to compare global class references and literal resource paths against the [dependency baseline](../tools/layer_dependencies.txt). Map and simulation must leave project art, camera selection and visual nodes to their views. The checker recognizes literal art directories, including format-string paths. Dynamically supplied paths remain a review responsibility.
 
+The changed-GDScript check also compares direct underscore-member reads, writes and calls in each production and test script with that caller’s merge-base allowance for each member. A reduction retires automatically on merge. It parses project-declared members and skips direct self, super and local class-name access, comments, strings and Godot lifecycle callbacks. It matches member names on direct accesses without inferring dynamic receiver types. Reflection and bracket-based dictionary lookups are outside this check. Use the rule owner’s API when a caller needs a new operation.
+
 | Boundary | Current dependency | Target and first check |
 | --- | --- | --- |
 | Session construction | Main Map and Sandbox select typed region inputs. WorldSession owns setup, cancellation and teardown. | Keep generation and worker cleanup together. Verify both menu paths, interruption and synchronous tooling when changing startup. [TID-308](https://linear.app/tideways/issue/TID-308) |

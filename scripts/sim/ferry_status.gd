@@ -109,10 +109,9 @@ static func _service(f: Ferry) -> FerryStatus:
 	if f._positioning and f.state != Ferry.State.SAILING:
 		return FerryStatus.new(Reason.POSITIONING, f.here().town.name)
 	if f.state == Ferry.State.SAILING and f.speed < 0.6:
-		if f._lying_in_slip:
-			return FerryStatus.new(
-				Reason.OCCUPIED_SLIP, f.destination().town.name, f._lying_in_slip
-			)
+		var occupant := f.occupied_slip_blocker()
+		if occupant:
+			return FerryStatus.new(Reason.OCCUPIED_SLIP, f.destination().town.name, occupant)
 		if f._refit_wait() < 30.0:
 			return FerryStatus.new(Reason.REFIT, f.destination().town.name)
 		if f._giving_way and f._waiting_for:

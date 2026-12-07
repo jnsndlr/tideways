@@ -214,7 +214,7 @@ var condition := 1.0
 ## only a placeholder (the route she was delivered on) and draw no service.
 var assigned := true
 var tow: DeliveryTow             # bringing her in (or, sold, away) while berth is DELIVERING
-var _lying_in_slip: Ferry        # the boat lying in the slip she is holding off
+var _occupied_slip_blocker: Ferry
 var lay_up_requested: bool:
 	get: return _lay_up.lay_up_requested
 var return_requested: bool:
@@ -1166,7 +1166,8 @@ func _tick_sailing(delta: float) -> void:
 	if not _slip_chosen and remaining - _inset < reach + 60.0:
 		_slip_chosen = true
 		_choose_slip()
-	var wait := _right_of_way.distance_to_hold()
+	_occupied_slip_blocker = _right_of_way.occupant_to_wait_for()
+	var wait := _right_of_way.advance_hold_distance(_occupied_slip_blocker)
 	if _orders.holding:
 		wait = minf(wait, maxf(_orders._hold_at - traveled, 0.0))
 		_orders._tick_hold(delta)
@@ -1230,6 +1231,11 @@ func _route_runs() -> Array[FerryCorridorRun]:
 	var runs := FerryCorridorRun.for_route(route, at_a, _inset, sim.marine.corridors[route.id])
 	_runs[key] = runs
 	return runs
+
+
+## Occupant observed by the last sailing step, used to explain the current hold.
+func occupied_slip_blocker() -> Ferry:
+	return _occupied_slip_blocker
 
 
 func _refit_wait() -> float:
