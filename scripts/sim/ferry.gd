@@ -11,10 +11,6 @@ signal net_state_changed
 signal held_aboard_updated(held: bool, delta: float)
 
 
-## Phased boarding: walk-ons board together first with no vehicle traffic,
-## then cut off and clear the ramp before vehicles drive on.
-enum LoadPhase { WALK_ONS, WALK_ON_CLEAR, VEHICLES }
-
 const State = FerryVoyage.State
 const YIELD_DECEL := FerryVoyage.YIELD_DECEL
 # Coming in, the slip's span starts down to the deck this far out (SlipRamp).
@@ -82,6 +78,7 @@ const FREE_TURN := 0.35  # rad/s she swings at under her own steering
 const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
 
 var boarding := FerryVehicleBoarding.new()
+var walk_ons := FerryWalkOnBoarding.new()
 var expenses := FerryExpenses.new()
 var fuel_today: float:
 	get:
@@ -237,18 +234,13 @@ var _shift_basis := Basis()   # her basis as she set off
 var _shift_shore := Vector3.ZERO  # her shoreward heading as she set off
 var _shift_churn := 0.0       # how hard her props work moving slips, 0..1
 var _shift_yaw := 0.0         # how far she has turned from _shift_basis (eased)
-var _pax_walkers: Array[Passenger] = []  # walk-ons still on their way aboard
 var _homeward_walkers: Array[Passenger] = []  # walk-ons still crossing the destination pier
-var _walk_ons_since := -1.0  # when walk-ons started boarding at this call
-var _walk_on_clear_since := 0.0
 var _pax_unload_per_tick := 1
-var _load_phase := LoadPhase.WALK_ONS
 var _unload_queue: Array[Vehicle] = []
 var _pax_unload_queue: Array[Dictionary] = []
 var _dispatch_timer := 0.0
 var _pax_dispatch_timer := 0.0
 var _pax_clear_wait := 0.0
-var _pax_walkers_sent := 0
 var _last_sent: Vehicle  # the last car sent on or off, which the next one follows
 var _state_time: float:
 	get: return voyage.state_time
@@ -931,64 +923,33 @@ func _on_walker_home(walker: Passenger) -> void:
 func _walk_on(pax_data: Dictionary, term: Terminal) -> void:
 	var node: Passenger = pax_data.get("node")
 	if node == null or not is_instance_valid(node):
-		if _pax_walkers_sent >= MAX_VISIBLE_WALKERS:
+		if walk_ons.sent >= MAX_VISIBLE_WALKERS:
 			return
 		node = sim.make_passenger(int(pax_data["variant"]))
 		node.position = term._passenger_door_pos()
 		node.reset_physics_interpolation()
-	_pax_walkers_sent += 1
-	_pax_walkers.append(node)
-	var jitter := ((_pax_walkers_sent % 3) - 1) * 0.45
+	walk_ons.track(node)
+	var jitter := ((walk_ons.sent % 3) - 1) * 0.45
 	var entry_z := -fc.end_z if _minus else fc.end_z
 	var walk_x := -minf(fc.throat_x, 3.8) + jitter * 0.4
 	var path := term.passenger_boarding_path(slip_at(term), jitter)
 	path.append(_over_apron(Vector3(walk_x, Layout.DECK_Y, entry_z)))
 	path.append(to_global(Vector3(walk_x, Layout.DECK_Y, entry_z * 0.72)))
-	node.walk(path, _on_walker_aboard)
-
-
-func _end_walk_ons(now: float) -> void:
-	_load_phase = LoadPhase.WALK_ON_CLEAR
-	_walk_on_clear_since = now
-
-
-func _on_walker_aboard(w: Passenger) -> void:
-	_pax_walkers.erase(w)
-	w.queue_free()
-
-
-## Walk-ons still on their way aboard (any freed elsewhere no longer count).
-func _walkers_boarding() -> int:
-	_pax_walkers = _pax_walkers.filter(
-		func(w: Passenger): return is_instance_valid(w) and not w.is_queued_for_deletion()
-	)
-	return _pax_walkers.size()
-
-
-## They have paid and are counted aboard already; stop showing any still walking.
-func _sweep_walkers() -> void:
-	for w in _pax_walkers:
-		if is_instance_valid(w):
-			w.queue_free()
-	_pax_walkers.clear()
+	node.walk(path, walk_ons.arrived)
 
 
 func _exit_tree() -> void:
-	_sweep_walkers()
+	walk_ons.clear_walkers()
 
 
 func _begin_loading() -> void:
 	if aboard.is_empty():
 		_take_next_stops()
 	state = State.LOADING
-	_load_phase = LoadPhase.WALK_ONS
+	walk_ons.begin()
 	_state_time = 0.0
 	_loading_since = sim.abs_minutes()
 	_dispatch_timer = 0.0
-	_pax_dispatch_timer = 0.0
-	_pax_walkers_sent = 0
-	_walk_ons_since = -1.0
-	_sweep_walkers()
 	_last_sent = null
 	speed = 0.0
 
@@ -997,7 +958,7 @@ func _tick_loading(delta: float) -> void:
 	if _orders.manual and _orders._manual_landed:
 		return  # (lying where she was sent until Return to service)
 	_dispatch_timer -= delta
-	_pax_dispatch_timer -= delta
+	walk_ons.dispatch_timer -= delta
 	var term := here()
 	if not _casting_off and term.unloading_ferry != null and term.unloading_ferry != self:
 		_state_time -= Units.game_minutes(delta)  # Waiting does not spend loading time.
@@ -1012,22 +973,22 @@ func _tick_loading(delta: float) -> void:
 		not _positioning and dwell.boarding_open(_state_time, now, due_at, _loading_since)
 	)
 	if boarding_open and not _casting_off and _ramp_down():
-		match _load_phase:
-			LoadPhase.WALK_ONS:
-				if _walk_ons_since < 0.0:
-					_walk_ons_since = now
+		match walk_ons.phase:
+			FerryWalkOnBoarding.Phase.WALK_ONS:
+				if walk_ons.started < 0.0:
+					walk_ons.started = now
 				# Walk-ons get PAX_CUTOFF_MINUTES to board; later arrivals wait for the next boat.
-				var cut_off := now - _walk_ons_since >= PAX_CUTOFF_MINUTES
+				var cut_off := now - walk_ons.started >= PAX_CUTOFF_MINUTES
 				var has_pax := (
 					passengers_aboard.size() < fc.passenger_capacity
 					and term.has_waiting_passengers(serves)
 				)
 				if cut_off or not has_pax:
-					_end_walk_ons(now)
-				elif _pax_dispatch_timer <= 0.0:
+					walk_ons.end_admission(now)
+				elif walk_ons.dispatch_timer <= 0.0:
 					# Stream animated walkers onto the ramp, then batch any additional queued
 					# walk-ons up to this ferry class's passenger capacity before cars load.
-					var batch := 1 if _pax_walkers_sent < MAX_VISIBLE_WALKERS else 25
+					var batch := 1 if walk_ons.sent < MAX_VISIBLE_WALKERS else 25
 					for _k in batch:
 						if passengers_aboard.size() >= fc.passenger_capacity:
 							break
@@ -1039,35 +1000,37 @@ func _tick_loading(delta: float) -> void:
 							{"dest": pax["dest"], "variant": pax["variant"], "fare_paid": paid}
 						)
 						_walk_on(pax, term)
-					_pax_dispatch_timer = PAX_DISPATCH_GAP
-			LoadPhase.VEHICLES:
+					walk_ons.dispatch_timer = PAX_DISPATCH_GAP
+			FerryWalkOnBoarding.Phase.VEHICLES:
 				if _dispatch_timer <= 0.0:
 					var car := term.board_next(serves, fits)
 					if car != null:
 						_dispatch_timer = _gap_after(car)
 						_drive_on(car, term)
-	elif not boarding_open and _load_phase == LoadPhase.WALK_ONS:
-		_end_walk_ons(now)
-	if _load_phase == LoadPhase.WALK_ON_CLEAR:
+	elif not boarding_open and walk_ons.phase == FerryWalkOnBoarding.Phase.WALK_ONS:
+		walk_ons.end_admission(now)
+	if walk_ons.phase == FerryWalkOnBoarding.Phase.WALK_ON_CLEAR:
 		# Walkers still on the ramp get PAX_CUTOFF_MINUTES (and never past boarding
 		# close) to step aboard; after that she stops waiting and counts them aboard.
 		var give_up := (
-			now - _walk_on_clear_since >= PAX_CUTOFF_MINUTES
+			now - walk_ons.clear_since >= PAX_CUTOFF_MINUTES
 			or (timed and not late and now >= due_at - dwell.boarding_close)
 		)
-		if _walkers_boarding() == 0 or give_up:
-			_sweep_walkers()
-			_load_phase = LoadPhase.VEHICLES
+		if walk_ons.walker_count() == 0 or give_up:
+			walk_ons.clear_walkers()
+			walk_ons.phase = FerryWalkOnBoarding.Phase.VEHICLES
 			if not timed:
 				_state_time = 0.0
 	# Full means no waiting vehicle fits. Walk-ons finish before departure.
-	var full := _load_phase == LoadPhase.VEHICLES and not term.has_waiting(serves, fits)
+	var full := (
+		walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES and not term.has_waiting(serves, fits)
+	)
 	var queue_empty := (
-		_load_phase == LoadPhase.VEHICLES
+		walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES
 		and not term.has_waiting(serves, func(_c: Vehicle): return true)
 	)
 	var loaded := (
-		_load_phase == LoadPhase.VEHICLES
+		walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES
 		and (
 			_positioning
 			or dwell.ready_to_lift(_state_time, now, due_at, _loading_since, full or queue_empty)

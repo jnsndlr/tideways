@@ -42,14 +42,15 @@ static func capture(ferry: Ferry) -> Dictionary:
 	if ferry.state not in [Ferry.State.SAILING, Ferry.State.LOADING, Ferry.State.UNLOADING]:
 		return {}
 	var walking := (
-		ferry.state == Ferry.State.LOADING and ferry._load_phase != Ferry.LoadPhase.VEHICLES
+		ferry.state == Ferry.State.LOADING
+		and ferry.walk_ons.phase != FerryWalkOnBoarding.Phase.VEHICLES
 	)
 	if (
 		ferry._casting_off
 		and (walking or ferry.state != Ferry.State.LOADING or ferry.boarding.count != 0)
 	):
 		return {}
-	if not walking and not ferry._pax_walkers.is_empty():
+	if not walking and not ferry.walk_ons.walkers.is_empty():
 		return {}
 	var vehicles = FerryVehicleManifest.capture(ferry)
 	if vehicles == null:
@@ -121,7 +122,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 		record.lifting_ramp = [ramp.span_fraction, ramp.apron_fraction] if ramp else null
 	if walking:
 		record.phase = "walk_ons"
-		record.walk_ons = FerryWalkOnSnapshot.capture(ferry)
+		record.walk_ons = FerryWalkOnSnapshot.capture(ferry.walk_ons)
 	return record
 
 
@@ -187,7 +188,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 			)
 		)
 		or not _empty_hull(ferry)
-		or not ferry._pax_walkers.is_empty()
+		or not ferry.walk_ons.walkers.is_empty()
 	):
 		return false
 	if not record is Dictionary:
@@ -249,7 +250,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 		ferry._pax_unload_per_tick = int(off.passengers_per_tick)
 	ferry.at_a = at_a
 	ferry._rev = record.reversed
-	ferry._load_phase = Ferry.LoadPhase.VEHICLES
+	ferry.walk_ons.phase = FerryWalkOnBoarding.Phase.VEHICLES
 	ferry.voyage.state_time = record.state_minutes
 	ferry.traveled = minf(record.distance, ferry.run_length())
 	ferry.speed = record.speed
@@ -292,7 +293,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 		homeward, ferry.sim, ferry._homeward_walkers, ferry._on_walker_home
 	)
 	if walking:
-		FerryWalkOnSnapshot.install(record.walk_ons, ferry)
+		FerryWalkOnSnapshot.install(record.walk_ons, ferry.walk_ons, ferry.sim)
 	if record.has("lay_up"):
 		# Dock placement recalculates the lane offset for a working boat. A laid-up
 		# hull resumes its own saved pose and offset.

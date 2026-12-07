@@ -49,11 +49,11 @@ func _run() -> void:
 	var clearing := {}
 	for i in 5000:
 		_step(ferry)
-		if paid.is_empty() and ferry._pax_walkers.size() == 1:
+		if paid.is_empty() and ferry.walk_ons.walkers.size() == 1:
 			paid = _save(ferry)
-		if clearing.is_empty() and ferry._load_phase == Ferry.LoadPhase.WALK_ON_CLEAR:
+		if clearing.is_empty() and ferry.walk_ons.phase == FerryWalkOnBoarding.Phase.WALK_ON_CLEAR:
 			clearing = _save(ferry)
-		if ferry._load_phase == Ferry.LoadPhase.VEHICLES:
+		if ferry.walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES:
 			break
 	var expected := _save(ferry)
 	check(
@@ -108,7 +108,7 @@ func _resume(saved: Dictionary, expected: Dictionary) -> void:
 	)
 	for i in 5000:
 		_step(ferry)
-		if ferry._load_phase == Ferry.LoadPhase.VEHICLES:
+		if ferry.walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES:
 			break
 	check(
 		_save(ferry) == expected,

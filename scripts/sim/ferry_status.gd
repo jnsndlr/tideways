@@ -137,7 +137,7 @@ static func _service(f: Ferry) -> FerryStatus:
 static func _loading(f: Ferry) -> FerryStatus:
 	var why := (
 		Reason.BOARDING_VEHICLES
-		if f._load_phase == Ferry.LoadPhase.VEHICLES
+		if f.walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES
 		else Reason.BOARDING_PASSENGERS
 	)
 	var report := FerryStatus.new(why, f.here().town.name)
