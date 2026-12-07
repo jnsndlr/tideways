@@ -75,11 +75,8 @@ var _upgrades_box := TerminalUpgradesPanel.new()
 var _dock_button := Button.new()
 var _info_button: Button
 var _crossings_seen := -1
-var _terminal_bar: PanelContainer
-var _tb := {}
+var _terminal_bar: TerminalBar
 var _port_conditions := Label.new()
-var _port_page := ""
-var _port_tabs := {}
 var _fleet_panel: FleetPanel
 var _finance_panel: FinancePanel
 var _cost_tags: Array = []      # [label, ferry, real seconds shown]
@@ -148,7 +145,10 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_ferry_panel.service_toggled.connect(_toggle_service)
 	_ferry_panel.sell_requested.connect(_sell_selected)
 	_ferry_panel.move_requested.connect(_move_selected)
-	_build_terminal_bar()
+	_terminal_bar = TerminalBar.new()
+	root.add_child(_terminal_bar)
+	_terminal_bar.setup(_label)
+	_terminal_bar.page_changed.connect(_on_port_page_changed)
 	_build_fleet_panel()
 	_build_finance_panel()
 	_build_wildlife_panel()
@@ -637,7 +637,7 @@ func clear_selection() -> void:
 
 
 func _reset_selection() -> void:
-	_port_page = ""
+	_terminal_bar.close_page()
 	_terminal_rows = null
 	selected_town = null
 	selected_ferry = null
@@ -1160,9 +1160,13 @@ func _refresh_panels() -> void:
 	)
 	_terminal_bar.visible = selected_town != null and sim.terminals.has(selected_town.id)
 	if _terminal_bar.visible:
-		_info_panel.visible = _port_page != ""
-	_info_grid.visible = not _terminal_bar.visible or _port_page == "Details"
-	_port_conditions.visible = _terminal_bar.visible and _port_page == "Details"
+		_info_panel.visible = _terminal_bar.active_page != TerminalBar.Page.CLOSED
+	_info_grid.visible = (
+		not _terminal_bar.visible or _terminal_bar.active_page == TerminalBar.Page.DETAILS
+	)
+	_port_conditions.visible = (
+		_terminal_bar.visible and _terminal_bar.active_page == TerminalBar.Page.DETAILS
+	)
 	_info_button.visible = _info_grid.visible
 	_info_title.visible = not _terminal_bar.visible
 	_info_sub.visible = not _terminal_bar.visible
@@ -1221,8 +1225,10 @@ func _refresh_panels() -> void:
 				offer_dock = true
 		_info_button.text = "Center view"
 		if term:
-			_update_terminal_bar(term)
-			if _port_page == "Upgrades":
+			_terminal_bar.refresh(term, sim)
+			if _port_conditions.visible:
+				_refresh_port_conditions()
+			if _terminal_bar.active_page == TerminalBar.Page.UPGRADES:
 				_upgrades_box.refresh(term)
 				offer_upgrades = true
 	_upgrades_box.visible = offer_upgrades
@@ -1231,104 +1237,25 @@ func _refresh_panels() -> void:
 		dock_site_selected.emit(selected_town if selected_town and selected_town.has_dock and not selected_town.built else null)
 
 
-# --- Terminal bar (bottom) ----------------------------------------------------------
-
-func _build_terminal_bar() -> void:
-	_terminal_bar = PanelContainer.new()
-	_terminal_bar.name = "TerminalBar"
-	_terminal_bar.anchor_left = 0.5
-	_terminal_bar.anchor_right = 0.5
-	_terminal_bar.anchor_top = 1.0
-	_terminal_bar.anchor_bottom = 1.0
-	_terminal_bar.offset_left = -430
-	_terminal_bar.offset_right = 430
-	_terminal_bar.offset_top = -100
-	_terminal_bar.offset_bottom = -18
-	_terminal_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(_terminal_bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 22)
-	_terminal_bar.add_child(row)
-	for key in ["terminal", "departure", "capacity"]:
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 0)
-		var a := _label("", 11, HudStyle.MUTED, true)
-		var b := _label("", 17, HudStyle.TEXT, true)
-		var c := _label("", 13, HudStyle.MUTED)
-		v.add_child(a)
-		v.add_child(b)
-		v.add_child(c)
-		if key == "terminal":
-			v.custom_minimum_size.x = 210
-		row.add_child(v)
-		row.add_child(VSeparator.new())
-		_tb[key] = [a, b, c]
-	for page: String in ["Details", "Upgrades"]:
-		var button := Button.new()
-		button.text = page
-		button.toggle_mode = true
-		button.custom_minimum_size = Vector2(96, 44)
-		button.pressed.connect(_toggle_port_page.bind(page))
-		row.add_child(button)
-		_port_tabs[page] = button
-	_terminal_bar.visible = false
-
-
-func _toggle_port_page(page: String) -> void:
-	_port_page = "" if _port_page == page else page
+func _on_port_page_changed() -> void:
 	_info_scroll.scroll_vertical = 0
 	_refresh_panels()
 	_fit_info_panel()
 
 
-func _tb_set(key: String, a: String, b: String, c: String) -> void:
-	var l: Array = _tb[key]
-	l[0].text = a
-	l[1].text = b
-	l[2].text = c
-
-
-func _update_terminal_bar(term: Terminal) -> void:
-	_tb_set("terminal", term.town.name.to_upper() + " TERMINAL",
-		"Queue: %d cars · %d walk-ons" % [term.queue_summary().waiting, term.passengers_queued()],
-		"Wait: %d min" % roundi(term.avg_wait) if term.has_service() else "No scheduled service")
-	var nd := term.next_departure()
-	var f: Ferry = nd[1]
-	if f:
-		var mins: float = nd[0]
-		var when := "Boarding now" if f.state == Ferry.State.LOADING and f.here() == term else sim.clock_text(sim.minutes + mins)
-		var dest := f.term_b if f.term_a == term else f.term_a
-		_tb_set("departure", "NEXT DEPARTURE", when, "%s to %s" % [f.ferry_name, dest.town.name])
-	else:
-		_tb_set("departure", "NEXT DEPARTURE", "-", "")
-	var queue := term.queue_summary()
-	var detail := (
-		"%d lanes" % term.lanes[term.lane_keys()[0]].size()
-		if term.has_service()
-		else "No scheduled service"
+func _refresh_port_conditions() -> void:
+	var tide := sim.tide()
+	_port_conditions.text = (
+		"%s · %d°C   /   Wind %s %d km/h   /   Tide %s %.1f m"
+		% [
+			sim.weather.label(),
+			sim.temperature(),
+			sim.wind_dir,
+			sim.wind_speed,
+			"rising" if tide.y > 0 else "falling",
+			tide.x
+		]
 	)
-	if term.work_stage == Terminal.WorkStage.DRAINING:
-		detail = "Clearing lanes for construction"
-	elif term.build_remaining > 0:
-		detail = "New lane opens in %d min" % ceili(term.build_remaining)
-	elif queue.has_newest:
-		detail = "%d waiting in newest lane" % queue.newest_waiting
-	_tb_set("capacity", "HOLDING CAPACITY", "%d car spaces" % term.capacity(), detail)
-	if _port_conditions.visible:
-		var tide := sim.tide()
-		_port_conditions.text = (
-			"%s · %d°C   /   Wind %s %d km/h   /   Tide %s %.1f m"
-			% [
-				sim.weather.label(),
-				sim.temperature(),
-				sim.wind_dir,
-				sim.wind_speed,
-				"rising" if tide.y > 0 else "falling",
-				tide.x
-			]
-		)
-	for page: String in _port_tabs:
-		_port_tabs[page].set_pressed_no_signal(page == _port_page)
 
 
 # --- Fleet list ---------------------------------------------------------------------
