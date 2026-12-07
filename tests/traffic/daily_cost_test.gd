@@ -58,8 +58,8 @@ func _compare_berths(ferry: Ferry, ids: Array[int], times: Array[int]) -> bool:
 	var other := Ferry.new()
 	other.term_a = port
 	other.at_a = true
-	other._lay_up.leave_working_slip(tie)
-	other._lay_up.finish_shift()
+	other.lay_up.leave_working_slip(tie)
+	other.lay_up.finish_shift()
 	ferry.sim.ferries.append(other)
 	var occupied := ferry.daily_cost(ids, times)
 	ferry.sim.ferries.erase(other)

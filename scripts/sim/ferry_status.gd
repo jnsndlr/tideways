@@ -97,7 +97,7 @@ static func _tied_up(f: Ferry) -> FerryStatus:
 		return FerryStatus.new(Reason.WAIT_WORKING_SLIP, name, occupant)
 	if f.between_sailings():
 		var report := FerryStatus.new(Reason.BETWEEN_SAILINGS, name)
-		report.due = round(fmod(f._lay_up.gap_due, Timetable.DAY))
+		report.due = round(fmod(f.lay_up.gap_due, Timetable.DAY))
 		return report
 	if not f.assigned:
 		return FerryStatus.new(Reason.UNASSIGNED, name)

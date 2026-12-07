@@ -239,7 +239,7 @@ func _check_original_sale(relief: bool) -> void:
 	starter.manual_orders.holding = true
 	if relief:
 		# A manual order can reserve a slip before the boat has reached it.
-		starter._lay_up.tie_up = starter.best_slip(starter.here().town.id)
+		starter.lay_up.tie_up = starter.best_slip(starter.here().town.id)
 		starter.global_position += starter.here().town.dock_dir * 60.0
 	check(live.sell_ferry(starter), "The original boat can be sold in play")
 	var ledger := live.ledger.snapshot(live.map.routes)

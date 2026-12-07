@@ -173,7 +173,7 @@ func _run() -> void:
 	_check_point(sim, "requested while carrying a paid vehicle")
 	for step in 16000:
 		_step(f)
-		if f.shifting() and f._shift_s > 40:
+		if f.shifting() and f.lay_up.shift.distance > 40:
 			break
 	check(
 		f.berth == Ferry.Berth.TO_TIE_UP and f.shifting(),
@@ -191,7 +191,7 @@ func _run() -> void:
 	f.request_return()
 	for step in 8000:
 		_step(f)
-		if f.shifting() and f._shift_s > 40:
+		if f.shifting() and f.lay_up.shift.distance > 40:
 			break
 	check(f.berth == Ferry.Berth.TO_WORKING, "Return toward the working slip")
 	_check_point(sim, "returning to service")
@@ -293,7 +293,7 @@ func _check_scheduled_return() -> void:
 				(
 					other.between_sailings()
 					and not other.can_sell()
-					and other._lay_up.gap_due == f._lay_up.gap_due
+					and other.lay_up.gap_due == f.lay_up.gap_due
 				),
 				"Keep the service reservation and due time"
 			)

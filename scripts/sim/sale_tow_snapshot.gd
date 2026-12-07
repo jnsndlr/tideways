@@ -60,7 +60,7 @@ static func capture(tow: DeliveryTow) -> Dictionary:
 		"tug_position": SnapshotVector3.encode(tow.global_position)
 	}
 	# A manually stopped hull can be sold partway through a shift to a reserved slip.
-	if hull.tie_up < 0 or tow._berth.distance_to(hull._tie_up_point(hull.tie_up)) > 0.5:
+	if hull.tie_up < 0 or tow._berth.distance_to(hull.slip_position(hull.tie_up)) > 0.5:
 		row.pickup = SnapshotVector3.encode(tow._berth)
 	if hull.tie_up >= 0:
 		row.offset = town.slip_offset(hull.tie_up)
