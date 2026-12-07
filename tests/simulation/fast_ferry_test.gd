@@ -19,7 +19,7 @@ func _hulls_fit_route_clearance() -> bool:
 	var longest := 0.0
 	var widest := 0.0
 	for size: int in FerryClass.TABLE:
-		var hull := FerryClass.of(size)
+		var hull := Scenes.launch_options.simulation.hulls.of(size)
 		longest = maxf(longest, hull.half_length)
 		widest = maxf(widest, hull.half_beam)
 	if longest != FerryHullDimensions.MAX_HALF_LENGTH or widest != FerryHullDimensions.MAX_HALF_BEAM:
@@ -31,7 +31,7 @@ func _hulls_fit_route_clearance() -> bool:
 ## The same ferry (the mid-size class) on a short hop and on a long crossing: each
 ## captain should be the quicker on one of them, by a margin a player can see.
 func _captains_suit_different_crossings() -> bool:
-	var cruise: float = FerryClass.of(3).cruise
+	var cruise: float = Scenes.launch_options.simulation.hulls.of(3).cruise
 	var roster := Captain.roster()
 	var open_water := roster[0]
 	var docker := roster[1]

@@ -326,7 +326,6 @@ func _decide(b: Bird) -> void:
 
 
 func _go_perch(b: Bird) -> void:
-	var v := b.visit
 	var near: Perch = null
 	if b.mate and b.mate.perch and rng.randf() < 0.6:
 		near = b.mate.perch

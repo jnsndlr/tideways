@@ -3,9 +3,7 @@ extends RefCounted
 ## Humpback and gray whale variants share a Blender source and launch switch.
 
 const ASSET := "res://assets/models/whales_mid.glb"
-static var authored := (
-	not "--classic-whales" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("whales", ASSET)
 
 
 ## A humpback: long, knobbly-headed, with a small dorsal fin on a hump, very long

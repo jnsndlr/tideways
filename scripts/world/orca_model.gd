@@ -5,9 +5,7 @@ extends RefCounted
 
 const ASSET := "res://assets/models/orca_mid.glb"
 
-static var uv_markings := (
-	not "--classic-orca" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var uv_markings := Scenes.launch_options.models.uses_asset("orca", ASSET)
 
 
 static func build(material: Material) -> ArrayMesh:

@@ -49,9 +49,7 @@ const MID_CARGO_HULLS := [Color(0.12, 0.16, 0.24), Color(0.1, 0.1, 0.11), Color(
 
 const MID_CARGO_SIDELIGHT_SCALE := 1.4
 
-static var authored_container := (
-	not "--classic-cargo" in OS.get_cmdline_user_args() and ResourceLoader.exists(CONTAINER_ASSET)
-)
+static var authored_container := Scenes.launch_options.models.uses_asset("cargo", CONTAINER_ASSET)
 static var authored_tanker := authored_container and ResourceLoader.exists(TANKER_ASSET)
 static var authored_bulker := authored_container and ResourceLoader.exists(BULKER_ASSET)
 
