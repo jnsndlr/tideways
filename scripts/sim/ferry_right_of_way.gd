@@ -15,8 +15,10 @@ func _init(boat: Ferry) -> void:
 	ferry = boat
 
 
-func distance_to_hold() -> float:
-	var wait := minf(minf(_corridor_wait(), refit_wait()), minf(_slip_wait(), _occupied_wait()))
+## Advance corridor reservations and use this sailing step's observed slip occupant.
+func advance_hold_distance(occupant: Ferry) -> float:
+	var occupied_wait := maxf(0.0, ferry.path_left() - Terminal.REFIT_HOLD) if occupant else INF
+	var wait := minf(minf(_corridor_wait(), refit_wait()), minf(_slip_wait(), occupied_wait))
 	wait = minf(wait, _shift_wait())
 	wait = minf(wait, _physical_slip_wait())
 	return wait
@@ -47,21 +49,13 @@ func _shift_wait() -> float:
 	return maxf(0.0, ferry.path_left() - Terminal.REFIT_HOLD)
 
 
-## Distance to go before she must hold off her destination's slip while another
-## boat lies laid up in it, or is being towed in or out of it (Simulation.occupant):
-## Terminal.REFIT_HOLD out, or where she is if she's already inside that. INF if
-## the slip is clear, or she is all but alongside.
-func _occupied_wait() -> float:
-	ferry._lying_in_slip = null
-	if ferry.berth != Ferry.Berth.WORKING:
-		return INF
+## A ferry laid up in the destination slip or being towed there. Once nearly
+## alongside, the arrival completes instead of entering a new offshore hold.
+func occupant_to_wait_for() -> Ferry:
+	if ferry.berth != Ferry.Berth.WORKING or ferry.path_left() < 60.0:
+		return null
 	var dest := ferry.destination()
-	var o := ferry.sim.occupant(dest, ferry.slip_at(dest), ferry)
-	var left := ferry.path_left()
-	if o == null or left < 60.0:
-		return INF
-	ferry._lying_in_slip = o
-	return maxf(0.0, left - Terminal.REFIT_HOLD)
+	return ferry.sim.occupant(dest, ferry.slip_at(dest), ferry)
 
 
 ## Distance to go before she must hold off her destination's slip while it is refitted

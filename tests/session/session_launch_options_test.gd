@@ -31,6 +31,8 @@ func _run() -> void:
 		push_error("One session must not be able to change the next session's launch options")
 	elif not _sandbox_seed_used_once(sandbox):
 		push_error("One generated entry must not replace the explicit seed for later launches")
+	elif not _check_model_selection():
+		push_error("Model selection leaked between configurations or changed launch flag semantics")
 	elif not _check_simulation_options():
 		push_error("Ferry sizes or rough landing overrides leaked between company sessions")
 	else:
@@ -52,7 +54,7 @@ func _sandbox_seed_used_once(launch: SessionLaunchOptions) -> bool:
 func _check_simulation_options() -> bool:
 	var normal := SessionLaunchOptions.new([])
 	var forced := SessionLaunchOptions.new(
-		["--ferry-sizes=2", "--ferry-sizes=0,9", "--rough-landings"]
+		["--ferry-sizes=2", "--ferry-sizes=0,9", "--rough-landings", "--classic-ferry"]
 	)
 	if (
 		forced.simulation.ferry_sizes != [1, FerryClass.MAX_SIZE]
@@ -71,6 +73,9 @@ func _check_simulation_options() -> bool:
 		sim.setup(region.map, region.terrain)
 		var sizes: Array[int] = []
 		for ferry in sim.ferries:
+			if ferry.fc.authored_hull == options.models.enabled("classic-ferry"):
+				sim.free()
+				return false
 			sizes.append(ferry.fc.size)
 		actual.append(sizes)
 		sim.free()
@@ -79,3 +84,29 @@ func _check_simulation_options() -> bool:
 		and actual[1] == [1, FerryClass.MAX_SIZE, 1]
 		and actual[0] != actual[1]
 	)
+
+
+func _check_model_selection() -> bool:
+	var authored := SessionLaunchOptions.new([]).simulation.hulls
+	var options := SessionLaunchOptions.new(
+		["--classic-ferry", "--classic-trees=1", "--mpine=10,20,30", "--card-tone=1,0.5"]
+	)
+	var classic := options.simulation.hulls
+	if options.models.enabled("classic-trees") or not options.models.enabled("classic-ferry"):
+		return false
+	if (
+		options.models.pine_distances != Vector3(10, 20, 30)
+		or options.models.card_saturation != 0.5
+	):
+		return false
+	if options.models.uses_asset("ferry", FerryHullAssets.HIYU_GLB):
+		return false
+	if ModelSelection.new([]).uses_asset("ferry", "res://missing-hull.glb"):
+		return false
+	var hiyu := authored.of(2)
+	var portal := classic.of(2)
+	if not hiyu.hiyu or not portal.portal or hiyu.capacity == portal.capacity:
+		return false
+	var authored_mesh := Models.ferry(hiyu)
+	var classic_mesh := Models.ferry(portal)
+	return authored_mesh != classic_mesh and Models.ferry(hiyu) == authored_mesh

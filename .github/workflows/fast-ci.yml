@@ -27,7 +27,11 @@ concurrency:
 
 jobs:
   validate:
-    name: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'Seeded traffic diagnostics' || 'Godot fast check' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && '["all"]' || '["session-ui","simulation-world"]') }}
+    name: ${{ matrix.shard == 'all' && 'Seeded traffic diagnostics' || format('Fast CI · {0}', matrix.shard) }}
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # The PR checks reached backdrop shutdown at minute 40 on a slower runner.
@@ -41,6 +45,7 @@ jobs:
       - name: Verify packaged fleet libraries before rebuilding Linux
         run: python3 -B tools/fleet_provenance.py check
       - name: Check changed GDScript and verify failure detection
+        if: matrix.shard != 'session-ui'
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -51,11 +56,14 @@ jobs:
           uv run --locked --script tools/check_gdscript.py --base "$BASE"
           bash tests/tooling/test_gdscript_style.sh
       - name: Check region and simulation dependencies
+        if: matrix.shard != 'session-ui'
         run: |
           python3 -B tools/layer_dependencies.py
       - name: Verify the test runner
+        if: matrix.shard != 'session-ui'
         run: bash tests/tooling/fast_ci_runner_test.sh
       - name: Test the Python tools
+        if: matrix.shard != 'session-ui'
         run: python3 -B -m unittest discover -s tests/tooling
       - name: Install Godot 4.7.2
         working-directory: ${{ runner.temp }}
@@ -70,12 +78,14 @@ jobs:
       - name: Build the Linux fleet library
         run: bash tools/build_fleet.sh linux
       - name: Generate a region and step a voyage without imported art
+        if: matrix.shard != 'session-ui'
         run: bash tests/tooling/art_free_region_test.sh
       - name: Run game checks
         id: game
         env:
+          SHARD: ${{ matrix.shard }}
           SUITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'traffic' || 'fast' }}
-        run: bash tools/fast_ci.sh "$SUITE"
+        run: bash tools/fast_ci.sh "$SUITE" "$SHARD"
       - name: Compare the CPU budget with the PR base
         if: failure() && github.event_name == 'pull_request' && steps.game.outputs.frame_budget_exceeded == 'true'
         timeout-minutes: 8
@@ -98,3 +108,14 @@ jobs:
             echo "Benchmark exited with status $status"
           done
           test "$complete" = true
+
+  fast-result:
+    name: Godot fast check
+    needs: validate
+    if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.suite == 'fast') && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require both fast jobs
+        env:
+          RESULT: ${{ needs.validate.result }}
+        run: test "$RESULT" = success

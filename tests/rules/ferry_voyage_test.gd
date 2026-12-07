@@ -118,7 +118,7 @@ func _initialize() -> void:
 	reopened.depart()
 	check(reopened.current == first, "The scheduled captain takes over on the next departure")
 	var ferry := Ferry.new()
-	ferry.fc = FerryClass.of(3)
+	ferry.fc = FerryClass.new(3, true)
 	ferry.assign_captain(Captain.roster()[0])
 	ferry.state = Ferry.State.SAILING
 	var underway_cruise := ferry.cruise

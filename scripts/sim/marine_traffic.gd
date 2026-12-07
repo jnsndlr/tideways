@@ -121,7 +121,8 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 	if frames and not await frames.can_continue():
 		return
 	_spawn_fishing_boats()
-	tall_ship = TallShip.spawn(self)
+	if s.includes_tall_ship:
+		tall_ship = TallShip.spawn(self)
 	pilotage = Pilotage.new(self)
 	coast_guard = CoastGuardBoat.spawn_fleet(self)
 	if not s.map.shipping_channels.is_empty():
@@ -302,7 +303,11 @@ func _find_corridors() -> void:
 ## Allow room for the waiting hull on either lane and the patrolling ship's turn.
 func ferry_holding_areas(patrol_half_length: float) -> Array[Vector3]:
 	var areas: Array[Vector3] = []
-	var radius := patrol_half_length + FerryHullDimensions.MAX_HALF_LENGTH + Ferry.lane_width()
+	var radius := (
+		patrol_half_length
+		+ FerryHullDimensions.MAX_HALF_LENGTH
+		+ Ferry.lane_width(sim.launch_settings.hulls)
+	)
 	for passages: Array in corridors.values():
 		for corridor: Corridor in passages:
 			var point := corridor.holding_point
