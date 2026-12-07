@@ -280,9 +280,9 @@ func check_slot(session: WorldSession) -> bool:
 func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bool:
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var ferry := session.sim.ferries[0]
-	ferry._orders.holding = true
+	ferry.manual_orders.holding = true
 	menu.id_pressed.emit(0)
-	ferry._orders.holding = false
+	ferry.manual_orders.holding = false
 	if (
 		ui_label(session.hud, "ToastTitle").text != "SAVE UNAVAILABLE"
 		or FileAccess.get_file_as_bytes(path) != bytes
@@ -296,7 +296,7 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 		or FileAccess.get_file_as_bytes(path) != bytes
 	):
 		return fail("A failed save must report failure and preserve the previous slot")
-	ferry._orders.holding = true
+	ferry.manual_orders.holding = true
 	menu.id_pressed.emit(2)
 	var dialog := session.hud.find_child("LeaveConfirmation", true, false) as ConfirmationDialog
 	if (
@@ -315,7 +315,7 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 		)
 	):
 		return fail("Keep playing must return to the same company")
-	ferry._orders.holding = false
+	ferry.manual_orders.holding = false
 	session.sim.minutes = 740.5
 	menu.id_pressed.emit(2)
 	await scene_changed

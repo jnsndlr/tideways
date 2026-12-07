@@ -77,6 +77,8 @@ const SHIFT_NEAR := 500.0
 const FREE_TURN := 0.35  # rad/s she swings at under her own steering
 const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
 
+var manual_orders := FerryManualOrders.new(self)
+var free_course := FerryFreeCourse.new()
 var boarding := FerryVehicleBoarding.new()
 var walk_ons := FerryWalkOnBoarding.new()
 var expenses := FerryExpenses.new()
@@ -118,19 +120,19 @@ var timetable: Array[int]:
 var passengers_aboard: Array[Dictionary] = []
 var holding: bool:
 	get:
-		return _orders.holding
+		return manual_orders.holding
 var manual: bool:
 	get:
-		return _orders.manual
+		return manual_orders.manual
 var stranded_cars: int:
 	get:
-		return _orders.stranded_cars
+		return manual_orders.stranded_cars
 var stranded_walk_ons: int:
 	get:
-		return _orders.stranded_walk_ons
+		return manual_orders.stranded_walk_ons
 var stranded_refunds: float:
 	get:
-		return _orders.stranded_refunds
+		return manual_orders.stranded_refunds
 
 var sim: Simulation
 var free_sail := false
@@ -217,13 +219,12 @@ var return_requested: bool:
 	get: return _lay_up.return_requested
 var tie_up: int:
 	get: return _lay_up.tie_up
-var _orders := FerryManualOrders.new(self)
 var _turn_t: float:
 	get:
-		return _orders._turn_t
+		return manual_orders._turn_t
 var _manual_landed: bool:
 	get:
-		return _orders._manual_landed
+		return manual_orders._manual_landed
 var _positioning := false  # Sail empty to the first of the new stops.
 var _shift: SlipShiftPath
 var _shift_s := 0.0
@@ -279,13 +280,6 @@ var _inset := 0.0
 # curve's 6 m chords one kink at a time (see _build_yaws).
 var _yaws := PackedFloat32Array()
 var _lane_k := 0.0  # how far out on her lane she keeps (1 on a route she shares, 0 alone)
-
-var _free_target := Vector3.ZERO
-var _free_yaw := 0.0
-var _free_join: Array = []  # [route, s on it, from id, to id, slip] when bound for a dock
-var _free_path := PackedVector2Array()
-var _free_wp := 0
-var _free_stuck := 0.0
 
 
 func _init(operating_costs := FerryOperatingCosts.new(), dwell_timing := FerryDwell.new()) -> void:
@@ -412,14 +406,14 @@ func _timetable_changed() -> void:
 ## no longer reaches from here drive off here instead.
 func _take_next_stops() -> bool:
 	var term_id := here().town.id
-	if next_stops.is_empty() or _orders.manual:
+	if next_stops.is_empty() or manual_orders.manual:
 		return false
 	if not itinerary.take_pending_at(term_id):
 		return _divert_to_next_stops()
 	_positioning = false
 	_timetable_changed()
 	_offsets.clear()
-	_orders._set_down_short(term_id, serves_from_here())
+	manual_orders._set_down_short(term_id, serves_from_here())
 	sim.stops_changed(self)
 	return true
 
@@ -432,7 +426,7 @@ func _divert_to_next_stops() -> bool:
 	var target := sim.positioning_stop(self, next_stops)
 	if target < 0:
 		return false
-	_orders._set_down_short(term_id)
+	manual_orders._set_down_short(term_id)
 	var leg := sim.route_between(term_id, target)
 	var fit: Array[MapData.Route] = [leg]
 	sim._fit_routes(self, fit)
@@ -448,7 +442,7 @@ func _divert_to_next_stops() -> bool:
 ## A schedule change takes effect now: alongside, she sets down at once anyone
 ## her new stops leave behind; under way, she does at the dock she's bound for.
 func apply_stops_now() -> void:
-	if berth != Berth.WORKING or _orders.manual or next_stops.is_empty():
+	if berth != Berth.WORKING or manual_orders.manual or next_stops.is_empty():
 		return
 	if state == State.LOADING:
 		_begin_unloading()
@@ -678,8 +672,8 @@ func advance_service(delta: float) -> void:
 		_tick_free(delta)
 		_update_trail(delta)
 		return
-	if _orders.manual or not _orders._manual_pending.is_empty():
-		_orders._manual_tick()
+	if manual_orders.manual or not manual_orders._manual_pending.is_empty():
+		manual_orders._manual_tick()
 	if not _ramp_synced:
 		# (A ferry starting the game alongside already has the apron on her deck.)
 		_ramp_synced = true
@@ -719,7 +713,7 @@ func advance_service(delta: float) -> void:
 
 
 func _begin_unloading() -> void:
-	_orders._manual_set_down()
+	manual_orders._manual_set_down()
 	_take_next_stops()
 	state = State.UNLOADING
 	if _ramp(here()):
@@ -955,7 +949,7 @@ func _begin_loading() -> void:
 
 
 func _tick_loading(delta: float) -> void:
-	if _orders.manual and _orders._manual_landed:
+	if manual_orders.manual and manual_orders._manual_landed:
 		return  # (lying where she was sent until Return to service)
 	_dispatch_timer -= delta
 	walk_ons.dispatch_timer -= delta
@@ -1099,10 +1093,10 @@ func boarding_path(
 
 func boarding_finished() -> void:
 	if state == State.UNLOADING:
-		if _orders.manual and here().town.id == _orders.manual_target:
-			_orders._manual_set_down()
-		elif not _orders.manual:
-			_orders._set_down_short(here().town.id, serves_from_here())
+		if manual_orders.manual and here().town.id == manual_orders.manual_target:
+			manual_orders._manual_set_down()
+		elif not manual_orders.manual:
+			manual_orders._set_down_short(here().town.id, serves_from_here())
 		_queue_disembarking()
 
 
@@ -1114,7 +1108,7 @@ func _set_parked(car: Vehicle, park: Transform3D) -> void:
 
 
 func _tick_sailing(delta: float) -> void:
-	if _orders._turn_t >= 0.0 and _orders._tick_turn(delta):
+	if manual_orders._turn_t >= 0.0 and manual_orders._tick_turn(delta):
 		return
 	captain_assignment.advance(Units.game_minutes(delta))
 	var remaining := run_length() - traveled
@@ -1130,9 +1124,9 @@ func _tick_sailing(delta: float) -> void:
 		_choose_slip()
 	_occupied_slip_blocker = _right_of_way.occupant_to_wait_for()
 	var wait := _right_of_way.advance_hold_distance(_occupied_slip_blocker)
-	if _orders.holding:
-		wait = minf(wait, maxf(_orders._hold_at - traveled, 0.0))
-		_orders._tick_hold(delta)
+	if manual_orders.holding:
+		wait = minf(wait, maxf(manual_orders._hold_at - traveled, 0.0))
+		manual_orders._tick_hold(delta)
 	hold = wait
 	speed = voyage.sailing_speed(delta, run_length(), speed, cruise, traffic_limit, wait, captain.harbour)
 	_thrust = move_toward(_thrust, 1.0 if rem < zone and rem > 1.5 else 0.0, delta * 0.8)
@@ -1319,7 +1313,7 @@ func waiting_on() -> Array[Vessel]:
 
 func ahead(d: float) -> Vector2:
 	if free_sail:
-		return _free_ahead(d)
+		return free_course.ahead(pos2(), d)
 	# Docked, `traveled` still counts the last crossing but at_a has flipped.
 	if state != State.SAILING:
 		return pos2()
@@ -1338,7 +1332,7 @@ func ahead(d: float) -> Vector2:
 
 func path_left() -> float:
 	if free_sail:
-		return _free_left()
+		return free_course.remaining(pos2())
 	return run_length() - traveled if state == State.SAILING else 0.0
 
 
@@ -1398,7 +1392,7 @@ func held_aboard() -> bool:
 ## Sent by hand straight into a tie-up: she lies there with everyone still aboard,
 ## bound to get off at the next working slip she comes into.
 func _tie_up_held() -> void:
-	_orders._manual_set_down()
+	manual_orders._manual_set_down()
 	for car in aboard:
 		car.dest = -1
 	for p in passengers_aboard:
@@ -1736,7 +1730,7 @@ func _choose_slip() -> void:
 	_end_slip[e] = -1
 	var own := term.town.slip_index(route.id)
 	var best := term.arrival_slip(
-		_orders._manual_arrival(term, own),
+		manual_orders._manual_arrival(term, own),
 		fc.size,
 		func(i: int): return term.slip_user(i, self) != null
 	)
@@ -2232,12 +2226,12 @@ func can_sell() -> bool:
 		return true
 	# Out of service by hand and empty, wherever she lies (at a slip or held off).
 	return (
-		((_orders.manual and _orders._manual_landed) or _orders.holding)
+		((manual_orders.manual and manual_orders._manual_landed) or manual_orders.holding)
 		and aboard.is_empty()
 		and passengers_aboard.is_empty()
 		and state != State.UNLOADING
 		and boarding.count <= 0
-		and _orders._manual_pending.is_empty()
+		and manual_orders._manual_pending.is_empty()
 	)
 
 
@@ -2324,7 +2318,7 @@ func request_lay_up(town_id := -1) -> void:
 			else here().town.id
 		)
 	var slip := best_slip(town_id)
-	if slip < 0 or not _orders.order_move(town_id, slip, true):
+	if slip < 0 or not manual_orders.order_move(town_id, slip, true):
 		_lay_up.lay_up_requested = berth == Berth.WORKING  # (the old way: at her next tie-up)
 
 
@@ -2363,27 +2357,27 @@ func order_sail_to(p: Vector3) -> bool:
 		# Off the slip and the route: everyone aboard goes ashore where she is now
 		# (alongside), or rides along (under way) until she's sent to a dock.
 		if state != State.SAILING and berth == Berth.WORKING:
-			_orders._manual_set_down()
+			manual_orders._manual_set_down()
 		release_corridors()
 		if _ramp(here()):
 			_ramp(here()).lift()
-		_free_yaw = global_transform.basis.get_euler().y
+		free_course.yaw = global_transform.basis.get_euler().y
 		_shift = null
 	free_sail = true
-	_orders.manual = true
-	_orders.manual_target = -1
-	_orders.manual_slip = -1
-	_orders._manual_landed = false
-	_orders._manual_pending = []
-	_orders.holding = false
+	manual_orders.manual = true
+	manual_orders.manual_target = -1
+	manual_orders.manual_slip = -1
+	manual_orders._manual_landed = false
+	manual_orders._manual_pending = []
+	manual_orders.holding = false
 	_lay_up.lay_up_requested = false
 	_lay_up.return_requested = false
 	_lay_up.gap_due = -1.0
 	berth = Berth.FREE  # (no route, slip or corridor counts her; only her hull does)
 	state = State.SAILING
 	traveled = run_length() * 0.5  # (neither end's slip counts her as there)
-	_free_target = Vector3(p.x, 0.0, p.z)
-	_free_join = []
+	free_course.target = Vector3(p.x, 0.0, p.z)
+	free_course.dock_join = null
 	_plan_free()
 	_lie = 0.0
 	_askew = 0.0
@@ -2415,13 +2409,13 @@ func _free_to_dock(town_id: int, slip: int) -> bool:
 			from_id = id
 	if best == null:
 		return false
-	_free_join = [best, best_s, from_id, town_id, slip]
+	free_course.dock_join = FerryFreeCourse.DockJoin.new(best, best_s, from_id, town_id, slip)
 	var p := best.curve.sample_baked(best_s)
-	_free_target = Vector3(p.x, 0.0, p.z)
+	free_course.target = Vector3(p.x, 0.0, p.z)
 	_plan_free()
-	_orders.manual_target = town_id
-	_orders.manual_slip = slip
-	_orders.unload_before_tie_up = false
+	manual_orders.manual_target = town_id
+	manual_orders.manual_slip = slip
+	manual_orders.unload_before_tie_up = false
 	return true
 
 
@@ -2438,7 +2432,7 @@ func _free_return() -> void:
 			near_d = d
 			near = id
 	if near >= 0 and _free_to_dock(near, best_slip(near)):
-		_orders._manual_resume_due = true
+		manual_orders.resume_due = true
 
 
 func _tick_free(delta: float) -> void:
@@ -2449,20 +2443,20 @@ func _tick_free(delta: float) -> void:
 	var me := pos2()
 	# On along her planned path: past each point she can see beyond.
 	while (
-		_free_wp < _free_path.size() - 1
+		free_course.waypoint < free_course.path.size() - 1
 		and (
-			me.distance_to(_free_path[_free_wp]) < 30.0
-			or sim.marine.nav.clear_line(me, _free_path[_free_wp + 1], true)
+			me.distance_to(free_course.path[free_course.waypoint]) < 30.0
+			or sim.marine.nav.clear_line(me, free_course.path[free_course.waypoint + 1], true)
 		)
 	):
-		_free_wp += 1
+		free_course.waypoint += 1
 	var aim2: Vector2 = (
-		_free_path[_free_wp]
-		if _free_wp < _free_path.size()
-		else Vector2(_free_target.x, _free_target.z)
+		free_course.path[free_course.waypoint]
+		if free_course.waypoint < free_course.path.size()
+		else Vector2(free_course.target.x, free_course.target.z)
 	)
 	var to := Vector3(aim2.x - me.x, 0.0, aim2.y - me.y)
-	var dist := _free_left()
+	var dist := free_course.remaining(pos2())
 	var want := cruise_speed()
 	if dist < 3.0:
 		want = 0.0
@@ -2470,85 +2464,57 @@ func _tick_free(delta: float) -> void:
 		want = minf(want, sqrt(2.0 * FerryVoyage.YIELD_DECEL * maxf(dist - 2.0, 0.0)))
 		var aim := atan2(to.x, to.z)
 		# Double-ended: she steers whichever end is nearer the way she wants to go.
-		var d0 := angle_difference(_free_yaw, aim)
-		var d1 := angle_difference(_free_yaw, aim + PI)
+		var d0 := angle_difference(free_course.yaw, aim)
+		var d1 := angle_difference(free_course.yaw, aim + PI)
 		var goal := aim if absf(d0) <= absf(d1) else aim + PI
-		var turn := angle_difference(_free_yaw, goal)
-		_free_yaw += clampf(turn, -FREE_TURN * delta, FREE_TURN * delta)
+		var turn := angle_difference(free_course.yaw, goal)
+		free_course.yaw += clampf(turn, -FREE_TURN * delta, FREE_TURN * delta)
 		if absf(turn) > 0.6:
 			want *= 0.35
 	# Other hulls in her way (MarineTraffic's check along her real path): she slows and stops.
 	want = minf(want, yield_speed())
 	if speed < 0.3 and want < 0.3 and dist > 10.0:
-		_free_stuck += delta
-		if _free_stuck > 4.0 and is_instance_valid(blocker):
-			_free_stuck = 0.0
+		free_course.stuck += delta
+		if free_course.stuck > 4.0 and is_instance_valid(blocker):
+			free_course.stuck = 0.0
 			_plan_free(sim.marine.avoid_circles(blocker, fc.half_width_at(0.0) + 10.0))
 	else:
-		_free_stuck = 0.0
+		free_course.stuck = 0.0
 	speed = move_toward(speed, want, delta * (0.6 if want > speed else FerryVoyage.YIELD_DECEL))
-	var fwd := Vector3(sin(_free_yaw), 0.0, cos(_free_yaw))
+	var fwd := Vector3(sin(free_course.yaw), 0.0, cos(free_course.yaw))
 	var sign := 1.0 if fwd.dot(to) >= 0.0 else -1.0
 	var was := global_position
 	var pos := global_position + fwd * sign * speed * delta
 	_bob_time += delta
 	pos.y = sin(_bob_time * 1.3) * 0.21
-	global_transform = Transform3D(Basis(Vector3.UP, _free_yaw), pos)
+	global_transform = Transform3D(Basis(Vector3.UP, free_course.yaw), pos)
 	_burn(was.distance_to(pos))
 	# Reverse thrust (bow wash) only while braking in to her target, as on a run.
 	var braking := speed > 0.5 and dist < FerryVoyage.DOCKING_ZONE and dist > 1.5
 	_thrust = move_toward(_thrust, 1.0 if braking else 0.0, delta * 0.8)
-	if dist < 6.0 and not _free_join.is_empty():
+	if dist < 6.0 and free_course.dock_join != null:
 		_rejoin_route()
 
 
-## A way to _free_target round the land, terminals, dolphins and piers (the big-ship
+## A way to free_course.target round the land, terminals, dolphins and piers (the big-ship
 ## nav grid), and round `avoid` circles; a straight line if there is none.
 func _plan_free(avoid: Array[Vector3] = []) -> void:
-	var to := Vector2(_free_target.x, _free_target.z)
+	var to := Vector2(free_course.target.x, free_course.target.z)
 	var pts := sim.marine.nav.find_path(pos2(), to, true, avoid)
 	if pts.size() < 2:
 		pts = PackedVector2Array([pos2(), to])
-	_free_path = pts
-	_free_wp = 1
-
-
-func _free_left() -> float:
-	var me := pos2()
-	if _free_path.size() < 2:
-		return me.distance_to(Vector2(_free_target.x, _free_target.z))
-	var k := clampi(_free_wp, 1, _free_path.size() - 1)
-	var d := me.distance_to(_free_path[k])
-	for i in range(k, _free_path.size() - 1):
-		d += _free_path[i].distance_to(_free_path[i + 1])
-	return d
-
-
-## Where she'll be `d` further along her planned path (for others' hull checks).
-func _free_ahead(d: float) -> Vector2:
-	var p := pos2()
-	if _free_path.size() < 2:
-		return p
-	var k := clampi(_free_wp, 1, _free_path.size() - 1)
-	while k < _free_path.size():
-		var q: Vector2 = _free_path[k]
-		var seg := p.distance_to(q)
-		if d <= seg:
-			return p.move_toward(q, d)
-		d -= seg
-		p = q
-		k += 1
-	return p
+	free_course.path = pts
+	free_course.waypoint = 1
 
 
 ## Picks up the route she was steering for, and carries on in to its dock along it.
 func _rejoin_route() -> void:
-	var r: MapData.Route = _free_join[0]
-	var s: float = _free_join[1]
-	var from_id: int = _free_join[2]
-	var to_id: int = _free_join[3]
-	var slip: int = _free_join[4]
-	_free_join = []
+	var r: MapData.Route = free_course.dock_join.route
+	var s: float = free_course.dock_join.distance
+	var from_id: int = free_course.dock_join.from_town
+	var to_id: int = free_course.dock_join.to_town
+	var slip: int = free_course.dock_join.slip
+	free_course.dock_join = null
 	free_sail = false
 	berth = Berth.WORKING
 	route = r
@@ -2566,36 +2532,36 @@ func _rejoin_route() -> void:
 	state = State.SAILING
 	traveled = (s + _inset) if at_a else (r.length - s + _inset)
 	_slip_chosen = true
-	_orders.manual = true
-	_orders.manual_target = to_id
-	_orders.manual_slip = slip
-	_orders.unload_before_tie_up = false
-	_orders._manual_landed = false
+	manual_orders.manual = true
+	manual_orders.manual_target = to_id
+	manual_orders.manual_slip = slip
+	manual_orders.unload_before_tie_up = false
+	manual_orders._manual_landed = false
 	sim.marine.refresh_corridors()
 	_place(_route_s(traveled))
 	sim.stops_changed(self)
 
 
 func order_hold() -> bool:
-	return _orders.order_hold()
+	return manual_orders.order_hold()
 
 
 func manual_reach() -> Array[int]:
-	return _orders.manual_reach()
+	return manual_orders.manual_reach()
 
 
 func manual_slips(town_id: int) -> Array:
-	return _orders.manual_slips(town_id)
+	return manual_orders.manual_slips(town_id)
 
 
 func manual_strands(town_id: int) -> Vector2i:
-	return _orders.manual_strands(town_id)
+	return manual_orders.manual_strands(town_id)
 
 
 func order_move(town_id: int, slip: int) -> bool:
 	if free_sail:
 		return _free_to_dock(town_id, slip)
-	return _orders.order_move(town_id, slip)
+	return manual_orders.order_move(town_id, slip)
 
 
 func service_stops() -> Array[int]:
@@ -2616,15 +2582,15 @@ func set_manual_service_plan(
 func request_return() -> void:
 	if berth == Berth.DELIVERING:
 		return
-	if _orders.holding:
-		_orders.holding = false
+	if manual_orders.holding:
+		manual_orders.holding = false
 		return
 	if free_sail:
 		_free_return()
 		return
-	_orders._manual_pending = []
-	if _orders.manual:
-		_orders._manual_resume()
+	manual_orders._manual_pending = []
+	if manual_orders.manual:
+		manual_orders._manual_resume()
 		return
 	_lay_up.lay_up_requested = false
 	# Back on her timetable from the next round due.
@@ -2633,7 +2599,7 @@ func request_return() -> void:
 
 
 func in_service() -> bool:
-	return _lay_up.in_service() and not _orders.manual and not _orders.holding
+	return _lay_up.in_service() and not manual_orders.manual and not manual_orders.holding
 
 
 ## At or moving to or from a tie-up slip between timed sailings (FerryLayUp.GAP_TIE_UP),
