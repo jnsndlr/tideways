@@ -19,6 +19,26 @@ git add sample.gd chooser.gd
 git -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m baseline
 check() { uv run --locked --script "$checker" --base HEAD; }
 
+write_long_script() {
+  printf 'extends Node\n'
+  for ((i=1; i<=$1; i++)); do
+    printf '# Existing line %s\n' "$i"
+  done
+  printf '# %s\n' "$2"
+}
+write_long_script 1010 "Original end" > long.gd
+git add long.gd
+git -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m length
+write_long_script 1008 "Changed end" > long.gd
+check
+write_long_script 1011 "Original end" > long.gd
+if check > output; then
+  echo "Growth above the existing file length was accepted" >&2
+  exit 1
+fi
+grep -F 'long.gd:' output | grep -F 'max-file-lines'
+git restore long.gd
+
 printf '\n\nfunc added() -> int:\n\treturn 1\n' >> sample.gd
 check
 write_chooser 6 > chooser.gd
