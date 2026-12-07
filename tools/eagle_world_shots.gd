@@ -73,7 +73,7 @@ func _process(_delta: float) -> bool:
 		if _bird == null:
 			print("%s: nothing to shoot" % jobs[job])
 		return false
-	_shoot(eg)
+	_shoot()
 	return false
 
 
@@ -154,7 +154,7 @@ func _sit(eg: Eagles, b: Eagles.Bird, p: Eagles.Perch) -> void:
 		eg.gulls.flush(p.at, Eagles.GULL_CLEAR + 2.0)
 
 
-func _shoot(eg: Eagles) -> void:
+func _shoot() -> void:
 	var rig: CameraRig = main.rig
 	var b := _bird
 	_wait += 1
@@ -191,7 +191,7 @@ func _shoot(eg: Eagles) -> void:
 			rig.target_pos = b.pos
 			rig.snap()
 	elif _wait == 12:
-		var s: Array = _shots.pop_front()
+		_shots.pop_front()
 		_save("%s_%d" % [jobs[job], _shots.size()])
 		_wait = 0 if jobs[job] != "soar" else -30
 

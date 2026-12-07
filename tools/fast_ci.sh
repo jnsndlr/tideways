@@ -80,6 +80,7 @@ if [[ $suite == traffic ]]; then
   check marine-traffic test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --verify --seed=123 --frames=20000
   exit 0
 fi
+check script-warnings test --script tests/tooling/script_warnings_test.gd
 check wildlife-residents test --script tests/simulation/wildlife_residents_test.gd
 check vehicle-contact-samples test --script tests/traffic/vehicle_contact_samples_test.gd
 check session-launch-options test --script tests/session/session_launch_options_test.gd
