@@ -45,6 +45,7 @@ check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
 compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
+  compare_service busy-harbor-8x --busy-harbor --speed=8
   compare_service midnight-1x --day-end --speed=1
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
