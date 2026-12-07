@@ -6,7 +6,7 @@ func _initialize() -> void:
 	check(FerryNetModel.authored == authored, "The startup switch selects the expected net")
 	var meshes: Array[ArrayMesh] = []
 	for size in range(1, 6):
-		var hull := FerryClass.of(size)
+		var hull := Scenes.launch_options.simulation.hulls.of(size)
 		var mesh := Models.ferry_net(hull)
 		check(not meshes.has(mesh), "Each class owns its fitted net")
 		meshes.append(mesh)

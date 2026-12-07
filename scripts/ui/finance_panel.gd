@@ -32,13 +32,14 @@ func setup(make_label: Callable) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
-	column.add_child(make_label.call("FINANCES", 13, Hud.MUTED, true))
-	_cash = make_label.call("", 26, Hud.TEXT, true)
+	column.add_child(make_label.call("FINANCES", 13, HudStyle.MUTED, true))
+	_cash = make_label.call("", 26, HudStyle.TEXT, true)
+	_cash.name = "AvailableCash"
 	column.add_child(_cash)
-	_cash_note = make_label.call("Cash on hand", 11, Hud.MUTED, false)
+	_cash_note = make_label.call("Cash on hand", 11, HudStyle.MUTED, false)
 	column.add_child(_cash_note)
 	column.add_child(HSeparator.new())
-	column.add_child(make_label.call("ROUTE TICKET PRICING", 11, Hud.MUTED, true))
+	column.add_child(make_label.call("ROUTE TICKET PRICING", 11, HudStyle.MUTED, true))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.y = 110
@@ -52,14 +53,14 @@ func setup(make_label: Callable) -> void:
 	_grid.add_theme_constant_override("h_separation", 22)
 	_grid.add_theme_constant_override("v_separation", 3)
 	column.add_child(_grid)
-	_add_row("head", "", "TODAY", "YESTERDAY", 11, Hud.MUTED)
+	_add_row("head", "", "TODAY", "YESTERDAY", 11, HudStyle.MUTED)
 	for line in LINES:
-		_add_row(line[0], line[1], "", "", 13, Hud.TEXT)
-	_add_row("net", "Net", "", "", 14, Hud.TEXT)
-	_add_row("cars", "Vehicles carried", "", "", 12, Hud.MUTED)
-	_add_row("passengers", "Walk-on passengers", "", "", 12, Hud.MUTED)
+		_add_row(line[0], line[1], "", "", 13, HudStyle.TEXT)
+	_add_row("net", "Net", "", "", 14, HudStyle.TEXT)
+	_add_row("cars", "Vehicles carried", "", "", 12, HudStyle.MUTED)
+	_add_row("passengers", "Walk-on passengers", "", "", 12, HudStyle.MUTED)
 	column.add_child(HSeparator.new())
-	column.add_child(make_label.call("RUNNING COSTS TODAY", 11, Hud.MUTED, true))
+	column.add_child(make_label.call("RUNNING COSTS TODAY", 11, HudStyle.MUTED, true))
 	_boats.add_theme_constant_override("separation", 0)
 	column.add_child(_boats)
 	hide()
@@ -98,32 +99,32 @@ func _rebuild_routes(routes: Array[MapData.Route]) -> void:
 		_routes_box.remove_child(child)
 		child.queue_free()
 	if routes.is_empty():
-		_routes_box.add_child(_make_label.call("No active routes yet.", 12, Hud.MUTED, false))
+		_routes_box.add_child(_make_label.call("No active routes yet.", 12, HudStyle.MUTED, false))
 		return
 	for r in routes:
 		_route_ids.append(r.id)
 		var card := VBoxContainer.new()
 		card.add_theme_constant_override("separation", 3)
 		var header := HBoxContainer.new()
-		var title: Label = _make_label.call(_sim.route_label(r), 12, Hud.TEXT, true)
+		var title: Label = _make_label.call(_sim.route_label(r), 12, HudStyle.TEXT, true)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var tiers: Label = _make_label.call("", 11, Hud.MUTED, false)
+		var tiers: Label = _make_label.call("", 11, HudStyle.MUTED, false)
 		header.add_child(title)
 		header.add_child(tiers)
 		card.add_child(header)
 
 		var controls := HBoxContainer.new()
 		controls.add_theme_constant_override("separation", 8)
-		var v_price: Label = _make_label.call("$18", 13, Hud.TEXT, true)
+		var v_price: Label = _make_label.call("$18", 13, HudStyle.TEXT, true)
 		v_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v_price.custom_minimum_size.x = 34
-		var v_effect: Label = _make_label.call("", 10, Hud.MUTED, false)
-		var p_price: Label = _make_label.call("$6", 13, Hud.TEXT, true)
+		var v_effect: Label = _make_label.call("", 10, HudStyle.MUTED, false)
+		var p_price: Label = _make_label.call("$6", 13, HudStyle.TEXT, true)
 		p_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p_price.custom_minimum_size.x = 30
-		var p_effect: Label = _make_label.call("", 10, Hud.MUTED, false)
+		var p_effect: Label = _make_label.call("", 10, HudStyle.MUTED, false)
 
-		controls.add_child(_make_label.call("Car", 11, Hud.MUTED, false))
+		controls.add_child(_make_label.call("Car", 11, HudStyle.MUTED, false))
 		controls.add_child(_step_button("−", _adjust_route_vehicle_fare.bind(r.id, -1.0)))
 		controls.add_child(v_price)
 		controls.add_child(_step_button("+", _adjust_route_vehicle_fare.bind(r.id, 1.0)))
@@ -131,7 +132,7 @@ func _rebuild_routes(routes: Array[MapData.Route]) -> void:
 		var spacer := Control.new()
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		controls.add_child(spacer)
-		controls.add_child(_make_label.call("Walk", 11, Hud.MUTED, false))
+		controls.add_child(_make_label.call("Walk", 11, HudStyle.MUTED, false))
 		controls.add_child(_step_button("−", _adjust_route_passenger_fare.bind(r.id, -1.0)))
 		controls.add_child(p_price)
 		controls.add_child(_step_button("+", _adjust_route_passenger_fare.bind(r.id, 1.0)))
@@ -149,11 +150,14 @@ func _rebuild_routes(routes: Array[MapData.Route]) -> void:
 
 func _add_row(key: String, name_text: String, a: String, b: String, size: int, color: Color) -> void:
 	var is_bold := key == "net"
-	var n: Label = _make_label.call(name_text, size, Hud.MUTED if key != "net" else Hud.TEXT, is_bold)
+	var n: Label = _make_label.call(
+		name_text, size, HudStyle.MUTED if key != "net" else HudStyle.TEXT, is_bold
+	)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_child(n)
 	for i in 2:
 		var v: Label = _make_label.call(a if i == 0 else b, size, color, is_bold or key == "head")
+		v.name = "%s_%s" % [key, "today" if i == 0 else "yesterday"]
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		v.custom_minimum_size.x = 78
 		_grid.add_child(v)
@@ -163,9 +167,11 @@ func _add_row(key: String, name_text: String, a: String, b: String, size: int, c
 func refresh(sim: Simulation) -> void:
 	_sim = sim
 	var ledger := sim.ledger
-	_cash.text = Hud.fmt_money(ledger.cash)
-	_cash.add_theme_color_override("font_color", LOSS if ledger.cash < 0.0 else Hud.TEXT)
-	_cash_note.text = "Cash on hand · started with %s" % Hud.fmt_money(CompanyLedger.STARTING_CASH)
+	_cash.text = HudStyle.fmt_money(ledger.cash)
+	_cash.add_theme_color_override("font_color", LOSS if ledger.cash < 0.0 else HudStyle.TEXT)
+	_cash_note.text = (
+		"Cash on hand · started with %s" % HudStyle.fmt_money(CompanyLedger.STARTING_CASH)
+	)
 	var routes := sim.active_routes()
 	var ids: Array[int] = []
 	for r in routes:
@@ -187,15 +193,19 @@ func refresh(sim: Simulation) -> void:
 		for line in LINES:
 			var v: float = day[line[0]]
 			var cell: Label = _cells[[line[0], i]]
-			cell.text = Hud.fmt_money(v) if line[0] in CompanyLedger.INCOME else ("-" + Hud.fmt_money(v) if v > 0.0 else "$0")
+			cell.text = (
+				HudStyle.fmt_money(v)
+				if line[0] in CompanyLedger.INCOME
+				else ("-" + HudStyle.fmt_money(v) if v > 0.0 else "$0")
+			)
 		var net := CompanyLedger.net(day)
 		var net_cell: Label = _cells[["net", i]]
-		net_cell.text = ("+" if net > 0.0 else "") + Hud.fmt_money(net)
-		net_cell.add_theme_color_override("font_color", LOSS if net < 0.0 else Hud.ACCENT)
-	_cells[["cars", 0]].text = Hud.fmt_int(ledger.cars_today)
-	_cells[["cars", 1]].text = Hud.fmt_int(ledger.cars_yesterday)
-	_cells[["passengers", 0]].text = Hud.fmt_int(ledger.passengers_today)
-	_cells[["passengers", 1]].text = Hud.fmt_int(ledger.passengers_yesterday)
+		net_cell.text = ("+" if net > 0.0 else "") + HudStyle.fmt_money(net)
+		net_cell.add_theme_color_override("font_color", LOSS if net < 0.0 else HudStyle.ACCENT)
+	_cells[["cars", 0]].text = HudStyle.fmt_int(ledger.cars_today)
+	_cells[["cars", 1]].text = HudStyle.fmt_int(ledger.cars_yesterday)
+	_cells[["passengers", 0]].text = HudStyle.fmt_int(ledger.passengers_today)
+	_cells[["passengers", 1]].text = HudStyle.fmt_int(ledger.passengers_yesterday)
 	_refresh_boats(sim.ferries)
 
 
@@ -219,5 +229,12 @@ func _refresh_boats(ferries: Array[Ferry]) -> void:
 			_boats.add_child(row)
 	for i in ferries.size():
 		var f := ferries[i]
-		(_boats.get_child(i) as Button).text = "%s  ·  %s  ·  fuel %s  ·  crew %s" % [
-			f.ferry_name, f.pace_name(), Hud.fmt_money(f.fuel_today), Hud.fmt_money(f.crew_today)]
+		(_boats.get_child(i) as Button).text = (
+			"%s  ·  %s  ·  fuel %s  ·  crew %s"
+			% [
+				f.ferry_name,
+				f.pace_name(),
+				HudStyle.fmt_money(f.fuel_today),
+				HudStyle.fmt_money(f.crew_today)
+			]
+		)

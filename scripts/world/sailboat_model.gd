@@ -12,9 +12,7 @@ const CLASSIC_HEAD := Vector3(0, 3.6, 0.35)
 const AUTHORED_TACK := Vector3(0, 0.62, 1.976)
 const AUTHORED_HEAD := Vector3(0, 3.55, 0.391)
 
-static var authored := (
-	not "--classic-sailboat" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("sailboat", ASSET)
 
 
 static func jib_tack() -> Vector3:

@@ -91,6 +91,7 @@ func setup(s: Simulation, make_label: Callable) -> void:
 	add_theme_stylebox_override("panel", _box(BG_OUTER, BORDER_CREAM, 14, 2, 14, 12))
 
 	_scroll = ScrollContainer.new()
+	_scroll.name = "FerryScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_scroll)
 
@@ -153,12 +154,14 @@ func _build_header() -> Control:
 	left.add_theme_constant_override("separation", 4)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_label = _make_label.call("M/V FERRY", 22, CREAM_TEXT, true)
+	_name_label.name = "FerryName"
 	_class_label = _make_label.call("Class", 12, SEAFOAM_MUTED, false)
 	var status_pill := PanelContainer.new()
 	status_pill.add_theme_stylebox_override(
 		"panel", _box(Color(0.11, 0.30, 0.28, 0.95), Color(0.45, 0.78, 0.58, 0.65), 12, 1, 10, 4)
 	)
 	_status_label = _make_label.call("● In service", 11, CREAM_TEXT, true)
+	_status_label.name = "FerryStatus"
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_pill.add_child(_status_label)
 	left.add_child(_name_label)
@@ -198,6 +201,7 @@ func _build_tabs() -> Control:
 	for i in TAB_NAMES.size():
 		var b := Button.new()
 		b.text = TAB_NAMES[i]
+		b.name = TAB_NAMES[i] + "Tab"
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 34
@@ -268,7 +272,7 @@ func _build_overview_tab() -> Control:
 	cap_row.add_child(_ov_captain_name)
 	cap_row.add_child(swap)
 	cap_col.add_child(cap_row)
-	_ov_captain_strength = _make_label.call("", 11, Hud.ACCENT, false)
+	_ov_captain_strength = _make_label.call("", 11, HudStyle.ACCENT, false)
 	_ov_captain_strength.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap_col.add_child(_ov_captain_strength)
 
@@ -351,6 +355,7 @@ func _build_schedule_tab() -> Control:
 		_make_label.call("SCHEDULE & STOPS (DRAG ≡ TO REORDER)", 11, SEAFOAM_MUTED, true)
 	)
 	_schedule_editor = ScheduleEditor.new()
+	_schedule_editor.name = "ScheduleEditor"
 	_schedule_editor.setup(sim, _make_label, true)
 	_schedule_editor.applied.connect(
 		func():
@@ -532,8 +537,8 @@ func refresh(
 	(_stats["walkons"] as Label).text = "%d / %d" % [f.passenger_count(), f.fc.passenger_capacity]
 	(_stats["speed"] as Label).text = "%.1f kn" % Units.knots(f.speed)
 	(_stats["trips"] as Label).text = str(f.trips)
-	(_stats["fuel"] as Label).text = "~" + Hud.fmt_money(f.crossing_fuel_estimate())
-	(_stats["cost"] as Label).text = Hud.fmt_money(f.fuel_today + f.crew_today)
+	(_stats["fuel"] as Label).text = "~" + HudStyle.fmt_money(f.crossing_fuel_estimate())
+	(_stats["cost"] as Label).text = HudStyle.fmt_money(f.fuel_today + f.crew_today)
 
 	# Overview
 	var km := "%.1f km" % (f.run_length() / 1000.0)
@@ -552,7 +557,7 @@ func refresh(
 		)
 	_pace_meta.text = (
 		"%.1f kn  ·  ~%d min crossing  ·  ~%s fuel"
-		% [Units.knots(f.cruise_speed()), mins, Hud.fmt_money(f.crossing_fuel_estimate())]
+		% [Units.knots(f.cruise_speed()), mins, HudStyle.fmt_money(f.crossing_fuel_estimate())]
 	)
 	_follow_button.text = "Stop Following" if is_following else "Follow Vessel"
 
@@ -597,7 +602,7 @@ func refresh(
 		_crew_note.text = "Tap a captain to put them in command from the next sailing."
 	_crew_summary.text = (
 		"%d crew  ·  %s / hr  ·  %s paid today"
-		% [f.fc.crew, Hud.fmt_money(f.crew_per_hour()), Hud.fmt_money(f.crew_today)]
+		% [f.fc.crew, HudStyle.fmt_money(f.crew_per_hour()), HudStyle.fmt_money(f.crew_today)]
 	)
 
 	# Schedule tab route pricing
@@ -620,9 +625,9 @@ func refresh(
 			(
 				"$%s (%d%% of $%s)"
 				% [
-					Hud.fmt_int(f.resale_value()),
+					HudStyle.fmt_int(f.resale_value()),
 					roundi(Ferry.RESALE_SHARE * f.condition * 100.0),
-					Hud.fmt_int(f.fc.price())
+					HudStyle.fmt_int(f.fc.price())
 				]
 			)
 		],
@@ -649,7 +654,7 @@ func refresh(
 		_service_button.text = "Return to service"
 		_service_button.disabled = f.return_requested and not f.manual
 	_sell_button.text = (
-		"Sell for $%s" % Hud.fmt_int(f.resale_value())
+		"Sell for $%s" % HudStyle.fmt_int(f.resale_value())
 		if f.can_sell()
 		else (
 			"Sell · return her passengers to a working slip first"

@@ -102,9 +102,7 @@ const PAINTS := [
 	[Color(0.4, 0.3, 0.22), 2]
 ]
 
-static var authored := (
-	not "--classic-cars" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("cars", ASSET)
 
 
 static func classic_car(color_index: int) -> ArrayMesh:

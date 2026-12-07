@@ -27,9 +27,7 @@ const MID_TRAWLER_STERN_LIGHT := Vector3(0, 6.28, -9.62)
 const MID_TRAWLER_GANTRY_FLOOD := Vector3(2.05, 6.5, -8.9)
 const MID_TRAWLER_HOUSE_FLOOD := Vector3(0.7, 5.65, 0.35)
 
-static var authored := (
-	not "--classic-trawler" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("trawler", ASSET)
 
 
 static func _trawler_outline(grow := 0.0) -> PackedVector2Array:

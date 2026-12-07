@@ -93,7 +93,7 @@ func setup(m) -> void:
 	add_child(_root)
 	_toggle = Button.new()
 	_toggle.text = "ISLANDS  (I)"
-	_toggle.add_theme_stylebox_override("normal", _box(Hud.PANEL_BG, 8))
+	_toggle.add_theme_stylebox_override("normal", _box(HudStyle.PANEL_BG, 8))
 	_toggle.pressed.connect(_toggle_open)
 	_root.add_child(_toggle)
 	# Just under the HUD sidebar, however tall it grows.
@@ -185,13 +185,13 @@ func _build_panel() -> void:
 	_panel.offset_right = -16
 	_panel.offset_top = 16
 	_panel.offset_bottom = -16
-	_panel.add_theme_stylebox_override("panel", _box(Hud.PANEL_BG, 10, 14, 12))
+	_panel.add_theme_stylebox_override("panel", _box(HudStyle.PANEL_BG, 10, 14, 12))
 	_root.add_child(_panel)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 6)
 	_panel.add_child(outer)
 	var header := HBoxContainer.new()
-	var title := _label("ISLAND EDITOR", 17, Hud.TEXT)
+	var title := _label("ISLAND EDITOR", 17, HudStyle.TEXT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	_fold = _button("Hide  (H)", _toggle_collapsed)
@@ -208,7 +208,7 @@ func _build_panel() -> void:
 	v.add_theme_constant_override("separation", 6)
 	scroll.add_child(v)
 
-	_status = _label("", 12, Hud.MUTED)
+	_status = _label("", 12, HudStyle.MUTED)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status)
 
@@ -257,7 +257,7 @@ func _build_panel() -> void:
 	_section(v, "HEIGHT", RELIEF)
 	_section(v, "COVER", COVER)
 
-	v.add_child(_label("MAP", 12, Hud.ACCENT))
+	v.add_child(_label("MAP", 12, HudStyle.ACCENT))
 	_row_buttons(v, [["🎲 Reroll unpinned", _reroll_unpinned], ["🎲 Mainland & islets", _reroll_world]])
 	_remove = _button("Remove island", _remove_island)
 	_row_buttons(v, [["Add island", _add_island]], [_remove])
@@ -278,14 +278,14 @@ func _build_panel() -> void:
 
 	v.add_child(HSeparator.new())
 	_apply = _button("Apply: rebuild towns, trees & routes", func(): _rebuild())
-	_apply.add_theme_color_override("font_color", Hud.ACCENT)
+	_apply.add_theme_color_override("font_color", HudStyle.ACCENT)
 	v.add_child(_apply)
 	_row_buttons(v, [["Save", _save], ["Copy JSON", _copy], ["Paste JSON", _paste]])
 	_refresh_status()
 
 
 func _section(v: VBoxContainer, title: String, defs: Array) -> void:
-	v.add_child(_label(title, 12, Hud.ACCENT))
+	v.add_child(_label(title, 12, HudStyle.ACCENT))
 	for d in defs:
 		var row := HBoxContainer.new()
 		row.add_child(_fixed_label(d[1], 108))
@@ -334,7 +334,7 @@ func _label(text: String, size: int, color: Color) -> Label:
 
 
 func _fixed_label(text: String, w: int) -> Label:
-	var l := _label(text, 13, Hud.TEXT)
+	var l := _label(text, 13, HudStyle.TEXT)
 	l.custom_minimum_size.x = w
 	return l
 
@@ -421,8 +421,8 @@ func _on_ground_clicked(screen: Vector2) -> void:
 # --- Ferry docks ------------------------------------------------------------------
 
 func _build_dock_section(v: VBoxContainer) -> void:
-	v.add_child(_label("FERRY DOCKS", 12, Hud.ACCENT))
-	_dock_info = _label("", 12, Hud.MUTED)
+	v.add_child(_label("FERRY DOCKS", 12, HudStyle.ACCENT))
+	_dock_info = _label("", 12, HudStyle.MUTED)
 	_dock_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_dock_info)
 	var pick := HBoxContainer.new()
