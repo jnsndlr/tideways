@@ -82,10 +82,10 @@ static func class_text(fc: FerryClass, costs: FerryOperatingCosts) -> String:
 			fc.size,
 			fc.label,
 			fc.capacity,
-			"$" + Hud.fmt_int(fc.price()),
+			"$" + HudStyle.fmt_int(fc.price()),
 			fc.crew,
-			Hud.fmt_money(costs.crew_per_hour(fc)),
-			Hud.fmt_money(costs.fuel_cost(fc, FerryOperatingCosts.METRES_PER_NM, fc.cruise)),
+			HudStyle.fmt_money(costs.crew_per_hour(fc)),
+			HudStyle.fmt_money(costs.fuel_cost(fc, FerryOperatingCosts.METRES_PER_NM, fc.cruise)),
 			slip
 		]
 	)
@@ -119,7 +119,7 @@ func _refresh_buy() -> void:
 				+ "Boats that call there hold off until you give her stops."
 			)
 	_confirm.text = (
-		"Buy for %s" % ("$" + Hud.fmt_int(FerryClass.PRICES[_size])) if why == "" else why
+		"Buy for %s" % ("$" + HudStyle.fmt_int(FerryClass.PRICES[_size])) if why == "" else why
 	)
 	_confirm.disabled = why != ""
 

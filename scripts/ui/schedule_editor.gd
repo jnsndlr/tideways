@@ -104,20 +104,20 @@ func setup(s: Simulation, make_label: Callable, is_embedded := false) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
-	_title = make_label.call("", 13, Hud.MUTED, true)
+	_title = make_label.call("", 13, HudStyle.MUTED, true)
 	column.add_child(_title)
 	column.add_child(HSeparator.new())
 	_stops.add_theme_constant_override("separation", 4)
 	column.add_child(_stops)
-	_loop_note = make_label.call("", 12, Hud.MUTED, false)
+	_loop_note = make_label.call("", 12, HudStyle.MUTED, false)
 	_loop_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_loop_note)
 	column.add_child(HSeparator.new())
-	column.add_child(make_label.call("ADD A STOP", 11, Hud.MUTED, true))
+	column.add_child(make_label.call("ADD A STOP", 11, HudStyle.MUTED, true))
 	_adds.add_theme_constant_override("separation", 4)
 	column.add_child(_adds)
 	column.add_child(HSeparator.new())
-	column.add_child(make_label.call("TIMETABLE", 11, Hud.MUTED, true))
+	column.add_child(make_label.call("TIMETABLE", 11, HudStyle.MUTED, true))
 	var modes := HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 6)
 	column.add_child(modes)
@@ -137,7 +137,7 @@ func setup(s: Simulation, make_label: Callable, is_embedded := false) -> void:
 	_mode_timed.toggle_mode = true
 	_mode_timed.pressed.connect(_set_timed.bind(true))
 	modes.add_child(_mode_timed)
-	_round_note = make_label.call("", 13, Hud.MUTED, false)
+	_round_note = make_label.call("", 13, HudStyle.MUTED, false)
 	_round_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_round_note)
 	_sailings.add_theme_constant_override("separation", 4)
@@ -155,10 +155,10 @@ func setup(s: Simulation, make_label: Callable, is_embedded := false) -> void:
 	_clash_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_clash_note)
 	column.add_child(paces)
-	_cost = make_label.call("", 14, Hud.TEXT, true)
+	_cost = make_label.call("", 14, HudStyle.TEXT, true)
 	_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_cost)
-	_cost_change = make_label.call("", 13, Hud.MUTED, false)
+	_cost_change = make_label.call("", 13, HudStyle.MUTED, false)
 	_cost_change.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_cost_change)
 	column.add_child(HSeparator.new())
@@ -239,11 +239,11 @@ func _rebuild() -> void:
 		row.on_reorder = _on_reorder
 		row.mouse_default_cursor_shape = Control.CURSOR_DRAG
 		row.add_theme_constant_override("separation", 6)
-		var grip: Label = _make_label.call("≡", 15, Hud.MUTED, true)
+		var grip: Label = _make_label.call("≡", 15, HudStyle.MUTED, true)
 		grip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(grip)
 		var label: Label = _make_label.call(
-			"%d.  %s" % [i + 1, _name(_draft[i])], 14 if embedded else 16, Hud.TEXT, true
+			"%d.  %s" % [i + 1, _name(_draft[i])], 14 if embedded else 16, HudStyle.TEXT, true
 		)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -322,7 +322,7 @@ func _rebuild_timetable(offsets: Array[float]) -> void:
 		box.add_theme_constant_override("separation", 2)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		var colour: Color = FinancePanel.LOSS if red[k] else Hud.TEXT
+		var colour: Color = FinancePanel.LOSS if red[k] else HudStyle.TEXT
 		var time: Label = _make_label.call(Timetable.text(_times[k]), 18, colour, true)
 		time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(time)
@@ -341,7 +341,9 @@ func _rebuild_timetable(offsets: Array[float]) -> void:
 		var calls: Array[String] = []
 		for i in range(1, _draft.size()):
 			calls.append("%s %s" % [_name(_draft[i]), Timetable.text(_times[k] + offsets[i])])
-		var sub: Label = _make_label.call(" · ".join(calls), 12, colour if red[k] else Hud.MUTED, false)
+		var sub: Label = _make_label.call(
+			" · ".join(calls), 12, colour if red[k] else HudStyle.MUTED, false
+		)
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(sub)
 		_sailings.add_child(box)
@@ -582,7 +584,7 @@ func _rebuild_cost(offsets: Array[float]) -> void:
 		_pace_buttons[i].set_pressed_no_signal(i == _pace)
 		_pace_buttons[i].text = "%s%s" % [FerryPace.label(i), " (now)" if i == ferry.pace and _pace != ferry.pace else ""]
 	_cost_change.text = ""
-	_cost_change.add_theme_color_override("font_color", Hud.MUTED)
+	_cost_change.add_theme_color_override("font_color", HudStyle.MUTED)
 	if offsets.is_empty():
 		_cost.text = ""
 		return
@@ -603,9 +605,13 @@ func _rebuild_cost(offsets: Array[float]) -> void:
 	if absf(diff) < 0.5:
 		_cost_change.text = "Same as her timetable now"
 		return
-	_cost_change.text = "%s%s a day on her timetable now (%s)" % [
-		"+" if diff > 0.0 else "−", _money(absf(diff)), _money(now.fuel + now.crew)]
-	_cost_change.add_theme_color_override("font_color", FinancePanel.LOSS if diff > 0.0 else Hud.ACCENT)
+	_cost_change.text = (
+		"%s%s a day on her timetable now (%s)"
+		% ["+" if diff > 0.0 else "−", _money(absf(diff)), _money(now.fuel + now.crew)]
+	)
+	_cost_change.add_theme_color_override(
+		"font_color", FinancePanel.LOSS if diff > 0.0 else HudStyle.ACCENT
+	)
 
 
 static func _hours(h: float) -> String:

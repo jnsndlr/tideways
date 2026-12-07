@@ -53,17 +53,17 @@ func check_finances(hud: Hud, ledger: CompanyLedger) -> bool:
 	if not await click_speed_stop(0) or not await press("FINANCES"):
 		return false
 	var panel := hud._finance_panel
-	if not panel.is_visible_in_tree() or panel._cash.text != Hud.fmt_money(ledger.cash):
+	if not panel.is_visible_in_tree() or panel._cash.text != HudStyle.fmt_money(ledger.cash):
 		return fail("Finances did not show the company's current cash")
 	for line: String in ["fares", "fuel", "crew"]:
 		var amount: float = ledger.today[line]
-		var expected := Hud.fmt_money(amount)
+		var expected := HudStyle.fmt_money(amount)
 		if line != "fares":
 			expected = "-" + expected
 		if amount <= 0.0 or panel._cells[[line, 0]].text != expected:
 			return fail("Finances should show the posted first-sailing %s" % line)
 	var net := CompanyLedger.net(ledger.today)
-	var displayed_net := ("+" if net > 0.0 else "") + Hud.fmt_money(net)
+	var displayed_net := ("+" if net > 0.0 else "") + HudStyle.fmt_money(net)
 	if panel._cells[["net", 0]].text != displayed_net:
 		return fail("Finances did not show the net after operating costs")
 	return await press("FINANCES")
@@ -184,7 +184,7 @@ func buy_working_slip(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	var offer := port.find_upgrade(TerminalUpgrade.Kind.SLIP)
 	if offer == null or not offer.blocked.is_empty():
 		return fail("The opening terminal had no second working slip to buy")
-	var label := "%s · %s" % [offer.title, Hud.fmt_money(offer.price)]
+	var label := "%s · %s" % [offer.title, HudStyle.fmt_money(offer.price)]
 	for button: Button in hud.find_children("*", "Button", true, false):
 		if button.text != label or not button.is_visible_in_tree():
 			continue
