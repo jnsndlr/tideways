@@ -52,7 +52,7 @@ static func baked(path: String, material_colors: Dictionary = {}) -> MeshBuilder
 	var builder := MeshBuilder.new()
 	var root := (load(path) as PackedScene).instantiate()
 	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		Models._append_part(builder, painted(node, material_colors), relative_xform(node, root))
+		builder.append_part(painted(node, material_colors), relative_xform(node, root))
 	root.free()
 	if material_colors.is_empty():
 		_libraries[key] = builder
@@ -108,7 +108,7 @@ static func painted_live(node: MeshInstance3D) -> ArrayMesh:
 			s[Mesh.ARRAY_TANGENT] = null
 			s[Mesh.ARRAY_COLOR] = null
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
-		mesh.surface_set_material(surface, Models.vc_material())
+		mesh.surface_set_material(surface, ModelMaterials.vc_material())
 	return mesh
 
 

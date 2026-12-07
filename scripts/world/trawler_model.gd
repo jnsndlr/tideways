@@ -18,7 +18,7 @@ const TRAWLER_NETS := [Color(0.2, 0.55, 0.35), Color(0.85, 0.42, 0.15), Color(0.
 
 ## Blender model from art/trawler_mid.py. The hull, gantry and net take livery colors.
 const ASSET := "res://assets/models/trawler_mid.glb"
-# Sidelight lamps (Models.add_sidelight) on boards at the wheelhouse roof's front corners.
+# Sidelight lamps (ModelLights.add_sidelight) on boards at the wheelhouse roof's front corners.
 const MID_TRAWLER_SIDELIGHT := Vector3(2.0, 5.63, 4.3)
 const MID_TRAWLER_SIDELIGHT_SCALE := 1.2
 # The stern light under the gantry's crossbar; the floods on its forward face and on
@@ -58,9 +58,9 @@ static func _authored_hull(variant: int) -> MeshBuilder:
 		"hull": TRAWLER_HULLS[variant % TRAWLER_HULLS.size()],
 		"gantry": TRAWLER_GANTRIES[variant % TRAWLER_GANTRIES.size()],
 		"net": TRAWLER_NETS[variant % TRAWLER_NETS.size()],
-		"glass": Models.WINDOW_LIT,
-		"window": Models.WINDOW,
-		"lens": Models.lamp_glass(GlowBuilder.LED)
+		"glass": ModelPalette.WINDOW_LIT,
+		"window": ModelPalette.WINDOW,
+		"lens": ModelLights.lamp_glass(GlowBuilder.LED)
 	}
 	for part: String in paint:
 		var p := ModelParts.merge_named(ASSET, [part])
@@ -68,10 +68,10 @@ static func _authored_hull(variant: int) -> MeshBuilder:
 		mb.normals.append_array(p.normals)
 		for i in p.verts.size():
 			mb.colors.append(paint[part])
-	Models.add_lantern(mb, TRAWLER_MAST, GlowBuilder.LED, TRAWLER_LANTERN)
-	Models.add_lantern(mb, TRAWLER_MAST_GREEN, GlowBuilder.GREEN, TRAWLER_LANTERN)
+	ModelLights.add_lantern(mb, TRAWLER_MAST, GlowBuilder.LED, TRAWLER_LANTERN)
+	ModelLights.add_lantern(mb, TRAWLER_MAST_GREEN, GlowBuilder.GREEN, TRAWLER_LANTERN)
 	for sx: float in [-1.0, 1.0]:
-		Models.add_sidelight(
+		ModelLights.add_sidelight(
 			mb,
 			Vector3(sx * MID_TRAWLER_SIDELIGHT.x, MID_TRAWLER_SIDELIGHT.y, MID_TRAWLER_SIDELIGHT.z),
 			sx,
@@ -94,11 +94,11 @@ static func hull(variant: int) -> ArrayMesh:
 	var outline := _trawler_outline()
 	mb.extrude(outline, -2.0, 0.05, Color(0.55, 0.14, 0.12), Color(0, 0, 0, 0), 0.7)
 	mb.extrude(outline, 0.05, d, hull_col, deck_col)
-	mb.extrude(_trawler_outline(0.06), d - 0.2, d - 0.05, Models.WHITE, Color(0, 0, 0, 0))
+	mb.extrude(_trawler_outline(0.06), d - 0.2, d - 0.05, ModelPalette.WHITE, Color(0, 0, 0, 0))
 	# Bulwarks down either side of the working deck, the transom's open aft.
 	for x: float in [-1.0, 1.0]:
 		mb.box(Vector3(x * 3.12, d + 0.4, -3.0), Vector3(0.14, 0.8, 12.0), hull_col)
-		mb.box(Vector3(x * 3.12, d + 0.82, -3.0), Vector3(0.2, 0.06, 12.0), Models.WHITE)
+		mb.box(Vector3(x * 3.12, d + 0.82, -3.0), Vector3(0.2, 0.06, 12.0), ModelPalette.WHITE)
 	# The raised foredeck.
 	var fore := PackedVector2Array(
 		[
@@ -114,35 +114,35 @@ static func hull(variant: int) -> ArrayMesh:
 	mb.extrude(fore, d, d + 1.0, hull_col, deck_col)
 	mb.box(Vector3(0, d + 1.15, 6.6), Vector3(0.6, 0.3, 0.8), steel)
 	# Deckhouse and the wheelhouse on top of it, windows all round.
-	mb.box(Vector3(0, d + 1.0, 2.0), Vector3(4.8, 2.0, 4.6), Models.WHITE)
-	mb.box(Vector3(0, d + 2.0 + 0.9, 3.3), Vector3(4.4, 1.8, 3.4), Models.WHITE)
-	mb.box(Vector3(0, d + 2.0 + 1.15, 3.3), Vector3(4.46, 0.6, 3.46), Models.WINDOW_LIT)
-	mb.box(Vector3(0, d + 2.0 + 1.85, 3.3), Vector3(4.9, 0.12, 3.9), Models.WHITE)
-	mb.box(Vector3(0, d + 1.1, 2.0), Vector3(4.86, 0.5, 2.2), Models.WINDOW_LIT)
+	mb.box(Vector3(0, d + 1.0, 2.0), Vector3(4.8, 2.0, 4.6), ModelPalette.WHITE)
+	mb.box(Vector3(0, d + 2.0 + 0.9, 3.3), Vector3(4.4, 1.8, 3.4), ModelPalette.WHITE)
+	mb.box(Vector3(0, d + 2.0 + 1.15, 3.3), Vector3(4.46, 0.6, 3.46), ModelPalette.WINDOW_LIT)
+	mb.box(Vector3(0, d + 2.0 + 1.85, 3.3), Vector3(4.9, 0.12, 3.9), ModelPalette.WHITE)
+	mb.box(Vector3(0, d + 1.1, 2.0), Vector3(4.86, 0.5, 2.2), ModelPalette.WINDOW_LIT)
 	# Sidelights in their screens on the wheelhouse sides.
 	for x: float in [-1.0, 1.0]:
 		var sl := Vector3(x * TRAWLER_SIDELIGHT.x, TRAWLER_SIDELIGHT.y, TRAWLER_SIDELIGHT.z)
-		mb.box(sl + Vector3(0, 0, -0.25), Vector3(0.3, 0.32, 0.06), Models.LAMP_DARK)
+		mb.box(sl + Vector3(0, 0, -0.25), Vector3(0.3, 0.32, 0.06), ModelPalette.LAMP_DARK)
 		mb.box(
 			sl,
 			Vector3(0.18, 0.24, 0.3),
-			Models.lamp_glass(GlowBuilder.RED if x > 0.0 else GlowBuilder.GREEN)
+			ModelLights.lamp_glass(GlowBuilder.RED if x > 0.0 else GlowBuilder.GREEN)
 		)
 	# Mast with its crosstree and lights, the radar, the exhaust stack.
 	var mast_base := d + 2.0 + 1.9
 	mb.box(
 		Vector3(0, (mast_base + TRAWLER_MAST_GREEN.y) * 0.5, TRAWLER_MAST.z),
 		Vector3(0.18, TRAWLER_MAST_GREEN.y - mast_base, 0.18),
-		Models.WHITE
+		ModelPalette.WHITE
 	)
-	mb.box(Vector3(0, 7.6, TRAWLER_MAST.z), Vector3(2.4, 0.1, 0.1), Models.WHITE)
-	Models.add_lantern(mb, TRAWLER_MAST, GlowBuilder.LED, TRAWLER_LANTERN)
-	Models.add_lantern(mb, TRAWLER_MAST_GREEN, GlowBuilder.GREEN, TRAWLER_LANTERN)
+	mb.box(Vector3(0, 7.6, TRAWLER_MAST.z), Vector3(2.4, 0.1, 0.1), ModelPalette.WHITE)
+	ModelLights.add_lantern(mb, TRAWLER_MAST, GlowBuilder.LED, TRAWLER_LANTERN)
+	ModelLights.add_lantern(mb, TRAWLER_MAST_GREEN, GlowBuilder.GREEN, TRAWLER_LANTERN)
 	mb.box(Vector3(0, mast_base + 0.45, 2.6), Vector3(0.25, 0.5, 0.25), steel)
-	mb.box(Vector3(0, mast_base + 0.75, 2.6), Vector3(2.2, 0.12, 0.3), Models.WHITE)
+	mb.box(Vector3(0, mast_base + 0.75, 2.6), Vector3(2.2, 0.12, 0.3), ModelPalette.WHITE)
 	mb.cylinder(Vector3(1.6, d + 2.0, 0.4), 0.22, 0.2, 3.6, 8, Color(0.85, 0.85, 0.83))
 	mb.cylinder(Vector3(1.6, d + 5.6, 0.4), 0.21, 0.21, 0.4, 8, Color(0.08, 0.08, 0.08))
-	mb.cylinder(Vector3(-1.5, d + 2.0 + 1.9, 2.2), 0.3, 0.3, 0.7, 8, Models.WHITE)
+	mb.cylinder(Vector3(-1.5, d + 2.0 + 1.9, 2.2), 0.3, 0.3, 0.7, 8, ModelPalette.WHITE)
 	# The working deck: fish hatch, net drum, and the gantry over the stern
 	# with the trawl doors hung either side.
 	mb.box(Vector3(0, d + 0.25, -2.6), Vector3(1.8, 0.5, 1.8), steel)
@@ -172,7 +172,9 @@ static func hull(variant: int) -> ArrayMesh:
 			mb.box(Vector3(x * 3.28, d - 0.35, z), Vector3(0.18, 0.6, 0.6), Color(0.08, 0.08, 0.09))
 	# The stern light.
 	mb.box(
-		Vector3(0, d + 0.15, -10.02), Vector3(0.22, 0.2, 0.08), Models.lamp_glass(GlowBuilder.LED)
+		Vector3(0, d + 0.15, -10.02),
+		Vector3(0.22, 0.2, 0.08),
+		ModelLights.lamp_glass(GlowBuilder.LED)
 	)
 	return mb.commit()
 
@@ -213,7 +215,7 @@ static func wheelhouse_lights() -> ArrayMesh:
 static func navigation_lights() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	var sl := (
-		Models.sidelight_glow_at(MID_TRAWLER_SIDELIGHT, 1.0, MID_TRAWLER_SIDELIGHT_SCALE)
+		ModelLights.sidelight_glow_at(MID_TRAWLER_SIDELIGHT, 1.0, MID_TRAWLER_SIDELIGHT_SCALE)
 		if authored
 		else TRAWLER_SIDELIGHT + Vector3(0, 0, 0.1)
 	)
@@ -238,7 +240,7 @@ static func navigation_lights() -> ArrayMesh:
 static func steaming_lights() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	gb.glow(
-		Models.lantern_glow_at(TRAWLER_MAST, TRAWLER_LANTERN),
+		ModelLights.lantern_glow_at(TRAWLER_MAST, TRAWLER_LANTERN),
 		GlowBuilder.LED,
 		0.22,
 		7.0,
@@ -255,7 +257,7 @@ static func steaming_lights() -> ArrayMesh:
 static func working_lights() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	gb.glow(
-		Models.lantern_glow_at(TRAWLER_MAST_GREEN, TRAWLER_LANTERN),
+		ModelLights.lantern_glow_at(TRAWLER_MAST_GREEN, TRAWLER_LANTERN),
 		GlowBuilder.GREEN,
 		0.24,
 		7.0,
@@ -265,7 +267,7 @@ static func working_lights() -> ArrayMesh:
 		0.0
 	)
 	gb.glow(
-		Models.lantern_glow_at(TRAWLER_MAST, TRAWLER_LANTERN),
+		ModelLights.lantern_glow_at(TRAWLER_MAST, TRAWLER_LANTERN),
 		GlowBuilder.LED,
 		0.22,
 		7.0,

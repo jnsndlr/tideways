@@ -15,7 +15,7 @@ const TUG_STERN_LIGHT := Vector3(0, 1.4, -7.08)
 
 const ASSET := "res://assets/models/tug_mid.glb"
 const MID_TUG_MAST := Vector3(0, 8.05, 1.25)
-# Sidelight lamps (Models.add_sidelight) on the wheelhouse sides, below the windows.
+# Sidelight lamps (ModelLights.add_sidelight) on the wheelhouse sides, below the windows.
 const MID_TUG_SIDELIGHT := Vector3(1.5, 3.95, 2.6)
 const MID_TUG_SIDELIGHT_SCALE := 1.2
 const MID_TUG_STERN_LIGHT := Vector3(0, 2.02, -7.11)
@@ -30,7 +30,7 @@ static func _tug_mast() -> Vector3:
 ## Where the port (+x, red) sidelight's glow sits; the starboard one mirrors it.
 static func _tug_sidelight() -> Vector3:
 	return (
-		Models.sidelight_glow_at(MID_TUG_SIDELIGHT, 1.0, MID_TUG_SIDELIGHT_SCALE)
+		ModelLights.sidelight_glow_at(MID_TUG_SIDELIGHT, 1.0, MID_TUG_SIDELIGHT_SCALE)
 		if authored
 		else TUG_SIDELIGHT
 	)
@@ -47,9 +47,9 @@ static func _authored_hull(variant: int) -> MeshBuilder:
 		"hull": TUG_HULLS[variant % TUG_HULLS.size()],
 		"house": TUG_HOUSES[variant % TUG_HOUSES.size()],
 		"stack": TUG_STACKS[variant % TUG_STACKS.size()],
-		"glass": Models.WINDOW_LIT,
-		"window": Models.WINDOW,
-		"lens": Models.lamp_glass(GlowBuilder.LED)
+		"glass": ModelPalette.WINDOW_LIT,
+		"window": ModelPalette.WINDOW,
+		"lens": ModelLights.lamp_glass(GlowBuilder.LED)
 	}
 	for part: String in paint:
 		var p := ModelParts.merge_named(ASSET, [part])
@@ -57,9 +57,9 @@ static func _authored_hull(variant: int) -> MeshBuilder:
 		mb.normals.append_array(p.normals)
 		for i in p.verts.size():
 			mb.colors.append(paint[part])
-	Models.add_lantern(mb, MID_TUG_MAST, GlowBuilder.LED, TUG_LANTERN)
+	ModelLights.add_lantern(mb, MID_TUG_MAST, GlowBuilder.LED, TUG_LANTERN)
 	for sx: float in [-1.0, 1.0]:
-		Models.add_sidelight(
+		ModelLights.add_sidelight(
 			mb,
 			Vector3(sx * MID_TUG_SIDELIGHT.x, MID_TUG_SIDELIGHT.y, MID_TUG_SIDELIGHT.z),
 			sx,
@@ -105,25 +105,29 @@ static func hull(variant: int) -> ArrayMesh:
 	var outline := _tug_outline()
 	mb.extrude(outline, -2.2, 0.05, Color(0.55, 0.14, 0.12), Color(0, 0, 0, 0), 0.65)
 	mb.extrude(outline, 0.05, 1.3, hull, deck)
-	mb.extrude(_tug_outline(0.04), 0.95, 1.08, Models.WHITE, Color(0, 0, 0, 0))
+	mb.extrude(_tug_outline(0.04), 0.95, 1.08, ModelPalette.WHITE, Color(0, 0, 0, 0))
 	# Fendering all round, and the big bow fender for pushing.
 	mb.extrude(_tug_outline(0.3), 0.35, 1.0, fender, Color(0, 0, 0, 0))
 	mb.box(Vector3(0, 1.1, 6.75), Vector3(2.4, 1.3, 0.9), fender)
 	# Bulwarks down the sides, a white cap on them.
 	for x: float in [-1.0, 1.0]:
 		mb.box(Vector3(x * 2.42, 1.6, -1.8), Vector3(0.14, 0.6, 9.4), hull)
-		mb.box(Vector3(x * 2.42, 1.92, -1.8), Vector3(0.2, 0.06, 9.4), Models.WHITE)
+		mb.box(Vector3(x * 2.42, 1.92, -1.8), Vector3(0.2, 0.06, 9.4), ModelPalette.WHITE)
 	# The deckhouse, the wheelhouse high on it with windows all round, and the
 	# mast on its roof.
 	mb.box(Vector3(0, 2.4, 1.6), Vector3(3.6, 2.2, 5.0), house)
-	mb.box(Vector3(0, 2.6, 1.6), Vector3(3.64, 0.5, 4.2), Models.WINDOW)
+	mb.box(Vector3(0, 2.6, 1.6), Vector3(3.64, 0.5, 4.2), ModelPalette.WINDOW)
 	mb.box(Vector3(0, 4.4, 2.2), Vector3(3.0, 1.8, 2.6), house)
-	mb.box(Vector3(0, 4.62, 2.2), Vector3(3.06, 0.7, 2.66), Models.WINDOW_LIT)
+	mb.box(Vector3(0, 4.62, 2.2), Vector3(3.06, 0.7, 2.66), ModelPalette.WINDOW_LIT)
 	mb.box(Vector3(0, 5.36, 2.2), Vector3(3.5, 0.12, 3.1), house)
 	for x: float in [-1.0, 1.0]:
 		var sl := Vector3(x * TUG_SIDELIGHT.x, TUG_SIDELIGHT.y, TUG_SIDELIGHT.z)
-		mb.box(sl + Vector3(0, 0, -0.25), Vector3(0.3, 0.34, 0.06), Models.LAMP_DARK)
-		mb.box(sl, Vector3(0.12, 0.24, 0.3), Models.LENS_RED if x > 0.0 else Models.LENS_GREEN)
+		mb.box(sl + Vector3(0, 0, -0.25), Vector3(0.3, 0.34, 0.06), ModelPalette.LAMP_DARK)
+		mb.box(
+			sl,
+			Vector3(0.12, 0.24, 0.3),
+			ModelPalette.LENS_RED if x > 0.0 else ModelPalette.LENS_GREEN
+		)
 	mb.box(
 		Vector3(0, (5.42 + TUG_MAST.y) * 0.5, TUG_MAST.z),
 		Vector3(0.16, TUG_MAST.y - 5.42, 0.16),
@@ -131,11 +135,11 @@ static func hull(variant: int) -> ArrayMesh:
 	)
 	mb.box(Vector3(0, 6.3, TUG_MAST.z), Vector3(2.4, 0.1, 0.3), house)
 	mb.box(Vector3(0, 6.45, TUG_MAST.z), Vector3(1.2, 0.06, 0.1), Color(0.2, 0.2, 0.22))
-	Models.add_lantern(mb, TUG_MAST, GlowBuilder.LED, TUG_LANTERN)
+	ModelLights.add_lantern(mb, TUG_MAST, GlowBuilder.LED, TUG_LANTERN)
 	# The stack, behind the wheelhouse.
 	mb.box(Vector3(0, 3.9, -1.5), Vector3(1.3, 2.6, 1.4), stack)
 	mb.box(Vector3(0, 5.25, -1.5), Vector3(1.32, 0.3, 1.42), Color(0.08, 0.08, 0.08))
-	mb.box(Vector3(0, 4.2, -1.5), Vector3(1.34, 0.3, 1.44), Models.WHITE)
+	mb.box(Vector3(0, 4.2, -1.5), Vector3(1.34, 0.3, 1.44), ModelPalette.WHITE)
 	# Towing winch and the staple over the after deck, bitts either side.
 	mb.box(Vector3(0, 1.8, -3.6), Vector3(2.2, 1.0, 1.3), steel)
 	mb.cylinder(Vector3(0, 1.55, -3.6), 0.5, 0.5, 0.5, 10, Color(0.75, 0.6, 0.18))
@@ -146,7 +150,7 @@ static func hull(variant: int) -> ArrayMesh:
 	mb.box(
 		TUG_STERN_LIGHT + Vector3(0, 0, 0.06),
 		Vector3(0.18, 0.14, 0.04),
-		Models.lamp_glass(GlowBuilder.LED)
+		ModelLights.lamp_glass(GlowBuilder.LED)
 	)
 	return mb.commit()
 
@@ -193,7 +197,7 @@ static func navigation_lights() -> ArrayMesh:
 static func mast_light() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	gb.glow(
-		Models.lantern_glow_at(_tug_mast(), TUG_LANTERN),
+		ModelLights.lantern_glow_at(_tug_mast(), TUG_LANTERN),
 		GlowBuilder.LED,
 		0.2,
 		7.0,

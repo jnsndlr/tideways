@@ -86,7 +86,7 @@ static var _selection := Scenes.launch_options.models
 
 
 static func classic_pine() -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"pine",
 		func():
 			var mb := MeshBuilder.new()
@@ -106,7 +106,7 @@ static func classic_pine() -> ArrayMesh:
 
 ## A ~40-triangle stand-in for `m`'s shadow: a trunk and two stacked cones filling its bounds.
 static func shadow_cones(n: String, m: Mesh) -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"tree_shadow_" + n,
 		func():
 			var b := m.get_aabb()
@@ -124,7 +124,7 @@ static func shadow_cones(n: String, m: Mesh) -> ArrayMesh:
 
 
 static func classic_broadleaf() -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"round",
 		func():
 			var mb := MeshBuilder.new()
@@ -188,7 +188,7 @@ static func _variant(n: String, broadleaf: bool) -> Array:
 ## doesn't grow or shift the trees: its foliage (green vertices) fitted to `near`'s
 ## crown, STAND_IN_WIDTH as wide, the trunk below stretched to meet it.
 static func _fit_stand_in(n: String, lod: ArrayMesh, near: ArrayMesh) -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"tree_fit_" + n,
 		func():
 			var a := _foliage_box(lod)
@@ -359,7 +359,7 @@ static func variant_at(at: Vector3, count: int) -> int:
 
 static func part(n: String) -> ArrayMesh:
 	if n.begins_with("lpine"):
-		return Models._cached(
+		return ModelMeshCache.get_or_build(
 			"tree_" + n,
 			func():
 				var mb := ModelParts.merge_named(LPINE_GLB, ["pinetreelod"])
@@ -372,6 +372,6 @@ static func part(n: String) -> ArrayMesh:
 				return m
 		)
 	var glb := MPINES_GLB if n.begins_with("mpine") else TREES_GLB
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"tree_" + n, func(): return ModelParts.merge_named(glb, [n.replace("_", "")]).commit()
 	)

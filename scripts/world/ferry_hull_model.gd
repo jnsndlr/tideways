@@ -29,11 +29,11 @@ static func build(fc: FerryClass) -> ArrayMesh:
 	else:
 		mb = ClassicFerryHull.build(fc)
 	for p in fc.lanterns:
-		Models.add_lantern(mb, p, GlowBuilder.LED, fc.lantern_scale)
+		ModelLights.add_lantern(mb, p, GlowBuilder.LED, fc.lantern_scale)
 	for sl: Array in fc.sidelights:
-		Models.add_sidelight(mb, sl[0], sl[1], sl[2], fc.sidelight_scale)
+		ModelLights.add_sidelight(mb, sl[0], sl[1], sl[2], fc.sidelight_scale)
 	for lp: Array in fc.lamps:
-		Models.add_bulkhead_lamp(mb, lp[0], lp[1], GlowBuilder.WARM, fc.lamp_scale)
+		ModelLights.add_bulkhead_lamp(mb, lp[0], lp[1], GlowBuilder.WARM, fc.lamp_scale)
 	return mb.commit()
 
 
@@ -51,7 +51,7 @@ static func _mid_ferry(fc: FerryClass, glb: String, drop_y: float, parts: Array)
 	var mb := MeshBuilder.new()
 	var k := FerryClass.MID_SCALE
 	var drop := Vector3(0, drop_y, 0)
-	var lens := Models.lamp_glass(CAR_DECK_LIGHT)
+	var lens := ModelLights.lamp_glass(CAR_DECK_LIGHT)
 	for part: String in parts:
 		var p := ModelParts.merge_named(glb, [part])
 		if part == "thin":
@@ -62,7 +62,9 @@ static func _mid_ferry(fc: FerryClass, glb: String, drop_y: float, parts: Array)
 		if part == "fixed" or part == "thin":
 			mb.colors.append_array(p.colors)
 		else:
-			var c: Color = {"glass": Models.WINDOW_LIT, "window": Models.WINDOW, "lamp": lens}[part]
+			var c: Color = {
+				"glass": ModelPalette.WINDOW_LIT, "window": ModelPalette.WINDOW, "lamp": lens
+			}[part]
 			for i in p.verts.size():
 				mb.colors.append(c)
 	if not fc.ribs.is_empty() and ResourceLoader.exists(RIB_GLB):
@@ -83,9 +85,9 @@ static func lights(fc: FerryClass) -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	for p in fc.lanterns:
 		gb.glow(
-			Models.lantern_glow_at(p, fc.lantern_scale),
+			ModelLights.lantern_glow_at(p, fc.lantern_scale),
 			GlowBuilder.LED,
-			0.3 * fc.lantern_scale / Models.FERRY_LANTERN,
+			0.3 * fc.lantern_scale / ModelLights.FERRY_LANTERN,
 			9.0,
 			true,
 			0.0,
@@ -94,16 +96,16 @@ static func lights(fc: FerryClass) -> ArrayMesh:
 		)
 	for sl: Array in fc.sidelights:
 		gb.nav(
-			Models.sidelight_glow_at(sl[0], sl[1], fc.sidelight_scale),
-			0.22 * fc.sidelight_scale / Models.FERRY_SIDELIGHT_SCALE,
+			ModelLights.sidelight_glow_at(sl[0], sl[1], fc.sidelight_scale),
+			0.22 * fc.sidelight_scale / ModelLights.FERRY_SIDELIGHT_SCALE,
 			7.0,
 			Vector3(sl[1], 0, sl[2] * 0.8)
 		)
 	for lp: Array in fc.lamps:
 		gb.glow(
-			Models.bulkhead_glow_at(lp[0], lp[1], fc.lamp_scale),
+			ModelLights.bulkhead_glow_at(lp[0], lp[1], fc.lamp_scale),
 			GlowBuilder.WARM,
-			Models.bulkhead_glow_size(fc.lamp_scale),
+			ModelLights.bulkhead_glow_size(fc.lamp_scale),
 			4.0,
 			true,
 			0.0,
@@ -134,7 +136,7 @@ static func lights(fc: FerryClass) -> ArrayMesh:
 				CAR_DECK_LIGHT,
 				w * FerryClass.MID_SCALE,
 				CAR_DECK_POOL_ENERGY,
-				Models.LAMP_ON_AT,
+				ModelLights.LAMP_ON_AT,
 				CAR_DECK_POOL.y * FerryClass.MID_SCALE
 			)
 	if fc.evergreen:
@@ -146,7 +148,7 @@ static func lights(fc: FerryClass) -> ArrayMesh:
 				CAR_DECK_LIGHT,
 				w * FerryClass.MID_SCALE,
 				CAR_DECK_POOL_ENERGY,
-				Models.LAMP_ON_AT,
+				ModelLights.LAMP_ON_AT,
 				CAR_DECK_POOL.y * FerryClass.MID_SCALE
 			)
 	return gb.commit()

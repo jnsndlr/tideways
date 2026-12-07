@@ -58,7 +58,7 @@ static func build(wb: WorldBuilder) -> void:
 
 
 static func _model(path: String) -> Mesh:
-	return Models._cached(path, func(): return ModelParts.baked(path).commit())
+	return ModelMeshCache.get_or_build(path, func(): return ModelParts.baked(path).commit())
 
 
 ## The pier from the dock kit, fixed main deck on piles: out from the cliff foot
@@ -175,12 +175,26 @@ static func _radar_tower(wb: WorldBuilder) -> void:
 	var red := Color(1.0, 0.22, 0.16)
 	wb.glows.xform = xf
 	wb.glows.glow(
-		Vector3(2.35, 17.45, -2.35), red, 0.45, 14.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT
+		Vector3(2.35, 17.45, -2.35),
+		red,
+		0.45,
+		14.0,
+		false,
+		0.0,
+		Vector3.ZERO,
+		ModelLights.LAMP_ON_AT
 	)
 	for sx: float in [-1.82, 1.82]:
 		for sz: float in [-1.82, 1.82]:
 			wb.glows.glow(
-				Vector3(sx, 13.78, sz), red, 0.22, 6.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT
+				Vector3(sx, 13.78, sz),
+				red,
+				0.22,
+				6.0,
+				false,
+				0.0,
+				Vector3.ZERO,
+				ModelLights.LAMP_ON_AT
 			)
 	wb.glows.xform = Transform3D.IDENTITY
 	_clear(wb, RADAR_AT, 18.0)

@@ -133,9 +133,10 @@ func _process(_delta: float) -> void:
 	if not _on:
 		return
 	RenderingServer.global_shader_parameter_set("focus_distance", rig.distance)
-	# Up with the lamp glass (Models.LAMP_ON_AT).
+	# Up with the lamp glass (ModelLights.LAMP_ON_AT).
 	var deck := (
-		DECK_LIGHT_ENERGY * smoothstep(Models.LAMP_ON_AT, Models.LAMP_ON_AT + 0.08, day_cycle.night)
+		DECK_LIGHT_ENERGY
+		* smoothstep(ModelLights.LAMP_ON_AT, ModelLights.LAMP_ON_AT + 0.08, day_cycle.night)
 	)
 	for l in _deck_lights:
 		l.light_energy = deck

@@ -248,7 +248,9 @@ func _add_lights(p: Craft) -> void:
 	)
 	gb.glow(l.tail, GlowBuilder.LED, 0.18, 3.0, false, 0.0, Vector3.ZERO, 0.0)
 	var phase := randf()
-	gb.glow(l.beacon, GlowBuilder.RED, 0.3, 6.0, false, Models.blink_of(phase), Vector3.ZERO, 0.0)
+	gb.glow(
+		l.beacon, GlowBuilder.RED, 0.3, 6.0, false, ModelLights.blink_of(phase), Vector3.ZERO, 0.0
+	)
 	for x: float in [tip.x, -tip.x]:
 		gb.glow(
 			Vector3(x, tip.y, tip.z - 0.15),
@@ -256,7 +258,7 @@ func _add_lights(p: Craft) -> void:
 			0.3,
 			8.0,
 			false,
-			Models.blink_of(fmod(phase + 0.5, 1.0)),
+			ModelLights.blink_of(fmod(phase + 0.5, 1.0)),
 			Vector3.ZERO,
 			0.0
 		)

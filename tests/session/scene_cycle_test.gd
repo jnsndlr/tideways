@@ -74,7 +74,7 @@ func _at_menu() -> bool:
 		var s := {
 			"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 			"resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
-			"model_meshes": Models._cache.size(),
+			"model_meshes": ModelMeshCache.entry_count(),
 			"model_libraries": ModelParts._libraries.size(),
 			"nodes": menu_nodes,
 			"orphans": orphans,

@@ -106,15 +106,15 @@ static var authored := Scenes.launch_options.models.uses_asset("cars", ASSET)
 
 
 static func classic_car(color_index: int) -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"car_%d" % color_index,
 		func():
 			var col: Color = CAR_COLORS[color_index % CAR_COLORS.size()]
 			var mb := MeshBuilder.new()
 			mb.box(Vector3(0, 0.44, 0), Vector3(1.0, 0.5, 2.0), col)
 			mb.box(Vector3(0, 0.86, -0.12), Vector3(0.84, 0.36, 1.05), col.lightened(0.05))
-			mb.box(Vector3(0, 0.86, -0.12), Vector3(0.86, 0.24, 0.95), Models.GLASS)
-			mb.box(Vector3(0, 0.86, -0.12), Vector3(0.7, 0.24, 1.07), Models.GLASS)
+			mb.box(Vector3(0, 0.86, -0.12), Vector3(0.86, 0.24, 0.95), ModelPalette.GLASS)
+			mb.box(Vector3(0, 0.86, -0.12), Vector3(0.7, 0.24, 1.07), ModelPalette.GLASS)
 			for x: float in [-0.46, 0.46]:
 				for z: float in [-0.62, 0.62]:
 					mb.box(Vector3(x, 0.2, z), Vector3(0.16, 0.36, 0.42), Color(0.08, 0.08, 0.08))
@@ -160,7 +160,7 @@ static func body_mesh(model: String, paint: int) -> ArrayMesh:
 	# Only the body and accent take paint. A fixed trailer can share its mesh across liveries.
 	if TRAILERS.has(model) and not lib.has(key + "body") and not lib.has(key + "accent"):
 		paint = 0
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"%s_%d" % [model, paint],
 		func():
 			var mb := MeshBuilder.new()
@@ -178,26 +178,26 @@ static func body_mesh(model: String, paint: int) -> ArrayMesh:
 					lib[key + "head"],
 					Transform3D.IDENTITY,
 					Color.WHITE,
-					Models.lamp_glass(GlowBuilder.HEADLIGHT)
+					ModelLights.lamp_glass(GlowBuilder.HEADLIGHT)
 				)
 			mb.append_part(
 				lib[key + "tail"],
 				Transform3D.IDENTITY,
 				Color.WHITE,
-				Models.lamp_glass(GlowBuilder.TAIL)
+				ModelLights.lamp_glass(GlowBuilder.TAIL)
 			)
 			return mb.commit()
 	)
 
 
 static func classic_truck(color_index: int) -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"truck_%d" % color_index,
 		func():
 			var col: Color = CAR_COLORS[color_index % CAR_COLORS.size()]
 			var mb := MeshBuilder.new()
 			mb.box(Vector3(0, 0.7, 0.72), Vector3(1.1, 1.0, 0.8), col)
-			mb.box(Vector3(0, 0.9, 1.1), Vector3(0.95, 0.4, 0.06), Models.GLASS)
+			mb.box(Vector3(0, 0.9, 1.1), Vector3(0.95, 0.4, 0.06), ModelPalette.GLASS)
 			mb.box(Vector3(0, 0.95, -0.42), Vector3(1.15, 1.3, 1.5), Color(0.9, 0.9, 0.88))
 			for x: float in [-0.5, 0.5]:
 				for z: float in [-0.8, 0.75]:
@@ -209,7 +209,7 @@ static func classic_truck(color_index: int) -> ArrayMesh:
 ## Head and tail lights for every car and truck (+Z is the front), plus the cone
 ## they throw down the road. Drawn per vehicle by NightLights' multimesh.
 static func _classic_lights() -> ArrayMesh:
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"car_lights",
 		func():
 			var gb := GlowBuilder.new()
@@ -244,7 +244,7 @@ static func _classic_lights() -> ArrayMesh:
 static func lights(model: String) -> ArrayMesh:
 	if model == "":
 		return _classic_lights()
-	return Models._cached(
+	return ModelMeshCache.get_or_build(
 		"lights_" + model,
 		func():
 			var d: Dictionary = VehicleData.VARIANTS[model]

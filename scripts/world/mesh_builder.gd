@@ -229,7 +229,7 @@ func _commit_surface(material: Material, shadow: ArrayMesh) -> ArrayMesh:
 	if uv2s.size() == verts.size():
 		arr[Mesh.ARRAY_TEX_UV2] = uv2s
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	mesh.surface_set_material(0, material if material else Models.vc_material())
+	mesh.surface_set_material(0, material if material else ModelMaterials.vc_material())
 	mesh.shadow_mesh = shadow
 	return mesh
 

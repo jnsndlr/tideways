@@ -38,7 +38,7 @@ static func material() -> ShaderMaterial:
 
 ## A point light of world radius `size`. `on_at` is the night_lights level it
 ## switches on at (< 0 picks one at random); `blink` is a flash period in whole
-## seconds plus the flash's phase as its fraction (Models.blink_of);
+## seconds plus the flash's phase as its fraction (ModelLights.blink_of);
 ## a non-zero `facing` makes it directional (headlights).
 func glow(p: Vector3, col: Color, size: float, energy: float, reflect := false, blink := 0.0,
 		facing := Vector3.ZERO, on_at := -1.0) -> void:

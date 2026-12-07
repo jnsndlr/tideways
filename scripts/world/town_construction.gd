@@ -517,7 +517,14 @@ func _add_runtime_building_light(
 	var g := GlowBuilder.new()
 	g.xform = xf
 	g.glow(
-		local_pos, color, radius, radius * 16.0, waterfront, 0.0, Vector3.ZERO, Models.LAMP_ON_AT
+		local_pos,
+		color,
+		radius,
+		radius * 16.0,
+		waterfront,
+		0.0,
+		Vector3.ZERO,
+		ModelLights.LAMP_ON_AT
 	)
 	if pool_pos != Vector3.INF:
 		g.pool(pool_pos, color, 4.5, 0.3)

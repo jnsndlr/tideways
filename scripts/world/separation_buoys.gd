@@ -118,16 +118,16 @@ func _buoy(at: Vector2, dir2: Vector2, nm: String, text: String) -> Array:
 		var beacon := aid.find_child("BeaconLight", true, false) as Node3D
 		var lamp := beacon.position if beacon else Vector3(0, 3.0, 0)
 		var glows := GlowBuilder.new()
-		var phase := Models.blink_phase_at(p)
+		var phase := ModelLights.blink_phase_at(p)
 		glows.glow(
 			p + b * (lamp + Vector3(0, 0.35, 0)),
 			AMBER,
 			0.6,
 			7.0,
 			true,
-			Models.blink_of(phase),
+			ModelLights.blink_of(phase),
 			Vector3.ZERO,
-			Models.LAMP_ON_AT
+			ModelLights.LAMP_ON_AT
 		)
 		var mi := MeshInstance3D.new()
 		mi.name = aid.name + " Light"
