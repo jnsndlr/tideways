@@ -14,8 +14,8 @@ func _run() -> void:
 
 
 func _check_resume(rough: bool, completed_trips := 0) -> Vector2:
-	Ferry.rough_landings = rough
-	var rebuild := _world.bind(false, true)
+	var options := SessionLaunchOptions.new(["--rough-landings"] if rough else [])
+	var rebuild := _world.bind(false, true, options.simulation)
 	var live: Simulation = rebuild.call()
 	_empty_queues(live)
 	var ferry := live.ferries[0]
@@ -73,7 +73,7 @@ func _landing(sim: Simulation, verify_legacy := false) -> Dictionary:
 		if sim.ledger.cars_total == 2:
 			break
 	check(side != 0 and not approach.is_empty(), "Observe the approach through the slip guides")
-	if Ferry.rough_landings:
+	if sim.launch_settings.rough_landings:
 		check(angle != 0, "A rough landing turns the hull toward the wing wall")
 	check(
 		(

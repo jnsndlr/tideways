@@ -79,8 +79,6 @@ const SHIFT_NEAR := 500.0
 
 const FREE_TURN := 0.35  # rad/s she swings at under her own steering
 const FREE_JOIN := 260.0  # how far out from a dock she picks up its route
-# `--rough-landings`: every landing rides a wing wall in, to see the walls give.
-static var rough_landings := "--rough-landings" in OS.get_cmdline_user_args()
 static var _lane_w := -1.0
 
 var boarding := FerryVehicleBoarding.new()
@@ -1536,6 +1534,7 @@ func _choose_landing(g: SlipGuides) -> void:
 	if straight == -INF or turned <= straight:
 		return
 	var per := (turned - straight) / probe
+	var rough_landings := sim.launch_settings.rough_landings
 	if rough_landings or landing_rng.randf() > captain.landing:
 		_landing_askew = (landing_rng.randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
 		if (
