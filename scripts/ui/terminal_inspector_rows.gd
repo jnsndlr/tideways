@@ -107,7 +107,7 @@ func refresh() -> void:
 	_refresh_wildlife()
 	_refresh_countdowns()
 	if _indices.has("Available cash") and _changed("Available cash", sim.available_cash):
-		_update("Available cash", Hud.fmt_money(sim.available_cash))
+		_update("Available cash", HudStyle.fmt_money(sim.available_cash))
 	if _layout_dirty:
 		_layout_dirty = false
 		layout_changed.emit(_rows)
@@ -117,11 +117,11 @@ func _refresh_countdowns() -> void:
 	if _indices.has("Opens in"):
 		var minutes := ceili(sim.dock_building(isl))
 		if _changed("Opens in", minutes):
-			_update("Opens in", Hud.hours_text(minutes))
+			_update("Opens in", HudStyle.hours_text(minutes))
 	if _indices.has("Slip opens in"):
 		var minutes := ceili(term.refit_remaining - Terminal.REFIT_DEPARTURE)
 		if _changed("Slip opens in", minutes):
-			_update("Slip opens in", Hud.hours_text(minutes))
+			_update("Slip opens in", HudStyle.hours_text(minutes))
 	if _indices.has("Slip reopens in"):
 		var minutes := ceili(term.refit_remaining)
 		if _changed("Slip reopens in", minutes):
@@ -153,7 +153,10 @@ func _refresh_live() -> void:
 				"Carried today",
 				(
 					"%s cars · %s walk-ons"
-					% [Hud.fmt_int(term.served_today), Hud.fmt_int(term.passengers_served_today)]
+					% [
+						HudStyle.fmt_int(term.served_today),
+						HudStyle.fmt_int(term.passengers_served_today)
+					]
 				)
 			)
 		var waiting := term.passengers_queued()
@@ -169,7 +172,7 @@ func _refresh_wildlife() -> void:
 	var species := rep.last_species if draw >= 0.0 else ""
 	if _changed("Wildlife draw", draw) or species != _last_species:
 		_last_species = species
-		_update("Wildlife draw", Hud.wildlife_draw_text(wildlife, island))
+		_update("Wildlife draw", HudStyle.wildlife_draw_text(wildlife, island))
 	var appeal := wildlife.appeal(island)
 	if _changed("Wildlife appeal", appeal):
 		_update("Wildlife appeal", _appeal_text(appeal))
@@ -208,7 +211,10 @@ func _build_rows() -> Array:
 	rows.append(["Community", TownGrowth.community_label(isl.community_type)])
 	if tg != null:
 		rows.append(
-			["Population", "%s (+%d / day)" % [Hud.fmt_int(isl.population), roundi(tg.total_daily)]]
+			[
+				"Population",
+				"%s (+%d / day)" % [HudStyle.fmt_int(isl.population), roundi(tg.total_daily)]
+			]
 		)
 		rows.append(
 			[
@@ -280,7 +286,7 @@ func _build_rows() -> Array:
 			rows.append(
 				[
 					"Next milestone",
-					"%s (%s pop)" % [str(next_ms["title"]), Hud.fmt_int(int(next_ms["pop"]))]
+					"%s (%s pop)" % [str(next_ms["title"]), HudStyle.fmt_int(int(next_ms["pop"]))]
 				]
 			)
 		rows.append_array([["Satisfaction", ""], ["Demand", "-"]])
@@ -289,7 +295,7 @@ func _build_rows() -> Array:
 			rows
 			. append_array(
 				[
-					["Population", Hud.fmt_int(isl.population)],
+					["Population", HudStyle.fmt_int(isl.population)],
 					["Satisfaction", ""],
 					["Growth", ""],
 					["Demand", sim.demand_label(isl) if term else "-"],
@@ -308,8 +314,8 @@ func _build_rows() -> Array:
 		else:
 			var price := sim.dock_price(isl)
 			var tier: Dictionary = MapLayout.DOCK_TIERS[island.dock_sites[isl.site].tier]
-			rows.append(["Dock site", "%s · %s" % [tier["name"], Hud.fmt_money(price)]])
-			rows.append(["Build time", Hud.hours_text(Simulation.DOCK_BUILD_MINUTES)])
+			rows.append(["Dock site", "%s · %s" % [tier["name"], HudStyle.fmt_money(price)]])
+			rows.append(["Build time", HudStyle.hours_text(Simulation.DOCK_BUILD_MINUTES)])
 			rows.append(["Available cash", ""])
 	if term:
 		var queue := term.queue_summary()

@@ -13,6 +13,7 @@ func setup(title: Label) -> void:
 	add_theme_constant_override("separation", 4)
 	add_child(title)
 	add_child(HSeparator.new())
+	_rows.name = "UpgradeRows"
 	add_child(_rows)
 
 
@@ -27,12 +28,12 @@ func refresh(terminal: Terminal) -> void:
 			button.focus_mode = Control.FOCUS_NONE
 			button.custom_minimum_size.y = 44
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.text = "%s · %s" % [offer.title, Hud.fmt_money(offer.price)]
+			button.text = "%s · %s" % [offer.title, HudStyle.fmt_money(offer.price)]
 			button.pressed.connect(purchase_requested.emit.bind(terminal, offer))
 			_rows.add_child(button)
 			var detail := Label.new()
 			detail.add_theme_font_size_override("font_size", 12)
-			detail.add_theme_color_override("font_color", Hud.MUTED)
+			detail.add_theme_color_override("font_color", HudStyle.MUTED)
 			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_rows.add_child(detail)
 	_terminal = terminal
@@ -47,7 +48,7 @@ func refresh(terminal: Terminal) -> void:
 		if not researched:
 			detail = "Needs research: " + offer.research
 		elif offer.blocked.is_empty() and shortfall > 0:
-			detail += " · %s short" % Hud.fmt_money(shortfall)
+			detail += " · %s short" % HudStyle.fmt_money(shortfall)
 		(_rows.get_child(2 * i + 1) as Label).text = detail
 
 

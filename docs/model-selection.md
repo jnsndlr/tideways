@@ -1,5 +1,8 @@
 # Model selection and fallback review
 
+The launch options resolve model flags once. At startup the installed hull assets select a fleet catalog, which the session passes to the simulation. Ferries, slip guides and fleet offers read that catalog. Each supported hull size can independently fall back to its classic layout if its asset is missing.
+
+
 The game selects these model families at process startup. With the imported GLB available, the default is the authored model. Launch Godot with a user argument after `--` to exercise a classic path, for example `godot --path . -- --classic-ferry`. A missing required GLB selects that same path unless a more specific rule appears below. Start a fresh process for comparisons so the static flags, material state and mesh caches reflect the selected mode. [Model builders](../scripts/world/models.gd) · [Ferry classes](../scripts/sim/ferry_class.gd)
 
 | Switch | Selection and live consumers | Existing verification or capture |

@@ -96,7 +96,8 @@ func _run() -> void:
 			_fail_review("Continue did not open the saved world")
 			return
 	else:
-		RegionEntryState.sandbox_seed = 123
+		if _map == "sandbox":
+			current_scene.roll_sandbox_seed = func() -> int: return 123
 		var button: String = {
 			"sandbox": "Sandbox", "mission": "Mission sandbox", "opening": "New company"
 		}[_map]

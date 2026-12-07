@@ -320,7 +320,7 @@ func _open_slip(i: int, plan_moves := true) -> void:
 		slip_ramps[i] = SlipRamp.new(v)
 		add_child(slip_ramps[i])
 	if sim.uses_slip_guides and not slip.tie_up:
-		slip_guides[i] = SlipGuides.new(v, transform)
+		slip_guides[i] = SlipGuides.new(v, transform, sim.launch_settings.hulls)
 		add_child(slip_guides[i])
 		slip_guides[i].fit(MapData.Slip.LARGEST_BOAT[slip.size])
 	slip_built.emit(i)
@@ -416,7 +416,7 @@ func setup(s: Simulation, isl: MapData.Town) -> void:
 		var g: SlipGuides = null
 		# (A tie-up's dolphins are shared with its neighbours: WorldBuilder._build_tie_up.)
 		if sim.uses_slip_guides and not isl.slips[i].tie_up:
-			g = SlipGuides.new(isl.slip_offset(i), transform)
+			g = SlipGuides.new(isl.slip_offset(i), transform, sim.launch_settings.hulls)
 			add_child(g)
 			g.fit(MapData.Slip.LARGEST_BOAT[isl.slips[i].size])
 		slip_guides.append(g)
