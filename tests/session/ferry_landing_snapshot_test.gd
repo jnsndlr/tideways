@@ -31,7 +31,7 @@ func _check_resume(rough: bool, completed_trips := 0) -> Vector2:
 		(
 			ferry.state == Ferry.State.SAILING
 			and ferry.run_length() - ferry.traveled > Ferry.LAND_RUN
-			and ferry._landing_side == 0
+			and ferry.landing.side == 0
 			and ferry.aboard.size() == 1
 		),
 		"Save a paid crossing just before the captain chooses a landing"
@@ -61,14 +61,14 @@ func _landing(sim: Simulation, verify_legacy := false) -> Dictionary:
 	var trips_before := ferry.trips
 	for frame in 8000:
 		_step(ferry)
-		if ferry.state == Ferry.State.SAILING and ferry._landing_side != 0:
+		if ferry.state == Ferry.State.SAILING and ferry.landing.side != 0:
 			if approach.is_empty():
 				check(sim.rng.state == demand_state, "Landing leaves the traffic RNG alone")
 				if verify_legacy:
 					_check_legacy_choice(sim)
 					_check_rebound(sim)
-			side = ferry._landing_side
-			angle = ferry._landing_askew
+			side = ferry.landing.side
+			angle = ferry.landing.approach_angle
 			approach.append(ferry.global_transform)
 		if sim.ledger.cars_total == 2:
 			break
@@ -92,7 +92,7 @@ func _check_legacy_choice(sim: Simulation) -> void:
 	# Older hull snapshots stored the chosen roll but did not store the displayed pose.
 	voyage.version = 4
 	voyage.erase("sailing_pose")
-	voyage.landing_side = -sim.ferries[0]._landing_side
+	voyage.landing_side = -sim.ferries[0].landing.side
 	voyage.landing_askew = voyage.landing_side * 0.005
 	var restored := CompanySnapshot.restore(
 		saved, _world.bind(false, true), VehicleFactory.from_parts
@@ -103,8 +103,8 @@ func _check_legacy_choice(sim: Simulation) -> void:
 		_step(ferry)
 		check(
 			(
-				ferry._landing_side == voyage.landing_side
-				and ferry._landing_askew == voyage.landing_askew
+				ferry.landing.side == voyage.landing_side
+				and ferry.landing.approach_angle == voyage.landing_askew
 			),
 			"Keep the side and angle rolled by the older game"
 		)
@@ -126,7 +126,12 @@ func _check_rebound(sim: Simulation) -> void:
 	if restored != null:
 		var hull := restored.ferries[0]
 		check(
-			hull._bounce == -0.02 and hull._struck and hull._kicked and hull.condition == 0.78,
+			(
+				hull.landing.bounce == -0.02
+				and hull.landing.struck
+				and hull.landing.kicked
+				and hull.condition == 0.78
+			),
 			"The ongoing rebound, previous strike and hull damage survive reopening"
 		)
 		restored.free()

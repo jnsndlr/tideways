@@ -3,9 +3,8 @@ extends NavalVessel
 ## One of Port Rosario's three coast guard vessels (see CoastGuardStation). It lies
 ## at its berth for a few hours, then backs out, steams a patrol through a few
 ## open-water waypoints (the cutter ranges across the map, the small boats keep
-## nearer home) and comes back in bow first. Drawn from its Blender glb.
+## nearer home) and comes back in bow first.
 
-const GLB := "res://assets/models/coast_guard/%s.glb"
 ## kind -> [type name, half length, half beam, draft, cruise m/s, patrol range m]
 const KINDS := {
 	"national_security_cutter": ["Coast Guard cutter", 63.6, 9.6, 6.0, 9.0, 4200.0],
@@ -68,11 +67,6 @@ func setup_berth(t: MarineTraffic, k: String, list: Array) -> void:
 	sp.kelvin = 0.6
 	sp.shape = Vector4(sp.half_length * 0.6, 0.1, sp.half_beam * 0.5, 0.85)
 	apply_spec(sp)
-	var path_glb := GLB % k
-	var scene := load(path_glb) as PackedScene
-	if scene:
-		var art: Node3D = scene.instantiate()
-		add_child(art)
 	for b: Array in list:
 		berths.append([Vector2(b[0], b[1]), float(b[2])])
 	_take_berth(berths[0])

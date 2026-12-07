@@ -71,8 +71,8 @@ func offer_problem(size: int, where: Array) -> String:
 		return "Unknown ferry size"
 	if where.is_empty():
 		return "No free slip she fits"
-	if sim.available_cash < FerryClass.of(size).price():
-		return "Needs %s" % _money(FerryClass.of(size).price())
+	if sim.available_cash < FerryClass.PRICES[size]:
+		return "Needs %s" % _money(FerryClass.PRICES[size])
 	return ""
 
 

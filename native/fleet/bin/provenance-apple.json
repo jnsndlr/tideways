@@ -1,0 +1,9 @@
+{
+  "artifact_sha256": {
+    "libharbor.dylib": "78752eb9aa92ae82f0aadffefa3db9a7dfdb6920aa475a2748f015e694744ffd",
+    "libharbor.xcframework/Info.plist": "a694cbe268eb6cfd6b8aa9649762d33e6ad78e63d554113d69f275e4e6b8ae06",
+    "libharbor.xcframework/ios-arm64/libharbor.a": "cb305f00b1f0f926ffd0ceba7d34b4abe5349e95bb9ea50472b5f0ee66fdaa13",
+    "libharbor.xcframework/ios-arm64_x86_64-simulator/libharbor.a": "f3b6bf457f047e62a0e7f64393b65d37fe754c036a6f14c88d8589e9ee2ded56"
+  },
+  "source_sha256": "de726c3db6ff9dde81c929639f3f08b4e68ff6c0c00b519d9f5df5a4d702e3fa"
+}

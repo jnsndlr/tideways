@@ -5,7 +5,7 @@ extends RefCounted
 
 static func capture(ferry: Ferry) -> Dictionary:
 	return {
-		"slips": ferry._end_slip.duplicate(),
+		"slips": ferry.voyage.end_slips.duplicate(),
 		"pending": ferry.next_stops.map(func(id: int): return ferry.sim.map.towns[id].key),
 		"departures": ferry.itinerary.pending.times.duplicate(),
 	}
@@ -61,7 +61,7 @@ static func prepare(ferry: Ferry, route: MapData.Route, voyage: Dictionary) -> b
 	ferry.route = route
 	ferry.term_a = ferry.sim.terminals[route.a]
 	ferry.term_b = ferry.sim.terminals[route.b]
-	ferry._end_slip.assign(slips)
+	ferry.voyage.end_slips.assign(slips)
 	ferry._build_yaws()
 	for minute in service.departures:
 		if not CompanySnapshot._integer_in(minute, 0, Timetable.DAY - 1):

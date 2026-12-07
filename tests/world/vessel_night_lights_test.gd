@@ -95,7 +95,7 @@ func check_departing_ferry_lights() -> void:
 	lights.static_lights = MeshInstance3D.new()
 	lights.add_child(lights.static_lights)
 	var ferry := Ferry.new()
-	ferry.fc = FerryClass.of(1)
+	ferry.fc = Scenes.launch_options.simulation.hulls.of(1)
 	root.add_child(ferry)
 	lights._light_ferry(ferry)
 	lights._set_on(false)

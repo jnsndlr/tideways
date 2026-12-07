@@ -152,7 +152,7 @@ func _check_failures(saved: Dictionary, live: Simulation) -> void:
 func _check_relief_fleet() -> void:
 	var sim := _world(true)
 	var first := sim.ferries[0]
-	first._load_phase = Ferry.LoadPhase.VEHICLES
+	first.walk_ons.phase = FerryWalkOnBoarding.Phase.VEHICLES
 	var relief := sim.ferries[1]
 	check(not relief.aboard.is_empty(), "Generated relief hull starts with a prefilled deck")
 	var saved := _save(sim)

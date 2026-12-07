@@ -3,9 +3,7 @@ extends RefCounted
 ## Harbor seals and sea lions share an authored asset and a classic model switch.
 
 const ASSET := "res://assets/models/pinnipeds_mid.glb"
-static var authored := (
-	not "--classic-seals" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("seals", ASSET)
 
 
 ## A harbor seal: rotund, no neck to speak of, short flippers, a dog-like face

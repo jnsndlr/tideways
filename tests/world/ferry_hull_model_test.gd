@@ -7,7 +7,7 @@ func _initialize() -> void:
 	for i in assets.size():
 		var size := i + 1
 		var installed := ResourceLoader.exists("res://assets/models/%s.glb" % assets[i])
-		var fc := FerryClass.of(size)
+		var fc := Scenes.launch_options.simulation.hulls.of(size)
 		check(fc.authored_hull == (authored and installed), "Each size selects its installed hull")
 		var hull := Models.ferry(fc)
 		check(
@@ -19,7 +19,7 @@ func _initialize() -> void:
 			"Only authored hulls add thin shadow geometry"
 		)
 		check(Models.ferry_lights(fc).get_surface_count() > 0, "Both hull families have lights")
-	if authored and FerryHullAssets.available(2):
+	if authored and Scenes.launch_options.simulation.hulls.of(2).authored_hull:
 		_check_hiyu_deck()
 	finish()
 

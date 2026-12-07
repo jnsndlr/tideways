@@ -57,6 +57,7 @@ var day := 12
 ## Whether working slips use an operated transfer span or a fixed landing.
 var uses_transfer_spans: bool
 var uses_slip_guides: bool
+var includes_tall_ship := true
 var working_slips := WorkingSlipHistory.new()
 var terminals := {}  # town id -> Terminal
 ## Terminals being built: town id -> game minutes until they open.
@@ -113,7 +114,9 @@ func _init(
 	create_passenger := Passenger.create,
 	settings := SimulationLaunchSettings.new()
 ) -> void:
-	launch_settings = SimulationLaunchSettings.new(settings.rough_landings, settings.ferry_sizes)
+	launch_settings = SimulationLaunchSettings.new(
+		settings.rough_landings, settings.ferry_sizes, settings.hulls
+	)
 	uses_transfer_spans = transfer_spans
 	uses_slip_guides = slip_guides
 	_create_vehicle = create_vehicle

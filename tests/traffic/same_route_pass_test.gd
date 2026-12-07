@@ -96,9 +96,24 @@ func _process(delta: float) -> bool:
 		if not sim.reschedule(hiyu, ids, hiyu_times):
 			return _fail("Could not put Hiyu on a sailing every %d minutes" % period)
 		if not sim.reschedule(rhodo, ids, rhodo_times):
-			return _fail("Could not put Rhododendron on Port Rosario – Madrona: " + sim.stops_problem(rhodo, ids))
-		print("Sailings every %d min, Rhododendron %d min after Hiyu (crossings %.0f and %.0f min)" % [period, lag, cross_h, cross_r])
-		print("Lane %.1f m off the centreline; Rhododendron takes Port Rosario – Madrona at her next call" % Ferry.lane_width())
+			return _fail(
+				(
+					"Could not put Rhododendron on Port Rosario – Madrona: "
+					+ sim.stops_problem(rhodo, ids)
+				)
+			)
+		print(
+			(
+				"Sailings every %d min, Rhododendron %d min after Hiyu (crossings %.0f and %.0f min)"
+				% [period, lag, cross_h, cross_r]
+			)
+		)
+		print(
+			(
+				"Lane %.1f m off the centreline; Rhododendron takes Port Rosario – Madrona at her next call"
+				% Ferry.lane_width(sim.launch_settings.hulls)
+			)
+		)
 	var route := hiyu.route
 	if not _switched and rhodo.next_stops.is_empty() and rhodo.route == route:
 		_switched = true
