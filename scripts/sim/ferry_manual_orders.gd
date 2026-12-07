@@ -159,7 +159,7 @@ func order_move(town_id: int, slip: int, unload_first := false) -> bool:
 		else:
 			var leg := _boat.sim.route_between(here_id, town_id)
 			_boat.itinerary.set_circuit([here_id, town_id], [leg, leg])
-			_boat._positioning = true
+			_boat.voyage.positioning = true
 			_boat._take_leg()
 			_boat.release_corridors()
 			_boat.global_position = _boat._tie_up_point(_boat.tie_up)
@@ -169,8 +169,8 @@ func order_move(town_id: int, slip: int, unload_first := false) -> bool:
 	else:
 		# Alongside, loading or unloading.
 		if town_id == here_id:
-			_boat._casting_off = false
-			_boat._positioning = false
+			_boat.dock_service.casting_off = false
+			_boat.voyage.positioning = false
 			if (
 				not unload_before_tie_up
 				and _boat.town_slip_is_tie_up(town_id, slip)
@@ -185,7 +185,7 @@ func order_move(town_id: int, slip: int, unload_first := false) -> bool:
 		else:
 			var leg := _boat.sim.route_between(here_id, town_id)
 			_boat.itinerary.set_circuit([here_id, town_id], [leg, leg])
-			_boat._positioning = true  # (boarding shut: she casts off as soon as she can)
+			_boat.voyage.positioning = true  # (boarding shut: she casts off as soon as she can)
 	_boat.sim.stops_changed(_boat)
 	return true
 
@@ -222,8 +222,8 @@ func _redirect(town_id: int) -> void:
 	else:
 		var onward := _boat.sim.route_between(via, town_id)
 		_boat.itinerary.set_circuit([now_from, via, town_id], [_boat.route, onward, onward], 1)
-		_boat._positioning = true  # (she calls at `via` only to set down whoever is bound there)
-	_boat._slip_chosen = false
+		_boat.voyage.positioning = true  # (she calls at `via` only to set down whoever is bound there)
+	_boat.voyage.slip_chosen = false
 	_boat.captain_assignment.cancel_crossing()
 
 
@@ -234,9 +234,10 @@ func _turn_back() -> void:
 	var from := _boat._base_xf if _turn_t < 0.0 else _turn_pose()
 	var run_len := _boat.run_length()
 	_boat.at_a = not _boat.at_a
-	_boat._rev = not _boat._rev  # (so _minus, the end that leads, is the same end)
+	# Keep the same end of the hull leading through the turn.
+	_boat.voyage.reversed = not _boat.voyage.reversed
 	_boat.traveled = maxf(run_len - _boat.traveled, 0.0)
-	_boat._slip_chosen = false
+	_boat.voyage.slip_chosen = false
 	_boat.speed = 0.0
 	_turn_from = from
 	_turn_t = 0.0
@@ -285,8 +286,8 @@ func _tick_turn(delta: float) -> bool:
 	_boat.global_transform = xf
 	# Her props churn as she swings.
 	_boat._thrust = move_toward(_boat._thrust, 0.6, delta * 0.8)
-	_boat._bob_time += delta
-	_boat.position.y = sin(_boat._bob_time * 1.3) * 0.21
+	_boat.landing.bob_time += delta
+	_boat.position.y = sin(_boat.landing.bob_time * 1.3) * 0.21
 	return true
 
 
@@ -296,7 +297,7 @@ func _manual_set_down() -> void:
 	if not manual or _boat.here().town.id != manual_target:
 		return
 	_manual_landed = true
-	_boat._positioning = false
+	_boat.voyage.positioning = false
 	_set_down_short(manual_target)
 
 
@@ -406,7 +407,7 @@ func _manual_resume() -> void:
 	_manual_landed = false
 	resume_due = false
 	_boat.itinerary.resume_service()
-	_boat._positioning = false
+	_boat.voyage.positioning = false
 	if target < 0:
 		_boat.itinerary.set_circuit(ids, lr, ids.find(here_id))
 		_boat.set_timetable(times)
@@ -425,7 +426,7 @@ func _manual_resume() -> void:
 		var leg := _boat.sim.route_between(here_id, target)
 		_boat.itinerary.set_circuit([here_id, target], [leg, leg])
 		_boat.plan_stops(ids, lr, times)
-		_boat._positioning = true
+		_boat.voyage.positioning = true
 		_boat.set_timetable([])
 		_boat._offsets.clear()
 		_boat._take_leg()

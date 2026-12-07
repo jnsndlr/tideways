@@ -34,8 +34,8 @@ static func capture(tow: DeliveryTow) -> Dictionary:
 		"size": hull.fc.size,
 		"town": town.key,
 		"route": hull.route.key,
-		"reversed": hull._rev,
-		"ramp_synced": hull._ramp_synced,
+		"reversed": hull.voyage.reversed,
+		"ramp_synced": hull.dock_service.ramp_synced,
 		"condition": hull.condition,
 		"hull_basis":
 		[
@@ -86,7 +86,7 @@ static func restore(row: Variant, sim: Simulation) -> bool:
 		return false
 	var hull := sim.create_ferry_actor(row.hull, route, row.name, int(row.size))
 	hull.purchased = not original
-	hull._rev = row.reversed
+	hull.voyage.reversed = row.reversed
 	if slot >= 0:
 		hull.start_delivery(term, slot)
 	else:
@@ -95,7 +95,7 @@ static func restore(row: Variant, sim: Simulation) -> bool:
 		hull.berth = Ferry.Berth.DELIVERING
 	if row.has("pickup"):
 		hull.global_position = SnapshotVector3.decode(row.pickup)
-	hull._ramp_synced = row.ramp_synced
+	hull.dock_service.ramp_synced = row.ramp_synced
 	hull.room_seed = row.hull_lights
 	hull.condition = row.condition
 	var path := DeliveryChannelSnapshot.read(row.path, hull, hull.global_position)

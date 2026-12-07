@@ -169,9 +169,9 @@ func _physical_slip_wait() -> float:
 	if left > Terminal.REFIT_HOLD + 200.0 or left < 25.0:
 		return INF
 	var s_end := ferry._route_s(ferry.run_length())
-	var p := ferry.route_point(s_end) + ferry._end_shift(s_end)
+	var p := ferry.route_point(s_end) + ferry.route_end_offset(s_end)
 	var s_out := s_end - 80.0 if not ferry.at_a else s_end + 80.0
-	var q := ferry.route_point(s_out) + ferry._end_shift(s_out)
+	var q := ferry.route_point(s_out) + ferry.route_end_offset(s_out)
 	p.y = 0.0
 	q.y = 0.0
 	var seen := {}
@@ -199,7 +199,7 @@ func _physical_slip_wait() -> float:
 ## the boat using it isn't one the shared water already makes her wait for: one
 ## at a slip not its route's own, or any when she is (INF if it is free).
 func _slip_wait() -> float:
-	if ferry.berth != Ferry.Berth.WORKING or not ferry._slip_chosen:
+	if ferry.berth != Ferry.Berth.WORKING or not ferry.voyage.slip_chosen:
 		return INF
 	var left := ferry.path_left()
 	if left < Terminal.REFIT_HOLD - 5.0:
