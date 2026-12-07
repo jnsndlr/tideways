@@ -14,11 +14,11 @@ func _run() -> void:
 	check(port.buy_holding_lane(), "Purchase a holding lane from the real catalogue")
 	var charge := live.ledger.today["purchases"] as float
 	check(charge == 150 and live.ledger.cash == cash - charge, "Purchase posts exactly once")
-	port._advance_construction(1)
-	port._advance_construction(Terminal.ARRIVAL_MINUTES + 1)
+	port.advance_service(1.0 / Units.MINUTES_PER_SECOND)
+	port.advance_service((Terminal.ARRIVAL_MINUTES + 1) / Units.MINUTES_PER_SECOND)
 	check(port.work_stage == Terminal.WorkStage.PAVING, "Capture construction in progress")
 	var paving := _record(port)
-	port._advance_construction(Terminal.BUILD_MINUTES)
+	port.advance_service(Terminal.BUILD_MINUTES / Units.MINUTES_PER_SECOND)
 	check(port.capacity() == initial + port.slots_per_lane, "Paving opens one lane")
 	var open := _record(port)
 	var expected := _board(port)
@@ -37,7 +37,7 @@ func _check_json_boundaries() -> void:
 	var live := _world()
 	var port: Terminal = live.terminals[0]
 	port.buy_holding_lane()
-	port._advance_construction(1.0)
+	port.advance_service(1.0 / Units.MINUTES_PER_SECOND)
 	port._spawn_acc = 1.0 - pow(2.0, -53)
 	port._pax_spawn_acc = port._spawn_acc
 	port.build_remaining = Terminal.BUILD_MINUTES - Terminal.ARRIVAL_MINUTES + pow(2.0, -46)
@@ -52,7 +52,7 @@ func _check_json_boundaries() -> void:
 		check(target.work_stage == stage, "Keep the construction phase until its next advance")
 		fresh.free()
 		if stage == Terminal.WorkStage.ARRIVING:
-			port._advance_construction(1.0)
+			port.advance_service(1.0 / Units.MINUTES_PER_SECOND)
 			port.build_remaining = Terminal.DEPARTURE_MINUTES + pow(2.0, -48)
 	live.free()
 
@@ -66,7 +66,7 @@ func _check_staging() -> void:
 	var draining := _record(port).holding as Dictionary
 	while not lane.queue.is_empty():
 		instance_from_id(lane.take_front()).free()
-	port._advance_construction(1.0)
+	port.advance_service(1.0 / Units.MINUTES_PER_SECOND)
 	var fresh := _world(false, true)
 	var target: Terminal = fresh.terminals[0]
 	var arriving := _record(port).holding as Dictionary
@@ -322,7 +322,7 @@ func _compare(start: Dictionary, opened: Dictionary, expected: Dictionary, pavin
 			_record(port) == start, "JSON round trip preserves ordered queues, demand and purchase"
 		)
 		if paving:
-			port._advance_construction(Terminal.BUILD_MINUTES)
+			port.advance_service(Terminal.BUILD_MINUTES / Units.MINUTES_PER_SECOND)
 		check(
 			port.lane_at_offset(opened.holding.paved.back()) == port.extra_lane,
 			"Rounded JSON offset resolves to the purchased lane"

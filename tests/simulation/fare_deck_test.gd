@@ -134,38 +134,36 @@ func _initialize() -> void:
 	check(paced.burn_at(paced.cruise_speed()) < service_burn and paced.cruise_speed() < paced.fc.cruise, "Economy pace saves fuel")
 	paced.free()
 
-	var ferry := Ferry.new()
-	ferry.fc = FerryClass.of(2)
-	# A small synthetic deck with one obstructed cell and one tall lane.
-	ferry.fc.lanes = 2
-	ferry.fc.rows = 3
-	ferry.fc.tall = PackedInt32Array([1])
-	ferry.fc.blocked = PackedInt32Array([0])
-	ferry.deck = FerryDeck.new(ferry.fc)
-	car.slots = 2
-	car.is_tall = true
-	for from_a: bool in [true, false]:
-		ferry.at_a = from_a
-		ferry.deck.clear()
-		var preferred := 1 if from_a else 5
-		var fallback := 2 if from_a else 4
-		check(ferry._free_slot(car) == preferred, "Tall lane from end A=%s" % from_a)
-		ferry._take_slots(preferred, car)
-		check(ferry._free_slot(car) == fallback, "Two free adjacent fallback cells required")
-		ferry._take_slots(fallback, car)
-		check(ferry._free_slot(car) == -1, "No room for a two-slot vehicle")
-		car.slots = 1
-		var last := ferry._free_slot(car)
-		check(last == (5 if from_a else 1), "Exactly one usable cell left")
-		if last >= 0:
-			ferry._take_slots(last, car)
-		check(ferry._free_slot(car) == -1, "Blocked cell stays empty on a full deck")
-		car.slots = 2
-	ferry.free()
+	_check_slot_reservations()
 	car.free()
 	if failures == 0:
 		print("TEST PASSED")
 	quit(1 if failures else 0)
+
+
+func _check_slot_reservations() -> void:
+	var layout := FerryClass.of(2)
+	layout.lanes = 2
+	layout.rows = 3
+	layout.tall = PackedInt32Array([1])
+	layout.blocked = PackedInt32Array([0])
+	var deck := FerryDeck.new(layout)
+	for from_a: bool in [true, false]:
+		deck.clear()
+		var preferred := 1 if from_a else 5
+		var fallback := 2 if from_a else 4
+		check(deck.find_space(2, true, from_a) == preferred, "Tall lane from end A=%s" % from_a)
+		deck.reserve(preferred, 2, from_a, 1)
+		check(deck.find_space(2, true, from_a) == fallback, "Two adjacent fallback cells")
+		deck.reserve(fallback, 2, from_a, 2)
+		check(deck.find_space(2, true, from_a) == -1, "No room for a two-slot vehicle")
+		var last := deck.find_space(1, true, from_a)
+		check(last == (5 if from_a else 1), "Exactly one usable cell left")
+		if last >= 0:
+			deck.reserve(last, 1, from_a, 3)
+		check(deck.find_space(1, true, from_a) == -1, "Blocked cell stays empty on a full deck")
+		deck.release(1)
+		check(deck.find_space(2, true, from_a) == preferred, "Release reopens the original lane")
 
 
 func _check_wing_passages() -> void:
