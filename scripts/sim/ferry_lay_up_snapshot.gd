@@ -44,7 +44,7 @@ static func needed(f: Ferry) -> bool:
 
 
 static func capture(f: Ferry) -> Dictionary:
-	var o := f._orders
+	var o := f.manual_orders
 	if (
 		not f.assigned
 		or f.berth == Ferry.Berth.DELIVERING
@@ -93,7 +93,7 @@ static func capture(f: Ferry) -> Dictionary:
 			"slip": o.manual_slip,
 			"unload_first": o.unload_before_tie_up,
 			"landed": o._manual_landed,
-			"resume": o._manual_resume_due,
+			"resume": o.resume_due,
 			"stops": plan.stops.map(func(i): return f.sim.map.towns[i].key),
 			"departures": plan.times.duplicate(),
 		}
@@ -156,12 +156,12 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 	if service.stops == reverse:
 		stops.reverse()
 	f.itinerary.set_circuit(stops, routes)
-	f._orders.manual = true
-	f._orders.manual_target = target.town.id
-	f._orders.manual_slip = int(order.slip)
-	f._orders.unload_before_tie_up = order.get("unload_first", true)
-	f._orders._manual_landed = order.landed
-	f._orders._manual_resume_due = order.resume
+	f.manual_orders.manual = true
+	f.manual_orders.manual_target = target.town.id
+	f.manual_orders.manual_slip = int(order.slip)
+	f.manual_orders.unload_before_tie_up = order.get("unload_first", true)
+	f.manual_orders._manual_landed = order.landed
+	f.manual_orders.resume_due = order.resume
 	return true
 
 
@@ -182,8 +182,8 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 		return false
 	if (
 		f.manual
-		and f._orders._manual_landed
-		and (f.here().town.id != f._orders.manual_target or f.state == Ferry.State.SAILING)
+		and f.manual_orders._manual_landed
+		and (f.here().town.id != f.manual_orders.manual_target or f.state == Ferry.State.SAILING)
 	):
 		return false
 	if (
@@ -195,7 +195,7 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 	if (
 		f.manual
 		and berth != Ferry.Berth.WORKING
-		and (not f._orders._manual_landed or f._orders.manual_slip != int(r.tie))
+		and (not f.manual_orders._manual_landed or f.manual_orders.manual_slip != int(r.tie))
 	):
 		return false
 	if (
@@ -243,9 +243,9 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 	f._lay_up.lay_up_requested = r.requested
 	f._lay_up.return_requested = r.returning
 	f._positioning = r.positioning
-	f._orders.stranded_cars = int(r.stranded_cars)
-	f._orders.stranded_walk_ons = int(r.stranded_walkers)
-	f._orders.stranded_refunds = r.refunds
+	f.manual_orders.stranded_cars = int(r.stranded_cars)
+	f.manual_orders.stranded_walk_ons = int(r.stranded_walkers)
+	f.manual_orders.stranded_refunds = r.refunds
 	return true
 
 

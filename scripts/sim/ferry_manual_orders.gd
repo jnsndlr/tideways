@@ -15,10 +15,10 @@ var stranded_cars := 0
 var stranded_walk_ons := 0
 var stranded_refunds := 0.0
 var resume_blocked := false  # no route back to her stops
+var resume_due := false  # Return to service asked for before she's there
 var _hold_at := 0.0  # where along her run she comes to a stop
 var _held_for := 0.0  # game minutes she's held
 var _manual_landed := false  # she's at manual_target and has set everyone down
-var _manual_resume_due := false  # Return to service asked for before she's there
 var _manual_pending: Array = []  # [town id, slip] given mid-shift between slips
 var _turn_t := -1.0  # 0..1 through swinging round (_tick_turn); -1 when not
 var _turn_from := Transform3D()  # her pose as she began to swing
@@ -144,7 +144,7 @@ func order_move(town_id: int, slip: int, unload_first := false) -> bool:
 	unload_before_tie_up = unload_first
 	_manual_landed = false
 	resume_blocked = false
-	_manual_resume_due = false
+	resume_due = false
 	_boat._lay_up.lay_up_requested = false
 	_boat._lay_up.return_requested = false
 	_boat._lay_up.gap_due = -1.0
@@ -344,7 +344,7 @@ func _manual_tick() -> void:
 		):
 			_boat._begin_unloading()  # (any who came aboard as the order was given)
 			return
-		if _manual_resume_due:
+		if resume_due:
 			_manual_resume()
 			return
 		var term := _boat.here()
@@ -361,7 +361,7 @@ func _manual_tick() -> void:
 			_boat._shift = null
 			_boat._state_time = 0.0
 			_boat.speed = 0.0
-	elif _boat.berth == FerryLayUp.Berth.TIED_UP and _manual_resume_due:
+	elif _boat.berth == FerryLayUp.Berth.TIED_UP and resume_due:
 		_manual_resume()
 
 
@@ -373,7 +373,7 @@ func _manual_resume() -> void:
 		or _boat.state == FerryVoyage.State.UNLOADING
 		or (_boat.berth != FerryLayUp.Berth.WORKING and _boat.berth != FerryLayUp.Berth.TIED_UP)
 	):
-		_manual_resume_due = true  # (once she's there and has set everyone down)
+		resume_due = true  # (once she's there and has set everyone down)
 		return
 	var plan := _boat.itinerary.suspended
 	var ids := plan.stops
@@ -393,10 +393,10 @@ func _manual_resume() -> void:
 					hop, _boat.sim.route_between(here_id, hop), _boat.fc.size
 				)
 			if slip >= 0 and order_move(hop, slip):
-				_manual_resume_due = true
+				resume_due = true
 				resume_blocked = false
 			else:
-				_manual_resume_due = false
+				resume_due = false
 				resume_blocked = true
 			_boat.sim.stops_changed(_boat)
 			return
@@ -404,7 +404,7 @@ func _manual_resume() -> void:
 	manual_target = -1
 	manual_slip = -1
 	_manual_landed = false
-	_manual_resume_due = false
+	resume_due = false
 	_boat.itinerary.resume_service()
 	_boat._positioning = false
 	if target < 0:
@@ -445,7 +445,7 @@ func status() -> FerryStatus:
 		return FerryStatus.new(FerryStatus.Reason.FREE_SAILING)
 	var town := _boat.sim.map.towns[manual_target]
 	var report := FerryStatus.new(FerryStatus.Reason.MANUAL_HEADING, town.name)
-	report.resume_due = _manual_resume_due
+	report.resume_due = resume_due
 	if _boat.free_sail:
 		return report
 	for choice in manual_slips(manual_target):

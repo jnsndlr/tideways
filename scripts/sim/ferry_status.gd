@@ -62,7 +62,7 @@ func _init(why: Reason, location := "", obstruction: Vessel = null) -> void:
 
 
 static func observe(f: Ferry) -> FerryStatus:
-	var order := f._orders.status()
+	var order := f.manual_orders.status()
 	if order:
 		return order
 	match f.berth:

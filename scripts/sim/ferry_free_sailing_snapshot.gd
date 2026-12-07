@@ -9,26 +9,26 @@ static func capture(f: Ferry) -> Dictionary:
 	if plan == null or not f.manual or f.berth != Ferry.Berth.FREE:
 		return {}
 	var join := {}
-	if not f._free_join.is_empty():
-		var leg: MapData.Route = f._free_join[0]
+	if f.free_course.dock_join != null:
+		var leg: MapData.Route = f.free_course.dock_join.route
 		join = {
 			"route": leg.key,
-			"distance": f._free_join[1],
-			"from": f.sim.map.towns[f._free_join[2]].key,
-			"to": f.sim.map.towns[f._free_join[3]].key,
-			"slip": f._free_join[4],
+			"distance": f.free_course.dock_join.distance,
+			"from": f.sim.map.towns[f.free_course.dock_join.from_town].key,
+			"to": f.sim.map.towns[f.free_course.dock_join.to_town].key,
+			"slip": f.free_course.dock_join.slip,
 		}
 	var path := []
-	for point in f._free_path:
+	for point in f.free_course.path:
 		path.append([point.x, point.y])
 	return {
-		"target": SnapshotVector3.encode(f._free_target),
+		"target": SnapshotVector3.encode(f.free_course.target),
 		"path": path,
-		"waypoint": f._free_wp,
-		"yaw": f._free_yaw,
-		"stuck": f._free_stuck,
+		"waypoint": f.free_course.waypoint,
+		"yaw": f.free_course.yaw,
+		"stuck": f.free_course.stuck,
 		"join": join,
-		"resume": f._orders._manual_resume_due,
+		"resume": f.manual_orders.resume_due,
 		"stops": plan.stops.map(func(id): return f.sim.map.towns[id].key),
 		"departures": plan.times.duplicate(),
 		"stranded_cars": f.stranded_cars,
@@ -58,7 +58,7 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 		return false
 	f.itinerary.suspended = FerryItinerary.Plan.new(original, legs, times)
 	f.itinerary.set_circuit(stops, active_legs)
-	f._orders.manual = true
+	f.manual_orders.manual = true
 	f.free_sail = true
 	return true
 
@@ -86,27 +86,35 @@ static func _restore_navigation(r: Dictionary, f: Ferry) -> bool:
 		if not p is Array or p.size() != 2 or not SnapshotVector3.valid([p[0], 0, p[1]]):
 			return false
 		path.append(Vector2(p[0], p[1]))
-	f._free_target = SnapshotVector3.decode(r.target)
-	if not r.join.is_empty() and not _restore_join(r.join, f):
-		return false
-	f._free_path = path
-	f._free_wp = int(r.waypoint)
-	f._free_yaw = r.yaw
-	f._free_stuck = r.stuck
-	f._orders._manual_resume_due = r.resume
-	f._orders.stranded_cars = int(r.stranded_cars)
-	f._orders.stranded_walk_ons = int(r.stranded_walkers)
-	f._orders.stranded_refunds = r.refunds
+	var target := SnapshotVector3.decode(r.target)
+	var dock_join: FerryFreeCourse.DockJoin
+	if not r.join.is_empty():
+		dock_join = _read_join(r.join, f, target)
+		if dock_join == null:
+			return false
+	f.free_course.target = target
+	f.free_course.dock_join = dock_join
+	if dock_join:
+		f.manual_orders.manual_target = dock_join.to_town
+		f.manual_orders.manual_slip = dock_join.slip
+	f.free_course.path = path
+	f.free_course.waypoint = int(r.waypoint)
+	f.free_course.yaw = r.yaw
+	f.free_course.stuck = r.stuck
+	f.manual_orders.resume_due = r.resume
+	f.manual_orders.stranded_cars = int(r.stranded_cars)
+	f.manual_orders.stranded_walk_ons = int(r.stranded_walkers)
+	f.manual_orders.stranded_refunds = r.refunds
 	return true
 
 
-static func _restore_join(join: Dictionary, f: Ferry) -> bool:
+static func _read_join(join: Dictionary, f: Ferry, target: Vector3) -> FerryFreeCourse.DockJoin:
 	if not join.get("from") is String or not join.get("to") is String:
-		return false
+		return null
 	var from := f.sim.map.town_by_key(join.from)
 	var to := f.sim.map.town_by_key(join.to)
 	if from == null or to == null or from == to or not f.sim.terminals.has(to.id):
-		return false
+		return null
 	var route := f.sim.route_between(from.id, to.id)
 	if (
 		route == null
@@ -118,11 +126,8 @@ static func _restore_join(join: Dictionary, f: Ferry) -> bool:
 			and FerryLayUpSnapshot._slip(join.get("slip"), f.sim.terminals[to.id], f)
 		)
 	):
-		return false
-	var target := route.curve.sample_baked(join.distance)
-	if not Vector2(target.x, target.z).is_equal_approx(Vector2(f._free_target.x, f._free_target.z)):
-		return false
-	f._free_join = [route, join.distance, from.id, to.id, int(join.slip)]
-	f._orders.manual_target = to.id
-	f._orders.manual_slip = int(join.slip)
-	return true
+		return null
+	var approach := route.curve.sample_baked(join.distance)
+	if not Vector2(approach.x, approach.z).is_equal_approx(Vector2(target.x, target.z)):
+		return null
+	return FerryFreeCourse.DockJoin.new(route, join.distance, from.id, to.id, int(join.slip))
