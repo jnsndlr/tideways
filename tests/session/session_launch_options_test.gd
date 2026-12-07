@@ -29,6 +29,8 @@ func _run() -> void:
 		push_error("The exact --main switch should open the authored map with its scenario options")
 	elif not authored.values.is_read_only():
 		push_error("One session must not be able to change the next session's launch options")
+	elif not _sandbox_seed_used_once(sandbox):
+		push_error("One generated entry must not replace the explicit seed for later launches")
 	elif not _check_model_selection():
 		push_error("Model selection leaked between configurations or changed launch flag semantics")
 	elif not _check_simulation_options():
@@ -38,6 +40,15 @@ func _run() -> void:
 		quit(0)
 		return
 	quit(1)
+
+
+func _sandbox_seed_used_once(launch: SessionLaunchOptions) -> bool:
+	RegionEntryState.prepare_sandbox(0)
+	return (
+		RegionEntryState.take_sandbox_seed(launch.values) == 0
+		and RegionEntryState.take_sandbox_seed(launch.values) == 123
+		and RegionEntryState.take_sandbox_seed(launch.values) == 123
+	)
 
 
 func _check_simulation_options() -> bool:

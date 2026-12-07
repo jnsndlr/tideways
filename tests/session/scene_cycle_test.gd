@@ -17,6 +17,7 @@ const SETTLE_FRAMES := 12
 const PLAY_FRAMES := 90
 
 var cycles := 4
+var _map_seed := 123
 var _visit := 0
 var _wait := 0
 var _in_region := false
@@ -34,8 +35,8 @@ func _initialize() -> void:
 		cycles = 6
 	if OS.get_environment("CYCLES") != "":
 		cycles = maxi(int(OS.get_environment("CYCLES")), 6 if _mixed else 3)
-	var map_seed := int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 123
-	RegionEntryState.sandbox_seed = map_seed
+	if OS.get_environment("SEED") != "":
+		_map_seed = int(OS.get_environment("SEED"))
 	change_scene_to_file(Scenes.MENU)
 	_wait = SETTLE_FRAMES
 
@@ -101,6 +102,8 @@ func _at_menu() -> bool:
 	_visit += 1
 	_in_region = true
 	_region_path = Scenes.MAIN_MAP if _mixed and _visit % 2 == 1 else Scenes.SANDBOX
+	if _region_path == Scenes.SANDBOX:
+		RegionEntryState.prepare_sandbox(_map_seed)
 	Scenes.go(self, _region_path)
 	_wait = PLAY_FRAMES
 	return false
