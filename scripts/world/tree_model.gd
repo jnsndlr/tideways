@@ -58,16 +58,14 @@ const IMPOSTOR_ELEVATIONS := 4
 
 const IMPOSTOR_EL_STEP := 20.0
 
-static var authored := (
-	not "--classic-trees" in OS.get_cmdline_user_args() and ResourceLoader.exists(TREES_GLB)
-)
+static var authored := Scenes.launch_options.models.uses_asset("trees", TREES_GLB)
 
 static var pine_variants: Array = (
 	(func() -> Array:
-		var args := OS.get_cmdline_user_args()
-		if "--old-pines" in args:
+		var options := Scenes.launch_options.models
+		if options.enabled("old-pines"):
 			return SPRUCE_VARIANTS
-		if ResourceLoader.exists(LPINE_GLB) and not "--meshy-pines" in args:
+		if ResourceLoader.exists(LPINE_GLB) and not options.enabled("meshy-pines"):
 			return LPINE_SCALE.keys()
 		return MPINE_VARIANTS if ResourceLoader.exists(MPINES_GLB) else SPRUCE_VARIANTS)
 	. call()
@@ -84,32 +82,7 @@ static var _cards := {}
 
 ## The pine card toned to the far pines' muted olive (tree_card.gdshader). Tune with
 ## `--card-tone=contrast,saturation[,yellow_cap,low_sun,low_sun_direct]`.
-static var card_contrast := 0.6
-
-static var card_saturation := 0.85
-
-static var card_yellow_cap := 0.65
-
-static var card_low_sun := 0.7
-
-static var card_low_sun_direct := 0.3
-
-static var _card_tone: bool = (
-	(func() -> bool:
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--card-tone="):
-				var d := a.substr(12).split_floats(",")
-				card_contrast = d[0]
-				card_saturation = d[1]
-				if d.size() > 2:
-					card_yellow_cap = d[2]
-				if d.size() > 3:
-					card_low_sun = d[3]
-				if d.size() > 4:
-					card_low_sun_direct = d[4]
-		return true)
-	. call()
-)
+static var _selection := Scenes.launch_options.models
 
 
 static func classic_pine() -> ArrayMesh:
@@ -192,14 +165,14 @@ static func _variant(n: String, broadleaf: bool) -> Array:
 		# The visible pine keeps its impostor. A fitted pair of cones casts its shadow.
 		var m := part(n)
 		var shadow := (
-			m if "--full-tree-shadows" in OS.get_cmdline_user_args() else shadow_cones(n, m)
+			m if Scenes.launch_options.models.enabled("full-tree-shadows") else shadow_cones(n, m)
 		)
 		return [m, shadow, null, impostor_card(n, m), null]
 	var near := part(n)
 	var lod := part(n + "_lod")
 	if (
 		(broadleaf or n.begins_with("mpine"))
-		and not "--raw-stand-ins" in OS.get_cmdline_user_args()
+		and not Scenes.launch_options.models.enabled("raw-stand-ins")
 	):
 		lod = _fit_stand_in(n, lod, near)
 	return [
@@ -288,19 +261,19 @@ static func card_material(broadleaf := false) -> ShaderMaterial:
 			# Its greens are the broadleaves' own: no grading towards the pines'.
 			_broad_card_mat.set_shader_parameter("grade", Color.WHITE)
 			_broad_card_mat.set_shader_parameter("yellow_cap", 1.0)
-			_broad_card_mat.set_shader_parameter("low_sun", card_low_sun)
-			_broad_card_mat.set_shader_parameter("low_sun_direct", card_low_sun_direct)
+			_broad_card_mat.set_shader_parameter("low_sun", _selection.card_low_sun)
+			_broad_card_mat.set_shader_parameter("low_sun_direct", _selection.card_low_sun_direct)
 		return _broad_card_mat
 	if _card_mat == null:
 		_card_mat = ShaderMaterial.new()
 		_card_mat.shader = load(CARD_SHADER)
 		_card_mat.set_shader_parameter("sprite", load(CARD_SPRITE))
 		_card_mat.set_shader_parameter("sprite_mean", _sprite_mean(CARD_SPRITE))
-		_card_mat.set_shader_parameter("contrast", card_contrast)
-		_card_mat.set_shader_parameter("saturation", card_saturation)
-		_card_mat.set_shader_parameter("yellow_cap", card_yellow_cap)
-		_card_mat.set_shader_parameter("low_sun", card_low_sun)
-		_card_mat.set_shader_parameter("low_sun_direct", card_low_sun_direct)
+		_card_mat.set_shader_parameter("contrast", _selection.card_contrast)
+		_card_mat.set_shader_parameter("saturation", _selection.card_saturation)
+		_card_mat.set_shader_parameter("yellow_cap", _selection.card_yellow_cap)
+		_card_mat.set_shader_parameter("low_sun", _selection.card_low_sun)
+		_card_mat.set_shader_parameter("low_sun_direct", _selection.card_low_sun_direct)
 	return _card_mat
 
 

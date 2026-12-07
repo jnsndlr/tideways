@@ -141,8 +141,11 @@ func check_invalid_slot(path: String) -> bool:
 func check_generated_slot() -> bool:
 	change_scene_to_file(Scenes.MENU)
 	await scene_changed
-	RegionEntryState.sandbox_seed = 123
-	if not await enter_game("Sandbox", Scenes.SANDBOX):
+	if not await open_fresh_sandbox(456):
+		return false
+	Scenes.go(self, Scenes.MENU)
+	await scene_changed
+	if not await open_fresh_sandbox(123):
 		return false
 	var game: WorldSession = current_scene
 	game.hud.set_speed(0)
@@ -162,19 +165,31 @@ func check_generated_slot() -> bool:
 	key.pressed = true
 	root.push_input(key)
 	await scene_changed
-	RegionEntryState.sandbox_seed = 999
+	return await continue_saved_sandbox()
+
+
+func continue_saved_sandbox() -> bool:
+	current_scene.roll_sandbox_seed = func() -> int: return 999
 	if not await enter_game("Continue", Scenes.SANDBOX):
 		return false
 	var restored: Ferry = current_scene.sim.ferries[0]
-	return (
-		(
-			current_scene.map.map_seed == 123
-			and restored.ferry_name == "Rainier II"
-			and restored.timetable == [540]
-			and restored.pace == FerryPace.ECONOMY
-		)
-		or fail("Continue lost the saved Sandbox hull, its edited departure or its commanded pace")
-	)
+	if (
+		current_scene.map.map_seed != 123
+		or restored.ferry_name != "Rainier II"
+		or restored.timetable != [540]
+		or restored.pace != FerryPace.ECONOMY
+	):
+		return fail("Continue lost the saved Sandbox seed, hull, departure or commanded pace")
+	Scenes.go(self, Scenes.MENU)
+	await scene_changed
+	return await open_fresh_sandbox(999)
+
+
+func open_fresh_sandbox(seed_value: int) -> bool:
+	current_scene.roll_sandbox_seed = func() -> int: return seed_value
+	if not await enter_game("Sandbox", Scenes.SANDBOX):
+		return false
+	return current_scene.map.map_seed == seed_value or fail("Fresh Sandbox used a stale seed")
 
 
 func check_long_company() -> bool:
@@ -265,9 +280,9 @@ func check_slot(session: WorldSession) -> bool:
 func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bool:
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var ferry := session.sim.ferries[0]
-	ferry._orders.holding = true
+	ferry.manual_orders.holding = true
 	menu.id_pressed.emit(0)
-	ferry._orders.holding = false
+	ferry.manual_orders.holding = false
 	if (
 		ui_label(session.hud, "ToastTitle").text != "SAVE UNAVAILABLE"
 		or FileAccess.get_file_as_bytes(path) != bytes
@@ -281,7 +296,7 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 		or FileAccess.get_file_as_bytes(path) != bytes
 	):
 		return fail("A failed save must report failure and preserve the previous slot")
-	ferry._orders.holding = true
+	ferry.manual_orders.holding = true
 	menu.id_pressed.emit(2)
 	var dialog := session.hud.find_child("LeaveConfirmation", true, false) as ConfirmationDialog
 	if (
@@ -300,7 +315,7 @@ func try_failed_save(session: WorldSession, menu: PopupMenu, path: String) -> bo
 		)
 	):
 		return fail("Keep playing must return to the same company")
-	ferry._orders.holding = false
+	ferry.manual_orders.holding = false
 	session.sim.minutes = 740.5
 	menu.id_pressed.emit(2)
 	await scene_changed

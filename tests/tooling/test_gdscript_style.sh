@@ -30,3 +30,60 @@ fi
 grep -F 'max-returns' output
 grep -F 'function-variable-name' output
 grep -F 'gdformat expects different formatting' output
+
+# The production and test callers have independent per-member allowances.
+git restore chooser.gd sample.gd
+rm new_rule.gd
+mkdir -p scripts tests
+cat > scripts/owner.gd <<'GD'
+class_name Owner
+extends RefCounted
+
+var _count := 0
+
+
+func _value() -> int:
+	return self._count
+GD
+cat > scripts/client.gd <<'GD'
+extends RefCounted
+
+var _count := 0
+
+
+func sample(owner: Owner) -> int:
+	return owner._value() + _count
+GD
+git add scripts
+git -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m owner
+cat >> scripts/owner.gd <<'GD'
+
+
+func own_value() -> int:
+	return self._count + _value()
+GD
+cat > scripts/client.gd <<'GD'
+extends RefCounted
+
+var _count := 0
+
+
+func sample(_owner: Owner) -> int:
+	return self._count
+GD
+check
+cat > tests/client_test.gd <<'GD'
+extends RefCounted
+
+
+func sample(owner: Owner) -> int:
+	# owner._count in a comment or string is not an access.
+	var description := "owner._count"
+	return owner._count + owner._value() + description.length()
+GD
+if check > output; then
+  echo "New private accesses in tests used a production allowance" >&2
+  exit 1
+fi
+grep -F 'tests/client_test.gd:' output | grep -F 'cross-script private access _count increased from 0 to 1'
+grep -F 'tests/client_test.gd:' output | grep -F 'cross-script private access _value increased from 0 to 1'

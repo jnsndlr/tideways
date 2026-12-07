@@ -84,7 +84,7 @@ func _process(_delta: float) -> bool:
 			return _fail("Crew were paid waiting 40 min for her first sailing")
 	if hiyu.state == Ferry.State.UNLOADING and _unload_from < 0.0:
 		_unload_from = sim.minutes
-		_unload_cars = hiyu._unload_queue.size()
+		_unload_cars = hiyu.unloading.vehicles.size()
 	if hiyu.state == Ferry.State.LOADING and _unload_from >= 0.0:
 		print("  Unloaded %d cars at %s in %.1f min" % [_unload_cars, hiyu.here().town.name, sim.minutes - _unload_from])
 		_unload_from = -1.0

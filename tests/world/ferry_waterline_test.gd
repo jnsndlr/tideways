@@ -18,7 +18,7 @@ func _initialize() -> void:
 			push_error("Missing ferry hull %s for waterline verification" % path)
 			quit(1)
 			return
-		var ferry := FerryClass.of(index + 1)
+		var ferry := Scenes.launch_options.simulation.hulls.of(index + 1)
 		var measured := Measurement.measure(path, "fixed", HullWaterline.STATIONS, hulls[index][1])
 		var half_length := measured[0] * FerryClass.MID_SCALE
 		var expected := PackedFloat32Array([ferry.half_length - half_length, 2.0 * half_length])

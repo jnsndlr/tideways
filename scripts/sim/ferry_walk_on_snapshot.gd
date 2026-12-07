@@ -4,14 +4,14 @@ extends RefCounted
 ## only finish the visual approach and release the ramp for vehicle loading.
 
 
-static func capture(ferry: Ferry) -> Dictionary:
+static func capture(boarding: FerryWalkOnBoarding) -> Dictionary:
 	return {
-		"clearing": ferry._load_phase == Ferry.LoadPhase.WALK_ON_CLEAR,
-		"started": ferry._walk_ons_since,
-		"clear_since": ferry._walk_on_clear_since,
-		"dispatch": ferry._pax_dispatch_timer,
-		"sent": ferry._pax_walkers_sent,
-		"walkers": capture_walkers(ferry._pax_walkers),
+		"clearing": boarding.phase == FerryWalkOnBoarding.Phase.WALK_ON_CLEAR,
+		"started": boarding.started,
+		"clear_since": boarding.clear_since,
+		"dispatch": boarding.dispatch_timer,
+		"sent": boarding.sent,
+		"walkers": capture_walkers(boarding.walkers),
 	}
 
 
@@ -90,13 +90,17 @@ static func valid_walkers(walkers: Variant) -> bool:
 	return true
 
 
-static func install(data: Dictionary, ferry: Ferry) -> void:
-	ferry._load_phase = Ferry.LoadPhase.WALK_ON_CLEAR if data.clearing else Ferry.LoadPhase.WALK_ONS
-	ferry._walk_ons_since = data.started
-	ferry._walk_on_clear_since = data.clear_since
-	ferry._pax_dispatch_timer = data.dispatch
-	ferry._pax_walkers_sent = int(data.sent)
-	install_walkers(data.walkers, ferry.sim, ferry._pax_walkers, ferry._on_walker_aboard)
+static func install(data: Dictionary, boarding: FerryWalkOnBoarding, sim: Simulation) -> void:
+	boarding.phase = (
+		FerryWalkOnBoarding.Phase.WALK_ON_CLEAR
+		if data.clearing
+		else FerryWalkOnBoarding.Phase.WALK_ONS
+	)
+	boarding.started = data.started
+	boarding.clear_since = data.clear_since
+	boarding.dispatch_timer = data.dispatch
+	boarding.sent = int(data.sent)
+	install_walkers(data.walkers, sim, boarding.walkers, boarding.arrived)
 
 
 static func install_walkers(

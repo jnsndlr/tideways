@@ -62,7 +62,7 @@ func _init(why: Reason, location := "", obstruction: Vessel = null) -> void:
 
 
 static func observe(f: Ferry) -> FerryStatus:
-	var order := f._orders.status()
+	var order := f.manual_orders.status()
 	if order:
 		return order
 	match f.berth:
@@ -106,13 +106,12 @@ static func _tied_up(f: Ferry) -> FerryStatus:
 
 
 static func _service(f: Ferry) -> FerryStatus:
-	if f._positioning and f.state != Ferry.State.SAILING:
+	if f.voyage.positioning and f.state != Ferry.State.SAILING:
 		return FerryStatus.new(Reason.POSITIONING, f.here().town.name)
 	if f.state == Ferry.State.SAILING and f.speed < 0.6:
-		if f._lying_in_slip:
-			return FerryStatus.new(
-				Reason.OCCUPIED_SLIP, f.destination().town.name, f._lying_in_slip
-			)
+		var occupant := f.occupied_slip_blocker()
+		if occupant:
+			return FerryStatus.new(Reason.OCCUPIED_SLIP, f.destination().town.name, occupant)
 		if f._refit_wait() < 30.0:
 			return FerryStatus.new(Reason.REFIT, f.destination().town.name)
 		if f._giving_way and f._waiting_for:
@@ -130,7 +129,7 @@ static func _service(f: Ferry) -> FerryStatus:
 			return _loading(f)
 	var report := FerryStatus.new(Reason.EN_ROUTE, f.destination().town.name)
 	report.minutes = ceili(f.eta_minutes())
-	report.empty_positioning = f._positioning
+	report.empty_positioning = f.voyage.positioning
 	report.late_minutes = roundi(f.late_by) if f.late_by >= 2.0 else 0
 	return report
 
@@ -138,7 +137,7 @@ static func _service(f: Ferry) -> FerryStatus:
 static func _loading(f: Ferry) -> FerryStatus:
 	var why := (
 		Reason.BOARDING_VEHICLES
-		if f._load_phase == Ferry.LoadPhase.VEHICLES
+		if f.walk_ons.phase == FerryWalkOnBoarding.Phase.VEHICLES
 		else Reason.BOARDING_PASSENGERS
 	)
 	var report := FerryStatus.new(why, f.here().town.name)

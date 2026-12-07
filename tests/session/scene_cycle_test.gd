@@ -9,14 +9,14 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 30 --script tests/session/scene_cycle_test.gd
 ##
-## CYCLES (default 4) and SEED (default 123) can be set in the environment; the
-## menu skips itself when there are command-line arguments, so none are used.
+## CYCLES (default 4) and SEED (default 123) can be set in the environment.
 ## MIXED_REGIONS=1 alternates authored and generated regions over six visits.
 
 const SETTLE_FRAMES := 12
 const PLAY_FRAMES := 90
 
 var cycles := 4
+var _map_seed := 123
 var _visit := 0
 var _wait := 0
 var _in_region := false
@@ -34,8 +34,8 @@ func _initialize() -> void:
 		cycles = 6
 	if OS.get_environment("CYCLES") != "":
 		cycles = maxi(int(OS.get_environment("CYCLES")), 6 if _mixed else 3)
-	var map_seed := int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 123
-	RegionEntryState.sandbox_seed = map_seed
+	if OS.get_environment("SEED") != "":
+		_map_seed = int(OS.get_environment("SEED"))
 	change_scene_to_file(Scenes.MENU)
 	_wait = SETTLE_FRAMES
 
@@ -101,6 +101,8 @@ func _at_menu() -> bool:
 	_visit += 1
 	_in_region = true
 	_region_path = Scenes.MAIN_MAP if _mixed and _visit % 2 == 1 else Scenes.SANDBOX
+	if _region_path == Scenes.SANDBOX:
+		RegionEntryState.prepare_sandbox(_map_seed)
 	Scenes.go(self, _region_path)
 	_wait = PLAY_FRAMES
 	return false

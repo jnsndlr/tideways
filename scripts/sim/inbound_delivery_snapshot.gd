@@ -39,7 +39,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 		not ferry.aboard.is_empty()
 		or not ferry.passengers_aboard.is_empty()
 		or ferry.trips != 0
-		or ferry._end_slip != [-1, -1]
+		or ferry.voyage.end_slips != [-1, -1]
 	):
 		return {}
 	var town := ferry.here().town
@@ -50,9 +50,9 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"offset": town.slip_offset(ferry.tie_up),
 		"tie_up": town.slips[ferry.tie_up].tie_up,
 		"assigned": ferry.assigned,
-		"reversed": ferry._rev,
-		"ramp_synced": ferry._ramp_synced,
-		"loading_since": ferry._loading_since,
+		"reversed": ferry.voyage.reversed,
+		"ramp_synced": ferry.dock_service.ramp_synced,
+		"loading_since": ferry.dock_service.loading_since,
 		"state_time": ferry.voyage.state_time,
 		"ferry_position": SnapshotVector3.encode(ferry.global_position),
 		"ferry_rotation": SnapshotVector3.encode(ferry.global_rotation),
@@ -93,12 +93,12 @@ static func restore(row: Dictionary, ferry: Ferry, stops: Array[int], delivered:
 	var slip := _berth(term, row, ferry)
 	if slip < 0:
 		return false
-	ferry._rev = row.reversed
+	ferry.voyage.reversed = row.reversed
 	ferry.start_delivery(term, slip)
 	ferry.assigned = row.assigned
 	ferry.itinerary.set_circuit(stops, [ferry.route, ferry.route], stops.find(term.town.id))
-	ferry._ramp_synced = row.ramp_synced
-	ferry._loading_since = row.loading_since
+	ferry.dock_service.ramp_synced = row.ramp_synced
+	ferry.dock_service.loading_since = row.loading_since
 	ferry.voyage.state_time = row.state_time
 	ferry.room_seed = row.light_seed
 	var target := ferry.global_position

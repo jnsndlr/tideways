@@ -20,7 +20,6 @@ func key(code: Key) -> void:
 
 func run() -> void:
 	GameSettings._path = "user://test-layout-%d.cfg" % OS.get_process_id()
-	preload("res://scripts/sandbox.gd").map_seed = 123
 	for size: Vector2i in LANDSCAPE_SIZES:
 		root.size = size
 		if not await exercise_layout():
@@ -36,6 +35,7 @@ func exercise_layout() -> bool:
 	await scene_changed
 	if not await press("Settings") or not await press("Done"):
 		return false
+	current_scene.roll_sandbox_seed = func() -> int: return 123
 	if not await enter_game("Sandbox", Scenes.SANDBOX):
 		return false
 	var hud: Hud = current_scene.hud

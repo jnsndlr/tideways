@@ -9,7 +9,8 @@ var _running_lights: Array[MeshInstance3D] = []
 func _init(vessel: Vessel) -> void:
 	name = "VesselNightLights"
 	mesh = VesselAppearance.lights(vessel.spec)
-	scale = Vector3.ONE * VesselAppearance.model_scale(vessel.spec)
+	if not vessel is TallShip:  # Its textured hull is drawn at real size.
+		scale = Vector3.ONE * VesselAppearance.model_scale(vessel.spec)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	layers = NightLights.LAYER
 	hide()

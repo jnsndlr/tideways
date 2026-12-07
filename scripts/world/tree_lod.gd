@@ -23,57 +23,11 @@ const MPINE_GAIN := [
 const BROAD_CARD_GAIN := Vector3(0.62, 0.76, 1.2)
 
 ## Where the 300-triangle pine hands over to its impostor (m). `--impostor=M`.
-static var impostor_dist: float = (
-	(func() -> float:
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--impostor="):
-				return a.substr(11).to_float()
-		return 500.0)
-	. call()
-)
-
-# Jon's pines are the full model to mpine_near_dist, a decimated one to mpine_mid_dist and
-# a coarser one past it: modelled all over the map (the card sprite, tree_card.gdshader,
-# only stands in on the Backdrop's banks). All cards with `--sprite-trees`.
-# (and past mpine_far_dist, where it's a few pixels, the stacked cones). Tune with
-# `--mpine=near,mid,far`.
-static var mpine_near_dist := 150.0
-
-static var mpine_mid_dist := 400.0
-
-static var mpine_far_dist := 1000.0
-
-static var _mpine_args := func():
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--mpine="):
-			var d := a.substr(8).split_floats(",")
-			mpine_near_dist = d[0]
-			mpine_mid_dist = d[1]
-			mpine_far_dist = d[2]
-	return true
-
-static var sprite_trees := "--sprite-trees" in OS.get_cmdline_user_args()
-
-# Past this the broadleaves are drawn as the broadleaf card. `--broad-card=M`.
-static var broad_card_dist: float = (
-	(func() -> float:
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--broad-card="):
-				return a.substr(13).to_float()
-		return TREE_LOD_DIST)
-	. call()
-)
-
-## Trees dither from one level of detail into the next over this many metres, centred
-## on each swap (lod_dither.gdshaderinc), rather than popping. `--lod-fade=M` (0 = hard swaps).
-static var lod_fade: float = (
-	(func() -> float:
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--lod-fade="):
-				return a.substr(11).to_float()
-		return 30.0)
-	. call()
-)
+static var impostor_dist := Scenes.launch_options.models.impostor_distance
+static var sprite_trees := Scenes.launch_options.models.enabled("sprite-trees")
+static var broad_card_dist := Scenes.launch_options.models.broad_card_distance
+static var lod_fade := Scenes.launch_options.models.lod_fade
+static var pine_distances := Scenes.launch_options.models.pine_distances
 
 static var _lod_mats := {}
 
@@ -101,19 +55,18 @@ static func lod_levels(variant: Array) -> Array:
 		)
 	if card != null and variant[4] == null:
 		# A broadleaf: modelled out to the card.
-		if "--cone-trees" in OS.get_cmdline_user_args():
+		if Scenes.launch_options.models.enabled("cone-trees"):
 			return [[near, 0.0, TREE_LOD_DIST], [far, TREE_LOD_DIST, 0.0]]
 		return [[near, 0.0, broad_card_dist], [card, broad_card_dist, 0.0, BROAD_CARD_GAIN]]
 	if card != null:
-		_mpine_args.call()
 		return [
-			[near, 0.0, mpine_near_dist],
-			[mid, mpine_near_dist, mpine_mid_dist, MPINE_GAIN[1]],
-			[variant[4], mpine_mid_dist, mpine_far_dist, MPINE_GAIN[2]],
+			[near, 0.0, pine_distances.x],
+			[mid, pine_distances.x, pine_distances.y, MPINE_GAIN[1]],
+			[variant[4], pine_distances.y, pine_distances.z, MPINE_GAIN[2]],
 			(
-				[far, mpine_far_dist, 0.0]
-				if "--cone-trees" in OS.get_cmdline_user_args()
-				else [card, mpine_far_dist, 0.0, MPINE_GAIN[3]]
+				[far, pine_distances.z, 0.0]
+				if Scenes.launch_options.models.enabled("cone-trees")
+				else [card, pine_distances.z, 0.0, MPINE_GAIN[3]]
 			)
 		]
 	if far == null:

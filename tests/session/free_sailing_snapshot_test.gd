@@ -28,7 +28,7 @@ func _run() -> void:
 		_step(boat)
 	_check_round_trip(live, false)
 	boat.request_return()
-	check(not boat._free_join.is_empty(), "Order a return to service across open water")
+	check(boat.free_course.dock_join != null, "Order a return to service across open water")
 	_check_round_trip(live, true)
 	live.free()
 	finish()
@@ -51,7 +51,7 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 	)
 	var expected_status := "Manual · free sailing"
 	if returning:
-		var town := boat.sim.map.towns[int(boat._free_join[3])]
+		var town := boat.sim.map.towns[boat.free_course.dock_join.to_town]
 		expected_status = "Manual · heading for %s · back in service once she's there" % town.name
 	var expected_reason := (
 		FerryStatus.Reason.MANUAL_HEADING if returning else FerryStatus.Reason.FREE_SAILING
@@ -77,7 +77,10 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 	check(boat.free_sail and boat.berth == Ferry.Berth.FREE, "Restore the steering mode")
 	check(boat.global_transform.is_equal_approx(ferry.global_transform), "Restore the precise pose")
 	check(
-		boat._free_path == ferry._free_path and boat._free_wp == ferry._free_wp,
+		(
+			boat.free_course.path == ferry.free_course.path
+			and boat.free_course.waypoint == ferry.free_course.waypoint
+		),
 		"Resume the saved path"
 	)
 	check(boat.itinerary.suspended.times == [420, 780], "Restore the original service")
@@ -85,12 +88,15 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 		boat.aboard.size() == 1 and boat.aboard[0].fare_paid == ferry.aboard[0].fare_paid,
 		"Restore paid cargo once"
 	)
-	check(boat._orders._manual_resume_due == returning, "Restore pending return to service")
+	check(boat.manual_orders.resume_due == returning, "Restore pending return to service")
 	if returning:
 		check(
 			(
-				boat._free_join[0].key == ferry._free_join[0].key
-				and boat._free_join.slice(1) == ferry._free_join.slice(1)
+				boat.free_course.dock_join.route.key == ferry.free_course.dock_join.route.key
+				and boat.free_course.dock_join.distance == ferry.free_course.dock_join.distance
+				and boat.free_course.dock_join.from_town == ferry.free_course.dock_join.from_town
+				and boat.free_course.dock_join.to_town == ferry.free_course.dock_join.to_town
+				and boat.free_course.dock_join.slip == ferry.free_course.dock_join.slip
 			),
 			"Keep the requested route and slip"
 		)
@@ -105,6 +111,29 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 		copy.ledger.snapshot(copy.map.routes) == live.ledger.snapshot(live.map.routes),
 		"Resume fuel and fares without duplicate charges"
 	)
+	if returning:
+		for frame in 20000:
+			_step(ferry)
+			_step(boat)
+			if ferry.state == Ferry.State.UNLOADING or boat.state == Ferry.State.UNLOADING:
+				break
+		check(
+			ferry.state == Ferry.State.UNLOADING and boat.state == Ferry.State.UNLOADING,
+			"The free sailing rejoins service and lands on the same tick"
+		)
+		check(boat.here().town.key == ferry.here().town.key, "Land at the same terminal")
+		check(
+			boat.aboard.size() == ferry.aboard.size() and copy.ledger.cars_total == 1,
+			"Land with the same paid vehicle and a single booking"
+		)
+		check(
+			(
+				copy.ledger.revenue_total == live.ledger.revenue_total
+				and copy.ledger.revenue_total == ferry.sim.ledger.vehicle_fare
+			),
+			"The single vehicle fare matches exactly through landing"
+		)
+		check(absf(copy.ledger.cash - live.ledger.cash) < 0.000001, "Landing cash matches")
 	copy.free()
 	var invalid := saved.duplicate(true)
 	invalid.voyages[ferry.fleet_key].free_sailing.waypoint = -1
