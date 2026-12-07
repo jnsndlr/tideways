@@ -159,6 +159,7 @@ check tiny-region test --fixed-fps 30 --script tests/world/tiny_region_test.gd
 check convoy-clearance test --script tests/traffic/convoy_clearance_test.gd
 check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
+check vessel-presentation test --script tests/world/vessel_presentation_test.gd
 check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
 check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd

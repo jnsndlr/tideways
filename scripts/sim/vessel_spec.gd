@@ -43,10 +43,6 @@ var size_factor := 1.0
 var variants := 1               # range of variant indices available when spawning
 ## A real-size model drawn as is, in place of its hull family's (marina slip powerboats).
 var art_path := ""
-## Turn (rad about Y) putting the art's bow on +Z.
-var art_yaw := 0.0
-## Draw the art as authored, with its own (textured) materials, not baked flat.
-var art_textured := false
 
 
 ## Radius of the capsule other vessels keep out of.

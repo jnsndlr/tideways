@@ -20,7 +20,7 @@ The [WorldSession](../scripts/world_session.gd) scene root is the **composition 
 
 ## Target dependency direction
 
-At `581853b`, 7 direct project-script dependencies ran from map to simulation and 29 from simulation to world. The current baseline allows zero direct dependencies in those directions. Run `python3 -B tools/layer_dependencies.py` to compare global class references and literal script paths against the [dependency baseline](../tools/layer_dependencies.txt). CI reports both new edges and retired entries to remove. Engine types, art assets and dynamically constructed paths are outside this inventory.
+At `581853b`, 7 direct project-script dependencies ran from map to simulation and 29 from simulation to world. The current baseline also keeps map, simulation and world independent of UI. Run `python3 -B tools/layer_dependencies.py` to compare global class references and literal resource paths against the [dependency baseline](../tools/layer_dependencies.txt). Map and simulation must leave project art, camera selection and visual nodes to their views. The checker recognizes literal art directories, including format-string paths. Dynamically supplied paths remain a review responsibility.
 
 | Boundary | Current dependency | Target and first check |
 | --- | --- | --- |
