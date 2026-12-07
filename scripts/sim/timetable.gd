@@ -9,14 +9,14 @@ const DAY := 1440
 
 var departures: Array[int] = []
 var last_departure := -1.0
-var _round_start := -1.0
+var round_start := -1.0
 
 
 func replace(times: Array[int]) -> void:
 	departures = times.duplicate()
 	departures.sort()
 	last_departure = -1.0
-	_round_start = -1.0
+	round_start = -1.0
 
 
 ## A fresh schedule may run a recently missed round late. Once underway, run
@@ -24,26 +24,26 @@ func replace(times: Array[int]) -> void:
 func first_stop_due(now: float, grace: float) -> float:
 	if departures.is_empty():
 		return -1.0
-	if _round_start > last_departure:
-		return _round_start
+	if round_start > last_departure:
+		return round_start
 	var after := last_departure if last_departure >= 0.0 else now - grace
 	var midnight := floori(maxf(after, 0.0) / DAY) * DAY
 	for departure in departures:
 		if midnight + departure > after:
-			_round_start = midnight + departure
-			return _round_start
-	_round_start = midnight + DAY + departures[0]
-	return _round_start
+			round_start = midnight + departure
+			return round_start
+	round_start = midnight + DAY + departures[0]
+	return round_start
 
 
 func leave_first_stop() -> void:
-	last_departure = _round_start
+	last_departure = round_start
 
 
 func call_due(call_index: int, offsets: Array[float]) -> float:
-	if _round_start < 0.0 or call_index < 0 or call_index >= offsets.size():
+	if round_start < 0.0 or call_index < 0 or call_index >= offsets.size():
 		return -1.0
-	return _round_start + offsets[call_index]
+	return round_start + offsets[call_index]
 
 
 ## Which departures come too soon after the one before (wrapping from the day
