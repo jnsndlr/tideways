@@ -27,7 +27,6 @@ func _process(_delta: float) -> bool:
 	if (frames - ready_at) % 60 == 0 and step < HOURS.size():
 		main.sim.minutes = HOURS[step] * 60.0
 	if (frames - ready_at) % 60 == 40 and step < HOURS.size():
-		var vp: SubViewport = main.hud._minimap_rect.texture.get_viewport() if false else null
 		for c in main.hud.get_children():
 			if c is SubViewport:
 				c.render_target_update_mode = SubViewport.UPDATE_ONCE

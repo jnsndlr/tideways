@@ -7,6 +7,8 @@ extends Vessel
 ## length, it docks with its end at the ramp.
 
 signal net_state_changed
+## Held-traveler status at the start of the service tick.
+signal held_aboard_updated(held: bool, delta: float)
 
 
 ## Phased boarding: walk-ons board together first with no vehicle traffic,
@@ -46,7 +48,6 @@ const GUIDE_CONTACT_RUN := 150.0  # contact range from the apron (metres)
 ## Each game minute held, cars and walk-ons aboard count against the terminal
 ## much as if each had been turned away a little.
 const HELD_ANGER_PER_MIN := 0.006
-const CAUTION_ICON := preload("res://assets/models/warning_icon.glb")
 
 const WALL_GIVE := 0.35  # full compression of a wing-wall fender
 const STRAIGHTEN := 0.6  # per second, straightening against the apron once alongside
@@ -136,8 +137,6 @@ var stranded_refunds: float:
 
 var sim: Simulation
 var free_sail := false
-var _caution: Node3D
-var _caution_t := 0.0
 var _operating_costs: FerryOperatingCosts
 var dwell: FerryDwell
 var fc: FerryClass
@@ -214,7 +213,7 @@ var condition := 1.0
 ## only a placeholder (the route she was delivered on) and draw no service.
 var assigned := true
 var tow: DeliveryTow             # bringing her in (or, sold, away) while berth is DELIVERING
-var _lying_in_slip: Ferry        # the boat lying in the slip she is holding off
+var _occupied_slip_blocker: Ferry
 var lay_up_requested: bool:
 	get: return _lay_up.lay_up_requested
 var return_requested: bool:
@@ -1166,7 +1165,8 @@ func _tick_sailing(delta: float) -> void:
 	if not _slip_chosen and remaining - _inset < reach + 60.0:
 		_slip_chosen = true
 		_choose_slip()
-	var wait := _right_of_way.distance_to_hold()
+	_occupied_slip_blocker = _right_of_way.occupant_to_wait_for()
+	var wait := _right_of_way.advance_hold_distance(_occupied_slip_blocker)
 	if _orders.holding:
 		wait = minf(wait, maxf(_orders._hold_at - traveled, 0.0))
 		_orders._tick_hold(delta)
@@ -1230,6 +1230,11 @@ func _route_runs() -> Array[FerryCorridorRun]:
 	var runs := FerryCorridorRun.for_route(route, at_a, _inset, sim.marine.corridors[route.id])
 	_runs[key] = runs
 	return runs
+
+
+## Occupant observed by the last sailing step, used to explain the current hold.
+func occupied_slip_blocker() -> Ferry:
+	return _occupied_slip_blocker
 
 
 func _refit_wait() -> float:
@@ -1453,29 +1458,7 @@ func _tick_held(delta: float) -> void:
 				* HELD_ANGER_PER_MIN
 				* Units.game_minutes(delta)
 			)
-	if not held:
-		if _caution:
-			_caution.visible = false
-		return
-	if _caution == null:
-		_caution = CAUTION_ICON.instantiate()
-		_caution.top_level = true
-		add_child(_caution)
-	_caution.visible = true
-	# Rocks slowly 20 degrees either way and bobs, turned to face the camera.
-	_caution_t += delta
-	var cam := get_viewport().get_camera_3d()
-	var yaw := 0.0
-	if cam:
-		var to := cam.global_position - global_position
-		yaw = atan2(to.x, to.z)
-	yaw += deg_to_rad(20.0) * sin(_caution_t * 0.9)
-	var size := maxf(fc.half_beam * 0.9, 4.0)
-	var at := (
-		global_position
-		+ Vector3(0.0, fc.half_length * 0.35 + 15.0 + sin(_caution_t * 1.4) * 0.6, 0.0)
-	)
-	_caution.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at)
+	held_aboard_updated.emit(held, delta)
 
 
 func town_slip_is_tie_up(town_id: int, slip: int) -> bool:

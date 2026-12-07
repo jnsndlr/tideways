@@ -121,7 +121,8 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 	if frames and not await frames.can_continue():
 		return
 	_spawn_fishing_boats()
-	tall_ship = TallShip.spawn(self)
+	if s.includes_tall_ship:
+		tall_ship = TallShip.spawn(self)
 	pilotage = Pilotage.new(self)
 	coast_guard = CoastGuardBoat.spawn_fleet(self)
 	if not s.map.shipping_channels.is_empty():

@@ -130,7 +130,34 @@ func _opening_relief() -> void:
 	live.free()
 
 
+func _occupied_slip() -> void:
+	var sim := _ports(true, true)
+	var arriving := sim.ferries[0]
+	var resident := sim.ferries[1]
+	arriving.voyage.depart()
+	arriving.traveled = arriving.run_length() - Terminal.REFIT_HOLD
+	resident.start_delivery(arriving.destination(), arriving.slip_at(arriving.destination()))
+	resident.end_delivery()
+	var rule := FerryRightOfWay.new(arriving)
+	for repeat in 2:
+		check(rule.occupant_to_wait_for() == resident, "Observe the laid-up occupant")
+		check(arriving.occupied_slip_blocker() == null, "Observation leaves the ferry unchanged")
+	arriving.advance_service(DT)
+	check(arriving.occupied_slip_blocker() == resident, "Sailing step records the occupied slip")
+	check(is_zero_approx(arriving.hold), "Stop at the offshore hold line")
+	resident.berth = Ferry.Berth.FREE
+	for repeat in 2:
+		check(rule.occupant_to_wait_for() == null, "Observe the released slip")
+		check(
+			arriving.occupied_slip_blocker() == resident, "Observation preserves the current hold"
+		)
+	arriving.advance_service(DT)
+	check(arriving.occupied_slip_blocker() == null, "Next sailing step releases the occupant")
+	sim.free()
+
+
 func _run() -> void:
+	_occupied_slip()
 	_opening_relief()
 	var sim := _ports()
 	_empty_queues(sim)

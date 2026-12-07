@@ -57,6 +57,7 @@ var day := 12
 ## Whether working slips use an operated transfer span or a fixed landing.
 var uses_transfer_spans: bool
 var uses_slip_guides: bool
+var includes_tall_ship := true
 var working_slips := WorkingSlipHistory.new()
 var terminals := {}  # town id -> Terminal
 ## Terminals being built: town id -> game minutes until they open.

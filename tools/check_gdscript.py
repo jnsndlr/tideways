@@ -16,6 +16,8 @@ from gdtoolkit.formatter import format_code
 from gdtoolkit.linter import lint_code
 from lark.exceptions import UnexpectedInput
 
+from private_access import check_private_access
+
 
 def git(*args):
     return subprocess.check_output(["git", *args])
@@ -82,8 +84,11 @@ def main():
     os.chdir(os.fsdecode(git("rev-parse", "--show-toplevel")).strip())
     base = git("merge-base", args.base, "HEAD").decode().strip()
     findings = []
-    for path, before in changed_scripts(base):
+    changes = list(changed_scripts(base))
+    for path, before in changes:
         findings.extend(check_file(path, before))
+    if not findings:
+        findings.extend(check_private_access(changes))
     for finding in findings:
         print(finding)
     print(f"GDScript style: {len(findings)} findings for this change")
