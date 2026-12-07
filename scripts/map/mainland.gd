@@ -48,7 +48,7 @@ var _close := PackedFloat32Array([0.0, 0.0])  # how far the +u / -u reaches clos
 var _meander := 0.0
 var _phase := 0.0
 var _islands: Array[Vector4] = []  # x, z, radius, strength
-var _peaks: Array[Vector4] = []    # x, z, radius, height
+var _peaks: Array[Vector4] = []  # x, z, radius, height
 var _volcano := Vector4.ZERO
 var _shore := FastNoiseLite.new()
 var _hills := FastNoiseLite.new()
@@ -117,17 +117,30 @@ func _init(map_seed: int, half_size: float) -> void:
 	# volcano stands alone on one side.
 	for sgn: float in [1.0, -1.0]:
 		for k in rng.randi_range(5, 8):
-			var xz := _from_uv(rng.randf_range(-19500.0, 19500.0), sgn * rng.randf_range(14400.0, 22200.0))
-			_peaks.append(Vector4(xz.x, xz.y, rng.randf_range(3900.0, 6900.0), rng.randf_range(1950.0, 3150.0)))
+			var xz := _from_uv(
+				rng.randf_range(-19500.0, 19500.0), sgn * rng.randf_range(14400.0, 22200.0)
+			)
+			_peaks.append(
+				Vector4(
+					xz.x, xz.y, rng.randf_range(3900.0, 6900.0), rng.randf_range(1950.0, 3150.0)
+				)
+			)
 	for k in rng.randi_range(2, 3):
 		# Pushed off the channel's line so the water runs out between them.
 		var across := rng.randf_range(-1.0, 1.0)
-		var xz := _from_uv((1.0 if shut == 0 else -1.0) * rng.randf_range(18000.0, 22200.0), signf(across) * (7500.0 + absf(across) * 5000.0))
+		var xz := _from_uv(
+			(1.0 if shut == 0 else -1.0) * rng.randf_range(18000.0, 22200.0),
+			signf(across) * (7500.0 + absf(across) * 5000.0)
+		)
 		# A little lower than the ranges along the sides, so the gap stays the view.
-		_peaks.append(Vector4(xz.x, xz.y, rng.randf_range(3900.0, 6900.0), rng.randf_range(1700.0, 2500.0)))
+		_peaks.append(
+			Vector4(xz.x, xz.y, rng.randf_range(3900.0, 6900.0), rng.randf_range(1700.0, 2500.0))
+		)
 	var vs := 1.0 if rng.randf() < 0.5 else -1.0
 	var vxz := _from_uv(rng.randf_range(-10500.0, 10500.0), vs * rng.randf_range(18000.0, 21000.0))
-	_volcano = Vector4(vxz.x, vxz.y, rng.randf_range(9000.0, 10500.0), rng.randf_range(3750.0, 4350.0))
+	_volcano = Vector4(
+		vxz.x, vxz.y, rng.randf_range(9000.0, 10500.0), rng.randf_range(3750.0, 4350.0)
+	)
 
 
 ## The side of the channel (+1 / -1) facing x, z.
@@ -197,9 +210,15 @@ func relief(x: float, z: float, inl: float, e: float) -> float:
 	var out := sq - half
 	if out <= 0.0 or e < 0.3 or inl < 0.0:
 		return 0.0
-	var g := smoothstep(0.0, 240.0 + 0.5 * maxf(inl - out, 0.0), out) * smoothstep(0.3, 0.7, e) * (1.0 - smoothstep(FAR * 0.9, FAR, sq))
+	var g := (
+		smoothstep(0.0, 240.0 + 0.5 * maxf(inl - out, 0.0), out)
+		* smoothstep(0.3, 0.7, e)
+		* (1.0 - smoothstep(FAR * 0.9, FAR, sq))
+	)
 	# Low forested hills along the shore...
-	var h := smoothstep(60.0, 2100.0, inl) * (60.0 + 330.0 * (_hills.get_noise_2d(x, z) * 0.5 + 0.5))
+	var h := (
+		smoothstep(60.0, 2100.0, inl) * (60.0 + 330.0 * (_hills.get_noise_2d(x, z) * 0.5 + 0.5))
+	)
 	# ...then a layer of blue ridges, kept below the snow...
 	var ridge := _ridges.get_noise_2d(x, z) * 0.5 + 0.5
 	var crag := -2.0
@@ -221,7 +240,15 @@ func relief(x: float, z: float, inl: float, e: float) -> float:
 				# Ribs and gullies cut deepest on the upper flanks, fading out at
 				# the foot and on the very top.
 				var f := 1.0 - d / p.z
-				var carve := 1.0 + CRAG_DEPTH * crag * smoothstep(0.0, 0.35, f) * (1.0 - 0.5 * smoothstep(0.7, 1.0, f))
+				var carve := (
+					1.0
+					+ (
+						CRAG_DEPTH
+						* crag
+						* smoothstep(0.0, 0.35, f)
+						* (1.0 - 0.5 * smoothstep(0.7, 1.0, f))
+					)
+				)
 				h = maxf(h, p.w * pow(f, 1.25) * (0.7 + 0.45 * ridge) * carve * rise)
 		var dv := Vector2(x - _volcano.x, z - _volcano.y).length()
 		if dv < _volcano.z:
