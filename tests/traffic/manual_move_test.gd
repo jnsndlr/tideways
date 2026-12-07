@@ -171,7 +171,7 @@ func _check_landing(sim: Simulation, rhodo: Ferry) -> bool:
 		return true
 	if (
 		rhodo.state == Ferry.State.LOADING
-		and rhodo.landed
+		and rhodo.manual_orders.landed
 		and rhodo.aboard.is_empty()
 		and rhodo.passengers_aboard.is_empty()
 	):
