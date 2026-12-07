@@ -80,7 +80,10 @@ func _initialize() -> void:
 	var expected_pax_caps := {1: 20, 2: 100, 3: 300, 4: 500, 5: 1000}
 	for sz in expected_pax_caps:
 		check(
-			FerryClass.of(sz).passenger_capacity == expected_pax_caps[sz],
+			(
+				Scenes.launch_options.simulation.hulls.of(sz).passenger_capacity
+				== expected_pax_caps[sz]
+			),
 			"Class %d passenger capacity" % sz
 		)
 
@@ -128,7 +131,7 @@ func _initialize() -> void:
 
 	# Easing off burns less fuel a crossing, but the crossing takes longer.
 	var paced := Ferry.new()
-	paced.fc = FerryClass.of(3)
+	paced.fc = Scenes.launch_options.simulation.hulls.of(3)
 	var service_burn := paced.burn_at(paced.cruise_speed())
 	paced.set_pace(0)
 	check(paced.burn_at(paced.cruise_speed()) < service_burn and paced.cruise_speed() < paced.fc.cruise, "Economy pace saves fuel")
@@ -142,7 +145,7 @@ func _initialize() -> void:
 
 
 func _check_slot_reservations() -> void:
-	var layout := FerryClass.of(2)
+	var layout := FerryClass.new(2, false)
 	layout.lanes = 2
 	layout.rows = 3
 	layout.tall = PackedInt32Array([1])
@@ -168,7 +171,7 @@ func _check_slot_reservations() -> void:
 
 func _check_wing_passages() -> void:
 	for size: int in [4, 5]:
-		var hull := FerryClass.of(size)
+		var hull := Scenes.launch_options.simulation.hulls.of(size)
 		for lane in hull.lanes:
 			if hull.upper.has(lane):
 				continue
@@ -177,7 +180,7 @@ func _check_wing_passages() -> void:
 				hull.uses_wing_passage(hull.cols[lane]) == wing,
 				"Only under-ramp wing lanes take the wing passage on %s" % hull.label
 			)
-	var jumbo := FerryClass.of(5)
+	var jumbo := Scenes.launch_options.simulation.hulls.of(5)
 	if not jumbo.jumbo:
 		return
 	var outer_tunnel := jumbo.cols[jumbo.tall[0]]
@@ -215,7 +218,7 @@ func _check_fare_settings() -> void:
 
 
 func _check_operating_rates() -> void:
-	var hull := FerryClass.of(2)
+	var hull := Scenes.launch_options.simulation.hulls.of(2)
 	for invalid: Variant in [null, false, "5", -1, INF, NAN]:
 		var costs := FerryOperatingCosts.new({"fuel_per_gallon": invalid, "wage_per_crew_hour": 9})
 		check(is_equal_approx(costs.fuel_cost(hull, 1852.0, hull.cruise), 3.6 * hull.burn), "Invalid fuel price uses default")
@@ -239,7 +242,7 @@ func _check_operating_rates() -> void:
 	check(is_equal_approx(boat.crossing_fuel_estimate(), fuel), "Configured cruise quote")
 	var burn := boat.next_captain.crossing_burn(1852.0, boat.paced_cruise())
 	check(is_equal_approx(boat.leg_fuel(boat.route), 7.0 * hull.burn * burn / (1852.0 * hull.cruise * hull.cruise)), "Configured timetable fuel")
-	var quote := FleetPanel.class_text(hull.size, sim.operating_costs)
+	var quote := FleetPanel.class_text(hull, sim.operating_costs)
 	check(quote.contains("%s / hr · fuel ~%s / nm" % [Hud.fmt_money(crew), Hud.fmt_money(7.0 * hull.burn)]), "Fleet quotes use company rates")
 	boat._burn(1852.0)
 	boat.pay_crew(60.0)
@@ -261,7 +264,7 @@ func _check_early_crew_call() -> void:
 	var dwell := FerryDwell.new({"maximum_loading": 32})
 	var boat := Ferry.new(sim.operating_costs, dwell)
 	boat.sim = sim
-	boat.fc = FerryClass.of(2)
+	boat.fc = Scenes.launch_options.simulation.hulls.of(2)
 	boat.set_timetable([400])
 	var ids: Array[int] = [0, 1]
 	var planned := boat.daily_cost(ids, [400])
@@ -279,7 +282,7 @@ func _check_midnight_costs() -> void:
 	var sim := Simulation.new(Vehicle.new.unbind(2))
 	var boat := Ferry.new()
 	boat.sim = sim
-	boat.fc = FerryClass.of(2)
+	boat.fc = Scenes.launch_options.simulation.hulls.of(2)
 	boat.speed = boat.fc.cruise
 	sim.ferries.append(boat)
 	sim.minutes = 1439.5
