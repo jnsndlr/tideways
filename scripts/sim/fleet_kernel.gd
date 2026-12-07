@@ -2,7 +2,14 @@ class_name FleetKernel
 extends RefCounted
 ## Native acceleration is optional. Unsupported platforms retain the scripted fleet rules.
 
-static var available := ClassDB.class_exists(&"FleetKernelNative")
+static var available := _detect_backend()
+
+
+static func _detect_backend() -> bool:
+	if ClassDB.class_exists(&"FleetKernelNative"):
+		return true
+	print("Fleet simulation uses the scripted backend because the native extension is unavailable.")
+	return false
 
 
 static func candidates(rows: PackedVector2Array) -> PackedVector2Array:

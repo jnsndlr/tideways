@@ -1,8 +1,8 @@
 # Verification by player outcome
 
-Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. The hosted fast job has a fifty-minute deadline. The longer traffic job has sixty minutes so the final marine soak can report its result.
+Ready pull requests run fast CI at every stack level. The fast suite includes daily operating costs, ferry purchase and resale, slip widening, and new slip purchases. Each Godot phase has a ten-minute wall-clock deadline and reports its name on timeout. Hosted fast CI runs session and UI checks on one runner and the remaining checks on a second runner. Each imports a clean checkout and has a fifty-minute deadline. The combined Godot fast check requires both jobs to pass. The nightly traffic job has seventy-five minutes.
 
-Run `bash tools/fast_ci.sh` with Godot 4.7.2. The same command runs on ready PRs targeting main. These checks describe the shared Godot game. Earlier iPad builds and prototype tests are evidence about their own versions.
+Run `bash tools/fast_ci.sh` with Godot 4.7.2. To reproduce one hosted fast job, pass `fast session-ui` or `fast simulation-world`. The default runs both sets locally in their original order. These checks describe the shared Godot game. Earlier iPad builds and prototype tests are evidence about their own versions.
 
 Read each row across when choosing evidence for a change. The fast suite runs on PRs. The traffic suite runs nightly and on demand. Paul and the verifying agent own integration, failure recovery and physical-device verification by default. Jon and the feature contributor own new rule examples and authored visual intent. The current verifier records any remaining gap in the linked ticket. [Team workflow](workflow.md) · [Suite entry points](../tools/fast_ci.sh)
 
@@ -27,6 +27,17 @@ ModelParts has a GLB import contract checked against the current source asset. I
 VehicleFactory has focused classic and model-backed spawn checks. Separate live simulations also have a regression that verifies a car in another world cannot block a local driver. The rule checks exercise wind conventions for eight compass directions and holding-lane capacity with queued and approaching vehicles.
 
 For a frame-budget failure, compare the raw game-frame median and p95, the calibration samples and the CPU model on the same seed. The gate divides the game median by the fastest calibration sample. At a similar game median, a faster calibration increases the ratio. On a PR that exceeds the budget, the failed job also measures its exact base and the tested merge commit in fresh processes on the same runner. The original result determines the gate. The frame-cost probe can then identify which simulation group to measure on a matched runner. [Seed 123 runner comparison](https://linear.app/tideways/issue/TID-369) · [Frame-cost probe](../tools/frame_cost.gd)
+
+Godot 4.7.2 treats unused local variables and unused parameters as errors. An intentional unused callback argument uses an underscore prefix. The independent editor scan of all 491 scripts on c738a1c found 4 unused locals and 1 unused parameter; the cleanup preserved calls with side effects. Candidate warning counts before cleanup:
+
+| Godot warning | scripts | tests | tools |
+| --- | ---: | ---: | ---: |
+| Untyped declaration | 450 | 168 | 88 |
+| Unsafe property access | 67 | 145 | 415 |
+| Unsafe method access | 514 | 167 | 231 |
+| Shadowed variable | 27 | 3 | 3 |
+| Unused local variable | 2 | 0 | 2 |
+| Unused parameter | 0 | 0 | 1 |
 
 Run `python3 -B -m unittest discover -s tests/tooling` for the dependency checker and iPad frame report. Run `bash tests/tooling/fast_ci_runner_test.sh` to verify the runner itself. Fast CI, the traffic suite and the isolated asset-free check validate each Godot process separately using `tools/godot_result.awk`. Only the region recovery phase permits its expected missing-resource errors. The runner test rejects a silent zero exit, script errors, leaked objects and failed processes, and compares the executed scripts with the test inventory. Each script-based suite prints its completion marker only after all expected checks. The fast lane runs on ready PRs and on main after merge. For changed road or marine traffic use `bash tools/fast_ci.sh traffic` locally or **Actions → Fast CI → Run workflow** for a longer hosted run.
 
@@ -65,7 +76,7 @@ With the development build installed, use Xcode's device identifier and its bund
 
 `frames.csv` gives the frame-weighted mean interval, its equivalent FPS and GPU active time for each process, Metal layer and thermal state. The first two seconds of the trace are excluded. Windows crossing thermal boundaries have their own row. The trace contains system-wide Instruments data and can stay on the profiling Mac. To recalculate an existing single-run trace, use `python3 tools/ipad_frame_report.py /path/to/game.trace`.
 
-The traffic suite also runs nightly on main and on demand from the Actions tab. Both the fast and traffic suites replay the seed 7 opening through midnight at 8×. The traffic suite also runs the longer 1× pair. At each speed, the ordered bookings, per-ferry sailing counts and closing ledger, including crew and fuel charges, must match at 30 and 60 FPS.
+The traffic suite also runs nightly on main and on demand from the Actions tab. Both the fast and traffic suites replay the small seed 7 test region through midnight at 8×. The traffic suite also runs the longer 1× pair. At 8× it separately generates the full seed 123 harbor and compares bookings, departure minutes, sailing counts and fare totals through noon. After the unmodified opening, a stationary craft is placed ahead of an underway ferry to verify that it yields at both frame rates. At each speed, the ordered bookings, per-ferry sailing counts and closing ledger, including crew and fuel charges, must match at 30 and 60 FPS.
 
 
 During an experiment, run the narrow check that answers today's question. For a tiny text edit, reading the rendered text can be enough. During a refactor, first run a case on current behavior. Where a bug is reproducible, keep the failing case, fix the owner, then confirm the same case passes. When an agreed behavior changes, record the reason on the ticket and update the expectation in the same PR.
@@ -80,4 +91,4 @@ The HUD flow exercises pointer and keyboard commands at two viewport sizes. The 
 
 When reviewing a long-lived draft, check for new test scripts or measurement probes. A regression test needs a failing outcome and successful completion that the runner can observe. A measurement-only probe can remain a named diagnostic with an interpretation of its output. Keep checks meaningful as features change; adding an assertion purely to increase a count gives the next verifier little evidence.
 
-The marine fleet library ships with the project for macOS, iOS (device and simulator), x86-64 Linux and Windows. Ordinary editor play and iPad exports use the packaged libraries. When changing the C++ fleet rules in `native/fleet`, rebuild the Apple libraries with `bash tools/build_fleet.sh apple` on a Mac with Xcode. Rebuild Linux and Windows with Zig 0.15.2 and `bash tools/build_fleet.sh desktop`. Linux CI builds from source before starting Godot. Compare the complete seed 123 harbor, its ordered events and ferry yielding against the reference when changing the kernel.
+The marine fleet library ships with the project for macOS, iOS (device and simulator), x86-64 Linux and Windows. Ordinary editor play and iPad exports use the packaged libraries. When changing the C++ fleet rules in `native/fleet`, rebuild the Apple libraries with `bash tools/build_fleet.sh apple` on a Mac with Xcode. Rebuild Linux and Windows with Zig 0.15.2 and `bash tools/build_fleet.sh desktop`. Both shipping commands stage a copy of the native sources and record SHA-256 hashes for those inputs and their newly built artifacts. Commit the resulting libraries and the corresponding `native/fleet/bin/provenance-*.json` together. Run `python3 -B tools/fleet_provenance.py check` to identify stale platforms or replaced artifacts. Linux CI checks the packaged files first, then builds a host library from source for the tests. Compare the complete seed 123 harbor, its ordered events and ferry yielding against the reference when changing the kernel.

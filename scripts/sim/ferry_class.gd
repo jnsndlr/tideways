@@ -127,7 +127,6 @@ const PRICES := {
 	5: 350000,
 }
 
-static var _cache := {}
 
 var size := 4
 var label := ""
@@ -236,12 +235,6 @@ func price() -> int:
 	return PRICES[size]
 
 
-static func of(s: int) -> FerryClass:
-	if not _cache.has(s):
-		_cache[s] = FerryClass.new(s)
-	return _cache[s]
-
-
 ## Sizes for routes with these demands (any measure, busier higher), by rank:
 ## the quietest get the little open-deck boats, the busiest the jumbos, and a
 ## fleet of five or more has one of every size. A smaller one still runs from the
@@ -262,7 +255,7 @@ static func sizes_by_demand(demand: Array[float]) -> Array[int]:
 	return out
 
 
-func _init(s: int) -> void:
+func _init(s: int, authored: bool) -> void:
 	size = s
 	var t: Array = TABLE[s]
 	lanes = t[0]
@@ -275,7 +268,7 @@ func _init(s: int) -> void:
 	burn = RUNNING[s][1]
 	capacity = lanes * rows
 	passenger_capacity = PASSENGER_CAPACITY[s]
-	authored_hull = FerryHullAssets.available(s)
+	authored_hull = authored
 	guemes = s == 1 and authored_hull
 	open_deck = s == 1 and not guemes
 	hiyu = s == 2 and authored_hull

@@ -2,6 +2,23 @@ extends SceneTree
 ## Shared player input and scene navigation for headless UI checks.
 
 
+## Locate runtime-built controls by their stable node names within the relevant panel.
+func ui_control(scope: Node, node_name: String) -> Control:
+	return scope.find_child(node_name, true, false) as Control
+
+
+func ui_label(scope: Node, node_name: String) -> Label:
+	return ui_control(scope, node_name) as Label
+
+
+func speed_slider(hud: Hud) -> HSlider:
+	return ui_control(hud, "GameSpeedSlider") as HSlider
+
+
+func game_menu(hud: Hud) -> PopupMenu:
+	return hud.find_child("GameMenu", true, false) as PopupMenu
+
+
 func press(label: String, prefix := false) -> bool:
 	# Fleet rows and inspector controls are laid out after their panel is shown.
 	await process_frame
@@ -17,7 +34,7 @@ func press(label: String, prefix := false) -> bool:
 
 func click_speed_stop(stop: int) -> bool:
 	await process_frame
-	var slider: HSlider = current_scene.hud._speed_slider
+	var slider: HSlider = speed_slider(current_scene.hud)
 	var point := Vector2(slider.size.x * stop / slider.max_value, slider.size.y * 0.5)
 	point.x = clampf(point.x, 1, slider.size.x - 1)
 	return click_control(slider, point, "Game speed stop %d" % stop)

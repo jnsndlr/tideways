@@ -20,9 +20,7 @@ const MID_TUG_SIDELIGHT := Vector3(1.5, 3.95, 2.6)
 const MID_TUG_SIDELIGHT_SCALE := 1.2
 const MID_TUG_STERN_LIGHT := Vector3(0, 2.02, -7.11)
 
-static var authored := (
-	not "--classic-tug" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("tug", ASSET)
 
 
 static func _tug_mast() -> Vector3:
