@@ -9,8 +9,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 30 --script tests/session/scene_cycle_test.gd
 ##
-## CYCLES (default 4) and SEED (default 123) can be set in the environment; the
-## menu skips itself when there are command-line arguments, so none are used.
+## CYCLES (default 4) and SEED (default 123) can be set in the environment.
 ## MIXED_REGIONS=1 alternates authored and generated regions over six visits.
 
 const SETTLE_FRAMES := 12
