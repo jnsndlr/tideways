@@ -236,7 +236,7 @@ func _check_original_sale(relief: bool) -> void:
 	SaveGame._path = "user://original-sale-%d.json" % OS.get_process_id()
 	check(slot.save_company(live, "", "Sandbox", false) == OK, "Seed the original company's slot")
 	var starter := live.ferries[0]
-	starter._orders.holding = true
+	starter.manual_orders.holding = true
 	if relief:
 		# A manual order can reserve a slip before the boat has reached it.
 		starter._lay_up.tie_up = starter.best_slip(starter.here().town.id)

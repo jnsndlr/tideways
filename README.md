@@ -86,6 +86,11 @@ down to a floor of 40% of the season's best, which clears when the season turns
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --seed=42 --select=1 --speed=2 --shot=out.png --shot-delay=10
 ```
 
+Use `--seed=N` to open Sandbox directly, or `--main` or `--scenario=NAME` to
+open the authored map. Other arguments leave the opening menu visible. Returning
+from a world shows the menu again. Diagnostics such as `--shot` and `--bench`
+apply to each session started in that process.
+
 Available flags: `--seed=N`, `--speed=0..3`, `--cam=x,z,dist,yaw,pitch`, `--select=K`,
 `--follow=K`, `--time=H`, `--shot=path.png`, `--shot-delay=s`, `--bench=s`, `--orcas`
 (start an orca visit now and follow it).

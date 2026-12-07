@@ -42,14 +42,15 @@ static func capture(ferry: Ferry) -> Dictionary:
 	if ferry.state not in [Ferry.State.SAILING, Ferry.State.LOADING, Ferry.State.UNLOADING]:
 		return {}
 	var walking := (
-		ferry.state == Ferry.State.LOADING and ferry._load_phase != Ferry.LoadPhase.VEHICLES
+		ferry.state == Ferry.State.LOADING
+		and ferry.walk_ons.phase != FerryWalkOnBoarding.Phase.VEHICLES
 	)
 	if (
-		ferry._casting_off
+		ferry.dock_service.casting_off
 		and (walking or ferry.state != Ferry.State.LOADING or ferry.boarding.count != 0)
 	):
 		return {}
-	if not walking and not ferry._pax_walkers.is_empty():
+	if not walking and not ferry.walk_ons.walkers.is_empty():
 		return {}
 	var vehicles = FerryVehicleManifest.capture(ferry)
 	if vehicles == null:
@@ -59,31 +60,31 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"service": service_record(ferry),
 		"phase": "crossing" if ferry.state == Ferry.State.SAILING else "boarding",
 		"from": ferry.here().town.key,
-		"reversed": ferry._rev,
+		"reversed": ferry.voyage.reversed,
 		"call": ferry.call,
 		"trips": ferry.trips,
 		"distance": ferry.traveled,
 		"speed": ferry.speed,
 		"state_minutes": ferry.voyage.state_time,
-		"loading_since": ferry._loading_since,
-		"dispatch": ferry._dispatch_timer,
+		"loading_since": ferry.dock_service.loading_since,
+		"dispatch": ferry.dock_service.vehicle_dispatch,
 		"last_departure": ferry.itinerary.clock.last_departure,
-		"round_start": ferry.itinerary.clock._round_start,
+		"round_start": ferry.itinerary.clock.round_start,
 		"late_by": ferry.late_by,
-		"lane_fraction": ferry._lane_k,
-		"bob": ferry._bob_time,
-		"lie": ferry._lie,
-		"askew": ferry._askew,
-		"landing_side": ferry._landing_side,
-		"landing_askew": ferry._landing_askew,
+		"lane_fraction": ferry.voyage.lane_fraction,
+		"bob": ferry.landing.bob_time,
+		"lie": ferry.landing.lie,
+		"askew": ferry.landing.askew,
+		"landing_side": ferry.landing.side,
+		"landing_askew": ferry.landing.approach_angle,
 		"condition": ferry.condition,
-		"landing_bounce": ferry._bounce,
-		"landing_struck": ferry._struck,
-		"landing_kicked": ferry._kicked,
-		"slip_chosen": ferry._slip_chosen,
+		"landing_bounce": ferry.landing.bounce,
+		"landing_struck": ferry.landing.struck,
+		"landing_kicked": ferry.landing.kicked,
+		"slip_chosen": ferry.voyage.slip_chosen,
 		"vehicles": vehicles,
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
-		"homeward_walkers": FerryWalkOnSnapshot.capture_walkers(ferry._homeward_walkers),
+		"homeward_walkers": FerryWalkOnSnapshot.capture_walkers(ferry.unloading.walkers),
 	}
 	ferry.expenses.write_record(record)
 	ferry.captain_assignment.write_crossing_history(record)
@@ -105,23 +106,23 @@ static func capture(ferry: Ferry) -> Dictionary:
 			"forward": SnapshotVector3.encode(ferry.global_basis.z),
 		}
 	if ferry.state == Ferry.State.UNLOADING:
-		var ramp := ferry._ramp(ferry.here())
+		var ramp := ferry.ramp_at(ferry.here())
 		record.phase = "unloading"
 		record.unloading = {
 			"ramp": [ramp.span_fraction, ramp.apron_fraction] if ramp else null,
 			"owns_terminal": ferry.here().unloading_ferry == ferry,
-			"passengers": _capture_passengers(ferry._pax_unload_queue, ferry),
-			"passenger_dispatch": ferry._pax_dispatch_timer,
-			"passenger_clear_wait": ferry._pax_clear_wait,
-			"passengers_per_tick": ferry._pax_unload_per_tick,
+			"passengers": _capture_passengers(ferry.unloading.passengers, ferry),
+			"passenger_dispatch": ferry.unloading.dispatch_timer,
+			"passenger_clear_wait": ferry.unloading.clear_wait,
+			"passengers_per_tick": ferry.unloading.per_tick,
 		}
-	if ferry._casting_off:
+	if ferry.dock_service.casting_off:
 		record.phase = "casting_off"
-		var ramp := ferry._ramp(ferry.here())
+		var ramp := ferry.ramp_at(ferry.here())
 		record.lifting_ramp = [ramp.span_fraction, ramp.apron_fraction] if ramp else null
 	if walking:
 		record.phase = "walk_ons"
-		record.walk_ons = FerryWalkOnSnapshot.capture(ferry)
+		record.walk_ons = FerryWalkOnSnapshot.capture(ferry.walk_ons)
 	return record
 
 
@@ -147,13 +148,13 @@ static func _ordinary_service(ferry: Ferry) -> bool:
 		ferry.berth == Ferry.Berth.WORKING
 		and not ferry.manual
 		and not ferry.holding
-		and not ferry._positioning
+		and not ferry.voyage.positioning
 		and not ferry.lay_up_requested
 		and (ferry.itinerary.edited or ferry.next_stops.is_empty())
 		and ferry.stops.size() >= 2
 		and (ferry.itinerary.edited or ferry.stops.size() == 2)
 		and ferry.term_a != ferry.term_b
-		and (ferry.itinerary.edited or ferry._end_slip == [-1, -1])
+		and (ferry.itinerary.edited or ferry.voyage.end_slips == [-1, -1])
 	)
 
 
@@ -187,7 +188,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 			)
 		)
 		or not _empty_hull(ferry)
-		or not ferry._pax_walkers.is_empty()
+		or not ferry.walk_ons.walkers.is_empty()
 	):
 		return false
 	if not record is Dictionary:
@@ -205,7 +206,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	var sailing: bool = record.phase == "crossing"
 	var departure := ferry.term_a if at_a else ferry.term_b
 	var casting_off: bool = record.phase == "casting_off"
-	var ramp := ferry._ramp(departure)
+	var ramp := ferry.ramp_at(departure)
 	if casting_off and not _valid_lift(record.get("lifting_ramp"), ramp):
 		return false
 	var unloading: bool = record.phase == "unloading"
@@ -229,50 +230,50 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	)
 	if manifest == null:
 		return false
-	ferry._casting_off = casting_off
+	ferry.dock_service.casting_off = casting_off
 	if casting_off:
-		ferry._ramp_synced = true
+		ferry.dock_service.ramp_synced = true
 		if ramp:
 			ramp.resume_lift(record.lifting_ramp[0], record.lifting_ramp[1])
 	ferry.state = Ferry.State.SAILING if sailing else Ferry.State.LOADING
 	if unloading:
 		var off: Dictionary = record.unloading
 		ferry.state = Ferry.State.UNLOADING
-		ferry._ramp_synced = true
+		ferry.dock_service.ramp_synced = true
 		if ramp:
 			ramp.resume_landing(off.ramp[0], off.ramp[1])
 		if off.owns_terminal:
 			departure.unloading_ferry = ferry
-		ferry._pax_unload_queue = waiting_to_leave
-		ferry._pax_dispatch_timer = off.passenger_dispatch
-		ferry._pax_clear_wait = off.get("passenger_clear_wait", 0.0)
-		ferry._pax_unload_per_tick = int(off.passengers_per_tick)
+		ferry.unloading.passengers = waiting_to_leave
+		ferry.unloading.dispatch_timer = off.passenger_dispatch
+		ferry.unloading.clear_wait = off.get("passenger_clear_wait", 0.0)
+		ferry.unloading.per_tick = int(off.passengers_per_tick)
 	ferry.at_a = at_a
-	ferry._rev = record.reversed
-	ferry._load_phase = Ferry.LoadPhase.VEHICLES
+	ferry.voyage.reversed = record.reversed
+	ferry.walk_ons.phase = FerryWalkOnBoarding.Phase.VEHICLES
 	ferry.voyage.state_time = record.state_minutes
 	ferry.traveled = minf(record.distance, ferry.run_length())
 	ferry.speed = record.speed
 	ferry.itinerary.call = int(record.call)
 	ferry.trips = int(record.trips)
-	ferry._loading_since = record.loading_since
-	ferry._dispatch_timer = record.dispatch
+	ferry.dock_service.loading_since = record.loading_since
+	ferry.dock_service.vehicle_dispatch = record.dispatch
 	ferry.expenses.install(record)
 	ferry.late_by = record.late_by
 	ferry.itinerary.clock.last_departure = record.last_departure
-	ferry.itinerary.clock._round_start = record.round_start
+	ferry.itinerary.clock.round_start = record.round_start
 	ferry.captain_assignment.restore_crossing_history(record)
-	ferry._bob_time = record.bob
-	ferry._lane_k = record.lane_fraction
-	ferry._lie = record.lie
-	ferry._askew = record.askew
-	ferry._landing_side = record.landing_side
-	ferry._landing_askew = record.landing_askew
+	ferry.landing.bob_time = record.bob
+	ferry.voyage.lane_fraction = record.lane_fraction
+	ferry.landing.lie = record.lie
+	ferry.landing.askew = record.askew
+	ferry.landing.side = record.landing_side
+	ferry.landing.approach_angle = record.landing_askew
 	ferry.condition = record.get("condition", 1.0)
-	ferry._bounce = record.get("landing_bounce", 0.0)
-	ferry._struck = record.get("landing_struck", false)
-	ferry._kicked = record.get("landing_kicked", false)
-	ferry._slip_chosen = record.slip_chosen
+	ferry.landing.bounce = record.get("landing_bounce", 0.0)
+	ferry.landing.struck = record.get("landing_struck", false)
+	ferry.landing.kicked = record.get("landing_kicked", false)
+	ferry.voyage.slip_chosen = record.slip_chosen
 	if sailing:
 		if ferry.free_sail:
 			ferry.berth = Ferry.Berth.FREE
@@ -285,18 +286,18 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 				Basis(Vector3.UP.cross(forward), Vector3.UP, forward), position
 			)
 	else:
-		ferry._place(ferry._dock_s())
+		ferry.place_at_working_slip()
 	ferry.passengers_aboard = passengers
 	manifest.install(ferry)
 	FerryWalkOnSnapshot.install_walkers(
-		homeward, ferry.sim, ferry._homeward_walkers, ferry._on_walker_home
+		homeward, ferry.sim, ferry.unloading.walkers, ferry.unloading.walker_home
 	)
 	if walking:
-		FerryWalkOnSnapshot.install(record.walk_ons, ferry)
+		FerryWalkOnSnapshot.install(record.walk_ons, ferry.walk_ons, ferry.sim)
 	if record.has("lay_up"):
 		# Dock placement recalculates the lane offset for a working boat. A laid-up
 		# hull resumes its own saved pose and offset.
-		ferry._lane_k = record.lane_fraction
+		ferry.voyage.lane_fraction = record.lane_fraction
 		return FerryLayUpSnapshot.install(record.lay_up, ferry)
 	return true
 
@@ -306,9 +307,9 @@ static func _empty_hull(ferry: Ferry) -> bool:
 		ferry.aboard.is_empty()
 		and ferry.passengers_aboard.is_empty()
 		and ferry.boarding.count == 0
-		and ferry._homeward_walkers.is_empty()
-		and ferry._unload_queue.is_empty()
-		and ferry._pax_unload_queue.is_empty()
+		and ferry.unloading.walkers.is_empty()
+		and ferry.unloading.vehicles.is_empty()
+		and ferry.unloading.passengers.is_empty()
 		and ferry.deck.occupants.count(0) == ferry.deck.occupants.size()
 	)
 
@@ -384,7 +385,11 @@ static func _valid_unloading(
 	aboard: Array[Dictionary],
 	leaving: Array[Dictionary]
 ) -> bool:
-	if not off is Dictionary or not off.has("ramp") or not _valid_lift(off.ramp, ferry._ramp(term)):
+	if (
+		not off is Dictionary
+		or not off.has("ramp")
+		or not _valid_lift(off.ramp, ferry.ramp_at(term))
+	):
 		return false
 	if not off.get("owns_terminal") is bool or (off.owns_terminal and term.unloading_ferry != null):
 		return false
@@ -427,7 +432,7 @@ static func _valid_sailing_pose(record: Dictionary, ferry: Ferry) -> bool:
 		else ferry.route.length + ferry.dock_inset() - record.distance
 	)
 	var lane := ferry.lane_pose_on(ferry.route, distance, at_a, record.lane_fraction)
-	var shift := ferry._end_shift(distance)
+	var shift := ferry.route_end_offset(distance)
 	return (
 		is_zero_approx(forward.y)
 		and is_equal_approx(forward.length_squared(), 1.0)

@@ -48,9 +48,11 @@ var walls: Array[Wall] = []
 var inner_caps: Array[Vector3] = []
 var outer_caps: Array[Vector3] = []
 var slip_to_world := Transform3D.IDENTITY
+var _hulls: FerryHullCatalog
 
 
-func _init(slip_v: float, terminal_xform: Transform3D) -> void:
+func _init(slip_v: float, terminal_xform: Transform3D, hulls := FerryHullCatalog.new()) -> void:
+	_hulls = hulls
 	name = "SlipGuides"
 	v = slip_v
 	position.x = slip_v
@@ -69,7 +71,7 @@ func fit(s: int) -> void:
 	var inner_u := _slip_inner_u(s)
 	var inner := _slip_face_v(s, inner_u)
 	var outer := _slip_face_v(s, Layout.DOLPHIN_OUTER.x)
-	var line := _wall_line(FerryClass.of(s))
+	var line := _wall_line(_hulls.of(s))
 	for side: float in [-1.0, 1.0]:
 		var wall := Wall.new()
 		wall.side = side
@@ -110,8 +112,8 @@ func _process(delta: float) -> void:
 ## Where along the slip (u) a slip of `size`'s inner dolphins stand: INNER_REACH of the
 ## way down its widest hull from her landed end, where her sides run full, but never
 ## further out than DOLPHIN_INNER (the big boats' slips).
-static func _slip_inner_u(size: int) -> float:
-	var fc := FerryClass.of(size)
+func _slip_inner_u(size: int) -> float:
+	var fc := _hulls.of(size)
 	var end_u := SlipRamp.dock_end(fc.half_length - fc.net_z - 0.35)
 	return minf(Layout.DOLPHIN_INNER.x, end_u + INNER_REACH * 2.0 * fc.half_length)
 
@@ -121,7 +123,7 @@ static func _slip_inner_u(size: int) -> float:
 ## her far end, on the line her side makes). A slip takes every boat from the one
 ## after the next slip size down's largest up to `size`, so the face clears the
 ## widest of them there (the medium slip's Issaquah stands wider than its Evergreen).
-static func _slip_face_v(size: int, u: float) -> float:
+func _slip_face_v(size: int, u: float) -> float:
 	var smallest := 1
 	for largest: int in MapData.Slip.LARGEST_BOAT:
 		if largest < size:
@@ -132,8 +134,8 @@ static func _slip_face_v(size: int, u: float) -> float:
 	return v
 
 
-static func _hull_face_v(size: int, u: float) -> float:
-	var fc := FerryClass.of(size)
+func _hull_face_v(size: int, u: float) -> float:
+	var fc := _hulls.of(size)
 	var arm := u - SlipRamp.dock_end(fc.half_length - fc.net_z - 0.35)
 	var hw := fc.half_width_at(-fc.half_length + arm)
 	if hw <= 0.0:

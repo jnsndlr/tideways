@@ -43,7 +43,7 @@ func _park(term: Terminal, lane: Terminal.Lane, dest: int) -> Vehicle:
 func _depart(ferry: Ferry) -> void:
 	# Model a fully raised ramp with all boarding complete.
 	ferry.here().ramps.erase(ferry.route.id)
-	ferry._casting_off = true
+	ferry.dock_service.casting_off = true
 	ferry._tick_loading(0.0)
 
 

@@ -9,7 +9,7 @@ const SCENARIO := "res://maps/shared_slip.json"
 func _run() -> void:
 	if _phase == "record":
 		Scenes.launch_options = SessionLaunchOptions.new(["--scenario=shared_slip"])
-		Scenes.launch_options.entry = SessionLaunchOptions.Entry.MENU
+		Scenes.launch_options.take_initial_entry()
 	await super._run()
 
 
@@ -64,7 +64,7 @@ func _approaching(sim: Simulation, town: Terminal, slip: int) -> Ferry:
 				ferry.destination() == town
 				and ferry.route.id in town.town.slips[slip].routes
 				and ferry.state == Ferry.State.SAILING
-				and ferry._landing_side != 0.0
+				and ferry.landing.side != 0.0
 				and ferry.path_left() > 15.0
 				and ferry.path_left() < Ferry.LAND_RUN
 			):

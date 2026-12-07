@@ -8,9 +8,7 @@ const HEIGHT := 1.6
 const ROPE := Color(0.7, 0.58, 0.38)
 const POST := Color(0.88, 0.7, 0.12)
 
-static var authored := (
-	not "--classic-net" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var authored := Scenes.launch_options.models.uses_asset("net", ASSET)
 static var _net_mat: ShaderMaterial
 
 

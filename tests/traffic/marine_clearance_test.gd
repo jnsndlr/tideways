@@ -177,7 +177,7 @@ func check_fast_ferry_turn() -> void:
 	for boat in boats:
 		index.add(boat)
 	for course in [Vector2.DOWN, Vector2.UP, Vector2.DOWN]:
-		ferry._free_path = PackedVector2Array([ferry.pos2(), ferry.pos2() + course * 600])
+		ferry.free_course.path = PackedVector2Array([ferry.pos2(), ferry.pos2() + course * 600])
 		var reference := MarineClearance.new()
 		for boat in boats:
 			boat.clear = INF
@@ -207,7 +207,7 @@ func check_ferry_yield_timer() -> void:
 	ferry.set_physics_process(false)
 	ferry.free_sail = true
 	ferry.state = Ferry.State.SAILING
-	ferry._free_path = PackedVector2Array([Vector2.ZERO, Vector2.DOWN * 600])
+	ferry.free_course.path = PackedVector2Array([Vector2.ZERO, Vector2.DOWN * 600])
 	var boats: Array[Vessel] = [ferry]
 	var clearance := MarineClearance.new()
 	var service_step := 8.0 / FerryServiceClock.HZ
