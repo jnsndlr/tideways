@@ -82,10 +82,7 @@ var _port_tabs := {}
 var _fleet_panel: FleetPanel
 var _finance_panel: FinancePanel
 var _cost_tags: Array = []      # [label, ferry, real seconds shown]
-var _wild_panel: PanelContainer
-var _wild_list: VBoxContainer
-var _wild_islands: Label
-var _wild_empty: Label
+var _wild_panel: WildlifePanel
 var _toast: PanelContainer
 var _toast_title: Label
 var _toast_body: Label
@@ -139,7 +136,14 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_build_terminal_bar()
 	_build_fleet_panel()
 	_build_finance_panel()
-	_build_wildlife_panel()
+	_wild_panel = WildlifePanel.new()
+	root.add_child(_wild_panel)
+	_wild_panel.setup(sim, map, _label)
+	_wild_panel.visit_selected.connect(follow_visit)
+	_wild_panel.island_selected.connect(
+		func(island: MapData.Island) -> void: select_island(island, true)
+	)
+	_wild_panel.toast_requested.connect(show_toast)
 	_minimap_panel = HudMinimap.new()
 	_minimap_panel.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 6, 6))
 	root.add_child(_minimap_panel)
@@ -168,9 +172,6 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	)
 	rig.ground_clicked.connect(_on_ground_clicked)
 	rig.ground_right_clicked.connect(_on_ground_right_clicked)
-	wildlife.visit_started.connect(_on_visit_started)
-	wildlife.sighted.connect(_on_sighted)
-	wildlife.photographed.connect(_on_photographed)
 	sim.queues_changed.connect(func() -> void: _queue_total_dirty = true)
 	sim.running_costs_posted.connect(_on_running_costs)
 	sim.ferry_delivered.connect(_on_ferry_delivered)
@@ -421,7 +422,7 @@ func _on_sidebar(id: String) -> void:
 			_wild_panel.visible = not _wild_panel.visible
 			_fleet_panel.visible = false
 			_finance_panel.visible = false
-			_rebuild_wildlife()
+			_wild_panel.refresh()
 		"finances":
 			_finance_panel.visible = not _finance_panel.visible
 			_fleet_panel.visible = false
@@ -511,7 +512,11 @@ func _on_ground_clicked(screen_pos: Vector2) -> void:
 	var visit: Wildlife.Visit = _session.pick_wildlife(screen_pos, cam)
 	if visit:
 		if not wildlife.photograph(visit):
-			show_toast(visit.species.plural.to_upper(), "Already photographed this %s." % _group_word(visit), 3.0)
+			show_toast(
+				visit.species.plural.to_upper(),
+				"Already photographed this %s." % WildlifePanel.group_word(visit),
+				3.0
+			)
 		return
 	var air := _session.get_node_or_null("AirTraffic") as AirTraffic
 	if air:
@@ -1195,84 +1200,6 @@ func _float_cost_tags(real_dt: float) -> void:
 		tag.modulate.a = clampf((COST_TAG_SECONDS - age) / 0.8, 0.0, 1.0)
 
 
-# --- Wildlife ----------------------------------------------------------------------
-
-func _build_wildlife_panel() -> void:
-	_wild_panel = PanelContainer.new()
-	_wild_panel.position = Vector2(132, 112)
-	_wild_panel.custom_minimum_size = Vector2(340, 0)
-	root.add_child(_wild_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	_wild_panel.add_child(v)
-	v.add_child(_label("RECENT SIGHTINGS", 13, HudStyle.MUTED, true))
-	_wild_empty = _label("Nothing yet. Pods turn up once a day.", 13, HudStyle.MUTED)
-	v.add_child(_wild_empty)
-	_wild_list = VBoxContainer.new()
-	_wild_list.add_theme_constant_override("separation", 2)
-	v.add_child(_wild_list)
-	v.add_child(HSeparator.new())
-	v.add_child(_label("WILDLIFE DRAW", 13, HudStyle.MUTED, true))
-	_wild_islands = _label("", 13)
-	v.add_child(_wild_islands)
-	_wild_panel.visible = false
-
-
-## Newest first: live visits marked, who saw them, and whether they were photographed.
-func _rebuild_wildlife() -> void:
-	var shown: Array[Wildlife.Visit] = []
-	for i in range(wildlife.visits.size() - 1, -1, -1):
-		shown.append(wildlife.visits[i])
-		if shown.size() >= 6:
-			break
-	_wild_empty.visible = shown.is_empty()
-	if _wild_list.get_child_count() != shown.size():
-		for c in _wild_list.get_children():
-			_wild_list.remove_child(c)
-			c.queue_free()
-		for i in shown.size():
-			var b := Button.new()
-			b.focus_mode = Control.FOCUS_NONE
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.add_theme_font_size_override("font_size", 13)
-			b.pressed.connect(_on_wild_row.bind(i))
-			_wild_list.add_child(b)
-	for i in shown.size():
-		var v := shown[i]
-		var b := _wild_list.get_child(i) as Button
-		var when := "Day %d, %s" % [v.day, sim.clock_text(v.start)]
-		var seen := "not seen yet" if v.active() else "nobody saw them"
-		if not v.credited.is_empty():
-			var names := PackedStringArray()
-			for isl in v.credited:
-				names.append(isl.name)
-			seen = "seen from " + ", ".join(names)
-		b.text = "%s%s · %s%s\n%s · %s" % ["• " if v.active() else "", v.title(), v.target.name,
-			"  · photo" if v.photographed else "", when, seen]
-		b.add_theme_color_override("font_color", HudStyle.WILD if v.active() else HudStyle.TEXT)
-		b.set_meta("visit", v)
-	var lines := PackedStringArray()
-	var ranked: Array = []
-	for isl in map.islands:
-		if wildlife.reputation(isl) > 0.05:
-			ranked.append(isl)
-	ranked.sort_custom(func(a, b): return wildlife.reputation(a) > wildlife.reputation(b))
-	for isl: MapData.Island in ranked.slice(0, 5):
-		lines.append("%s   %s" % [isl.name, HudStyle.wildlife_draw_text(wildlife, isl)])
-	_wild_islands.text = "\n".join(lines) if not lines.is_empty() else "No island has had a sighting this season."
-
-
-func _on_wild_row(i: int) -> void:
-	var b := _wild_list.get_child(i)
-	if not b.has_meta("visit"):
-		return
-	var v: Wildlife.Visit = b.get_meta("visit")
-	if v.active():
-		follow_visit(v)
-	else:
-		select_island(v.target, true)
-
-
 ## Points the camera at a visit's group and keeps it there.
 func follow_visit(v: Wildlife.Visit) -> void:
 	clear_selection()
@@ -1281,50 +1208,6 @@ func follow_visit(v: Wildlife.Visit) -> void:
 		rig.follow = v.marker
 		if rig.target_dist > 180.0:
 			rig.target_dist = 120.0
-
-
-func _group_word(v: Wildlife.Visit) -> String:
-	match v.species.behavior:
-		Wildlife.Behavior.HAUL_OUT:
-			return "group"
-		Wildlife.Behavior.PERCH:
-			return "pair" if v.members.size() == 2 else "bird"
-	return "pod"
-
-
-## Only the rarer visitors (Species.callout) are announced; the rest just show up in
-## the sightings list.
-func _on_visit_started(v: Wildlife.Visit) -> void:
-	if _wild_panel.visible:
-		_rebuild_wildlife()
-	if not v.species.callout:
-		return
-	var what := "A %s of %d is heading for %s." % [_group_word(v), v.members.size(), v.target.name]
-	if v.members.size() == 1:
-		what = "One is heading for %s." % v.target.name
-	if v.site:
-		var where := "the marina" if v.site.kind == MapData.HaulOut.Kind.DOCK else "the " + v.site.kind_name()
-		what = "A %s of %d is coming in to haul out on %s at %s." % [_group_word(v), v.members.size(), where, v.target.name]
-	show_toast("%s REPORTED" % v.species.plural.to_upper(),
-		what + " Seen from a dock or a ferry in daylight, it draws tourists. Click one for a photo bonus.", 8.0)
-
-
-func _on_sighted(v: Wildlife.Visit, isl: MapData.Island, seen_from: String) -> void:
-	if not v.species.callout:
-		return
-	show_toast("%s SIGHTING · %s" % [v.species.name.to_upper(), isl.name.to_upper()],
-		"Spotted from %s. Wildlife draw at %s is now +%.1f." % [seen_from, isl.name, wildlife.reputation(isl)])
-
-
-func _on_photographed(v: Wildlife.Visit) -> void:
-	var where := "every island that sees this %s" % _group_word(v)
-	if not v.credited.is_empty():
-		var names := PackedStringArray()
-		for isl in v.credited:
-			names.append(isl.name)
-		where = ", ".join(names) + " and any island that sees it later"
-	show_toast("PHOTOGRAPHED!", "+%d%% wildlife draw from this %s for %s." % [
-		roundi(Wildlife.PHOTO_BONUS * 100.0), _group_word(v), where])
 
 
 # --- Toast --------------------------------------------------------------------------
@@ -1536,6 +1419,6 @@ func _process(delta: float) -> void:
 	if _fleet_panel.visible:
 		_fleet_panel.refresh(sim.ferries)
 	if _wild_panel.visible:
-		_rebuild_wildlife()
+		_wild_panel.refresh()
 	if _finance_panel.visible:
 		_finance_panel.refresh(sim)
