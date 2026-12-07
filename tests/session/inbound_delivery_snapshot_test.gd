@@ -36,7 +36,7 @@ func _run() -> void:
 	# vessel poses and let production arrival dispatch the handoff.
 	tug.s = tug.path.length - 12.0
 	tug.committed = true
-	tug._place(0.0)
+	tug._process(0.0)
 	var near := _save(sim)
 	var closing := _restore(near)
 	if closing:

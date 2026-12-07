@@ -63,6 +63,52 @@ var _bob := 0.0
 var _yaw := 0.0
 
 
+## Orientation of the hull and tug at the current point on a delivery.
+class CouplingPose:
+	var bob: float
+	var dock_yaw: float
+	var flip: float
+	var side: float
+
+	func _init(
+		bob_phase: float, berth_yaw: float, leading_end: float, approach_side: float
+	) -> void:
+		bob = bob_phase
+		dock_yaw = berth_yaw
+		flip = leading_end
+		side = approach_side
+
+
+func coupling_pose() -> CouplingPose:
+	return CouplingPose.new(_bob, _dock_yaw, _flip, _side)
+
+
+## Resume an already-paid inbound delivery on its installed channel.
+func resume_delivery(
+	distance: float, velocity: float, has_clearance: bool, holding_off: bool, pose: CouplingPose
+) -> bool:
+	if (
+		outbound
+		or distance < 0
+		or distance >= path.length
+		or velocity < 0
+		or velocity > _tow_speed() + 0.001
+	):
+		return false
+	if (holding_off or has_clearance) and path.length - distance > COMMIT_AT + 0.01:
+		return false
+	s = distance
+	speed = velocity
+	committed = has_clearance
+	waiting = holding_off
+	_bob = pose.bob
+	_dock_yaw = pose.dock_yaw
+	_flip = pose.flip
+	_side = pose.side
+	_place(0.0)
+	return true
+
+
 ## The way in from the sea to `berth` (world, y = 0) at a terminal whose dock
 ## points out along `out`, for a hull `half_beam` wide each side. Empty if none.
 static func plan(s: Simulation, berth: Vector3, out: Vector3, half_beam: float) -> PackedVector2Array:
