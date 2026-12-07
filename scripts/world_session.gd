@@ -44,6 +44,7 @@ var cam_attr: CameraAttributesPractical
 var tree_shadows: Array[MultiMeshInstance3D] = []
 var _tree_shadow_reach := -1.0
 var _ipad_render_scale: IpadRenderScale
+var _previous_max_fps: int
 var _previous_frame_usec := 0
 var _previous_3d_scale := 1.0
 var _previous_aa := Viewport.SCREEN_SPACE_AA_DISABLED
@@ -75,6 +76,11 @@ var _resume_data: Dictionary = {}
 
 @abstract func intro(islands: int) -> Array[String]
 @abstract func regenerate() -> void
+
+
+func _enter_tree() -> void:
+	_previous_max_fps = Engine.max_fps
+	Scenes.launch_options.take_initial_entry()
 
 
 func start_generated(seed_value: int) -> void:
@@ -534,6 +540,7 @@ func _finish_data_work() -> void:
 
 
 func _exit_tree() -> void:
+	Engine.max_fps = _previous_max_fps
 	if _ipad_render_scale:
 		get_viewport().scaling_3d_scale = _previous_3d_scale
 		get_viewport().screen_space_aa = _previous_aa

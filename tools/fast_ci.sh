@@ -82,6 +82,8 @@ if [[ $suite == traffic ]]; then
 fi
 check wildlife-residents test --script tests/simulation/wildlife_residents_test.gd
 check vehicle-contact-samples test --script tests/traffic/vehicle_contact_samples_test.gd
+check launch-art-flag test --fixed-fps 30 --script tests/session/launch_menu_return_test.gd -- --classic-ferry
+check launch-seed-return test --fixed-fps 30 --script tests/session/launch_menu_return_test.gd -- --seed=123 --bench=1
 check session-launch-options test --script tests/session/session_launch_options_test.gd
 check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd

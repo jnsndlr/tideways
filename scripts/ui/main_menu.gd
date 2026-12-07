@@ -14,10 +14,11 @@ var _name_dialog: ColorRect
 
 func _ready() -> void:
 	RegionEntryState.player_company = false
+	var entry := Scenes.launch_options.take_initial_entry()
 	if not RegionEntryState.load_error.is_empty():
 		_build()
 		return
-	match Scenes.launch_options.entry:
+	match entry:
 		SessionLaunchOptions.Entry.MAIN_MAP:
 			Scenes.go.call_deferred(get_tree(), Scenes.MAIN_MAP)
 		SessionLaunchOptions.Entry.SANDBOX:
