@@ -6,9 +6,27 @@ logs=$(mktemp -d)
 log="$logs/godot.log"
 trap 'rm -rf "$logs"' EXIT
 
+# Both fast jobs import their own clean checkout. A test script belongs to one job.
+owns_script() {
+  case "$shard:$1" in
+    all:*) return 0 ;;
+    session-ui:tests/session/*|session-ui:tests/ui/*|session-ui:res://scenes/menu.tscn) return 0 ;;
+    session-ui:*|simulation-world:tests/session/*|simulation-world:tests/ui/*|simulation-world:res://scenes/menu.tscn) return 1 ;;
+    simulation-world:*) return 0 ;;
+  esac
+}
+
 check() {
   local phase=$1 expected=$2 start=$SECONDS
   shift 2
+  if [[ $phase != import ]]; then
+    local entry="${!#}" previous='' argument
+    for argument in "$@"; do
+      if [[ $previous == --script ]]; then entry=$argument; break; fi
+      previous=$argument
+    done
+    owns_script "$entry" || return 0
+  fi
   echo "Running $phase"
   if python3 tools/run_ci_phase.py "$phase" "$engine" --headless --path . "$@" 2>&1 | tee "$log"; then
     awk -v phase="$phase" -v expected="$expected" -f tools/godot_result.awk "$log"
@@ -23,6 +41,7 @@ check() {
 }
 
 compare_service() {
+  owns_script tests/traffic/service_cadence_test.gd || return 0
   local scenario=$1 fps
   shift
   for fps in 30 60; do
@@ -33,11 +52,11 @@ compare_service() {
 }
 
 suite=${1:-fast}
-if [[ $suite != fast && $suite != traffic ]]; then
-  echo "Usage: bash tools/fast_ci.sh [fast|traffic]" >&2
-  exit 2
-fi
-
+shard=${2:-all}
+case "$suite:$shard" in
+  fast:all|fast:session-ui|fast:simulation-world|traffic:all) ;;
+  *) echo "Usage: bash tools/fast_ci.sh fast [all|session-ui|simulation-world] or traffic" >&2; exit 2 ;;
+esac
 check import smoke --editor --import
 check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
 check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd

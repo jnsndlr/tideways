@@ -52,6 +52,8 @@ case "$OUTCOME" in
       fi
       exit 1
     fi ;;
+  shard-failure)
+    if [[ " $* " == *" $FAIL_SCRIPT "* ]]; then exit 5; fi ;;
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
 echo 'TEST PASSED'
@@ -62,6 +64,9 @@ touch "$GITHUB_OUTPUT"
 export TEST_INVENTORY="$fixture/invoked"
 for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
+  if [[ $suite == fast ]]; then
+    sed -n 's/^Running //p' "$fixture/control" | LC_ALL=C sort > "$fixture/all-fast"
+  fi
   for fps in 30 60; do
     grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"
     if [[ $suite == traffic ]]; then
@@ -72,6 +77,19 @@ for suite in fast traffic; do
     fi
   done
 done
+# The two hosted jobs must execute exactly the local fast phases except for a second clean import.
+for shard in session-ui simulation-world; do
+  OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh fast "$shard" > "$fixture/$shard"
+  fail_script=tests/session/session_launch_options_test.gd
+  if [[ $shard == simulation-world ]]; then fail_script=tests/traffic/daily_cost_test.gd; fi
+  if FAIL_SCRIPT="$fail_script" OUTCOME=shard-failure GODOT_BIN="$fixture/engine" \
+      bash tools/fast_ci.sh fast "$shard" > "$fixture/result" 2>&1; then
+    echo "$shard accepted a failed test" >&2
+    exit 1
+  fi
+done
+sed -n 's/^Running //p' "$fixture/session-ui" "$fixture/simulation-world" | LC_ALL=C sort > "$fixture/hosted-fast"
+{ cat "$fixture/all-fast"; echo import; } | LC_ALL=C sort | diff -u - "$fixture/hosted-fast"
 if ! diff -u <(find tests tools -type f -name '*_test.gd' | LC_ALL=C sort) <(LC_ALL=C sort -u "$TEST_INVENTORY"); then
   echo "Every *_test.gd should be under tests/ and run in the fast or traffic suite." >&2
   exit 1
