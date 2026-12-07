@@ -9,16 +9,11 @@ const ISQ_GLB := "res://assets/models/issaquah_mid.glb"
 const JUMBO_GLB := "res://assets/models/jumbo_mk_ii.glb"
 const BY_SIZE := ["", SMALL_GLB, HIYU_GLB, MID_GLB, ISQ_GLB, JUMBO_GLB]
 
-static var _installed := _available_sizes()
 
-
-static func available(size: int) -> bool:
-	return _installed[size]
-
-
-static func _available_sizes() -> Array[bool]:
-	var authored := not "--classic-ferry" in OS.get_cmdline_user_args()
-	var result: Array[bool] = [false]
+## Resolve installed art into the hull data used by ferries and slip guides.
+static func select(models: ModelSelection) -> FerryHullCatalog:
+	var mask := 0
 	for size in range(1, BY_SIZE.size()):
-		result.append(authored and ResourceLoader.exists(BY_SIZE[size]))
-	return result
+		if models.uses_asset("ferry", BY_SIZE[size]):
+			mask |= 1 << (size - 1)
+	return FerryHullCatalog.new(mask)

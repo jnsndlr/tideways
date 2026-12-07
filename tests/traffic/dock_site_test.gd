@@ -112,7 +112,11 @@ func _process(_delta: float) -> bool:
 		if not pin.visible or pin.get_node("Bar") != bar:
 			return _fail("Reselecting the dock must reuse its marker")
 		var buy: Button = _main.hud._dock_button
-		if not buy.is_visible_in_tree() or buy.disabled or not buy.text.contains(Hud.fmt_money(_price)):
+		if (
+			not buy.is_visible_in_tree()
+			or buy.disabled
+			or not buy.text.contains(HudStyle.fmt_money(_price))
+		):
 			return _fail("The selected town did not offer the quoted purchase")
 		buy.pressed.emit()
 		if _main.hud._toast_title.text != "NEW TERMINAL":

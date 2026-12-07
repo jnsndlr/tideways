@@ -6,9 +6,27 @@ logs=$(mktemp -d)
 log="$logs/godot.log"
 trap 'rm -rf "$logs"' EXIT
 
+# Both fast jobs import their own clean checkout. A test script belongs to one job.
+owns_script() {
+  case "$shard:$1" in
+    all:*) return 0 ;;
+    session-ui:tests/session/*|session-ui:tests/ui/*|session-ui:res://scenes/menu.tscn) return 0 ;;
+    session-ui:*|simulation-world:tests/session/*|simulation-world:tests/ui/*|simulation-world:res://scenes/menu.tscn) return 1 ;;
+    simulation-world:*) return 0 ;;
+  esac
+}
+
 check() {
   local phase=$1 expected=$2 start=$SECONDS
   shift 2
+  if [[ $phase != import ]]; then
+    local entry="${!#}" previous='' argument
+    for argument in "$@"; do
+      if [[ $previous == --script ]]; then entry=$argument; break; fi
+      previous=$argument
+    done
+    owns_script "$entry" || return 0
+  fi
   echo "Running $phase"
   if python3 tools/run_ci_phase.py "$phase" "$engine" --headless --path . "$@" 2>&1 | tee "$log"; then
     awk -v phase="$phase" -v expected="$expected" -f tools/godot_result.awk "$log"
@@ -23,6 +41,7 @@ check() {
 }
 
 compare_service() {
+  owns_script tests/traffic/service_cadence_test.gd || return 0
   local scenario=$1 fps
   shift
   for fps in 30 60; do
@@ -33,11 +52,11 @@ compare_service() {
 }
 
 suite=${1:-fast}
-if [[ $suite != fast && $suite != traffic ]]; then
-  echo "Usage: bash tools/fast_ci.sh [fast|traffic]" >&2
-  exit 2
-fi
-
+shard=${2:-all}
+case "$suite:$shard" in
+  fast:all|fast:session-ui|fast:simulation-world|traffic:all) ;;
+  *) echo "Usage: bash tools/fast_ci.sh fast [all|session-ui|simulation-world] or traffic" >&2; exit 2 ;;
+esac
 check import smoke --editor --import
 check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
 check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
@@ -45,6 +64,7 @@ check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -
 check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_test.gd -- --scenario=shared_slip
 compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
+  compare_service busy-harbor-8x --busy-harbor --speed=8
   compare_service midnight-1x --day-end --speed=1
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
@@ -80,8 +100,11 @@ if [[ $suite == traffic ]]; then
   check marine-traffic test --fixed-fps 30 --script tests/traffic/vessel_soak_test.gd -- --verify --seed=123 --frames=20000
   exit 0
 fi
+check script-warnings test --script tests/tooling/script_warnings_test.gd
 check wildlife-residents test --script tests/simulation/wildlife_residents_test.gd
 check vehicle-contact-samples test --script tests/traffic/vehicle_contact_samples_test.gd
+check launch-art-flag test --fixed-fps 30 --script tests/session/launch_menu_return_test.gd -- --classic-ferry
+check launch-seed-return test --fixed-fps 30 --script tests/session/launch_menu_return_test.gd -- --seed=123 --bench=1
 check session-launch-options test --script tests/session/session_launch_options_test.gd
 check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
@@ -159,6 +182,7 @@ check tiny-region test --fixed-fps 30 --script tests/world/tiny_region_test.gd
 check convoy-clearance test --script tests/traffic/convoy_clearance_test.gd
 check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
+check vessel-presentation test --script tests/world/vessel_presentation_test.gd
 check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
 check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
@@ -182,6 +206,7 @@ check authored-pinnipeds test --script tests/world/pinniped_model_test.gd
 check classic-pinnipeds test --script tests/world/pinniped_model_test.gd -- --classic-seals
 check authored-orca test --script tests/world/orca_model_test.gd
 check classic-orca test --script tests/world/orca_model_test.gd -- --classic-orca
+check capture-gull test --fixed-fps 30 --script tools/gull_shots.gd -- --smoke
 check authored-gull test --script tests/world/seagull_model_test.gd
 check classic-gull test --script tests/world/seagull_model_test.gd -- --classic-gull
 check trailer-paint test --script tests/world/trailer_paint_test.gd

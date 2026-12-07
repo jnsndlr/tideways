@@ -4,6 +4,7 @@ extends Control
 const DepartureBoard := preload("res://scripts/ui/departure_board.gd")
 const CompanyNameDialog := preload("res://scenes/company_name_dialog.tscn")
 const MainMapScript := preload("res://scripts/main_map.gd")
+var roll_sandbox_seed: Callable = RegionEntryState.roll_sandbox_seed
 var _name_dialog: ColorRect
 
 @onready var _board: DepartureBoard = $Board
@@ -14,10 +15,11 @@ var _name_dialog: ColorRect
 
 func _ready() -> void:
 	RegionEntryState.player_company = false
+	var entry := Scenes.launch_options.take_initial_entry()
 	if not RegionEntryState.load_error.is_empty():
 		_build()
 		return
-	match Scenes.launch_options.entry:
+	match entry:
 		SessionLaunchOptions.Entry.MAIN_MAP:
 			Scenes.go.call_deferred(get_tree(), Scenes.MAIN_MAP)
 		SessionLaunchOptions.Entry.SANDBOX:
@@ -81,9 +83,7 @@ func _build() -> void:
 	_sandboxes.get_node("Mission").pressed.connect(
 		func(): _ask_name(func(n): _play("", n, "Setting out with an open purse", true))
 	)
-	_sandboxes.get_node("Procedural").pressed.connect(
-		func(): _start(Scenes.SANDBOX, "Rolling a fresh sandbox")
-	)
+	_sandboxes.get_node("Procedural").pressed.connect(_new_sandbox)
 	_display_departures(true)
 	primary.grab_focus()
 	Music.set_mood(get_tree(), Music.Mood.FULL)
@@ -160,6 +160,11 @@ func _play(
 		MainMapScript.start_session(scenario, unlimited, company)
 
 
+func _new_sandbox() -> void:
+	if _start(Scenes.SANDBOX, "Rolling a fresh sandbox"):
+		RegionEntryState.prepare_sandbox(roll_sandbox_seed.call())
+
+
 func _load_saved() -> void:
 	var data := CompanySaveSlot.new(SaveGame._path).read_for_continue()
 	if data.is_empty():
@@ -168,7 +173,7 @@ func _load_saved() -> void:
 	var generated: bool = data.get("region") == "generated"
 	if _start(Scenes.SANDBOX if generated else Scenes.MAIN_MAP, "Picking up where you left off"):
 		if generated:
-			RegionEntryState.sandbox_seed = data.snapshot.network.seed.to_int()
+			RegionEntryState.prepare_sandbox(data.snapshot.network.seed.to_int())
 		else:
 			RegionEntryState.layout = null
 			RegionEntryState.unsaved = false

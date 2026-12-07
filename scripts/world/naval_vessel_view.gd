@@ -2,6 +2,7 @@ class_name NavalVesselView
 extends RefCounted
 ## Installs the authored hull and samples its visible waterline once per model.
 
+const STATION_HULL := "res://assets/models/coast_guard/%s.glb"
 const TUG_GLB := "res://assets/models/navy_tug_mid.glb"
 const SUB_GLB := "res://assets/models/nuclear_sub_mid.glb"
 const NAUTILUS_GLB := "res://assets/models/fantasy_sub_mid.glb"
@@ -10,6 +11,11 @@ static var _waterlines := {}  # glb -> its waterline, measured from the mesh (mo
 
 
 static func fit(vessel: NavalVessel) -> void:
+	if vessel is CoastGuardBoat:
+		var station_scene := load(STATION_HULL % vessel.kind) as PackedScene
+		if station_scene:
+			vessel.add_child(station_scene.instantiate())
+		return
 	var glb: String = {"tug": TUG_GLB, "nautilus": NAUTILUS_GLB}.get(vessel.spec.id, SUB_GLB)
 	var scene := load(glb) as PackedScene
 	if scene:

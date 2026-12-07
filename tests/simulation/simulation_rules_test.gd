@@ -151,7 +151,7 @@ func check_departures() -> void:
 func loading_ferry(route: MapData.Route, a: Terminal, b: Terminal) -> Ferry:
 	var boat := Ferry.new()
 	boat.route = route
-	boat.fc = FerryClass.of(1)
+	boat.fc = Scenes.launch_options.simulation.hulls.of(1)
 	boat.term_a = a
 	boat.term_b = b
 	boat.state = Ferry.State.LOADING

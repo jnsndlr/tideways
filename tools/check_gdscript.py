@@ -63,9 +63,15 @@ def check_file(path, before):
     except UnexpectedInput:
         # A change can repair old syntax that this toolkit could not parse.
         previous = Counter((p.name, p.description) for p in problems)
+    previous_length = len(before.splitlines())
     for problem in problems:
         key = (problem.name, problem.description)
-        if problem.line - 1 in changed or previous[key] <= 0:
+        if problem.name == "max-file-lines":
+            # This finding is reported on EOF regardless of which line caused it.
+            report = previous[key] <= 0 or len(lines) > previous_length
+        else:
+            report = problem.line - 1 in changed or previous[key] <= 0
+        if report:
             findings.append(f"{path}:{problem.line}: {problem.description} ({problem.name})")
         previous[key] -= 1
     for _, start, end, _, _ in edits(lines, formatted.splitlines(keepends=True)):
