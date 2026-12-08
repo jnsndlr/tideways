@@ -160,14 +160,14 @@ func _maybe_go_out() -> void:
 func depart() -> void:
 	if berth_group:
 		berth_group.release()
-	if not traffic.try_lock(marina, self):
+	if not traffic.harbour_manoeuvres.try_lock(marina, self):
 		dwell = 3.0
 		return
 	var from := _berth_pos(marina, berth, Layout.MARINA_BACKOUT_U)
 	var r := traffic.rng.randf()
 	var goals: Array[Vector2] = []
 	if r < 0.68:
-		var sp := traffic.reserve_spot(self, from)
+		var sp := traffic.destinations.reserve_spot(self, from)
 		if sp != null:
 			trip = Trip.COVE
 			spot = sp
@@ -175,15 +175,15 @@ func depart() -> void:
 			overnight = traffic.rng.randf() < OVERNIGHT[traffic.sim.season() % 4]
 			goals.append(_approach_point())
 	if goals.is_empty() and r < 0.88 and traffic.sim.map.marinas.size() > 1:
-		var pick := traffic.reserve_berth(self)
+		var pick := traffic.destinations.reserve_berth(self)
 		if not pick.is_empty() and pick[0] != marina:
 			trip = Trip.MARINA
-			traffic.release_berth(marina, berth, self)
+			traffic.destinations.release_berth(marina, berth, self)
 			dest = pick[0]
 			dest_berth = pick[1]
 			goals.append(traffic.wait_spot(dest, dest_berth))
 		elif not pick.is_empty() and (pick[0] != marina or pick[1] != berth):
-			traffic.release_berth(pick[0], pick[1], self)
+			traffic.destinations.release_berth(pick[0], pick[1], self)
 	if goals.is_empty():
 		trip = Trip.RUN
 		for k in traffic.rng.randi_range(1, 2):
@@ -191,7 +191,7 @@ func depart() -> void:
 			if via != Vector2.INF:
 				goals.append(via)
 		if goals.is_empty():
-			traffic.unlock(marina, self)
+			traffic.harbour_manoeuvres.unlock(marina, self)
 			dwell = 60.0
 			return
 		goals.append(traffic.wait_spot(marina, berth))
@@ -224,7 +224,7 @@ func _waypoint(from: Vector2) -> Vector2:
 
 ## Starts it lying at anchor in a cove (for boats already out when the map opens).
 func start_at_anchor() -> bool:
-	var sp := traffic.reserve_spot(self, pos2())
+	var sp := traffic.destinations.reserve_spot(self, pos2())
 	if sp == null:
 		return false
 	spot = sp
@@ -261,19 +261,19 @@ func _navigate(delta: float) -> void:
 				elif _outbound:
 					state = State.ANCHORING
 					helm.set_goal(spot.pos)
-				elif traffic.try_lock(dest, self):
+				elif traffic.harbour_manoeuvres.try_lock(dest, self):
 					_begin_berthing()
 					return
 				else:
 					_let_go()
 					state = State.WAITING
-					traffic.queue_for(dest, self)
+					traffic.harbour_manoeuvres.queue_for(dest, self)
 		State.ANCHORING:
 			if pos2().distance_to(spot.pos) < 4.5:
 				_let_go_anchor()
 				return
 		State.WAITING:
-			if traffic.try_lock(dest, self):
+			if traffic.harbour_manoeuvres.try_lock(dest, self):
 				_begin_berthing()
 				return
 	helm.update(delta)
@@ -399,7 +399,7 @@ func _weigh(delta: float) -> void:
 	_pose(delta)
 	if f < 1.0:
 		return
-	traffic.release_spot(spot, self)
+	traffic.destinations.release_spot(spot, self)
 	spot = null
 	_outbound = false
 	_goals = [traffic.wait_spot(dest, dest_berth)]
@@ -419,7 +419,7 @@ func _in_no_wake_zone() -> bool:
 	var p := pos2() + Vector2(sin(_yaw), cos(_yaw)) * clampf(speed * 4.0, 0.0, 75.0)
 	if traffic.near_harbour(p, NO_WAKE_HARBOUR):
 		return true
-	for a in traffic.anchorages:
+	for a in traffic.destinations.anchorages:
 		if a.center.distance_to(p) < NO_WAKE_COVE:
 			return true
 	for o in traffic.helm_candidates(p, NO_WAKE_MOORED):

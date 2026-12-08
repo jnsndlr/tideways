@@ -113,12 +113,12 @@ func assign(sh: CargoShip, meet: Vector2, work_side: float) -> void:
 		State.ALONGSIDE:
 			_cast_off()
 		State.RETURNING, State.WAITING:
-			traffic.leave_queue(wharf, self)
+			traffic.harbour_manoeuvres.leave_queue(wharf, self)
 			_set_out(meet)
 
 
 func _cast_off() -> void:
-	if not traffic.try_lock(wharf, self):
+	if not traffic.harbour_manoeuvres.try_lock(wharf, self):
 		return
 	state = State.LEAVING
 	_leave()
@@ -224,13 +224,13 @@ func _navigate(delta: float) -> void:
 				return
 		State.RETURNING:
 			if helm.distance_left() < GOAL_R:
-				if traffic.try_lock(wharf, self):
+				if traffic.harbour_manoeuvres.try_lock(wharf, self):
 					_begin_arriving()
 					return
 				state = State.WAITING
-				traffic.queue_for(wharf, self)
+				traffic.harbour_manoeuvres.queue_for(wharf, self)
 		State.WAITING:
-			if traffic.try_lock(wharf, self):
+			if traffic.harbour_manoeuvres.try_lock(wharf, self):
 				_begin_arriving()
 				return
 	helm.update(delta)

@@ -131,12 +131,12 @@ func _plan_next_trip() -> void:
 
 
 func _cast_off() -> void:
-	var g := traffic.reserve_ground(self)
+	var g := traffic.destinations.reserve_ground(self)
 	if g == null:
 		_sail_at = _now() + 30.0
 		return
-	if not traffic.try_lock(quay, self):
-		traffic.release_ground(g, self)
+	if not traffic.harbour_manoeuvres.try_lock(quay, self):
+		traffic.destinations.release_ground(g, self)
 		return
 	ground = g
 	fish_hold = 0.0
@@ -151,14 +151,14 @@ func _cast_off() -> void:
 
 ## Starts it already out on its ground (for boats at sea when the map opens).
 func start_at_sea() -> bool:
-	var g := traffic.reserve_ground(self)
+	var g := traffic.destinations.reserve_ground(self)
 	if g == null:
 		return false
 	_tow_end = 1.0 if traffic.rng.randf() < 0.5 else -1.0
 	_tow_across = traffic.rng.randf_range(-FishingGround.HALF_WIDTH, FishingGround.HALF_WIDTH)
 	var p := g.at(traffic.rng.randf_range(-0.6, 0.6) * _tow_end, _tow_across)
 	if not traffic.is_clear(p, 75.0, self):
-		traffic.release_ground(g, self)
+		traffic.destinations.release_ground(g, self)
 		return false
 	ground = g
 	fish_hold = traffic.rng.randf_range(0.1, 0.35)
@@ -225,14 +225,14 @@ func _navigate(delta: float) -> void:
 			_work(delta)
 		State.HOMEWARD:
 			if helm.distance_left() < GOAL_R:
-				if traffic.try_lock(quay, self):
+				if traffic.harbour_manoeuvres.try_lock(quay, self):
 					_begin_arriving()
 					return
 				state = State.WAITING
-				traffic.queue_for(quay, self)
+				traffic.harbour_manoeuvres.queue_for(quay, self)
 				helm.set_goal(_holding_position())
 		State.WAITING:
-			if traffic.try_lock(quay, self):
+			if traffic.harbour_manoeuvres.try_lock(quay, self):
 				_begin_arriving()
 				return
 	helm.update(delta)
@@ -313,7 +313,7 @@ func _holding_position() -> Vector2:
 
 
 func _head_home() -> void:
-	traffic.release_ground(ground, self)
+	traffic.destinations.release_ground(ground, self)
 	state = State.HOMEWARD
 	helm.set_goal(traffic.wait_spot(quay, berth))
 

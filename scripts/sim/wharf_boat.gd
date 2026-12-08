@@ -6,7 +6,7 @@ extends HelmVessel
 ## Alongside, it lies against the wharf's face pointing along it. It comes in
 ## along the lane off the face from astern and crabs in sideways, and leaves the
 ## same way round (crab out, then ahead along the lane); those manoeuvres take
-## the wharf's lock (MarineTraffic.try_lock), and an arriving boat waits its turn
+## the wharf's lock (HarbourManoeuvres.try_lock), and an arriving boat waits its turn
 ## off the wharf (MarineTraffic.wait_spot). Out on the water a Helm steers it.
 
 const CRAB_SPEED := 1.8
@@ -147,7 +147,7 @@ func _follow_path(delta: float) -> void:
 		_start_leg(next[0], next[1])
 		return
 	path = null
-	traffic.unlock(wharf, self)
+	traffic.harbour_manoeuvres.unlock(wharf, self)
 	if _coming_in:
 		_came_alongside()
 	else:
@@ -160,7 +160,7 @@ func _follow_path(delta: float) -> void:
 func waiting_on() -> Array[Vessel]:
 	var out := super()
 	if waiting_for_berth():
-		var h := traffic.lock_holder(wharf)
+		var h := traffic.harbour_manoeuvres.lock_holder(wharf)
 		if h != null:
 			out.append(h)
 	return out
