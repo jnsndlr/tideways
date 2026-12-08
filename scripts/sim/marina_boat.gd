@@ -3,9 +3,9 @@ extends HelmVessel
 ## A small boat kept at a marina berth: sailboats and motor yachts. This is the
 ## part they share: backing straight out of its berth to leave, and coming in
 ## from off the marina along a set leg to berth bow-in. Both manoeuvres take the
-## marina's lock (MarineTraffic.try_lock); a boat arriving while another holds it
+## marina's lock (HarbourManoeuvres.try_lock); a boat arriving while another holds it
 ## waits its turn off the marina (MarineTraffic.wait_spot). Its berth is held for
-## it while it is away (MarineTraffic.reserve_berth).
+## it while it is away (MarineDestinations.reserve_berth).
 
 const REVERSE_SPEED := 2.1
 const BERTH_ENTRY_RADIUS := 36.0  # take the fixed approach at the fairway entrance
@@ -231,7 +231,7 @@ func _clear_of_marina(dist: float) -> bool:
 ## Lets go of the marina it is leaving.
 func _let_go() -> void:
 	if _leaving:
-		traffic.unlock(_leaving, self)
+		traffic.harbour_manoeuvres.unlock(_leaving, self)
 		_leaving = null
 
 
@@ -310,7 +310,7 @@ func _berth_in(delta: float) -> void:
 	position = Vector3(p.x, sin(_bob * 1.6) * 0.15, p.y)
 	_pose(delta)
 	if path.length - s < 0.06:
-		traffic.unlock(dest, self)
+		traffic.harbour_manoeuvres.unlock(dest, self)
 		_arriving = false
 		marina = dest
 		berth = dest_berth
@@ -324,7 +324,7 @@ func _berth_in(delta: float) -> void:
 func waiting_on() -> Array[Vessel]:
 	var out := super()
 	if waiting_for_berth():
-		var h := traffic.lock_holder(dest)
+		var h := traffic.harbour_manoeuvres.lock_holder(dest)
 		if h != null:
 			out.append(h)
 	return out

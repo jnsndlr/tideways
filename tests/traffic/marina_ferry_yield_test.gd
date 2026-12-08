@@ -77,7 +77,7 @@ func run() -> void:
 	dest.slips = [{"mouth": Vector2(0, 500), "out": Vector2(0, 525), "at": Vector2(12, 525)}]
 	boat.dest = dest
 	boat.dest_berth = Layout.MARINA_BERTHS
-	var has_lock := traffic.try_lock(dest, boat)
+	var has_lock := traffic.harbour_manoeuvres.try_lock(dest, boat)
 	boat._begin_berthing()
 	check(
 		has_lock and boat.free_nav and boat.path == null and boat.helm != null,
@@ -104,7 +104,10 @@ func run() -> void:
 		not boat.free_nav and boat.helm == null and boat.path != null,
 		"The yacht takes its fixed berthing path near the fairway entrance"
 	)
-	check(not traffic.try_lock(dest, ferry), "The marina stays reserved through the handover")
+	check(
+		not traffic.harbour_manoeuvres.try_lock(dest, ferry),
+		"The marina stays reserved through the handover"
+	)
 	sim.free()
 	finish()
 

@@ -49,7 +49,7 @@ func check_haul_and_landing(sim: Simulation, with_view: bool) -> void:
 		boat.add_child(view)
 	check_gear(view, lamps, [], false, "before the first trip")
 
-	boat.ground = sim.marine.reserve_ground(boat)
+	boat.ground = sim.marine.destinations.reserve_ground(boat)
 	boat._start_helm(FishingBoat.State.FISHING)
 	boat._begin_shooting()
 	var fishing_lights := [Models.trawler_nav_lights(), Models.trawler_working_lights()]

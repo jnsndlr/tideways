@@ -23,7 +23,7 @@ func run() -> void:
 	root.add_child(second)
 	first.setup(traffic, "First", VesselTypes.fishing_boats()[0], quay, 0, 0)
 	second.setup(traffic, "Second", VesselTypes.fishing_boats()[0], quay, 1, 0)
-	check(traffic.try_lock(quay, first), "First trawler takes the quay")
+	check(traffic.harbour_manoeuvres.try_lock(quay, first), "First trawler takes the quay")
 	var station := traffic.wait_spot(quay, 1)
 	second.position = Vector3(station.x, 0.0, station.y)
 	second._start_helm(FishingBoat.State.HOMEWARD)
@@ -47,7 +47,7 @@ func run() -> void:
 		"A waiter holds where it is when the offshore path crosses closed water"
 	)
 	traffic.nav.small.set_point_solid(channel, false)
-	traffic.unlock(quay, first)
+	traffic.harbour_manoeuvres.unlock(quay, first)
 	second._navigate(0.1)
 	check(second.state == FishingBoat.State.ARRIVING, "The waiter enters when the lock clears")
 	first.free()

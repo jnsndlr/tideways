@@ -124,7 +124,7 @@ func _set_sails(up: bool) -> void:
 func depart(progress := 0.0) -> void:
 	if berth_group:
 		berth_group.release()
-	var pick := traffic.reserve_berth(self)
+	var pick := traffic.destinations.reserve_berth(self)
 	if pick.is_empty():
 		dwell = 30.0
 		return
@@ -132,18 +132,21 @@ func depart(progress := 0.0) -> void:
 	var db: int = pick[1]
 	var home := dm == marina and db == berth
 	var goals := _plan_goals(dm, db)
-	if goals.is_empty() or (progress <= 0.0 and not traffic.try_lock(marina, self)):
+	if (
+		goals.is_empty()
+		or (progress <= 0.0 and not traffic.harbour_manoeuvres.try_lock(marina, self))
+	):
 		if not home:
-			traffic.release_berth(dm, db, self)
+			traffic.destinations.release_berth(dm, db, self)
 		dwell = 30.0 if goals.is_empty() else 3.0
 		return
 	if progress > 0.0 and not _place_part_way(goals, progress):
 		if not home:
-			traffic.release_berth(dm, db, self)
+			traffic.destinations.release_berth(dm, db, self)
 		dwell = 3.0
 		return
 	if not home:
-		traffic.release_berth(marina, berth, self)
+		traffic.destinations.release_berth(marina, berth, self)
 	dest = dm
 	dest_berth = db
 	_goals = goals
@@ -254,14 +257,14 @@ func _navigate(delta: float) -> void:
 			if not final:
 				_goals.pop_front()
 				helm.set_goal(_goals[0])
-			elif traffic.try_lock(dest, self):
+			elif traffic.harbour_manoeuvres.try_lock(dest, self):
 				_begin_berthing()
 				return
 			else:
 				_let_go()
 				state = State.WAITING
-				traffic.queue_for(dest, self)
-	if state == State.WAITING and traffic.try_lock(dest, self):
+				traffic.harbour_manoeuvres.queue_for(dest, self)
+	if state == State.WAITING and traffic.harbour_manoeuvres.try_lock(dest, self):
 		_begin_berthing()
 		return
 	_motor_clear(delta, final)

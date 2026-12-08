@@ -128,10 +128,8 @@ var convoy: Array[NavalVessel] = []
 var cargo_ships: Array[CargoShip] = []
 var lanes: ShippingLanes  # the cargo channels, if the map has any
 var fishing_boats: Array[FishingBoat] = []
-var grounds: Array[FishingGround] = []
-var anchorages: Array[Anchorage] = []
+var destinations := MarineDestinations.new(rng)
 var pilotage: Pilotage
-var berths := {}  # marina id -> Array of the MarinaBoat holding each berth (or null)
 var corridors := {}  # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
 var tall_ship: TallShip  # the Lady Washington, if the map keeps her
@@ -160,8 +158,7 @@ func prepare(s: Simulation) -> void:
 
 func _use_charts(charts: MarineCharts) -> void:
 	nav = charts.nav
-	grounds = charts.grounds
-	anchorages = charts.anchorages
+	destinations.use_charts(charts)
 
 
 func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget = null) -> void:
@@ -180,10 +177,7 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 		f.claim_corridors_at_start()
 	for f in s.ferries:
 		_register(f, RANK_FERRY)
-	for m in s.map.marinas:
-		var row := []
-		row.resize(Layout.MARINA_BERTHS + m.slips.size())
-		berths[m.id] = row
+	destinations.open_berths(s.map.marinas)
 	await _spawn_sailboats(frames)
 	if frames and not await frames.can_continue():
 		return
@@ -211,7 +205,7 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 				sailboats.size(),
 				motor_yachts.size(),
 				s.map.quays.size(),
-				grounds.size(),
+				destinations.grounds.size(),
 				fishing_boats.size(),
 				pilotage.pilot_boats.size(),
 				pilotage.tugs.size(),
@@ -554,7 +548,7 @@ func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 					rng.randi_range(0, ysp.variants - 1),
 					rng.randf_range(2.0, 120.0)
 				)
-				berths[m.id][b] = y
+				destinations.occupy_berth(m, b, y)
 				motor_yachts.append(y)
 				_register(y, RANK_POWER)
 				continue
@@ -568,7 +562,7 @@ func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 				b,
 				rng.randf_range(2.0, 90.0)
 			)
-			berths[m.id][b] = boat
+			destinations.occupy_berth(m, b, boat)
 			sailboats.append(boat)
 			_register(boat, RANK_SAIL)
 			k += 1
@@ -628,52 +622,7 @@ func _spawn_slip_boats(names: Array, yacht_names: Array) -> void:
 				motor_yachts.append(y)
 				_register(y, RANK_POWER)
 				boat = y
-			berths[m.id][b] = boat
-
-
-## Picks a free berth for `boat` to sail to (another marina if there is one,
-## otherwise back home) and reserves it. Returns [marina, berth] or [].
-func reserve_berth(boat: MarinaBoat) -> Array:
-	if boat.berth >= Layout.MARINA_BERTHS:
-		return [boat.marina, boat.berth]  # slip boats go out and come home
-	var options: Array = []
-	for m in sim.map.marinas:
-		if m == boat.marina and sim.map.marinas.size() > 1 and rng.randf() < 0.85:
-			continue
-		var row: Array = berths[m.id]
-		for b in Layout.MARINA_BERTHS:
-			if row[b] == null or row[b] == boat:
-				options.append([m, b])
-	if options.is_empty():
-		return []
-	var pick: Array = options[rng.randi_range(0, options.size() - 1)]
-	berths[pick[0].id][pick[1]] = boat
-	return pick
-
-
-func release_berth(m: MapData.Marina, b: int, boat: MarinaBoat) -> void:
-	if berths[m.id][b] == boat:
-		berths[m.id][b] = null
-
-
-func try_lock(h: MapData.Harbour, who: Vessel) -> bool:
-	return harbour_manoeuvres.try_lock(h, who)
-
-
-func queue_for(h: MapData.Harbour, who: Vessel) -> void:
-	harbour_manoeuvres.queue_for(h, who)
-
-
-func leave_queue(h: MapData.Harbour, who: Vessel) -> void:
-	harbour_manoeuvres.leave_queue(h, who)
-
-
-func lock_holder(h: MapData.Harbour) -> Vessel:
-	return harbour_manoeuvres.lock_holder(h)
-
-
-func unlock(h: MapData.Harbour, who: Vessel) -> void:
-	harbour_manoeuvres.unlock(h, who)
+			destinations.occupy_berth(m, b, boat)
 
 
 # --- Fishing boats ------------------------------------------------------------------
@@ -682,7 +631,7 @@ func unlock(h: MapData.Harbour, who: Vessel) -> void:
 ## A boat or two at each fish quay. Those that would have gone out before the map
 ## opens are already out on their grounds.
 func _spawn_fishing_boats() -> void:
-	if grounds.is_empty():
+	if destinations.grounds.is_empty():
 		return
 	var types := VesselTypes.fishing_boats()
 	var k := sim.map.map_seed
@@ -706,69 +655,6 @@ func _spawn_fishing_boats() -> void:
 	for boat in fishing_boats:
 		if rng.randf() < 0.75:
 			boat.start_at_sea()
-
-
-## A ground for `boat` to work today, free of other boats, and reserved for it:
-## the better grounds more often, the nearer ones more often. Null if none is free.
-func reserve_ground(boat: FishingBoat) -> FishingGround:
-	var home := boat.pos2()
-	var total := 0.0
-	var free: Array[FishingGround] = []
-	var weights: Array[float] = []
-	for g in grounds:
-		if g.worked_by != null and g.worked_by != boat and is_instance_valid(g.worked_by):
-			continue
-		var w := g.richness / (1.0 + g.center.distance_to(home) / 900.0)
-		free.append(g)
-		weights.append(w)
-		total += w
-	if free.is_empty():
-		return null
-	var r := rng.randf() * total
-	for i in free.size():
-		r -= weights[i]
-		if r <= 0.0 or i == free.size() - 1:
-			free[i].worked_by = boat
-			return free[i]
-	return null
-
-
-func release_ground(g: FishingGround, boat: FishingBoat) -> void:
-	if g != null and g.worked_by == boat:
-		g.worked_by = null
-
-
-# --- Anchorages ---------------------------------------------------------------------
-
-
-## A free spot in a cove for `boat`, reserved for it: the more sheltered coves
-## more often, the nearer ones (to `from`) more often. Null if none is free.
-func reserve_spot(boat: Vessel, from: Vector2) -> Anchorage.Spot:
-	var free: Array[Anchorage.Spot] = []
-	var weights: Array[float] = []
-	var total := 0.0
-	for a in anchorages:
-		for sp in a.spots:
-			if sp.taken_by != null and is_instance_valid(sp.taken_by) and sp.taken_by != boat:
-				continue
-			var w := a.shelter * a.shelter / (1.0 + sp.pos.distance_to(from) / 1050.0)
-			free.append(sp)
-			weights.append(w)
-			total += w
-	if free.is_empty():
-		return null
-	var r := rng.randf() * total
-	for i in free.size():
-		r -= weights[i]
-		if r <= 0.0 or i == free.size() - 1:
-			free[i].taken_by = boat
-			return free[i]
-	return null
-
-
-func release_spot(sp: Anchorage.Spot, boat: Vessel) -> void:
-	if sp != null and sp.taken_by == boat:
-		sp.taken_by = null
 
 
 # --- Cargo ships --------------------------------------------------------------------

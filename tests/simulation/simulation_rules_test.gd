@@ -21,6 +21,7 @@ func _initialize() -> void:
 	check_navigation()
 	check_pilot_transfer()
 	check_harbour_access()
+	check_marina_reservations()
 	check_wildlife_daylight()
 	check_wildlife_photo()
 	if failures == 0:
@@ -209,24 +210,41 @@ func check_navigation() -> void:
 	expect(path.tangent(5, 0.5).is_equal_approx(Vector2.DOWN), "Heading should follow the current leg")
 
 
+func check_marina_reservations() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 123
+	var destinations := MarineDestinations.new(rng)
+	var marina := MapData.Marina.new()
+	destinations.open_berths([marina])
+	var resident := MotorYacht.new()
+	var visitor := Sailboat.new()
+	for berth in Layout.MARINA_BERTHS:
+		destinations.occupy_berth(marina, berth, resident)
+	destinations.release_berth(marina, 1, visitor)
+	expect(destinations.reserve_berth(visitor).is_empty(), "Only the occupant may free a berth")
+	destinations.release_berth(marina, 1, resident)
+	expect(destinations.reserve_berth(visitor) == [marina, 1], "The visitor gets the vacant berth")
+	resident.free()
+	visitor.free()
+
+
 func check_harbour_access() -> void:
-	var traffic := MarineTraffic.new()
+	var manoeuvres := HarbourManoeuvres.new()
 	var harbour := MapData.Harbour.new()
 	var arriving := Vessel.new()
 	var next := Vessel.new()
 	var leaving := Vessel.new()
-	traffic.queue_for(harbour, arriving)
-	traffic.queue_for(harbour, next)
-	expect(not traffic.try_lock(harbour, leaving), "Departures should yield to queued arrivals")
-	expect(traffic.try_lock(harbour, arriving), "First arrival should enter")
-	traffic.unlock(harbour, next)
-	expect(not traffic.try_lock(harbour, next), "Only the holder may free the harbour")
-	traffic.unlock(harbour, arriving)
-	expect(traffic.try_lock(harbour, next), "Next arrival should enter after release")
+	manoeuvres.queue_for(harbour, arriving)
+	manoeuvres.queue_for(harbour, next)
+	expect(not manoeuvres.try_lock(harbour, leaving), "Departures should yield to queued arrivals")
+	expect(manoeuvres.try_lock(harbour, arriving), "First arrival should enter")
+	manoeuvres.unlock(harbour, next)
+	expect(not manoeuvres.try_lock(harbour, next), "Only the holder may free the harbour")
+	manoeuvres.unlock(harbour, arriving)
+	expect(manoeuvres.try_lock(harbour, next), "Next arrival should enter after release")
 	next.free()
-	expect(traffic.lock_holder(harbour) == null, "A removed holder should leave the harbour clear")
-	expect(traffic.try_lock(harbour, leaving), "A vessel can enter after the previous holder disappears")
-	traffic.free()
+	expect(manoeuvres.lock_holder(harbour) == null, "A removed holder leaves the harbour clear")
+	expect(manoeuvres.try_lock(harbour, leaving), "A new vessel enters after the holder disappears")
 	arriving.free()
 	leaving.free()
 

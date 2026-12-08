@@ -49,7 +49,7 @@ func _process(delta: float) -> bool:
 			var q: Array = mt.harbour_manoeuvres._queue[h]
 			if q.is_empty():
 				continue
-			var hold := mt.lock_holder(h)
+			var hold := mt.harbour_manoeuvres.lock_holder(h)
 			var names := []
 			for w in q:
 				names.append(

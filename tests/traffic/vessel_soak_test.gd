@@ -151,7 +151,7 @@ func _process(delta: float) -> bool:
 				reported[a] = true
 				var extra := ""
 				if a is Sailboat and a.dest:
-					var h: Vessel = sim.marine.lock_holder(a.dest)
+					var h: Vessel = sim.marine.harbour_manoeuvres.lock_holder(a.dest)
 					extra = " [lock: %s]" % ("none" if h == null else "%s %s at %s" % [h.vessel_name, h.status_text(), h.pos2()])
 				if a is HelmVessel and a.helm:
 					var hm: Helm = a.helm
