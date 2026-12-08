@@ -20,21 +20,88 @@ extends Node
 
 signal vessel_registered(vessel: Vessel)
 
-const SAIL_NAMES := ["Windsong", "Blue Heron", "Sea Otter", "Kittiwake", "Halcyon", "Second Wind",
-	"Puffin", "Moonraker", "Tern", "Salt Spray", "Whimbrel", "Northern Light", "Selkie", "Dovekie",
-	"Sandpiper", "Wayfarer", "Petrel", "Fair Isle", "Larkspur", "Merganser", "Loon", "Skerry",
-	"Cormorant II", "Seabright", "Gannet", "Islay", "Brant", "Westerly"]
-const CARGO_NAMES := ["Pacific Trader", "Nordic Star", "Cascade Carrier", "Salish Voyager",
-	"Coastal Venture", "Georgia Strait", "Harbour Pride", "Ocean Ranger", "Juan de Fuca", "Arctic Tern"]
-const YACHT_NAMES := ["Serenity", "Knot Working", "Reel Time", "Sea Esta", "Island Time", "Aquavit",
-	"Blue Moon", "Liquid Asset", "Wanderlust", "Sundowner", "Pacific Rose", "Osprey", "Second Star", "Driftaway",
-	"Tide Runner", "Madrona Lady", "Free Spirit", "Orca Bay"]
-const FISH_NAMES := ["Northern Dawn", "Ocean Harvest", "Kristi Ann", "Sea Wolf", "Arctic Fox", "Pacific Pride",
-	"Mary Ellen", "Silver Bay", "Westward", "Sea Rover", "Kodiak Queen", "Morning Star", "Lady Grace", "Provider"]
+const SAIL_NAMES := [
+	"Windsong",
+	"Blue Heron",
+	"Sea Otter",
+	"Kittiwake",
+	"Halcyon",
+	"Second Wind",
+	"Puffin",
+	"Moonraker",
+	"Tern",
+	"Salt Spray",
+	"Whimbrel",
+	"Northern Light",
+	"Selkie",
+	"Dovekie",
+	"Sandpiper",
+	"Wayfarer",
+	"Petrel",
+	"Fair Isle",
+	"Larkspur",
+	"Merganser",
+	"Loon",
+	"Skerry",
+	"Cormorant II",
+	"Seabright",
+	"Gannet",
+	"Islay",
+	"Brant",
+	"Westerly"
+]
+const CARGO_NAMES := [
+	"Pacific Trader",
+	"Nordic Star",
+	"Cascade Carrier",
+	"Salish Voyager",
+	"Coastal Venture",
+	"Georgia Strait",
+	"Harbour Pride",
+	"Ocean Ranger",
+	"Juan de Fuca",
+	"Arctic Tern"
+]
+const YACHT_NAMES := [
+	"Serenity",
+	"Knot Working",
+	"Reel Time",
+	"Sea Esta",
+	"Island Time",
+	"Aquavit",
+	"Blue Moon",
+	"Liquid Asset",
+	"Wanderlust",
+	"Sundowner",
+	"Pacific Rose",
+	"Osprey",
+	"Second Star",
+	"Driftaway",
+	"Tide Runner",
+	"Madrona Lady",
+	"Free Spirit",
+	"Orca Bay"
+]
+const FISH_NAMES := [
+	"Northern Dawn",
+	"Ocean Harvest",
+	"Kristi Ann",
+	"Sea Wolf",
+	"Arctic Fox",
+	"Pacific Pride",
+	"Mary Ellen",
+	"Silver Bay",
+	"Westward",
+	"Sea Rover",
+	"Kodiak Queen",
+	"Morning Star",
+	"Lady Grace",
+	"Provider"
+]
 # Below this fleet size the full scan costs less on the seed 123 opening.
 const HELM_INDEX_MIN_FLEET := 96
 const MAX_CARGO := 2
-const CARGO_GAP := Vector2(35.0, 90.0)   # game minutes between cargo ships
+const CARGO_GAP := Vector2(35.0, 90.0)  # game minutes between cargo ships
 const RANK_SAIL := 1000
 const RANK_POWER := 1200
 const RANK_FISH := 1500
@@ -64,8 +131,8 @@ var fishing_boats: Array[FishingBoat] = []
 var grounds: Array[FishingGround] = []
 var anchorages: Array[Anchorage] = []
 var pilotage: Pilotage
-var berths := {}            # marina id -> Array of the MarinaBoat holding each berth (or null)
-var corridors := {}         # route id -> Array of the Corridors along it
+var berths := {}  # marina id -> Array of the MarinaBoat holding each berth (or null)
+var corridors := {}  # route id -> Array of the Corridors along it
 var coast_guard: Array[CoastGuardBoat] = []
 var tall_ship: TallShip  # the Lady Washington, if the map keeps her
 var harbour_manoeuvres := HarbourManoeuvres.new()
@@ -75,7 +142,7 @@ var _neighborhood: VesselNeighborhood
 var _clearance := MarineClearance.new()
 var _wake_sources: Array[Vessel] = []
 var _wake_sources_dirty := true
-var _wait_spots := {}       # harbour -> where boats wait to go in (see wait_spot)
+var _wait_spots := {}  # harbour -> where boats wait to go in (see wait_spot)
 var _cargo_timer := 0.0
 var _next := 0
 var _cargo_named := 0
@@ -227,6 +294,7 @@ func remove(v: Vessel) -> void:
 
 # --- Ferry corridors ---------------------------------------------------------------
 
+
 ## Where two ferry routes run too close for both to be sailed at once:
 ## `span[route id]` is the stretch of each (curve offsets from the route's A end)
 ## where a hull would be in the other route's way, `owner` the ferry that has the
@@ -237,9 +305,9 @@ func remove(v: Vessel) -> void:
 class Corridor:
 	var span := {}
 	var docked := {}
-	var boats: Array[Ferry] = []    # every boat on its routes
+	var boats: Array[Ferry] = []  # every boat on its routes
 	var owner: Ferry = null
-	var key := ""                   # the same for the corridor found afresh
+	var key := ""  # the same for the corridor found afresh
 	var holding_point := Vector2.INF  # offshore queue for a shared slip approach
 
 
@@ -276,7 +344,7 @@ func _find_corridors() -> void:
 			var f1 := biggest_on(r1)
 			var f2 := biggest_on(r2)
 			if f1 == null or f2 == null:
-				continue   # no boat sails it (its schedule could not be run)
+				continue  # no boat sails it (its schedule could not be run)
 			var w1 := _in_the_way(f1, r1, f2, r2)
 			var w2 := _in_the_way(f2, r2, f1, r1)
 			var span1: Vector2 = w1[0]
@@ -311,7 +379,9 @@ func _find_corridors() -> void:
 			var point := r.curve.sample_baked(reach if end_a else r.length - reach)
 			c.holding_point = Vector2(point.x, point.z)
 			c.key = JSON.stringify(["approach", r.key, sim.map.towns[r.a if end_a else r.b].key])
-			c.span[r.id] = Vector2(-60.0, reach) if end_a else Vector2(r.length - reach, r.length + 60.0)
+			c.span[r.id] = (
+				Vector2(-60.0, reach) if end_a else Vector2(r.length - reach, r.length + 60.0)
+			)
 			c.docked[r.id] = Vector2i(1, 0) if end_a else Vector2i(0, 1)
 			c.boats = boats
 			corridors[r.id].append(c)
@@ -345,7 +415,7 @@ func boats_on(r: MapData.Route) -> Array[Ferry]:
 	var out: Array[Ferry] = []
 	for f in sim.ferries:
 		if not f.assigned:
-			continue   # (bought, not yet given stops: she sails nothing)
+			continue  # (bought, not yet given stops: she sails nothing)
 		if r in f.legs or f.route == r:
 			out.append(f)
 	return out
@@ -404,7 +474,11 @@ func _in_the_way(f: Ferry, r: MapData.Route, other: Ferry, other_r: MapData.Rout
 			var near := []
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
-					near.append_array(buckets.get(Vector2i(floori(mid.x / cell) + dx, floori(mid.y / cell) + dy), []))
+					near.append_array(
+						buckets.get(
+							Vector2i(floori(mid.x / cell) + dx, floori(mid.y / cell) + dy), []
+						)
+					)
 			for j in near:
 				if _seg_dist(a, b, theirs[0][j], theirs[1][j]) < gap:
 					lo = minf(lo, s0 + k * POSE_STEP)
@@ -471,15 +545,29 @@ func _spawn_sailboats(frames: BuildFrameBudget) -> void:
 				var y := MotorYacht.new()
 				sim.add_child(y)
 				var ysp := VesselTypes.pick(yacht_types, rng)
-				y.setup(self, yacht_names[motor_yachts.size() % yacht_names.size()], ysp, m, b,
-						rng.randi_range(0, ysp.variants - 1), rng.randf_range(2.0, 120.0))
+				y.setup(
+					self,
+					yacht_names[motor_yachts.size() % yacht_names.size()],
+					ysp,
+					m,
+					b,
+					rng.randi_range(0, ysp.variants - 1),
+					rng.randf_range(2.0, 120.0)
+				)
 				berths[m.id][b] = y
 				motor_yachts.append(y)
 				_register(y, RANK_POWER)
 				continue
 			var boat := Sailboat.new()
 			sim.add_child(boat)
-			boat.setup(self, names[k % names.size()], VesselTypes.pick(sail_types, rng), m, b, rng.randf_range(2.0, 90.0))
+			boat.setup(
+				self,
+				names[k % names.size()],
+				VesselTypes.pick(sail_types, rng),
+				m,
+				b,
+				rng.randf_range(2.0, 90.0)
+			)
 			berths[m.id][b] = boat
 			sailboats.append(boat)
 			_register(boat, RANK_SAIL)
@@ -590,6 +678,7 @@ func unlock(h: MapData.Harbour, who: Vessel) -> void:
 
 # --- Fishing boats ------------------------------------------------------------------
 
+
 ## A boat or two at each fish quay. Those that would have gone out before the map
 ## opens are already out on their grounds.
 func _spawn_fishing_boats() -> void:
@@ -603,7 +692,14 @@ func _spawn_fishing_boats() -> void:
 			var boat := FishingBoat.new()
 			sim.add_child(boat)
 			var sp := VesselTypes.pick(types, rng)
-			boat.setup(self, FISH_NAMES[k % FISH_NAMES.size()], sp, q, b, rng.randi_range(0, sp.variants - 1))
+			boat.setup(
+				self,
+				FISH_NAMES[k % FISH_NAMES.size()],
+				sp,
+				q,
+				b,
+				rng.randi_range(0, sp.variants - 1)
+			)
 			k += 1
 			fishing_boats.append(boat)
 			_register(boat, RANK_FISH)
@@ -644,6 +740,7 @@ func release_ground(g: FishingGround, boat: FishingBoat) -> void:
 
 # --- Anchorages ---------------------------------------------------------------------
 
+
 ## A free spot in a cove for `boat`, reserved for it: the more sheltered coves
 ## more often, the nearer ones (to `from`) more often. Null if none is free.
 func reserve_spot(boat: Vessel, from: Vector2) -> Anchorage.Spot:
@@ -675,6 +772,7 @@ func release_spot(sp: Anchorage.Spot, boat: Vessel) -> void:
 
 
 # --- Cargo ships --------------------------------------------------------------------
+
 
 func _spawn_cargo(midway := false) -> void:
 	if lanes != null and not lanes.centrelines.is_empty():
@@ -738,8 +836,14 @@ func _spawn_cargo_in_lane(midway: bool) -> void:
 			continue
 		var ship := CargoShip.new()
 		sim.add_child(ship)
-		ship.setup(self, CARGO_NAMES[(sim.map.map_seed + _cargo_named) % CARGO_NAMES.size()], sp, path, s0,
-				rng.randi_range(0, sp.variants - 1))
+		ship.setup(
+			self,
+			CARGO_NAMES[(sim.map.map_seed + _cargo_named) % CARGO_NAMES.size()],
+			sp,
+			path,
+			s0,
+			rng.randi_range(0, sp.variants - 1)
+		)
 		_cargo_named += 1
 		cargo_ships.append(ship)
 		_register(ship, RANK_CARGO)

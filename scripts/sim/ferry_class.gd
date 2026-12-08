@@ -56,7 +56,6 @@ const PASSENGER_CAPACITY := {
 const HIYU_WING_INSET := 1.6
 const HIYU_NET_Z := 22.6  # the apron line, where the bulwarks stop (hiyu_mid.py NET_Z)
 
-
 # The mid-poly M/V Guemes (size 1), shown and dropped like the Evergreen State; her
 # model's freeboard is raised so her car deck meets DECK_Y (MID_SCALE x 2.5 = 3.15).
 const SMALL_CAR_DECK := 2.5  # art/guemes_mid.py CAR_DECK
@@ -70,14 +69,14 @@ const HIYU_DROP := HIYU_CAR_DECK * MID_SCALE - Layout.DECK_Y
 # The mid-poly Issaquah (size 4), shown and dropped like the Evergreen State (her car
 # deck's at the same height). Her tween decks (MEZ_TOP up) hold two lanes a side over
 # |z| < ISQ_MEZ_Z, their outer lane ramping down to the main deck at ISQ_RAMP_Z.
-const ISQ_CAR_DECK := 2.85     # art/issaquah_mid.py CAR_DECK
+const ISQ_CAR_DECK := 2.85  # art/issaquah_mid.py CAR_DECK
 const ISQ_DROP := ISQ_CAR_DECK * MID_SCALE - Layout.DECK_Y
-const ISQ_LIFT := 1.4          # her upper works over the Evergreen's (issaquah_mid.py LIFT)
+const ISQ_LIFT := 1.4  # her upper works over the Evergreen's (issaquah_mid.py LIFT)
 const ISQ_MEZ_TOP := 5.9
-const ISQ_STRETCH_Z := 5.95   # her midbody drawn longer each end (issaquah_mid.py STRETCH_Z)
+const ISQ_STRETCH_Z := 5.95  # her midbody drawn longer each end (issaquah_mid.py STRETCH_Z)
 const ISQ_MEZ_Z := 27.0 + ISQ_STRETCH_Z
 const ISQ_RAMP_Z := 42.0 + ISQ_STRETCH_Z
-const ISQ_RAMP_TOP_X := 9.9    # the ramp lane's centre at its top, and at its foot
+const ISQ_RAMP_TOP_X := 9.9  # the ramp lane's centre at its top, and at its foot
 const ISQ_RAMP_FOOT_X := 7.15
 const ISQ_RAMP_EDGE := Vector2(8.25, 5.65)  # its inner edge at its top and at its foot
 const ISQ_APRON_Z := 45.1 + ISQ_STRETCH_Z  # GREEN_Z - 0.3
@@ -103,7 +102,15 @@ const TABLE := {
 	2: [3, 6, 31.5, 11.7, 22.5, "Small ferry"],
 	3: [4, 9, 45.0, 12.6, 27.0, "Ferry"],
 	4: [4, 12, 57.0, 12.9, 28.5, "Large ferry"],
-	5: [5, 20, FerryHullDimensions.MAX_HALF_LENGTH, FerryHullDimensions.MAX_HALF_BEAM, 30.0, "Jumbo Mk II class"],
+	5:
+	[
+		5,
+		20,
+		FerryHullDimensions.MAX_HALF_LENGTH,
+		FerryHullDimensions.MAX_HALF_BEAM,
+		30.0,
+		"Jumbo Mk II class"
+	],
 }
 
 # size: [crew, gallons burnt per nautical mile at service speed]. The map's
@@ -117,7 +124,6 @@ const RUNNING := {
 	5: [15, 160.0],
 }
 
-
 # size: what she costs new from the yard (Simulation.buy_ferry). Rebalance them here.
 const PRICES := {
 	1: 30000,
@@ -126,7 +132,6 @@ const PRICES := {
 	4: 200000,
 	5: 350000,
 }
-
 
 var size := 4
 var label := ""
@@ -138,7 +143,7 @@ var half_length := 45.0
 var half_beam := 12.6
 var cruise := 27.0
 var crew := 9
-var burn := 11.0                   # gallons per nautical mile at service speed (RUNNING)
+var burn := 11.0  # gallons per nautical mile at service speed (RUNNING)
 var open_deck := false
 var portal := false
 var authored_hull := false
@@ -154,9 +159,9 @@ var blocked := PackedInt32Array()
 # (at the end, end_z) from turn_z, beyond their last row.
 var throat_x := INF
 var turn_z := 0.0
-var tall := PackedInt32Array()     # lanes with the headroom for trucks (none listed: all)
-var low := PackedInt32Array()      # lanes no truck can take at all (the Issaquah's wings)
-var lane_y := PackedFloat32Array() # per lane, its deck's height (none listed: Layout.DECK_Y)
+var tall := PackedInt32Array()  # lanes with the headroom for trucks (none listed: all)
+var low := PackedInt32Array()  # lanes no truck can take at all (the Issaquah's wings)
+var lane_y := PackedFloat32Array()  # per lane, its deck's height (none listed: Layout.DECK_Y)
 # The Issaquah's tween-deck lanes (indices), and her ramps' ends in the hull's frame
 # (outboard x, |z|, the top at upper_y): the cars' way up and down.
 var upper := PackedInt32Array()
@@ -168,10 +173,10 @@ var ramp_foot := Vector2.ZERO
 # (|x|, |z|, outward), on their way to and from the end.
 var wing_out_z := 0.0
 var wing_via := PackedVector2Array()
-var cols := PackedFloat32Array()   # lane centres (x), port to starboard
+var cols := PackedFloat32Array()  # lane centres (x), port to starboard
 var row_z := PackedFloat32Array()  # row centres (z), +Z end first
 var lane_shift := PackedFloat32Array()  # per lane, added to row_z (none listed: 0)
-var end_z := 42.0                  # where cars cross the hull's end
+var end_z := 42.0  # where cars cross the hull's end
 # The nets across the car deck at ±net_z, net_half_w either side of the centreline:
 # both up under way, the one at the docked end down while cars cross it.
 var net_z := 0.0
@@ -180,25 +185,25 @@ var net_half_w := 0.0
 # to ±(half_beam - end_in) at the ends.
 var chamfer := 9.0
 var end_in := 4.8
-var hull_radius := 12.9             # capsule round the hull (corners just touching)
+var hull_radius := 12.9  # capsule round the hull (corners just touching)
 var sidelight_scale := 3.9
 var lantern_scale := 3.6
 var lamp_scale := 2.7
 
 # Full ferries (3-5).
-var sun_half := 18.0                # sun-deck cabin half length
-var wheel_z := 22.2                 # wheelhouses at ±wheel_z
+var sun_half := 18.0  # sun-deck cabin half length
+var wheel_z := 22.2  # wheelhouses at ±wheel_z
 var wheel_half_w := 6.3
-var funnels := PackedFloat32Array()   # funnel centres (z)
-var lifeboats := PackedFloat32Array() # lifeboat centres (z), both sides
-var gallery := PackedFloat32Array()   # gallery pillars (z)
+var funnels := PackedFloat32Array()  # funnel centres (z)
+var lifeboats := PackedFloat32Array()  # lifeboat centres (z), both sides
+var gallery := PackedFloat32Array()  # gallery pillars (z)
 
 # Side-house ferry (1): the house on the +X side, the stack on the -X side.
 var house_x := 6.0
 var house_half_w := 2.1
 var house_half_len := 3.0
-var cabin_top := 0.0               # 0: no cabin, the tower's a column
-var wheel_y := 12.0                 # wheelhouse floor
+var cabin_top := 0.0  # 0: no cabin, the tower's a column
+var wheel_y := 12.0  # wheelhouse floor
 var wheel_half_len := 4.5
 var wheel_h := 3.6
 var stack_x := -7.2
@@ -217,15 +222,15 @@ var span_half_len := 9.0
 var low_half_len := 9.0
 var mast_z := 2.7
 var mast_top := 23.1
-var pillars := PackedFloat32Array()   # overhang pillars (z), both sides
+var pillars := PackedFloat32Array()  # overhang pillars (z), both sides
 
 # Fittings, in the hull's frame.
-var lanterns := PackedVector3Array()   # masthead lantern bases
-var sidelights := []                   # [wall point, sx, sz]
-var lamps := []                        # deck lamps: [point, out]
-var windows := []                      # lit-window reflections: [point, size, energy, facing]
-var deck_lights := PackedVector3Array() # lights filling the enclosed car deck (NightLights)
-var perches := []                      # gull perches: [from, to, spread]
+var lanterns := PackedVector3Array()  # masthead lantern bases
+var sidelights := []  # [wall point, sx, sz]
+var lamps := []  # deck lamps: [point, out]
+var windows := []  # lit-window reflections: [point, size, energy, facing]
+var deck_lights := PackedVector3Array()  # lights filling the enclosed car deck (NightLights)
+var perches := []  # gull perches: [from, to, spread]
 
 var _fender_contact_points := PackedVector3Array()
 var _waterline := PackedFloat32Array()  # see waterline()
@@ -243,7 +248,9 @@ func price() -> int:
 static func sizes_by_demand(demand: Array[float]) -> Array[int]:
 	var n := demand.size()
 	var order := range(n)
-	order.sort_custom(func(i, j): return demand[i] < demand[j] or (demand[i] == demand[j] and i < j))
+	order.sort_custom(
+		func(i, j): return demand[i] < demand[j] or (demand[i] == demand[j] and i < j)
+	)
 	var out: Array[int] = []
 	out.resize(n)
 	for rank in n:
@@ -431,7 +438,9 @@ func waterline() -> PackedFloat32Array:
 			_waterline = PackedFloat32Array([0.0, 2.0 * half_length])
 			for i in n:
 				var z := absf(i / float(n - 1) * 2.0 - 1.0) * half_length
-				_waterline.append(half_beam - end_in * clampf((z - (half_length - chamfer)) / chamfer, 0.0, 1.0))
+				_waterline.append(
+					half_beam - end_in * clampf((z - (half_length - chamfer)) / chamfer, 0.0, 1.0)
+				)
 	return _waterline
 
 
@@ -472,7 +481,9 @@ func _lay_out_full() -> void:
 	wheel_half_w = 0.5 * b
 	if size >= 4:
 		funnels = PackedFloat32Array([-0.45 * sun_half, 0.45 * sun_half])
-		lifeboats = PackedFloat32Array([-0.7 * sun_half, -0.26 * sun_half, 0.26 * sun_half, 0.7 * sun_half])
+		lifeboats = PackedFloat32Array(
+			[-0.7 * sun_half, -0.26 * sun_half, 0.26 * sun_half, 0.7 * sun_half]
+		)
 	else:
 		funnels = PackedFloat32Array([0.0])
 		lifeboats = PackedFloat32Array([-0.53 * sun_half, 0.53 * sun_half])
@@ -506,7 +517,9 @@ func _lay_out_full() -> void:
 	# Perches: wheelhouse roofs, the sun-deck roof clear of the funnels, the
 	# passenger deck's edges, the funnel tops and the lifeboats.
 	for z: float in [-wheel_z, wheel_z]:
-		perches.append([Vector3(-(wheel_half_w - 1.2), 22.2, z), Vector3(wheel_half_w - 1.2, 22.2, z), 2.4])
+		perches.append(
+			[Vector3(-(wheel_half_w - 1.2), 22.2, z), Vector3(wheel_half_w - 1.2, 22.2, z), 2.4]
+		)
 	var roof_spread := b - 4.2
 	var edges := [-(sun_half - 1.2)]
 	for fz in funnels:
@@ -515,11 +528,25 @@ func _lay_out_full() -> void:
 	edges.append(sun_half - 1.2)
 	for i in range(0, edges.size(), 2):
 		if edges[i + 1] - edges[i] > 3.0:
-			perches.append([Vector3(0, 18.9, edges[i]), Vector3(0, 18.9, edges[i + 1]), roof_spread])
+			perches.append(
+				[Vector3(0, 18.9, edges[i]), Vector3(0, 18.9, edges[i + 1]), roof_spread]
+			)
 	for x: float in [-1.0, 1.0]:
-		perches.append([Vector3(x * (b - 0.75), 15.3, -(l - 16.2)), Vector3(x * (b - 0.75), 15.3, l - 16.2), 0.0])
+		perches.append(
+			[
+				Vector3(x * (b - 0.75), 15.3, -(l - 16.2)),
+				Vector3(x * (b - 0.75), 15.3, l - 16.2),
+				0.0
+			]
+		)
 		for z in lifeboats:
-			perches.append([Vector3(x * (b - 2.1), 20.25, z - 2.7), Vector3(x * (b - 2.1), 20.25, z + 2.7), 0.0])
+			perches.append(
+				[
+					Vector3(x * (b - 2.1), 20.25, z - 2.7),
+					Vector3(x * (b - 2.1), 20.25, z + 2.7),
+					0.0
+				]
+			)
 	for fz in funnels:
 		perches.append([Vector3(0, 27.15, fz - 3.3), Vector3(0, 27.15, fz + 3.3), 0.0])
 
@@ -539,7 +566,9 @@ static func _mid_beam(z: float) -> float:
 func _lay_out_evergreen() -> void:
 	ribs = MID_RIBS
 	# Wing, tunnel, tunnel, wing; trucks keep to the tunnel.
-	cols = PackedFloat32Array([-8.45 * MID_SCALE, -1.9 * MID_SCALE, 1.9 * MID_SCALE, 8.45 * MID_SCALE])
+	cols = PackedFloat32Array(
+		[-8.45 * MID_SCALE, -1.9 * MID_SCALE, 1.9 * MID_SCALE, 8.45 * MID_SCALE]
+	)
 	tall = PackedInt32Array([1, 2])
 	throat_x = 3.8 * MID_SCALE
 	turn_z = row_z[0] + TURN_CLEARANCE
@@ -575,8 +604,13 @@ func _lay_out_evergreen() -> void:
 		perches.append([_mid(0, 13.06, e * 6.6), _mid(0, 13.06, e * 20.6), 4.4 * k])
 		perches.append([_mid(-4.6, 8.32, e * 30.65), _mid(4.6, 8.32, e * 30.65), 0.0])
 		for x: float in [-1.0, 1.0]:
-			perches.append([_mid(x * (_mid_beam(31.0) + 0.05), 8.32, e * 31.0),
-				_mid(x * (_mid_beam(39.5) + 0.05), 8.32, e * 39.5), 0.0])
+			perches.append(
+				[
+					_mid(x * (_mid_beam(31.0) + 0.05), 8.32, e * 31.0),
+					_mid(x * (_mid_beam(39.5) + 0.05), 8.32, e * 39.5),
+					0.0
+				]
+			)
 	for x: float in [-1.0, 1.0]:
 		perches.append([_mid(x * 10.35, 11.8, -27.5), _mid(x * 10.35, 11.8, 27.5), 0.0])
 		perches.append([_mid(x * 4.2, 14.82, -0.6), _mid(x * 4.2, 14.82, 0.6), 0.0])
@@ -602,8 +636,9 @@ static func _isq_ramp_edge(z: float) -> float:
 ## Both two-level ferries have two wing lanes each side on each deck and tall
 ## through lanes between (`tunnel`, model metres). Positions are port to starboard,
 ## the upper lanes at either end.
-func _two_level_lanes(inner: float, outer: float, upper_height: float,
-		tunnel: Array = [-3.5, 0.0, 3.5]) -> void:
+func _two_level_lanes(
+	inner: float, outer: float, upper_height: float, tunnel: Array = [-3.5, 0.0, 3.5]
+) -> void:
 	var k := MID_SCALE
 	var n := tunnel.size()
 	for x: float in [-outer, -inner, -outer, -inner] + tunnel + [inner, outer, inner, outer]:
@@ -669,16 +704,38 @@ func _lay_out_issaquah() -> void:
 			windows.append([_isq(x * 6.25, 9.03 + l, e * (30.27 + d)), 1.0, 1.25, Vector3(0, 0, e)])
 			for vz: float in [25.63 + d, 27.23 + d]:
 				windows.append([_isq(x * 11.45, 9.03 + l, e * vz), 1.0, 1.25, Vector3(x, 0, 0)])
-			windows.append([_isq(x * 10.31, 9.03 + l, e * (29.12 + d)), 1.1, 1.25, Vector3(x, 0, e).normalized()])
+			windows.append(
+				[
+					_isq(x * 10.31, 9.03 + l, e * (29.12 + d)),
+					1.1,
+					1.25,
+					Vector3(x, 0, e).normalized()
+				]
+			)
 	for e: float in [-1.0, 1.0]:
-		perches.append([_isq(-4.15, 14.02 + l, e * (25.8 + d)), _isq(4.15, 14.02 + l, e * (25.8 + d)), 1.9 * k])
+		perches.append(
+			[_isq(-4.15, 14.02 + l, e * (25.8 + d)), _isq(4.15, 14.02 + l, e * (25.8 + d)), 1.9 * k]
+		)
 		perches.append([_isq(0, 13.06 + l, e * 6.6), _isq(0, 13.06 + l, e * (22.4 + d)), 4.4 * k])
-		perches.append([_isq(-4.15, 8.32 + l, e * (32.65 + d)), _isq(4.15, 8.32 + l, e * (32.65 + d)), 0.0])
+		perches.append(
+			[_isq(-4.15, 8.32 + l, e * (32.65 + d)), _isq(4.15, 8.32 + l, e * (32.65 + d)), 0.0]
+		)
 		for x: float in [-1.0, 1.0]:
-			perches.append([_isq(x * (_isq_beam(33.0 + d) + 0.05), 8.32 + l, e * (33.0 + d)),
-				_isq(x * (_isq_beam(42.0 + d) + 0.05), 8.32 + l, e * (42.0 + d)), 0.0])
+			perches.append(
+				[
+					_isq(x * (_isq_beam(33.0 + d) + 0.05), 8.32 + l, e * (33.0 + d)),
+					_isq(x * (_isq_beam(42.0 + d) + 0.05), 8.32 + l, e * (42.0 + d)),
+					0.0
+				]
+			)
 	for x: float in [-1.0, 1.0]:
-		perches.append([_isq(x * (cab + 0.05), 11.8 + l, -29.5 - d), _isq(x * (cab + 0.05), 11.8 + l, 29.5 + d), 0.0])
+		perches.append(
+			[
+				_isq(x * (cab + 0.05), 11.8 + l, -29.5 - d),
+				_isq(x * (cab + 0.05), 11.8 + l, 29.5 + d),
+				0.0
+			]
+		)
 		perches.append([_isq(x * 4.25, 14.82 + l, -0.6), _isq(x * 4.25, 14.82 + l, 0.6), 0.0])
 
 
@@ -698,8 +755,9 @@ func _lay_out_jumbo() -> void:
 	ramp_top = Vector2(10.85, 38.5) * k
 	ramp_foot = Vector2(6.35, 59.0) * k
 	wing_out_z = 32.2 * k
-	wing_via = PackedVector2Array([Vector2(9.0, 35.6) * k, Vector2(5.4, 42.0) * k,
-		Vector2(4.2, 50.0) * k])
+	wing_via = PackedVector2Array(
+		[Vector2(9.0, 35.6) * k, Vector2(5.4, 42.0) * k, Vector2(4.2, 50.0) * k]
+	)
 	throat_x = 3.6 * k
 	end_z = 65.9 * k
 	turn_z = row_z[0] + 1.0
@@ -713,7 +771,9 @@ func _lay_out_jumbo() -> void:
 
 	for e: float in [-1.0, 1.0]:
 		lanterns.append(_jumbo(0, 26.65, e * 43.8))
-		perches.append([_jumbo(-4.4, 18.10, e * 48.2), _jumbo(4.4, 18.10, e * 48.2), 2.8 * MID_SCALE])
+		perches.append(
+			[_jumbo(-4.4, 18.10, e * 48.2), _jumbo(4.4, 18.10, e * 48.2), 2.8 * MID_SCALE]
+		)
 		for side: float in [-1.0, 1.0]:
 			sidelights.append([_jumbo(side * 12.65, 15.72, e * 44.85), side, e])
 		for x: float in [-6.0, 0.0, 6.0]:
@@ -774,8 +834,13 @@ func _lay_out_guemes() -> void:
 	perches.append([_small(-7.6, d + 1.75, -10.6), _small(-7.6, d + 1.75, 10.6), 0.0])
 	for e: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			perches.append([_small(x * (_small_beam(12.4) - 0.1), d + 2.2, e * 12.4),
-				_small(x * (_small_beam(14.8) - 0.1), d + 2.2, e * 14.8), 0.0])
+			perches.append(
+				[
+					_small(x * (_small_beam(12.4) - 0.1), d + 2.2, e * 12.4),
+					_small(x * (_small_beam(14.8) - 0.1), d + 2.2, e * 14.8),
+					0.0
+				]
+			)
 	perches.append([_small(-6.25, d + 7.97, 13.4), _small(-6.25, d + 7.97, 13.5), 0.0])
 	perches.append([_small(6.35, d + 7.97, -12.4), _small(6.35, d + 7.97, -12.5), 0.0])
 
@@ -788,15 +853,60 @@ static func _hiyu(x: float, y: float, z: float) -> Vector3:
 # The Hiyu model's half beam at the deck every 0.5 m of |z| from midships (the
 # user's deck outline, art/hiyu_mid.py deck_x); it closes to her nose at 26.5.
 const HIYU_BEAM := [
-	9.6, 9.6, 9.6, 9.6, 9.6, 9.6, 9.6, 9.6, 9.6, 9.59,
-	9.57, 9.55, 9.52, 9.49, 9.45, 9.41, 9.36, 9.31, 9.25, 9.19,
-	9.12, 9.04, 8.96, 8.88, 8.78, 8.68, 8.57, 8.46, 8.33, 8.19,
-	8.05, 7.89, 7.72, 7.54, 7.34, 7.13, 6.92, 6.69, 6.46, 6.22,
-	5.97, 5.72, 5.45, 5.18, 4.89, 4.6, 4.29, 3.97, 3.63, 3.26,
-	2.87, 2.42, 1.83,
+	9.6,
+	9.6,
+	9.6,
+	9.6,
+	9.6,
+	9.6,
+	9.6,
+	9.6,
+	9.6,
+	9.59,
+	9.57,
+	9.55,
+	9.52,
+	9.49,
+	9.45,
+	9.41,
+	9.36,
+	9.31,
+	9.25,
+	9.19,
+	9.12,
+	9.04,
+	8.96,
+	8.88,
+	8.78,
+	8.68,
+	8.57,
+	8.46,
+	8.33,
+	8.19,
+	8.05,
+	7.89,
+	7.72,
+	7.54,
+	7.34,
+	7.13,
+	6.92,
+	6.69,
+	6.46,
+	6.22,
+	5.97,
+	5.72,
+	5.45,
+	5.18,
+	4.89,
+	4.6,
+	4.29,
+	3.97,
+	3.63,
+	3.26,
+	2.87,
+	2.42,
+	1.83,
 ]
-
-
 
 
 ## The Hiyu model's half beam at the deck at |z| (metres).
@@ -849,10 +959,14 @@ func _lay_out_hiyu() -> void:
 	# Lit windows: the cabins' down the sides and on the ends, the pilothouse's.
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-6.0, -2.0, 2.0, 6.0]:
-			windows.append([_hiyu(x * (_hiyu_beam(z) - 0.05), cab_bot + 1.5, z), 1.0, 2.0, Vector3(x, 0, 0)])
+			windows.append(
+				[_hiyu(x * (_hiyu_beam(z) - 0.05), cab_bot + 1.5, z), 1.0, 2.0, Vector3(x, 0, 0)]
+			)
 		for e: float in [-1.0, 1.0]:
 			for cx: float in [5.3, 7.6]:
-				windows.append([_hiyu(x * cx, cab_bot + 1.5, e * 8.95), 0.95, 2.0, Vector3(0, 0, e)])
+				windows.append(
+					[_hiyu(x * cx, cab_bot + 1.5, e * 8.95), 0.95, 2.0, Vector3(0, 0, e)]
+				)
 			windows.append([_hiyu(x * 2.0, sill + 0.6, e * 2.65), 0.9, 1.4, Vector3(0, 0, e)])
 		windows.append([_hiyu(x * 4.05, sill + 0.6, 0), 0.9, 1.4, Vector3(x, 0, 0)])
 	# Perches: the pilothouse roof, the upper deck's rails (outboard and at the
@@ -863,15 +977,30 @@ func _lay_out_hiyu() -> void:
 		for j in zs.size() - 1:
 			var z0: float = zs[j]
 			var z1: float = zs[j + 1]
-			perches.append([_hiyu(x * (_hiyu_beam(z0) - 0.17), upper + 1.0, z0),
-				_hiyu(x * (_hiyu_beam(z1) - 0.17), upper + 1.0, z1), 0.0])
+			perches.append(
+				[
+					_hiyu(x * (_hiyu_beam(z0) - 0.17), upper + 1.0, z0),
+					_hiyu(x * (_hiyu_beam(z1) - 0.17), upper + 1.0, z1),
+					0.0
+				]
+			)
 		perches.append([_hiyu(x * 4.85, roof + 1.0, -0.1), _hiyu(x * 4.85, roof + 1.0, 0.1), 0.0])
 		for e: float in [-1.0, 1.0]:
-			perches.append([_hiyu(x * 3.7, upper + 1.0, e * 8.83),
-				_hiyu(x * (_hiyu_beam(8.83) - 0.17), upper + 1.0, e * 8.83), 0.0])
+			perches.append(
+				[
+					_hiyu(x * 3.7, upper + 1.0, e * 8.83),
+					_hiyu(x * (_hiyu_beam(8.83) - 0.17), upper + 1.0, e * 8.83),
+					0.0
+				]
+			)
 			for zz: Array in [[11.5, 16.5], [16.5, 21.5]]:
-				perches.append([_hiyu(x * (_hiyu_beam(zz[0]) - 0.1), d + 1.7, e * zz[0]),
-					_hiyu(x * (_hiyu_beam(zz[1]) - 0.1), d + 1.7, e * zz[1]), 0.0])
+				perches.append(
+					[
+						_hiyu(x * (_hiyu_beam(zz[0]) - 0.1), d + 1.7, e * zz[0]),
+						_hiyu(x * (_hiyu_beam(zz[1]) - 0.1), d + 1.7, e * zz[1]),
+						0.0
+					]
+				)
 
 
 func _lay_out_open() -> void:
@@ -893,24 +1022,46 @@ func _lay_out_open() -> void:
 	lanterns.append(Vector3(wx, top + 4.5, 0))
 	for z: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			sidelights.append([Vector3(wx + x * (whw + 0.12), wheel_y + 1.86, z * (wheel_half_len - 1.2)), x, z])
+			sidelights.append(
+				[Vector3(wx + x * (whw + 0.12), wheel_y + 1.86, z * (wheel_half_len - 1.2)), x, z]
+			)
 	# Deck lamps on the house's inboard face and on posts along the far bulwark.
 	for z: float in [-1.0, 1.0]:
-		lamps.append([Vector3(wx - house_half_w, 7.8, z * (house_half_len - 0.75)), Vector3(-1, 0, 0)])
+		lamps.append(
+			[Vector3(wx - house_half_w, 7.8, z * (house_half_len - 0.75)), Vector3(-1, 0, 0)]
+		)
 		lamps.append([Vector3(-(b - 0.3), 7.8, z * (l - 12.0)), Vector3(1, 0, 0)])
 	# Wheelhouse windows all round, and the cabin's.
 	for x: float in [-1.0, 1.0]:
 		var z := -(wheel_half_len - 1.5)
 		while z <= wheel_half_len - 1.5 + 0.03:
-			windows.append([Vector3(wx + x * (whw + 0.15), wheel_y + 2.25, z), 0.6, 1.4, Vector3(x, 0, 0)])
+			windows.append(
+				[Vector3(wx + x * (whw + 0.15), wheel_y + 2.25, z), 0.6, 1.4, Vector3(x, 0, 0)]
+			)
 			z += 2.7
 	for z: float in [-1.0, 1.0]:
-		windows.append([Vector3(wx, wheel_y + 2.25, z * (wheel_half_len + 0.15)), 0.66, 1.4, Vector3(0, 0, z)])
+		windows.append(
+			[Vector3(wx, wheel_y + 2.25, z * (wheel_half_len + 0.15)), 0.66, 1.4, Vector3(0, 0, z)]
+		)
 
-	perches.append([Vector3(wx, top + 0.15, -(wheel_half_len - 0.9)), Vector3(wx, top + 0.15, wheel_half_len - 0.9), whw - 0.75])
+	perches.append(
+		[
+			Vector3(wx, top + 0.15, -(wheel_half_len - 0.9)),
+			Vector3(wx, top + 0.15, wheel_half_len - 0.9),
+			whw - 0.75
+		]
+	)
 	for x: float in [-1.0, 1.0]:
-		perches.append([Vector3(x * (b - 0.36), BULWARK_TOP, -(l - 7.8)), Vector3(x * (b - 0.36), BULWARK_TOP, l - 7.8), 0.0])
-	perches.append([Vector3(stack_x, stack_top + 0.15, -0.3), Vector3(stack_x, stack_top + 0.15, 0.3), 0.0])
+		perches.append(
+			[
+				Vector3(x * (b - 0.36), BULWARK_TOP, -(l - 7.8)),
+				Vector3(x * (b - 0.36), BULWARK_TOP, l - 7.8),
+				0.0
+			]
+		)
+	perches.append(
+		[Vector3(stack_x, stack_top + 0.15, -0.3), Vector3(stack_x, stack_top + 0.15, 0.3), 0.0]
+	)
 
 
 func wheel_half_w_open() -> float:
@@ -939,11 +1090,19 @@ func _lay_out_portal() -> void:
 		lanterns.append(Vector3(0, mast_top, z))
 	for z: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			sidelights.append([Vector3(x * (wheel_half_w + 0.12), wheel_y + 1.86, z * (wheel_half_len - 1.2)), x, z])
+			sidelights.append(
+				[
+					Vector3(x * (wheel_half_w + 0.12), wheel_y + 1.86, z * (wheel_half_len - 1.2)),
+					x,
+					z
+				]
+			)
 	# Deck lamps over the lanes' mouths: on the side houses' ends and the bridge's.
 	for z: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			lamps.append([Vector3(x * (side_in + 1.5), low_y + 1.05, z * house_half_len), Vector3(0, 0, z)])
+			lamps.append(
+				[Vector3(x * (side_in + 1.5), low_y + 1.05, z * house_half_len), Vector3(0, 0, z)]
+			)
 		lamps.append([Vector3(0, span_y + 0.75, z * span_half_len), Vector3(0, 0, z)])
 	# Cabin windows down the sides and on the ends, and the pilothouse's all round.
 	for x: float in [-1.0, 1.0]:
@@ -953,24 +1112,65 @@ func _lay_out_portal() -> void:
 			z += cabin_window_step()
 		z = -(wheel_half_len - 1.5)
 		while z <= wheel_half_len - 1.5 + 0.03:
-			windows.append([Vector3(x * (wheel_half_w + 0.15), wheel_y + 2.55, z), 0.66, 1.4, Vector3(x, 0, 0)])
+			windows.append(
+				[Vector3(x * (wheel_half_w + 0.15), wheel_y + 2.55, z), 0.66, 1.4, Vector3(x, 0, 0)]
+			)
 			z += 2.7
 	for z: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			windows.append([Vector3(x * (b - 2.7), 10.35, z * (house_half_len + 0.15)), 0.84, 1.8, Vector3(0, 0, z)])
-		windows.append([Vector3(0, wheel_y + 2.55, z * (wheel_half_len + 0.15)), 0.72, 1.4, Vector3(0, 0, z)])
+			windows.append(
+				[
+					Vector3(x * (b - 2.7), 10.35, z * (house_half_len + 0.15)),
+					0.84,
+					1.8,
+					Vector3(0, 0, z)
+				]
+			)
+		windows.append(
+			[Vector3(0, wheel_y + 2.55, z * (wheel_half_len + 0.15)), 0.72, 1.4, Vector3(0, 0, z)]
+		)
 
 	# Perches: the pilothouse roof, the upper deck's rails, the bulwarks at the open
 	# ends, the stacks.
-	perches.append([Vector3(0, top + 0.15, -(wheel_half_len - 0.9)), Vector3(0, top + 0.15, wheel_half_len - 0.9), wheel_half_w - 0.9])
+	perches.append(
+		[
+			Vector3(0, top + 0.15, -(wheel_half_len - 0.9)),
+			Vector3(0, top + 0.15, wheel_half_len - 0.9),
+			wheel_half_w - 0.9
+		]
+	)
 	var rail := cabin_top + 2.7
 	for x: float in [-1.0, 1.0]:
-		perches.append([Vector3(x * (b - 0.3), rail, -(house_half_len - 0.3)), Vector3(x * (b - 0.3), rail, house_half_len - 0.3), 0.0])
+		perches.append(
+			[
+				Vector3(x * (b - 0.3), rail, -(house_half_len - 0.3)),
+				Vector3(x * (b - 0.3), rail, house_half_len - 0.3),
+				0.0
+			]
+		)
 		for z: float in [-1.0, 1.0]:
-			perches.append([Vector3(x * (b - 0.36), BULWARK_TOP, z * (house_half_len + 1.8)), Vector3(x * (b - 0.36), BULWARK_TOP, z * (l - 7.8)), 0.0])
-		perches.append([Vector3(x * stack_dx(), stack_top + 0.15, -0.3), Vector3(x * stack_dx(), stack_top + 0.15, 0.3), 0.0])
+			perches.append(
+				[
+					Vector3(x * (b - 0.36), BULWARK_TOP, z * (house_half_len + 1.8)),
+					Vector3(x * (b - 0.36), BULWARK_TOP, z * (l - 7.8)),
+					0.0
+				]
+			)
+		perches.append(
+			[
+				Vector3(x * stack_dx(), stack_top + 0.15, -0.3),
+				Vector3(x * stack_dx(), stack_top + 0.15, 0.3),
+				0.0
+			]
+		)
 	for z: float in [-1.0, 1.0]:
-		perches.append([Vector3(-(b - 0.9), rail, z * (house_half_len - 0.3)), Vector3(b - 0.9, rail, z * (house_half_len - 0.3)), 0.0])
+		perches.append(
+			[
+				Vector3(-(b - 0.9), rail, z * (house_half_len - 0.3)),
+				Vector3(b - 0.9, rail, z * (house_half_len - 0.3)),
+				0.0
+			]
+		)
 
 
 ## The portal ferry's two exhaust stacks stand on the upper deck at ±stack_dx().
