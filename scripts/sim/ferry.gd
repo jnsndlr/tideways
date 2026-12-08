@@ -265,7 +265,6 @@ func _init(operating_costs := FerryOperatingCosts.new(), dwell_timing := FerryDw
 func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	sim = s
 	lay_up.berth_changed.connect(sim.berths_changed.emit)
-	route = r
 	fc = sim.launch_settings.hulls.of(size)
 	ferry_name = nm
 	vessel_name = nm
@@ -283,13 +282,11 @@ func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	hull_radius = fc.hull_radius
 	claim_step = 12.0
 	wake = WakeTrail.new(fc.half_length, 8.0 * fc.half_length / 15.0, 24.0, 46)
-	term_a = sim.terminals[r.a]
-	term_b = sim.terminals[r.b]
+	select_leg(r)
 	itinerary.set_circuit([r.a, r.b], [r, r])
 	deck = FerryDeck.new(fc)
 	# A stable room pattern, drawn once per ferry even in a view-free simulation.
 	room_seed = randf_range(1.0, 1000.0)
-	_build_yaws()
 	_place(-_inset)
 
 
@@ -448,6 +445,14 @@ func serves_next_call_at(term: Terminal) -> Array[int]:
 	return itinerary.served_at_next_call(term.town.id)
 
 
+## Make one leg current, including the port references and steering headings it determines.
+func select_leg(leg: MapData.Route) -> void:
+	route = leg
+	term_a = sim.terminals[leg.a]
+	term_b = sim.terminals[leg.b]
+	_build_yaws()
+
+
 ## Onto the route of the leg she is about to sail, keeping her hull as it lies.
 func _take_leg() -> void:
 	var next: MapData.Route = legs[call]
@@ -459,16 +464,13 @@ func _take_leg() -> void:
 	release_corridors()
 	var old := route
 	var lying := slip_at(term)
-	route = next
-	term_a = sim.terminals[route.a]
-	term_b = sim.terminals[route.b]
+	select_leg(next)
 	at_a = term == term_a
 	voyage.reversed = at_a != minus
 	# She stays at the slip she lies at, whichever the new leg's own is.
 	voyage.end_slips = [-1, -1]
 	if lying >= 0 and lying != term.town.slip_index(route.id):
 		voyage.end_slips[0 if at_a else 1] = lying
-	_build_yaws()
 	_forecasts.clear()
 	place_at_working_slip()
 	# Off a route she no longer sails (new stops): its water is no longer shared with her.
@@ -2507,16 +2509,13 @@ func _rejoin_route() -> void:
 	free_course.dock_join = null
 	free_sail = false
 	berth = Berth.WORKING
-	route = r
-	term_a = sim.terminals[r.a]
-	term_b = sim.terminals[r.b]
+	select_leg(r)
 	at_a = r.a == from_id
 	voyage.reversed = at_a != _minus
 	voyage.end_slips = [-1, -1]
 	var dest := destination()
 	if slip >= 0 and slip != dest.town.slip_index(r.id):
 		voyage.end_slips[1 if at_a else 0] = slip
-	_build_yaws()
 	_forecasts.clear()
 	itinerary.set_circuit([from_id, to_id], [r, r], 1)
 	state = State.SAILING
