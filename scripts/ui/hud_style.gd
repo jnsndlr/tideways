@@ -5,6 +5,7 @@ extends RefCounted
 const PANEL_BG := Color(0.07, 0.11, 0.13, 0.9)
 const TEXT := Color(0.9, 0.94, 0.95)
 const MUTED := Color(0.58, 0.66, 0.68)
+const WILD := Color(0.98, 0.78, 0.42)
 const ACCENT := Color(0.47, 0.86, 0.6)
 
 

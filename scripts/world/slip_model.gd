@@ -24,12 +24,9 @@ const WING_WALL_GLB := "res://assets/models/wing_wall_lod.glb"
 ## lot's edge and the `lamp` poles on the barrier. Without it the old flat pier stands.
 const TRESTLE_GLB := "res://assets/models/trestle_mid.glb"
 
-static var authored_span := (
-	not "--classic-slip" in OS.get_cmdline_user_args() and ResourceLoader.exists(SPAN_GLB)
-)
+static var authored_span := Scenes.launch_options.models.uses_asset("slip", SPAN_GLB)
 static var authored_guides := (
-	not "--classic-slip" in OS.get_cmdline_user_args()
-	and ResourceLoader.exists(OUTER_DOLPHIN_GLB)
+	Scenes.launch_options.models.uses_asset("slip", OUTER_DOLPHIN_GLB)
 	and ResourceLoader.exists(INNER_DOLPHIN_GLB)
 	and ResourceLoader.exists(WING_WALL_GLB)
 )

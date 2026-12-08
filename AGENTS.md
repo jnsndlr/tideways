@@ -8,7 +8,7 @@ Before starting an existing implementation or investigation ticket, assign it to
 
 Paul and Jon may each run more than one agent under their own name. When you claim a ticket, add your **Agent** label (`Claude` or `ChatGPT`), and remove it when you hand off. Do not start on a ticket that carries another agent's label. Read its comments, leave a comment with anything that agent should know, and stop.
 
-Link work you keep to a Tideways Linear ticket before handoff or merge. To hand off, link PRs in merge order, give the steps to try the feature and the expected player experience, move the ticket to **Ready for verification**, and clear the assignee.
+Link work you keep to a Tideways Linear ticket before handoff or merge. To hand off, link PRs in merge order, give the steps to try the feature and the expected player experience, move the ticket to **Ready for verification**, and clear the assignee. For a cross-chat handoff, name the receiving verifier and the PRs being transferred. Paul’s designated PR processing chat is listed in the [team’s Linear guide](https://linear.app/tideways/document/start-here-tideways-release-planning-5ecd09fccfe5).
 
 Switch to **merge mode** when asked to land work or when Paul or Jon claims a verification handoff. Claiming means assigning the ticket to the verifier and moving it to **In Review**. The verifier owns the implementation that reaches main. Apply the [architecture review in merge mode](docs/workflow.md#merge-mode) to your own changes and to handoffs. Refactor on the branch when needed to preserve the intended behavior and meet the project’s conventions. Pause on an unresolved failure or a change to the intended design.
 

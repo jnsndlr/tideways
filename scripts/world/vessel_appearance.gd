@@ -26,7 +26,7 @@ static func art_mesh(path: String, yaw := 0.0) -> ArrayMesh:
 
 static func hull(spec: VesselSpec, variant: int) -> ArrayMesh:
 	if spec.art_path != "":
-		return art_mesh(spec.art_path, spec.art_yaw)
+		return art_mesh(spec.art_path)
 	match spec.hull:
 		VesselSpec.Hull.SLOOP:
 			return Models.sailboat()

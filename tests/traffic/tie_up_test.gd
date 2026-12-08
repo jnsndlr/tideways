@@ -56,10 +56,10 @@ func _process(_delta: float) -> bool:
 				# Both ferries are at the shared terminal. While Hiyu is moving
 				# between slips, a second movement must wait, in either direction.
 				hiyu.berth = Ferry.Berth.TO_TIE_UP
-				hiyu._start_shift(hiyu._tie_up_point(rhodo.tie_up))
+				hiyu.begin_slip_shift(hiyu.slip_position(rhodo.tie_up))
 				if not rhodo._shift_blocked(false) or not rhodo._shift_blocked(true):
 					return _fail("Two ferries could start moving between nearby slips together")
-				hiyu._shift = null
+				hiyu.lay_up.shift.path = null
 				hiyu.berth = Ferry.Berth.WORKING
 				rhodo.request_return()
 				phase = 2

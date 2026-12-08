@@ -54,10 +54,10 @@ var _body: ScrollContainer
 var _fold: Button
 var _apply: Button
 var _remove: Button
-var _sliders := {}   # key -> [HSlider, value Label, unit]
+var _sliders := {}  # key -> [HSlider, value Label, unit]
 var _syncing := false
 var _stale := false
-var _pending := {}   # layout indices waiting to be stamped again
+var _pending := {}  # layout indices waiting to be stamped again
 var _timer: Timer
 var _rng := RandomNumberGenerator.new()
 var _dock_info: Label
@@ -67,12 +67,12 @@ var _del_btn: Button
 var _dock_pick: OptionButton
 var _town_name: LineEdit
 var _tier: OptionButton
-var _dock := 0             # the selected island's selected dock
+var _dock := 0  # the selected island's selected dock
 var _ferry: CheckBox
 var _facing: HSlider
 var _facing_val: Label
-var _placing := -1        # -1 off, 0 adding a dock, 1 moving the selected one
-var _dock_dirty := false   # a dock moved since the last build
+var _placing := -1  # -1 off, 0 adding a dock, 1 moving the selected one
+var _dock_dirty := false  # a dock moved since the last build
 var _marker: Node3D
 
 
@@ -176,6 +176,7 @@ func _toggle_open() -> void:
 
 # --- Panel ------------------------------------------------------------------------
 
+
 func _build_panel() -> void:
 	_panel = PanelContainer.new()
 	_panel.anchor_left = 1.0
@@ -231,26 +232,35 @@ func _build_panel() -> void:
 	_pinned = CheckBox.new()
 	_pinned.text = "Pinned"
 	_pinned.tooltip_text = "Pinned islands keep their shape and place when you reroll the rest."
-	_pinned.toggled.connect(func(on):
-		if not _syncing:
-			_spec().pinned = on
-			_mark_unsaved())
+	_pinned.toggled.connect(
+		func(on):
+			if not _syncing:
+				_spec().pinned = on
+				_mark_unsaved()
+	)
 	_mainland = CheckBox.new()
 	_mainland.text = "Mainland"
 	_mainland.tooltip_text = "Joins it to the mainland's coast, as a mainland port."
-	_mainland.toggled.connect(func(on):
-		if not _syncing:
-			_spec().mainland = on
-			_mark_unsaved()
-			_reroll_position())
+	_mainland.toggled.connect(
+		func(on):
+			if not _syncing:
+				_spec().mainland = on
+				_mark_unsaved()
+				_reroll_position()
+	)
 	nm.add_child(_name)
 	nm.add_child(_mainland)
 	nm.add_child(_pinned)
 	v.add_child(nm)
 
 	_section(v, "SHAPE", SHAPE)
-	_row_buttons(v, [["🎲 New coastline", func(): _set_value("shape_seed", _rng.randi_range(1, 99999))],
-		["🎲 Reroll shape", _reroll_shape]])
+	_row_buttons(
+		v,
+		[
+			["🎲 New coastline", func(): _set_value("shape_seed", _rng.randi_range(1, 99999))],
+			["🎲 Reroll shape", _reroll_shape]
+		]
+	)
 	_section(v, "POSITION", PLACE)
 	_row_buttons(v, [["🎲 Reroll position", _reroll_position]])
 	_build_dock_section(v)
@@ -258,7 +268,9 @@ func _build_panel() -> void:
 	_section(v, "COVER", COVER)
 
 	v.add_child(_label("MAP", 12, HudStyle.ACCENT))
-	_row_buttons(v, [["🎲 Reroll unpinned", _reroll_unpinned], ["🎲 Mainland & islets", _reroll_world]])
+	_row_buttons(
+		v, [["🎲 Reroll unpinned", _reroll_unpinned], ["🎲 Mainland & islets", _reroll_world]]
+	)
 	_remove = _button("Remove island", _remove_island)
 	_row_buttons(v, [["Add island", _add_island]], [_remove])
 	var look := HBoxContainer.new()
@@ -270,9 +282,11 @@ func _build_panel() -> void:
 	fs.value = facet
 	fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fs.value_changed.connect(func(x):
-		facet = x
-		main.builder.terrain_material.set_shader_parameter("facet", x))
+	fs.value_changed.connect(
+		func(x):
+			facet = x
+			main.builder.terrain_material.set_shader_parameter("facet", x)
+	)
 	look.add_child(fs)
 	v.add_child(look)
 
@@ -352,6 +366,7 @@ func _box(bg: Color, radius: int, hm := 10, vm := 6) -> StyleBoxFlat:
 
 # --- Selection --------------------------------------------------------------------
 
+
 func _spec() -> MapLayout.IslandSpec:
 	return main.layout.islands[selected]
 
@@ -420,6 +435,7 @@ func _on_ground_clicked(screen: Vector2) -> void:
 
 # --- Ferry docks ------------------------------------------------------------------
 
+
 func _build_dock_section(v: VBoxContainer) -> void:
 	v.add_child(_label("FERRY DOCKS", 12, HudStyle.ACCENT))
 	_dock_info = _label("", 12, HudStyle.MUTED)
@@ -428,23 +444,32 @@ func _build_dock_section(v: VBoxContainer) -> void:
 	var pick := HBoxContainer.new()
 	_dock_pick = OptionButton.new()
 	_dock_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dock_pick.item_selected.connect(func(i):
-		if _syncing:
-			return
-		_dock = i
-		_set_placing(false)
-		_sync_dock())
+	_dock_pick.item_selected.connect(
+		func(i):
+			if _syncing:
+				return
+			_dock = i
+			_set_placing(false)
+			_sync_dock()
+	)
 	pick.add_child(_dock_pick)
 	_tier = OptionButton.new()
 	for t in MapLayout.DOCK_TIER_ORDER:
-		_tier.add_item("%s · $%s" % [MapLayout.DOCK_TIERS[t]["name"], String.num_int64(MapLayout.dock_price(t))])
+		_tier.add_item(
+			(
+				"%s · $%s"
+				% [MapLayout.DOCK_TIERS[t]["name"], String.num_int64(MapLayout.dock_price(t))]
+			)
+		)
 	_tier.tooltip_text = "What this site costs to build in play (MapLayout.DOCK_TIERS)."
-	_tier.item_selected.connect(func(i):
-		var d := _cur_dock()
-		if _syncing or d == null:
-			return
-		d.tier = MapLayout.DOCK_TIER_ORDER[i]
-		_dock_changed())
+	_tier.item_selected.connect(
+		func(i):
+			var d := _cur_dock()
+			if _syncing or d == null:
+				return
+			d.tier = MapLayout.DOCK_TIER_ORDER[i]
+			_dock_changed()
+	)
 	pick.add_child(_tier)
 	v.add_child(pick)
 	var town_row := HBoxContainer.new()
@@ -453,15 +478,17 @@ func _build_dock_section(v: VBoxContainer) -> void:
 	_town_name.placeholder_text = "Name the town this dock serves"
 	_town_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_town_name.tooltip_text = "Each dock serves its own town; the terminal takes its name."
-	_town_name.text_changed.connect(func(t):
-		var d := _cur_dock()
-		if _syncing or d == null:
-			return
-		d.town = t.strip_edges()
-		_mark_unsaved()
-		_syncing = true
-		_dock_pick.set_item_text(_dock, _dock_label(_spec(), _dock))
-		_syncing = false)
+	_town_name.text_changed.connect(
+		func(t):
+			var d := _cur_dock()
+			if _syncing or d == null:
+				return
+			d.town = t.strip_edges()
+			_mark_unsaved()
+			_syncing = true
+			_dock_pick.set_item_text(_dock, _dock_label(_spec(), _dock))
+			_syncing = false
+	)
 	town_row.add_child(_town_name)
 	v.add_child(town_row)
 	var row := HBoxContainer.new()
@@ -474,20 +501,22 @@ func _build_dock_section(v: VBoxContainer) -> void:
 	_facing.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_facing_val = _fixed_label("", 64)
 	_facing_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_facing.value_changed.connect(func(x):
-		_facing_val.text = "%d°" % int(x)
-		var d := _cur_dock()
-		if _syncing or d == null:
-			return
-		# Turned in place: the pier meets the shore again along its new heading.
-		var s := _spec()
-		var dir := Vector2.from_angle(deg_to_rad(x))
-		var shore := MapGenerator.snap_shore(main.terrain, s.dock_at(d), dir)
-		var nd := s.dock_from_world(Vector2(shore.x, shore.z), x, d.tier)
-		d.u = nd.u
-		d.v = nd.v
-		d.facing = nd.facing
-		_dock_changed())
+	_facing.value_changed.connect(
+		func(x):
+			_facing_val.text = "%d°" % int(x)
+			var d := _cur_dock()
+			if _syncing or d == null:
+				return
+			# Turned in place: the pier meets the shore again along its new heading.
+			var s := _spec()
+			var dir := Vector2.from_angle(deg_to_rad(x))
+			var shore := MapGenerator.snap_shore(main.terrain, s.dock_at(d), dir)
+			var nd := s.dock_from_world(Vector2(shore.x, shore.z), x, d.tier)
+			d.u = nd.u
+			d.v = nd.v
+			d.facing = nd.facing
+			_dock_changed()
+	)
 	row.add_child(_facing)
 	row.add_child(_facing_val)
 	v.add_child(row)
@@ -498,11 +527,13 @@ func _build_dock_section(v: VBoxContainer) -> void:
 	_ferry = CheckBox.new()
 	_ferry.text = "Terminal in the full network"
 	_ferry.tooltip_text = "With --full-network (no scenario), build a terminal at this island's first dock."
-	_ferry.toggled.connect(func(on):
-		if _syncing:
-			return
-		_spec().ferry = on
-		_dock_changed())
+	_ferry.toggled.connect(
+		func(on):
+			if _syncing:
+				return
+			_spec().ferry = on
+			_dock_changed()
+	)
 	v.add_child(_ferry)
 
 
@@ -539,8 +570,13 @@ func _sync_dock() -> void:
 		_facing_val.text = "%d°" % int(roundf(heading))
 		_tier.select(MapLayout.DOCK_TIER_ORDER.find(d.tier))
 		var at := s.dock_at(d)
-		_dock_info.text = "%d dock%s locked here, each with its own town and terminal. Dock %d is at %d, %d and moves with the island." % [
-			s.docks.size(), "" if s.docks.size() == 1 else "s", _dock + 1, int(at.x), int(at.y)]
+		_dock_info.text = (
+			(
+				"%d dock%s locked here, each with its own town and terminal. "
+				+ "Dock %d is at %d, %d and moves with the island."
+			)
+			% [s.docks.size(), "" if s.docks.size() == 1 else "s", _dock + 1, int(at.x), int(at.y)]
+		)
 		if d.town.is_empty():
 			_dock_info.text += " Its town has no name yet."
 		if not _on_shore(s, d):
@@ -552,7 +588,14 @@ func _sync_dock() -> void:
 
 func _dock_label(s: MapLayout.IslandSpec, i: int) -> String:
 	var d := s.docks[i]
-	return "%d · %s%s" % [i + 1, d.town if not d.town.is_empty() else "unnamed town", "  ⚠" if not _on_shore(s, d) else ""]
+	return (
+		"%d · %s%s"
+		% [
+			i + 1,
+			d.town if not d.town.is_empty() else "unnamed town",
+			"  ⚠" if not _on_shore(s, d) else ""
+		]
+	)
 
 
 ## The pier meets the shore: land just behind it, water just ahead.
@@ -561,7 +604,10 @@ func _on_shore(s: MapLayout.IslandSpec, d: MapLayout.DockSpec) -> bool:
 	var dir := s.dock_heading(d)
 	var behind := at - dir * 6.0
 	var ahead := at + dir * 6.0
-	return main.terrain.height_at(behind.x, behind.y) >= 0.9 and main.terrain.height_at(ahead.x, ahead.y) < 0.9
+	return (
+		main.terrain.height_at(behind.x, behind.y) >= 0.9
+		and main.terrain.height_at(ahead.x, ahead.y) < 0.9
+	)
 
 
 ## -1 off, 0 adding a dock, 1 moving the selected one.
@@ -579,7 +625,9 @@ func _place_dock(at: Vector2) -> void:
 	dir = Vector2.from_angle(deg_to_rad(heading))
 	var shore := MapGenerator.snap_shore(main.terrain, at, dir)
 	var old := _cur_dock()
-	var d := s.dock_from_world(Vector2(shore.x, shore.z), heading, old.tier if old and _placing == 1 else "standard")
+	var d := s.dock_from_world(
+		Vector2(shore.x, shore.z), heading, old.tier if old and _placing == 1 else "standard"
+	)
 	if _placing == 1 and old:
 		d.town = old.town
 		s.docks[_dock] = d
@@ -653,11 +701,14 @@ func _update_marker() -> void:
 		var dir := s.dock_heading(d)
 		var at := s.dock_at(d)
 		var d3 := Vector3(dir.x, 0.0, dir.y)
-		m.transform = Transform3D(Basis(Vector3.UP.cross(d3), Vector3.UP, d3), Vector3(at.x, 0.0, at.y))
+		m.transform = Transform3D(
+			Basis(Vector3.UP.cross(d3), Vector3.UP, d3), Vector3(at.x, 0.0, at.y)
+		)
 		_marker.add_child(m)
 
 
 # --- Editing ----------------------------------------------------------------------
+
 
 ## Map island id of layout entry 0: the mainland's masses come first.
 func _first_id() -> int:
@@ -719,14 +770,24 @@ func _go_stale() -> void:
 		return
 	_stale = true
 	for c in main.builder.root.get_children():
-		if not (str(c.name).begins_with("Terrain_") or c.name in ["Water", "WaterRing", "SeaFloor"]):
+		if not (
+			str(c.name).begins_with("Terrain_") or c.name in ["Water", "WaterRing", "SeaFloor"]
+		):
 			c.visible = false
 	for c in main.get_children():
 		# The islands' woods are gone until Apply, so the mainland's lose theirs too.
 		if c is Backdrop:
 			(c as Backdrop).show_near_trees(false)
-		if c is Node3D and not (c is CameraRig or c is DirectionalLight3D or c is Backdrop \
-				or c is CloudLayer or c == main.builder.root):
+		if (
+			c is Node3D
+			and not (
+				c is CameraRig
+				or c is DirectionalLight3D
+				or c is Backdrop
+				or c is CloudLayer
+				or c == main.builder.root
+			)
+		):
 			c.visible = false
 	_refresh_status()
 
@@ -798,7 +859,9 @@ func _add_island() -> void:
 func _remove_island() -> void:
 	if _remove.text != "Click again to remove":
 		_remove.text = "Click again to remove"
-		get_tree().create_timer(2.5, true, false, true).timeout.connect(func(): _remove.text = "Remove island")
+		get_tree().create_timer(2.5, true, false, true).timeout.connect(
+			func(): _remove.text = "Remove island"
+		)
 		return
 	main.layout.islands.remove_at(selected)
 	selected = maxi(selected - 1, 0)
@@ -807,6 +870,7 @@ func _remove_island() -> void:
 
 
 # --- Rebuild, save, copy ----------------------------------------------------------
+
 
 func _rebuild() -> void:
 	_status.text = "Rebuilding the map…"
@@ -823,7 +887,9 @@ func _save() -> void:
 		_flash("Couldn’t save. Check the layout values and try again.")
 		return
 	if err == ERR_FILE_UNRECOGNIZED:
-		_flash("Existing layout is damaged or uses another version. Use Copy JSON to keep your edits.")
+		_flash(
+			"Existing layout is damaged or uses another version. Use Copy JSON to keep your edits."
+		)
 		return
 	if err != OK:
 		# An exported build can't write into the project: keep it in user:// instead.

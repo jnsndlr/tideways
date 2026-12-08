@@ -12,9 +12,10 @@ func _initialize() -> void:
 	if not check_marine_catalogue():
 		fail("Marine types must support clearance and wake calculations without imported art")
 		return
+	var hulls := FerryHullCatalog.new(0)
 	var costs := FerryOperatingCosts.new()
 	for size in range(1, 6):
-		var hull := FerryClass.of(size)
+		var hull := hulls.of(size)
 		var fuel := costs.fuel_cost(hull, 1852.0, hull.cruise * 0.5)
 		var forecast := costs.forecast_fuel(hull, 1852.0 * pow(hull.cruise * 0.5, 2))
 		if not is_equal_approx(fuel, 3.6 * hull.burn * 0.25) or not is_equal_approx(fuel, forecast):
@@ -74,7 +75,7 @@ func _initialize() -> void:
 
 
 func check_slip_guides() -> bool:
-	var guide := SlipGuides.new(3.0, Transform3D.IDENTITY)
+	var guide := SlipGuides.new(3.0, Transform3D.IDENTITY, FerryHullCatalog.new(0))
 	guide.fit(2)
 	var valid := not guide.fenders.is_empty() and guide.walls.size() == 2
 	if valid:

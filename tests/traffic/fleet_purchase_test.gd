@@ -64,7 +64,7 @@ func _process(_delta: float) -> bool:
 			boat = sim.buy_ferry(1)
 			if boat == null:
 				return _fail("Couldn't buy a size 1 boat: %s" % sim.purchase_problem(1))
-			var price := FerryClass.of(1).price()
+			var price := FerryClass.PRICES[1]
 			if not is_equal_approx(sim.available_cash, _cash - price) or not is_equal_approx(sim.ledger.today["purchases"], price):
 				return _fail("Buying her didn't charge %d to purchases" % price)
 			if boat.here() != rosario or not rosario.town.slips[boat.tie_up].tie_up:
@@ -151,7 +151,7 @@ func _process(_delta: float) -> bool:
 				boat.post_costs(false)   # (her running costs to date, which the sale posts first)
 				_cash = sim.available_cash
 				var value := boat.resale_value()
-				var expected := roundi(FerryClass.of(1).price() * 0.8 * boat.condition)
+				var expected := roundi(FerryClass.PRICES[1] * 0.8 * boat.condition)
 				if boat.condition <= 0.0 or boat.condition > 1.0 or value != expected:
 					return _fail("Expected resale of %d, got %d" % [expected, value])
 				var n := sim.ferries.size()

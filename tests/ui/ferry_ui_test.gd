@@ -20,7 +20,6 @@ func key(code: Key) -> void:
 
 func run() -> void:
 	GameSettings._path = "user://test-layout-%d.cfg" % OS.get_process_id()
-	preload("res://scripts/sandbox.gd").map_seed = 123
 	for size: Vector2i in LANDSCAPE_SIZES:
 		root.size = size
 		if not await exercise_layout():
@@ -36,10 +35,11 @@ func exercise_layout() -> bool:
 	await scene_changed
 	if not await press("Settings") or not await press("Done"):
 		return false
+	current_scene.roll_sandbox_seed = func() -> int: return 123
 	if not await enter_game("Sandbox", Scenes.SANDBOX):
 		return false
 	var hud: Hud = current_scene.hud
-	if Engine.time_scale != 1.0 or hud._speed_label.text != "1x":
+	if Engine.time_scale != 1.0 or ui_label(hud, "GameSpeedLabel").text != "1x":
 		return fail("The region should open at 1x")
 	var boat: Ferry = current_scene.sim.ferries[0]
 	if not await sandbox_save_enabled(hud):
@@ -49,8 +49,8 @@ func exercise_layout() -> bool:
 	if not await press("FLEET") or not await press(boat.ferry_name, true):
 		return false
 	if (
-		not hud._ferry_panel.visible
-		or hud._ferry_panel._name_label.text != "M/V " + boat.ferry_name.to_upper()
+		not ui_control(hud, "FerryInspector").visible
+		or ui_label(hud, "FerryName").text != "M/V " + boat.ferry_name.to_upper()
 		or hud.rig.follow != boat
 	):
 		return fail("Wrong ferry inspector or follow target")
@@ -63,7 +63,11 @@ func exercise_layout() -> bool:
 	if hud.rig.follow != boat:
 		return fail("Follow did not restore the camera target")
 	key(KEY_ESCAPE)
-	if hud.selected_ferry != null or hud.rig.follow != null or hud._ferry_panel.visible:
+	if (
+		hud.selected_ferry != null
+		or hud.rig.follow != null
+		or ui_control(hud, "FerryInspector").visible
+	):
 		return fail("Escape left stale selection")
 	if not await exercise_map_controls(hud):
 		return false
@@ -81,10 +85,29 @@ func exercise_layout() -> bool:
 	return true
 
 
+## A present sighting follows the group. A past sighting opens its island.
+func exercise_wildlife_sightings(hud: Hud) -> bool:
+	if not await press("WILDLIFE"):
+		return false
+	var island := hud.map.island_of(hud.sim.ferries[0].here().town)
+	var wildlife := hud.wildlife
+	var visit := wildlife.start_visit(wildlife.find_species("orca"), island)
+	var group := visit.title()
+	if not await press("• " + group, true) or hud.rig.follow != visit.marker:
+		return fail("Choosing a live sighting should follow its group")
+	visit.phase = Wildlife.Phase.GONE
+	if not await press("WILDLIFE") or not await press("WILDLIFE"):
+		return false
+	if not await press(group, true) or hud.selected_island != island or hud.rig.follow != null:
+		return fail("Choosing a past sighting should focus its island")
+	hud.clear_selection()
+	return true
+
+
 func sandbox_save_enabled(hud: Hud) -> bool:
 	if not await press("MENU"):
 		return false
-	var menu := hud._game_menu
+	var menu := game_menu(hud)
 	var disabled := menu.is_item_disabled(menu.get_item_index(0))
 	menu.hide()
 	await process_frame
@@ -133,11 +156,9 @@ func exercise_shortcuts(hud: Hud) -> bool:
 
 
 func exercise_map_controls(hud: Hud) -> bool:
-	if not await press("WILDLIFE") or not await press("• ", true):
+	if not await exercise_wildlife_sightings(hud):
 		return false
-	if hud.rig.follow == null or hud.selected_ferry != null:
-		return fail("Active sighting did not switch the camera to wildlife")
-	var target := hud._minimap_rect
+	var target := ui_control(hud, "MinimapMap")
 	if not click_control(target, target.size * Vector2(0.75, 0.25), "Minimap"):
 		return false
 	var half_size := float(hud.map.half_size)
@@ -154,7 +175,7 @@ func frames(count: int) -> void:
 
 
 func any_town_label(hud: Hud) -> bool:
-	for label: Control in hud._labels.values():
+	for label: Control in ui_control(hud, "TownLabels").get_children():
 		if label.visible:
 			return true
 	return false
@@ -228,12 +249,12 @@ func exercise_layer_controls(hud: Hud, boat: Ferry) -> bool:
 		return fail("WEATHER did not collapse the weather widget")
 	if not await press("WEATHER"):
 		return false
-	hud._on_ground_clicked(Vector2(-1000, -1000))
+	hud.rig.ground_clicked.emit(Vector2(-1000, -1000))
 	if controls.visible:
 		return fail("An unpinned weather widget stayed open after a map click")
 	controls.visible = true
 	controls.pinned = true
-	hud._on_ground_clicked(Vector2(-1000, -1000))
+	hud.rig.ground_clicked.emit(Vector2(-1000, -1000))
 	if not controls.visible:
 		return fail("A pinned weather widget closed on a map click")
 	await frames(2)
@@ -248,10 +269,17 @@ func exercise_layer_controls(hud: Hud, boat: Ferry) -> bool:
 
 	hud.select_ferry(boat)
 	await frames(3)
-	if controls.get_rect().intersects(hud._ferry_panel.get_rect()):
+	if controls.get_rect().intersects(ui_control(hud, "FerryInspector").get_rect()):
 		return fail("Map controls overlap the open inspector")
-	if hud._ferry_panel.get_rect().intersects(hud._minimap_panel.get_rect()):
-		return fail("The ferry inspector overlaps the minimap at %s" % hud._ferry_panel.get_rect())
+	if ui_control(hud, "FerryInspector").get_rect().intersects(
+		ui_control(hud, "Minimap").get_rect()
+	):
+		return fail(
+			(
+				"The ferry inspector overlaps the minimap at %s"
+				% ui_control(hud, "FerryInspector").get_rect()
+			)
+		)
 	if not click_control(widget, art, "Weather widget beside the inspector"):
 		return false
 	if not controls.weather_shown or not clouds.shown:
@@ -265,11 +293,13 @@ func exercise_layer_controls(hud: Hud, boat: Ferry) -> bool:
 	await frames(2)
 	if controls.position != resting or not controls.weather_shown:
 		return fail("Weather moved or toggled during a normal-play drag")
-	hud._on_game_menu(3)
+	game_menu(hud).id_pressed.emit(3)
 	await frames(2)
 	var canvas := root.get_visible_rect().size
-	var editor := hud._layout_editor
-	if editor._tools.get_rect().intersects(hud._top_bar.get_rect()):
+	var editor := ui_control(hud, "LayoutEditor") as HudLayoutEditor
+	if ui_control(editor, "LayoutToolbar").get_rect().intersects(
+		ui_control(hud, "CompanyStats").get_rect()
+	):
 		return fail("Layout controls obscure the default clock and speed slider")
 	var from := controls.position + art
 	drag_control(editor, from, Vector2(-canvas.x, 0))
@@ -295,9 +325,9 @@ func exercise_layer_controls(hud: Hud, boat: Ferry) -> bool:
 	GameSettings._cfg = null
 	if GameSettings.hud_positions() != editor.positions:
 		return fail("Saved layout did not reload from disk")
-	hud._on_game_menu(3)
+	game_menu(hud).id_pressed.emit(3)
 	await frames(2)
-	var minimap := hud._minimap_panel
+	var minimap := ui_control(hud, "Minimap")
 	var original_minimap := minimap.position
 	drag_control(editor, minimap.get_rect().get_center(), Vector2(-100, -70))
 	await frames(2)
@@ -366,7 +396,7 @@ func exercise_speed_slider(hud: Hud) -> bool:
 	const RATES := [0.0, 1.0 / 30.0, 1.0, 4.0, 8.0, 16.0, 32.0]
 	const WAVE_RATES := [0.0, 1.0, 1.0, 1.0, 2.0, 3.0, 3.0]
 	const ROAD_RATES := [0.0, 1.0 / Units.SPEED_UP, 1.0, 4.0, 8.0, 16.0, 32.0]
-	var slider := hud._speed_slider
+	var slider := speed_slider(hud)
 	var middle := slider.get_global_transform_with_canvas() * (slider.size * 0.5)
 	var point := root.get_final_transform() * middle
 	for pressed: bool in [true, false]:
@@ -377,13 +407,13 @@ func exercise_speed_slider(hud: Hud) -> bool:
 		Input.parse_input_event(tap)
 		Input.flush_buffered_events()
 		await process_frame
-	if Engine.time_scale != 4.0 or hud._speed_label.text != "4x":
+	if Engine.time_scale != 4.0 or ui_label(hud, "GameSpeedLabel").text != "4x":
 		return fail("Tapping the middle speed stop should select 4x")
 	for stop in LABELS.size():
 		if not await click_speed_stop(stop):
 			return false
 		if (
-			hud._speed_label.text != LABELS[stop]
+			ui_label(hud, "GameSpeedLabel").text != LABELS[stop]
 			or not is_equal_approx(Engine.time_scale, RATES[stop])
 		):
 			return fail("Wrong speed at slider stop %d" % stop)
@@ -424,22 +454,25 @@ func exercise_real_time(hud: Hud) -> bool:
 		return fail("A real minute should advance the clock by one game minute")
 	for frame in 16:
 		await process_frame
-		if hud._stat["time"].text == hud.sim.clock_text():
+		if ui_label(hud, "CompanyClock").text == hud.sim.clock_text():
 			break
-	if hud._stat["time"].text != hud.sim.clock_text() or hud.sim.clock_text() == clock_before:
+	if (
+		ui_label(hud, "CompanyClock").text != hud.sim.clock_text()
+		or hud.sim.clock_text() == clock_before
+	):
 		return fail("The HUD clock should display the next minute at Real time")
 	key(KEY_SPACE)
-	if hud._speed_slider.value != 0 or Engine.time_scale != 0:
+	if speed_slider(hud).value != 0 or Engine.time_scale != 0:
 		return fail("Space should pause from Real time")
 	key(KEY_SPACE)
-	if hud._speed_slider.value != 1 or hud._speed_label.text != "Real time":
+	if speed_slider(hud).value != 1 or ui_label(hud, "GameSpeedLabel").text != "Real time":
 		return fail("Space should restore Real time")
 	return true
 
 
 func exercise_speed_drag(hud: Hud) -> bool:
 	# Drag the grabber from the right edge while holding the mouse button.
-	var slider := hud._speed_slider
+	var slider := speed_slider(hud)
 	var transform := slider.get_global_transform_with_canvas()
 	var start := transform * Vector2(slider.size.x - 1, slider.size.y * 0.5)
 	var end := transform * Vector2(1, slider.size.y * 0.5)
@@ -453,7 +486,7 @@ func exercise_speed_drag(hud: Hud) -> bool:
 	drag.relative = end - start
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
 	root.push_input(drag, true)
-	if Engine.time_scale != 0.0 or hud._speed_label.text != "Paused":
+	if Engine.time_scale != 0.0 or ui_label(hud, "GameSpeedLabel").text != "Paused":
 		return fail("Dragging to the first stop should pause before releasing the slider")
 	button.position = end
 	button.pressed = false
@@ -462,7 +495,7 @@ func exercise_speed_drag(hud: Hud) -> bool:
 	if (
 		slider.has_focus()
 		or slider.value != 2
-		or hud._speed_label.text != "1x"
+		or ui_label(hud, "GameSpeedLabel").text != "1x"
 		or Engine.time_scale != 1.0
 	):
 		return fail("The normal-speed shortcut should still work after a slider drag")

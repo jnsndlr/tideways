@@ -230,7 +230,7 @@ static func _install_fleet(
 		else:
 			# A scenario can start this working hull parked at a different slip.
 			ferry.berth = Ferry.Berth.WORKING
-			ferry._lay_up.tie_up = -1
+			ferry.lay_up.tie_up = -1
 			if not FerryCrossingSnapshot.restore(voyage, ferry, make_vehicle):
 				return false
 		ferry.ferry_name = hull.display_name
@@ -324,7 +324,7 @@ static func _accounts_for_traffic(sim: Simulation) -> bool:
 	for ferry in sim.ferries:
 		for id in ferry.deck.occupants:
 			owned[id] = true
-		for walker in ferry._pax_walkers + ferry._homeward_walkers:
+		for walker in ferry.walk_ons.walkers + ferry.unloading.walkers:
 			if not is_instance_valid(walker):
 				return false
 			owned[walker.get_instance_id()] = true

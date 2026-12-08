@@ -9,8 +9,8 @@ var spaces := 0
 func dispatch(ferry: Ferry, car: Vehicle, terminal: Terminal, slot: int) -> void:
 	var park := ferry._park_xform(slot, car)
 	car.drive(ferry.boarding_path(car, terminal, slot, park))
-	_begin(ferry, car, terminal, slot, park, ferry._last_sent)
-	ferry._last_sent = car
+	_begin(ferry, car, terminal, slot, park, ferry.dock_service.dispatch_leader)
+	ferry.dock_service.dispatch_leader = car
 	car.fare_paid = ferry.sim.collect_fare(car, ferry._fare_route_id(car.dest))
 
 
@@ -36,7 +36,7 @@ func _begin(
 func _finish(car: Vehicle, ferry: Ferry, terminal: Terminal, park: Transform3D) -> void:
 	car.reparent(ferry)
 	terminal.finish_boarding(car)
-	ferry._set_parked(car, park)
+	car.park_on_deck(park)
 	ferry.aboard.append(car)
 	count -= 1
 	spaces -= car.slots

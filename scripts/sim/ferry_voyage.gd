@@ -18,6 +18,17 @@ var at_a := true
 var traveled := 0.0
 var trips := 0
 var state_time := 0.0
+var reversed := false
+var positioning := false  # Sail empty to the first of the new stops.
+var slip_chosen := false  # she has picked the slip she comes in to this crossing
+## Slips chosen at route ends A and B. A negative entry uses the route's own slip.
+var end_slips: Array[int] = [-1, -1]
+var lane_fraction := 0.0  # how far out on her lane she keeps (1 on a route she shares, 0 alone)
+
+
+## True when the -Z end of this double-ended ferry faces the port it serves or just left.
+func minus_end_at_port() -> bool:
+	return at_a != reversed
 
 
 func depart() -> void:

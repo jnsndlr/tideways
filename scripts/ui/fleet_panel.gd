@@ -16,7 +16,7 @@ var _buy_box := VBoxContainer.new()
 var _classes := VBoxContainer.new()
 var _confirm := Button.new()
 var _where_title := Label.new()
-var _size := 0                 # the class picked (0: none yet)
+var _size := 0  # the class picked (0: none yet)
 
 
 func setup(title: Label, s: Simulation) -> void:
@@ -27,6 +27,7 @@ func setup(title: Label, s: Simulation) -> void:
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
 	column.add_child(title)
+	_list.name = "FleetRows"
 	column.add_child(_list)
 	column.add_child(HSeparator.new())
 	_buy_button.text = "Buy a boat"
@@ -49,10 +50,12 @@ func setup(title: Label, s: Simulation) -> void:
 		_classes.add_child(b)
 	_where_title.add_theme_font_size_override("font_size", 11)
 	_where_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_where_title.name = "DeliveryBerth"
 	_buy_box.add_child(_where_title)
 	_confirm.focus_mode = Control.FOCUS_NONE
 	_confirm.custom_minimum_size.y = 48
 	_confirm.pressed.connect(func(): _buy(_size))
+	_confirm.name = "ConfirmPurchase"
 	_buy_box.add_child(_confirm)
 	hide()
 
@@ -70,8 +73,7 @@ func _pick(size: int) -> void:
 
 
 ## Text for class `size`: what she is, what she costs and what she costs to run.
-static func class_text(size: int, costs: FerryOperatingCosts) -> String:
-	var fc := FerryClass.of(size)
+static func class_text(fc: FerryClass, costs: FerryOperatingCosts) -> String:
 	var slip := (
 		"small"
 		if fc.size <= MapData.Slip.LARGEST_BOAT[1]
@@ -80,7 +82,7 @@ static func class_text(size: int, costs: FerryOperatingCosts) -> String:
 	return (
 		"Size %d · %s · %d cars · %s\ncrew %d · %s / hr · fuel ~%s / nm · needs a %s slip"
 		% [
-			size,
+			fc.size,
 			fc.label,
 			fc.capacity,
 			"$" + HudStyle.fmt_int(fc.price()),
@@ -97,7 +99,7 @@ func _refresh_buy() -> void:
 		return
 	for i in _classes.get_child_count():
 		var b := _classes.get_child(i) as Button
-		b.text = class_text(i + 1, sim.operating_costs)
+		b.text = class_text(sim.launch_settings.hulls.of(i + 1), sim.operating_costs)
 		b.set_pressed_no_signal(i + 1 == _size)
 	_confirm.visible = _size != 0
 	if _size == 0:
@@ -120,7 +122,7 @@ func _refresh_buy() -> void:
 				+ "Boats that call there hold off until you give her stops."
 			)
 	_confirm.text = (
-		"Buy for %s" % ("$" + HudStyle.fmt_int(FerryClass.of(_size).price())) if why == "" else why
+		"Buy for %s" % ("$" + HudStyle.fmt_int(FerryClass.PRICES[_size])) if why == "" else why
 	)
 	_confirm.disabled = why != ""
 
@@ -148,5 +150,8 @@ func refresh(ferries: Array[Ferry]) -> void:
 	for i in ferries.size():
 		var ferry := ferries[i]
 		var row := _list.get_child(i) as Button
-		row.text = "%s  ·  %d/%d  ·  %s" % [ferry.ferry_name, ferry.load_count(), ferry.fc.capacity, ferry.status_text()]
+		row.text = (
+			"%s  ·  %d/%d  ·  %s"
+			% [ferry.ferry_name, ferry.load_count(), ferry.fc.capacity, ferry.status_text()]
+		)
 	_refresh_buy()

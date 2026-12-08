@@ -49,10 +49,12 @@ func _crossing(reverse: bool) -> void:
 		if landing.is_empty():
 			check(not ferry._ramp_down(), "Save while the apron is landing")
 			landing = _save(sim)
-		if walking.is_empty() and not ferry._homeward_walkers.is_empty():
+		if walking.is_empty() and not ferry.unloading.walkers.is_empty():
 			walking = _save(sim)
-			check(ferry._last_sent == null, "Walk-ons clear before vehicles leave")
-		if ferry._unload_queue.size() == 1:
+			check(
+				ferry.dock_service.dispatch_leader == null, "Walk-ons clear before vehicles leave"
+			)
+		if ferry.unloading.vehicles.size() == 1:
 			dispatching = _save(sim)
 			initial_poses = _deck_poses(ferry)
 			break
@@ -71,7 +73,7 @@ func _crossing(reverse: bool) -> void:
 			var hull := copy.ferries[0]
 			if saved != dispatching:
 				for i in 1000:
-					if hull._unload_queue.size() == 1:
+					if hull.unloading.vehicles.size() == 1:
 						break
 					_advance(hull)
 			_compare_dispatch(ferry, hull, initial_poses)
@@ -105,7 +107,7 @@ func _crossing(reverse: bool) -> void:
 
 func _deck_poses(ferry: Ferry) -> Array:
 	var rows := []
-	for car in ferry.aboard + ferry._unload_queue:
+	for car in ferry.aboard + ferry.unloading.vehicles:
 		rows.append(
 			[
 				car.body_paint,
@@ -120,32 +122,37 @@ func _deck_poses(ferry: Ferry) -> Array:
 func _compare_dispatch(live: Ferry, copy: Ferry, poses: Array) -> void:
 	check(_deck_poses(copy) == poses, "Parked transforms and retained/released cells match")
 	check(
-		copy.here().unloading_ferry == copy and copy._last_sent != null,
+		copy.here().unloading_ferry == copy and copy.dock_service.dispatch_leader != null,
 		"The correct hull owns the terminal and last discharged vehicle"
 	)
 	check(
-		copy._last_sent.body_paint == live._last_sent.body_paint,
+		(
+			copy.dock_service.dispatch_leader.body_paint
+			== live.dock_service.dispatch_leader.body_paint
+		),
 		"Last discharge matches the source actor"
 	)
 	check(
-		copy._pax_unload_queue == live._pax_unload_queue,
+		copy.unloading.passengers == live.unloading.passengers,
 		"Remaining passengers retain their order and paid fares"
 	)
 	check(
-		copy._homeward_walkers.size() == live._homeward_walkers.size(),
+		copy.unloading.walkers.size() == live.unloading.walkers.size(),
 		"All passengers already going home are restored"
 	)
-	for i in mini(copy._homeward_walkers.size(), live._homeward_walkers.size()):
-		var a := live._homeward_walkers[i]
-		var b := copy._homeward_walkers[i]
+	for i in mini(copy.unloading.walkers.size(), live.unloading.walkers.size()):
+		var a := live.unloading.walkers[i]
+		var b := copy.unloading.walkers[i]
 		check(
 			a.path == b.path and a.position.is_equal_approx(b.position) and a.variant == b.variant,
 			"Homeward walker continues the same path"
 		)
 	check(
 		(
-			is_equal_approx(copy._pax_dispatch_timer, live._pax_dispatch_timer)
-			and is_equal_approx(copy._dispatch_timer, live._dispatch_timer)
+			is_equal_approx(copy.unloading.dispatch_timer, live.unloading.dispatch_timer)
+			and is_equal_approx(
+				copy.dock_service.vehicle_dispatch, live.dock_service.vehicle_dispatch
+			)
 		),
 		"Vehicle and pedestrian dispatch resume on the same tick"
 	)
@@ -162,7 +169,7 @@ func _check_damage(saved: Dictionary, walking: Dictionary, hull_key: String) -> 
 		"Two hulls cannot claim the same unloading terminal"
 	)
 	check(
-		port.unloading_ferry == target.ferries[1] and hull._unload_queue.is_empty(),
+		port.unloading_ferry == target.ferries[1] and hull.unloading.vehicles.is_empty(),
 		"Failure preserves the other hull's lock and the empty manifest"
 	)
 	target.free()

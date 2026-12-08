@@ -95,7 +95,7 @@ func _continue_paid_boarding(session: WorldSession) -> bool:
 	var deadline := Time.get_ticks_msec() + 90000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		var car := ferry._last_sent
+		var car := ferry.dock_service.dispatch_leader
 		if ferry.state != Ferry.State.LOADING or not is_instance_valid(car):
 			continue
 		if car.path.is_empty() or not is_instance_valid(car.leader):
@@ -119,7 +119,7 @@ func _continue_paid_boarding(session: WorldSession) -> bool:
 ## company. Other vehicles can legitimately pay while the follower drives on.
 func _finish_paid_boarding(sim: Simulation, saved: Array) -> bool:
 	var ferry := sim.ferries[0]
-	var follower := ferry._last_sent
+	var follower := ferry.dock_service.dispatch_leader
 	if not is_instance_valid(follower) or not is_instance_valid(follower.leader):
 		return fail("Continue did not reconnect the paid follower")
 	var paid_slots := {}

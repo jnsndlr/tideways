@@ -52,7 +52,7 @@ func run() -> void:
 	# A newly parked vehicle must be displayed at its final deck pose immediately.
 	car.get_global_transform_interpolated()
 	car.reparent(scenery)
-	ferry._set_parked(car, Transform3D(Basis.IDENTITY, Vector3(7, 0, 0)))
+	car.park_on_deck(Transform3D(Basis.IDENTITY, Vector3(7, 0, 0)))
 	expect(
 		car.get_global_transform_interpolated().origin.is_equal_approx(car.global_position),
 		"Parking starts at the new parent-relative pose"

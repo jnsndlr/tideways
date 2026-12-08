@@ -5,9 +5,7 @@ extends RefCounted
 
 const ASSET := "res://assets/models/seagull_mid.glb"
 
-static var baked_fold := (
-	not "--classic-gull" in OS.get_cmdline_user_args() and ResourceLoader.exists(ASSET)
-)
+static var baked_fold := Scenes.launch_options.models.uses_asset("gull", ASSET)
 
 
 static func wing_material() -> ShaderMaterial:

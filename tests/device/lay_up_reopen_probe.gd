@@ -154,7 +154,7 @@ func _save_mid_shift(session: WorldSession, ferry: Ferry) -> bool:
 		if (
 			ferry.berth != Ferry.Berth.TO_TIE_UP
 			or not ferry.shifting()
-			or ferry._shift_s < ferry._shift.length * 0.35
+			or ferry.lay_up.shift.distance < ferry.lay_up.shift.path.length * 0.35
 		):
 			continue
 		var menu := await _open_save_menu(session)
@@ -183,7 +183,11 @@ func _shift_state(ferry: Ferry) -> Dictionary:
 	var sim := ferry.sim
 	var path := {}
 	if ferry.shifting():
-		path = {"distance": ferry._shift_s, "length": ferry._shift.length, "speed": ferry.speed}
+		path = {
+			"distance": ferry.lay_up.shift.distance,
+			"length": ferry.lay_up.shift.path.length,
+			"speed": ferry.speed
+		}
 	return _json_form(
 		{
 			"hull": _hull_state(ferry),
@@ -215,13 +219,13 @@ func _finish_shift_probe(session: WorldSession) -> void:
 	if ferry == null or not ferry.shifting():
 		_fail_review("The purchased ferry has no active shift")
 		return
-	ferry._lay_up.berth_changed.connect(_arrival.bind(ferry))
+	ferry.lay_up.berth_changed.connect(_arrival.bind(ferry))
 	var next_motion := {}
-	var distance := ferry._shift_s
+	var distance := ferry.lay_up.shift.distance
 	var deadline := Time.get_ticks_msec() + 240000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if next_motion.is_empty() and ferry._shift_s >= distance + 3:
+		if next_motion.is_empty() and ferry.lay_up.shift.distance >= distance + 3:
 			next_motion = _shift_state(ferry)
 		if (
 			not _arrivals.is_empty()

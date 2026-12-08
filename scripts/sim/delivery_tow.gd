@@ -63,6 +63,52 @@ var _bob := 0.0
 var _yaw := 0.0
 
 
+## Orientation of the hull and tug at the current point on a delivery.
+class CouplingPose:
+	var bob: float
+	var dock_yaw: float
+	var flip: float
+	var side: float
+
+	func _init(
+		bob_phase: float, berth_yaw: float, leading_end: float, approach_side: float
+	) -> void:
+		bob = bob_phase
+		dock_yaw = berth_yaw
+		flip = leading_end
+		side = approach_side
+
+
+func coupling_pose() -> CouplingPose:
+	return CouplingPose.new(_bob, _dock_yaw, _flip, _side)
+
+
+## Resume an already-paid inbound delivery on its installed channel.
+func resume_delivery(
+	distance: float, velocity: float, has_clearance: bool, holding_off: bool, pose: CouplingPose
+) -> bool:
+	if (
+		outbound
+		or distance < 0
+		or distance >= path.length
+		or velocity < 0
+		or velocity > _tow_speed() + 0.001
+	):
+		return false
+	if (holding_off or has_clearance) and path.length - distance > COMMIT_AT + 0.01:
+		return false
+	s = distance
+	speed = velocity
+	committed = has_clearance
+	waiting = holding_off
+	_bob = pose.bob
+	_dock_yaw = pose.dock_yaw
+	_flip = pose.flip
+	_side = pose.side
+	_place(0.0)
+	return true
+
+
 ## The way in from the sea to `berth` (world, y = 0) at a terminal whose dock
 ## points out along `out`, for a hull `half_beam` wide each side. Empty if none.
 static func plan(s: Simulation, berth: Vector3, out: Vector3, half_beam: float) -> PackedVector2Array:
@@ -320,6 +366,90 @@ func _leave() -> void:
 	_back = NavPath.new(pts)
 	s = 0.0
 	speed = 0.0
+
+
+## A sold hull and its tug move as one operation, including the detached approach.
+class SaleMotion:
+	var phase: Phase
+	var distance: float
+	var speed: float
+	var committed: bool
+	var bob: float
+	var yaw: float
+	var dock_yaw: float
+	var flip: float
+	var tug_position: Vector3
+	var hull_transform: Transform3D
+	var hull_speed: float
+
+
+func sale_motion() -> SaleMotion:
+	var motion := SaleMotion.new()
+	motion.phase = phase
+	motion.distance = s
+	motion.speed = speed
+	motion.committed = committed
+	motion.bob = _bob
+	motion.yaw = _yaw
+	motion.dock_yaw = _dock_yaw
+	motion.flip = _flip
+	motion.tug_position = global_position
+	motion.hull_transform = ferry.global_transform
+	motion.hull_speed = ferry.speed
+	return motion
+
+
+## Where the tug was sent to collect the sold hull, including sales made mid-shift.
+func pickup_point() -> Vector3:
+	return _berth
+
+
+func resume_sale(motion: SaleMotion) -> bool:
+	if not outbound or not _sale_fits_route(motion):
+		return false
+	phase = motion.phase
+	s = motion.distance
+	speed = motion.speed
+	committed = motion.committed
+	_dock_yaw = motion.dock_yaw
+	_flip = motion.flip
+	_bob = motion.bob
+	_set_pose(Vector2(motion.tug_position.x, motion.tug_position.z), motion.yaw, 0.0)
+	ferry.global_transform = motion.hull_transform
+	ferry.speed = motion.hull_speed
+	if phase == Phase.PULLING:
+		consort = ferry
+		ferry.consort = self
+	return true
+
+
+func _sale_fits_route(motion: SaleMotion) -> bool:
+	var pulling := motion.phase == Phase.PULLING
+	var limit := _out.length - _gap() if pulling else _back.length
+	if (
+		motion.distance < 0
+		or motion.distance > limit
+		or motion.speed < 0
+		or motion.speed > cruise + 0.001
+	):
+		return false
+	if (
+		motion.phase == Phase.TURNING
+		and (not is_equal_approx(motion.distance, limit) or motion.speed != 0)
+	):
+		return false
+	if not is_equal_approx(motion.hull_speed, motion.speed if pulling else 0.0):
+		return false
+	if motion.committed != (not pulling or motion.distance < Terminal.REFIT_HOLD):
+		return false
+	var hull_at := _out.sample(motion.distance) if pulling else Vector2(_berth.x, _berth.z)
+	var tug_at := (
+		_out.sample(motion.distance + _gap()) if pulling else _back.sample(motion.distance)
+	)
+	return (
+		motion.hull_transform.origin.distance_to(Vector3(hull_at.x, 0.0, hull_at.y)) <= 0.1
+		and motion.tug_position.distance_to(Vector3(tug_at.x, 0.0, tug_at.y)) <= 0.1
+	)
 
 
 ## Once detached from a delivered, working ferry the tug only sails out of the
