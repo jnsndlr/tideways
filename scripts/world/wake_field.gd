@@ -111,7 +111,11 @@ func _process(_delta: float) -> void:
 		if thrust > 0.0 or push > 0.0:
 			# Room for the reverse-thrust wash thrown out ahead of the bow, or the
 			# holding wash astern (the shader's wake_info.w: negative for that).
-			var end := Vector2(_pts[at].x, _pts[at].y) if thrust > 0.0 else Vector2(_pts[at + 1].x, _pts[at + 1].y)
+			var end := (
+				Vector2(_pts[at].x, _pts[at].y)
+				if thrust > 0.0
+				else Vector2(_pts[at + 1].x, _pts[at + 1].y)
+			)
 			lo = lo.min(end - Vector2.ONE * FRONT_WASH_REACH)
 			hi = hi.max(end + Vector2.ONE * FRONT_WASH_REACH)
 		if thrust <= 0.0 and push > 0.0:

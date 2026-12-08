@@ -2,6 +2,7 @@ class_name VesselHullView
 extends MeshInstance3D
 ## Model frame of a marine vessel, including its hull and optional name plate.
 
+
 func _init(vessel: Vessel) -> void:
 	name = "VesselHullView"
 	var spec := vessel.spec

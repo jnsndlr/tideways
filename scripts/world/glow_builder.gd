@@ -40,8 +40,16 @@ static func material() -> ShaderMaterial:
 ## switches on at (< 0 picks one at random); `blink` is a flash period in whole
 ## seconds plus the flash's phase as its fraction (ModelLights.blink_of);
 ## a non-zero `facing` makes it directional (headlights).
-func glow(p: Vector3, col: Color, size: float, energy: float, reflect := false, blink := 0.0,
-		facing := Vector3.ZERO, on_at := -1.0) -> void:
+func glow(
+	p: Vector3,
+	col: Color,
+	size: float,
+	energy: float,
+	reflect := false,
+	blink := 0.0,
+	facing := Vector3.ZERO,
+	on_at := -1.0
+) -> void:
 	var c := xform * p
 	on_at = _on_at(c, on_at)
 	_quad(c, col, GLOW, size, on_at, blink, xform.basis * facing, energy)
@@ -69,19 +77,34 @@ func nav(p: Vector3, size: float, energy: float, facing := Vector3.ZERO) -> void
 
 ## A soft round pool of light on the ground (or water); with `length`, an oval
 ## that long (radius) along local z.
-func pool(p: Vector3, col: Color, radius: float, energy: float, on_at := -1.0, length := 0.0) -> void:
+func pool(
+	p: Vector3, col: Color, radius: float, energy: float, on_at := -1.0, length := 0.0
+) -> void:
 	var c := xform * p
-	_quad(c, col, POOL, radius, _on_at(c, on_at), 0.0, Vector3(0, 0, length if length > 0.0 else radius), energy)
+	_quad(
+		c,
+		col,
+		POOL,
+		radius,
+		_on_at(c, on_at),
+		0.0,
+		Vector3(0, 0, length if length > 0.0 else radius),
+		energy
+	)
 
 
 ## A headlight cone on the road from `p` along `dir` for `length`.
-func cone(p: Vector3, dir: Vector3, length: float, half_width: float, col: Color, energy: float) -> void:
+func cone(
+	p: Vector3, dir: Vector3, length: float, half_width: float, col: Color, energy: float
+) -> void:
 	var axis := xform.basis * dir.normalized() * length * 0.5
 	_quad(xform * p + axis, col, CONE, half_width, 0.0, 0.0, axis, energy)
 
 
 ## A pair of opposed beams sweeping round at `speed` radians per second.
-func beam(p: Vector3, col: Color, width: float, length: float, speed: float, energy: float, phase := 0.0) -> void:
+func beam(
+	p: Vector3, col: Color, width: float, length: float, speed: float, energy: float, phase := 0.0
+) -> void:
 	var c := xform * p
 	for k in 2:
 		_quad(c, col, BEAM, width, 0.0, 0.0, Vector3(speed, length, phase + PI * k), energy)
@@ -93,7 +116,16 @@ func _on_at(c: Vector3, on_at: float) -> float:
 	return 0.02 + fposmod(sin(c.x * 12.9898 + c.z * 78.233 + c.y * 3.17) * 43758.5453, 1.0) * 0.6
 
 
-func _quad(c: Vector3, col: Color, mode: int, size: float, on_at: float, blink: float, vec: Vector3, energy: float) -> void:
+func _quad(
+	c: Vector3,
+	col: Color,
+	mode: int,
+	size: float,
+	on_at: float,
+	blink: float,
+	vec: Vector3,
+	energy: float
+) -> void:
 	var base := _v.size()
 	for uv: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		_v.append(c)
@@ -120,8 +152,10 @@ func commit() -> ArrayMesh:
 	arr[Mesh.ARRAY_CUSTOM0] = _c0
 	arr[Mesh.ARRAY_CUSTOM1] = _c1
 	arr[Mesh.ARRAY_INDEX] = _idx
-	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
+	var flags := (
+		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
 	mesh.surface_set_material(0, material())
 	# The shader moves every vertex (and reflections land far from their lights),

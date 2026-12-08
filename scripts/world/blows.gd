@@ -31,12 +31,16 @@ func _init() -> void:
 	grow_tex.curve = grow
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.06, 0.35, 1.0])
-	fade.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.0)])
+	fade.colors = PackedColorArray(
+		[Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.0)]
+	)
 	var fade_tex := GradientTexture1D.new()
 	fade_tex.gradient = fade
 	var drop_fade := Gradient.new()
 	drop_fade.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
-	drop_fade.colors = PackedColorArray([Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
+	drop_fade.colors = PackedColorArray(
+		[Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)]
+	)
 	var drop_fade_tex := GradientTexture1D.new()
 	drop_fade_tex.gradient = drop_fade
 	for i in POOL:
@@ -58,7 +62,9 @@ func _init() -> void:
 ## A blow `size.x` wide and `size.y` tall at `at` (on the water), lasting about
 ## `life` seconds. `lean` tips the column sideways (a gray whale's V); the mist
 ## drifts toward `downwind` (unit, horizontal).
-func blow(at: Vector3, size: Vector3, life: float, lean := Vector3.ZERO, downwind := Vector3.ZERO) -> void:
+func blow(
+	at: Vector3, size: Vector3, life: float, lean := Vector3.ZERO, downwind := Vector3.ZERO
+) -> void:
 	var m := _mist[_next]
 	var d := _drops[_next]
 	_next = (_next + 1) % POOL
@@ -83,7 +89,9 @@ func blow(at: Vector3, size: Vector3, life: float, lean := Vector3.ZERO, downwin
 	pm.scale_max = w * 0.75
 	pm.color = MIST_COLOR
 	m.lifetime = life * 1.6
-	m.visibility_aabb = AABB(Vector3(-reach, -1.0, -reach), Vector3(reach * 2.0, h * 1.8 + 1.0, reach * 2.0))
+	m.visibility_aabb = AABB(
+		Vector3(-reach, -1.0, -reach), Vector3(reach * 2.0, h * 1.8 + 1.0, reach * 2.0)
+	)
 	m.global_position = at
 	m.restart()
 
@@ -98,7 +106,9 @@ func blow(at: Vector3, size: Vector3, life: float, lean := Vector3.ZERO, downwin
 	dm.scale_max = w * 0.09
 	dm.color = MIST_COLOR
 	d.lifetime = maxf(v0 * 0.55 / 9.8 * 2.2, 0.6)
-	d.visibility_aabb = AABB(Vector3(-w * 2.0, -1.0, -w * 2.0), Vector3(w * 4.0, h * 1.5 + 1.0, w * 4.0))
+	d.visibility_aabb = AABB(
+		Vector3(-w * 2.0, -1.0, -w * 2.0), Vector3(w * 4.0, h * 1.5 + 1.0, w * 4.0)
+	)
 	d.global_position = at
 	d.restart()
 
@@ -137,8 +147,12 @@ func _quad(tex: Texture2D) -> QuadMesh:
 ## A white disc fading to clear at its rim; `core` keeps more of it solid (drops).
 func _soft_texture(core: float) -> GradientTexture2D:
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, core, 1.0]) if core > 0.0 else PackedFloat32Array([0.0, 0.45, 1.0])
-	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.85 if core > 0.0 else 0.3), Color(1, 1, 1, 0)])
+	g.offsets = (
+		PackedFloat32Array([0.0, core, 1.0]) if core > 0.0 else PackedFloat32Array([0.0, 0.45, 1.0])
+	)
+	g.colors = PackedColorArray(
+		[Color(1, 1, 1, 1), Color(1, 1, 1, 0.85 if core > 0.0 else 0.3), Color(1, 1, 1, 0)]
+	)
 	var t := GradientTexture2D.new()
 	t.gradient = g
 	t.fill = GradientTexture2D.FILL_RADIAL

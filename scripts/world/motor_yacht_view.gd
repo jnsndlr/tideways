@@ -41,5 +41,7 @@ func refresh() -> void:
 	var at_anchor := state == MotorYacht.State.ANCHORED or state == MotorYacht.State.SETTING
 	_navigation.visible = under_way
 	_mast.visible = under_way or at_anchor or state == MotorYacht.State.WEIGHING
-	_rode.visible = at_anchor or (state == MotorYacht.State.WEIGHING and _yacht.weighing_progress() < 0.85)
+	_rode.visible = (
+		at_anchor or (state == MotorYacht.State.WEIGHING and _yacht.weighing_progress() < 0.85)
+	)
 	set_process(state == MotorYacht.State.WEIGHING and _rode.visible)

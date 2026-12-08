@@ -20,8 +20,18 @@ const HIGH := 1.98
 const CLEAT_RANGE := 220.0
 const CLEAT := "res://assets/models/dock_kit/cleat.glb"
 const PIECES := [
-	["res://assets/models/dock_kit/main_deck.glb", "res://assets/models/dock_kit/main_floats.glb", "res://assets/models/dock_kit/main_piles.glb", "res://assets/models/dock_kit/main_ramp.glb"],
-	["res://assets/models/dock_kit/finger_deck.glb", "res://assets/models/dock_kit/finger_floats.glb", "res://assets/models/dock_kit/finger_piles.glb", "res://assets/models/dock_kit/finger_ramp.glb"],
+	[
+		"res://assets/models/dock_kit/main_deck.glb",
+		"res://assets/models/dock_kit/main_floats.glb",
+		"res://assets/models/dock_kit/main_piles.glb",
+		"res://assets/models/dock_kit/main_ramp.glb"
+	],
+	[
+		"res://assets/models/dock_kit/finger_deck.glb",
+		"res://assets/models/dock_kit/finger_floats.glb",
+		"res://assets/models/dock_kit/finger_piles.glb",
+		"res://assets/models/dock_kit/finger_ramp.glb"
+	],
 ]
 
 
@@ -109,7 +119,9 @@ func add_ramp(width: Width, start: Vector3, direction: Vector2, end_height: floa
 	return _place(width, start, direction, end_height, true)
 
 
-func _place(width: Width, start: Vector3, direction: Vector2, end_height: float, ramp: bool) -> Vector3:
+func _place(
+	width: Width, start: Vector3, direction: Vector2, end_height: float, ramp: bool
+) -> Vector3:
 	if direction.is_zero_approx():
 		push_error("Dock direction must have a horizontal heading.")
 		return start
@@ -118,8 +130,9 @@ func _place(width: Width, start: Vector3, direction: Vector2, end_height: float,
 	var model: Node3D = _piece(PIECES[width][3 if ramp else 0])
 	add_child(model)
 	# Shearing the level ramp keeps the posts plumb and the projected run fixed.
-	model.transform = Transform3D(Basis(forward.cross(Vector3.UP), Vector3.UP,
-		-forward - Vector3.UP * rise / RUN), start)
+	model.transform = Transform3D(
+		Basis(forward.cross(Vector3.UP), Vector3.UP, -forward - Vector3.UP * rise / RUN), start
+	)
 
 	var half_width := (MAIN_WIDTH if width == Width.MAIN else FINGER_WIDTH) / 2
 	var points := PackedVector3Array()

@@ -26,10 +26,21 @@ const CONCRETE := Color(0.62, 0.62, 0.6)
 const ROAD := Color(0.3, 0.31, 0.33)
 const LINE_WHITE := Color(0.9, 0.9, 0.86)
 const LINE_YELLOW := Color(0.92, 0.78, 0.3)
-const WALLS := [Color(0.93, 0.89, 0.8), Color(0.94, 0.94, 0.92), Color(0.62, 0.7, 0.78),
-	Color(0.66, 0.74, 0.62), Color(0.66, 0.38, 0.3), Color(0.92, 0.82, 0.52)]
-const ROOFS := [Color(0.72, 0.26, 0.2), Color(0.28, 0.3, 0.34), Color(0.25, 0.36, 0.52),
-	Color(0.45, 0.3, 0.22), Color(0.2, 0.45, 0.42)]
+const WALLS := [
+	Color(0.93, 0.89, 0.8),
+	Color(0.94, 0.94, 0.92),
+	Color(0.62, 0.7, 0.78),
+	Color(0.66, 0.74, 0.62),
+	Color(0.66, 0.38, 0.3),
+	Color(0.92, 0.82, 0.52)
+]
+const ROOFS := [
+	Color(0.72, 0.26, 0.2),
+	Color(0.28, 0.3, 0.34),
+	Color(0.25, 0.36, 0.52),
+	Color(0.45, 0.3, 0.22),
+	Color(0.2, 0.45, 0.42)
+]
 # Alternatives: water_gem.gdshader, water_sharp.gdshader, water_fold.gdshader, water_reference.gdshader.
 const WATER_SHADER := "res://shaders/water.gdshader"
 const TERRAIN_SHADER := "res://shaders/terrain.gdshader"
@@ -305,7 +316,6 @@ var _lots_used: Array[String] = []
 var _lane_glows: Array[MeshInstance3D] = []
 var _road_cells := {}  # blocked cells that only a road blocks
 
-
 var _frames := BuildFrameBudget.new()
 var _tie_up_piers := {}  # town id -> TieUpPier node
 # Card picks by the edge, kept apart from `rng` so the rest of the woods don't reshuffle.
@@ -463,8 +473,16 @@ func _forecourt(mb: MeshBuilder, hw: float, v: float) -> void:
 	var mid := signf(v) * (hw + reach * 0.5)
 	var u0 := Layout.LANE_HEAD + 1.5
 	var u1 := Layout.LOT_FRONT + 1.2
-	mb.box(Vector3(mid, Layout.LOT_Y - 0.9, (u0 + u1) * 0.5), Vector3(reach + 0.6, 1.8, u1 - u0), ASPHALT)
-	mb.box(Vector3(mid, Layout.LOT_Y - 1.35, (u0 + u1) * 0.5), Vector3(reach + 2.4, 2.4, u1 - u0 + 1.8), CONCRETE)
+	mb.box(
+		Vector3(mid, Layout.LOT_Y - 0.9, (u0 + u1) * 0.5),
+		Vector3(reach + 0.6, 1.8, u1 - u0),
+		ASPHALT
+	)
+	mb.box(
+		Vector3(mid, Layout.LOT_Y - 1.35, (u0 + u1) * 0.5),
+		Vector3(reach + 2.4, 2.4, u1 - u0 + 1.8),
+		CONCRETE
+	)
 
 
 func cancel_build() -> void:
@@ -486,7 +504,9 @@ func _add_mesh(mesh: Mesh, node_name: String, shadows := true) -> MeshInstance3D
 ## covering the map is drawn whole, everywhere).
 ## Trees shared out among TreeModel.variants by where they stand, one set of tiles
 ## per variant.
-func _forest(variants: Array, xforms: Array[Transform3D], colors: Array[Color], node_name: String) -> void:
+func _forest(
+	variants: Array, xforms: Array[Transform3D], colors: Array[Color], node_name: String
+) -> void:
 	if _frames.cancelled:
 		return
 	var xs: Array = []
@@ -504,7 +524,13 @@ func _forest(variants: Array, xforms: Array[Transform3D], colors: Array[Color], 
 
 ## Instances batched in tiles for culling. With a tree `variant` (TreeModel.variants),
 ## each tile draws its levels of detail at their distances (TreeLod.lod_levels).
-func _multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], node_name: String, variant: Array = []) -> void:
+func _multimesh(
+	mesh: Mesh,
+	xforms: Array[Transform3D],
+	colors: Array[Color],
+	node_name: String,
+	variant: Array = []
+) -> void:
 	if _frames.cancelled or xforms.is_empty():
 		return
 	var tiles := {}
@@ -565,26 +591,39 @@ func _multimesh(mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], no
 			tree_shadows.append(shade)
 
 
-
 ## How far from the middle of a tile's bounds (which its visibility range is measured
 ## from) any of its trees stands.
 ## Fills `mm` (instance_count already set) with xforms[idx[j]] (and colors[idx[j]]
 ## when it uses colours) in one buffer upload rather than a renderer call per
 ## instance: from the loading screen's worker thread each of those calls syncs
 ## with the renderer.
-static func fill_multimesh(mm: MultiMesh, xforms: Array[Transform3D], colors: Array[Color], idx: Array) -> void:
+static func fill_multimesh(
+	mm: MultiMesh, xforms: Array[Transform3D], colors: Array[Color], idx: Array
+) -> void:
 	var stride := 16 if mm.use_colors else 12
 	var buf := PackedFloat32Array()
 	buf.resize(idx.size() * stride)
 	for j in idx.size():
 		var t: Transform3D = xforms[idx[j]]
 		var o := j * stride
-		buf[o] = t.basis.x.x; buf[o + 1] = t.basis.y.x; buf[o + 2] = t.basis.z.x; buf[o + 3] = t.origin.x
-		buf[o + 4] = t.basis.x.y; buf[o + 5] = t.basis.y.y; buf[o + 6] = t.basis.z.y; buf[o + 7] = t.origin.y
-		buf[o + 8] = t.basis.x.z; buf[o + 9] = t.basis.y.z; buf[o + 10] = t.basis.z.z; buf[o + 11] = t.origin.z
+		buf[o] = t.basis.x.x
+		buf[o + 1] = t.basis.y.x
+		buf[o + 2] = t.basis.z.x
+		buf[o + 3] = t.origin.x
+		buf[o + 4] = t.basis.x.y
+		buf[o + 5] = t.basis.y.y
+		buf[o + 6] = t.basis.z.y
+		buf[o + 7] = t.origin.y
+		buf[o + 8] = t.basis.x.z
+		buf[o + 9] = t.basis.y.z
+		buf[o + 10] = t.basis.z.z
+		buf[o + 11] = t.origin.z
 		if mm.use_colors:
 			var c: Color = colors[idx[j]]
-			buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = c.a
+			buf[o + 12] = c.r
+			buf[o + 13] = c.g
+			buf[o + 14] = c.b
+			buf[o + 15] = c.a
 	mm.buffer = buf
 
 
@@ -601,7 +640,9 @@ static func tile_slack(mesh: Mesh, idx: Array, xforms: Array[Transform3D]) -> fl
 		r = maxf(r, xforms[i].origin.distance_to(c))
 	return r
 
+
 # --- Blocking grid so props don't overlap roads, lots and houses -------------------
+
 
 func _block(p: Vector3, radius: float) -> void:
 	var r := ceili(radius / 6.0)
@@ -702,6 +743,7 @@ static func _hash(x: float, z: float) -> float:
 
 # --- Terrain ------------------------------------------------------------------------
 
+
 func _build_terrain() -> void:
 	_setup_cover()
 	var mat := ShaderMaterial.new()
@@ -760,8 +802,12 @@ func _build_terrain() -> void:
 ## editor re-stamps an island, and the water's seabed with them.
 func rebuild_terrain(rect: Rect2i) -> void:
 	var g := rect.grow(1)
-	for tj in range(maxi(g.position.y, 0) / TERRAIN_TILE, mini(g.end.y, terrain.n - 1) / TERRAIN_TILE + 1):
-		for ti in range(maxi(g.position.x, 0) / TERRAIN_TILE, mini(g.end.x, terrain.n - 1) / TERRAIN_TILE + 1):
+	for tj in range(
+		maxi(g.position.y, 0) / TERRAIN_TILE, mini(g.end.y, terrain.n - 1) / TERRAIN_TILE + 1
+	):
+		for ti in range(
+			maxi(g.position.x, 0) / TERRAIN_TILE, mini(g.end.x, terrain.n - 1) / TERRAIN_TILE + 1
+		):
 			var old := root.get_node_or_null("Terrain_%d_%d" % [ti, tj])
 			if old:
 				root.remove_child(old)
@@ -781,7 +827,9 @@ func _terrain_tile_node(ti: int, tj: int) -> void:
 
 
 func _seabed_image() -> Image:
-	return Image.create_from_data(terrain.n + 1, terrain.n + 1, false, Image.FORMAT_RF, terrain.h_grid.to_byte_array())
+	return Image.create_from_data(
+		terrain.n + 1, terrain.n + 1, false, Image.FORMAT_RF, terrain.h_grid.to_byte_array()
+	)
 
 
 ## One tile of the terrain grid, cells [i0, i1) x [j0, j1): shared vertices with
@@ -818,8 +866,14 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 					var x := -hs + ci * c
 					var z := -hs + cj * c
 					verts.append(Vector3(x, y, z))
-					var nrm := Vector3(h[cj * vn + maxi(ci - 1, 0)] - h[cj * vn + mini(ci + 1, n)], 2.0 * c,
-						h[maxi(cj - 1, 0) * vn + ci] - h[mini(cj + 1, n) * vn + ci]).normalized()
+					var nrm := (
+						Vector3(
+							h[cj * vn + maxi(ci - 1, 0)] - h[cj * vn + mini(ci + 1, n)],
+							2.0 * c,
+							h[maxi(cj - 1, 0) * vn + ci] - h[mini(cj + 1, n) * vn + ci]
+						)
+						. normalized()
+					)
 					normals.append(nrm)
 					var col := ground_color(y, nrm.y, x, z)
 					colors.append(col)
@@ -911,6 +965,7 @@ func ground_color(h: float, ny: float, x: float, z: float) -> Color:
 
 # --- Cover: forest and fields ------------------------------------------------------
 
+
 func _setup_cover() -> void:
 	_forest_noise.seed = map.map_seed + 5
 	_edge_rng.seed = map.map_seed + 7
@@ -971,6 +1026,7 @@ func forest_at(x: float, z: float) -> float:
 
 # --- Water --------------------------------------------------------------------------
 
+
 func _build_water() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(WATER_SHADER)
@@ -996,15 +1052,34 @@ func _build_water() -> void:
 	var w := inner
 	var mb := MeshBuilder.new()
 	var col := Color.WHITE
-	mb.quad(Vector3(-o, 0, -o), Vector3(o, 0, -o), Vector3(o, 0, -w), Vector3(-o, 0, -w), col, Vector3.UP)
-	mb.quad(Vector3(-o, 0, w), Vector3(o, 0, w), Vector3(o, 0, o), Vector3(-o, 0, o), col, Vector3.UP)
-	mb.quad(Vector3(-o, 0, -w), Vector3(-w, 0, -w), Vector3(-w, 0, w), Vector3(-o, 0, w), col, Vector3.UP)
-	mb.quad(Vector3(w, 0, -w), Vector3(o, 0, -w), Vector3(o, 0, w), Vector3(w, 0, w), col, Vector3.UP)
+	mb.quad(
+		Vector3(-o, 0, -o),
+		Vector3(o, 0, -o),
+		Vector3(o, 0, -w),
+		Vector3(-o, 0, -w),
+		col,
+		Vector3.UP
+	)
+	mb.quad(
+		Vector3(-o, 0, w), Vector3(o, 0, w), Vector3(o, 0, o), Vector3(-o, 0, o), col, Vector3.UP
+	)
+	mb.quad(
+		Vector3(-o, 0, -w),
+		Vector3(-w, 0, -w),
+		Vector3(-w, 0, w),
+		Vector3(-o, 0, w),
+		col,
+		Vector3.UP
+	)
+	mb.quad(
+		Vector3(w, 0, -w), Vector3(o, 0, -w), Vector3(o, 0, w), Vector3(w, 0, w), col, Vector3.UP
+	)
 	var ring := _add_mesh(mb.commit(), "WaterRing", false)
 	ring.material_override = mat
 
 
 # --- Terminals ----------------------------------------------------------------------
+
 
 ## Every dock site's terminal is built with the map (TID-319). One the company
 ## doesn't own yet is built into its own hidden node, its lights hidden under
@@ -1045,10 +1120,22 @@ func _terminal_for(isl: MapData.Town) -> void:
 	var open := Layout.open_lanes(hw, isl.open_lanes)
 	if isl.open_lanes > 0:
 		# Only the lanes in use are paved; the rest of the site is graded gravel.
-		mb.box(Vector3(0, ly - 0.95, mid_u), Vector3(hw * 2.0, 1.8, Layout.LOT_LENGTH), PavingCrew.GRAVEL.darkened(0.1))
-		var lo := minf(open.front() - Layout.LANE_WIDTH * 0.5, -Layout.EXIT_CLEAR + Layout.LANE_WIDTH * 0.5)
-		var hi := maxf(open.back() + Layout.LANE_WIDTH * 0.5, Layout.EXIT_CLEAR - Layout.LANE_WIDTH * 0.5)
-		mb.box(Vector3((lo + hi) * 0.5, ly - 0.9, mid_u), Vector3(hi - lo, 1.8, Layout.LOT_LENGTH), ASPHALT)
+		mb.box(
+			Vector3(0, ly - 0.95, mid_u),
+			Vector3(hw * 2.0, 1.8, Layout.LOT_LENGTH),
+			PavingCrew.GRAVEL.darkened(0.1)
+		)
+		var lo := minf(
+			open.front() - Layout.LANE_WIDTH * 0.5, -Layout.EXIT_CLEAR + Layout.LANE_WIDTH * 0.5
+		)
+		var hi := maxf(
+			open.back() + Layout.LANE_WIDTH * 0.5, Layout.EXIT_CLEAR - Layout.LANE_WIDTH * 0.5
+		)
+		mb.box(
+			Vector3((lo + hi) * 0.5, ly - 0.9, mid_u),
+			Vector3(hi - lo, 1.8, Layout.LOT_LENGTH),
+			ASPHALT
+		)
 	else:
 		mb.box(Vector3(0, ly - 0.9, mid_u), Vector3(hw * 2.0, 1.8, Layout.LOT_LENGTH), ASPHALT)
 
@@ -1086,10 +1173,16 @@ func _terminal_for(isl: MapData.Town) -> void:
 
 	# The entry porch faces the holding lanes. The gulls sit along the hall ridge.
 	var bv := hw + 15.0
-	var hall := _terminal_model(preload("res://assets/models/ferry_passenger_terminal.glb"),
-		mb.xform.translated_local(Vector3(bv, ly, -36)))
-	_perch(hall.transform * Vector3(1, 10.59, -8.0),
-		hall.transform * Vector3(1, 10.59, 14.5), 0.0, Seagulls.Kind.ROOF)
+	var hall := _terminal_model(
+		preload("res://assets/models/ferry_passenger_terminal.glb"),
+		mb.xform.translated_local(Vector3(bv, ly, -36))
+	)
+	_perch(
+		hall.transform * Vector3(1, 10.59, -8.0),
+		hall.transform * Vector3(1, 10.59, 14.5),
+		0.0,
+		Seagulls.Kind.ROOF
+	)
 	glows.pool(Vector3(bv - 11, ly + 0.15, -34), GlowBuilder.WARM, 13.5, 0.3)
 
 	var tu := Layout.TICKET_U
@@ -1102,8 +1195,10 @@ func _terminal_for(isl: MapData.Town) -> void:
 				plaza_y = remap(tu, near.z, far.z, near.y, far.y)
 				break
 			near = far
-	_terminal_model(preload("res://assets/models/ferry_ticket_plaza.glb"),
-		mb.xform.translated_local(Vector3(0, plaza_y, tu)))
+	_terminal_model(
+		preload("res://assets/models/ferry_ticket_plaza.glb"),
+		mb.xform.translated_local(Vector3(0, plaza_y, tu))
+	)
 	for v: float in Layout.TICKET_LANES:
 		mb.box(
 			Vector3(v, plaza_y + 6.12, tu),
@@ -1151,7 +1246,9 @@ func _terminal_for(isl: MapData.Town) -> void:
 	# Keep trees and houses off the lot, piers and building, and off the shore either
 	# side where more slips may be bought (Terminal.new_slip_v).
 	var t := isl.lateral()
-	var spare := (Terminal.MAX_WORKING_SLIPS + Terminal.MAX_TIE_UPS - 1) * Layout.SLIP_SPACING + 12.0
+	var spare := (
+		(Terminal.MAX_WORKING_SLIPS + Terminal.MAX_TIE_UPS - 1) * Layout.SLIP_SPACING + 12.0
+	)
 	var bu := Layout.LOT_BACK - isl.lot_shift() - 18.0
 	while bu < Layout.PIER_END:
 		var bvv := -hw - 9.0
@@ -1230,10 +1327,18 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	)
 	# Along the lift's cross beam, either side of the lantern.
 	for side: float in [-1.0, 1.0]:
-		_perch(mb.xform * Vector3(v + side * 1.35, 16.95, pe - 3.0), mb.xform * Vector3(v + side * beam_x, 16.95, pe - 3.0),
-			0.0, Seagulls.Kind.LIFT)
+		_perch(
+			mb.xform * Vector3(v + side * 1.35, 16.95, pe - 3.0),
+			mb.xform * Vector3(v + side * beam_x, 16.95, pe - 3.0),
+			0.0,
+			Seagulls.Kind.LIFT
+		)
 		# An eagle on top of each tower.
-		eagle_perches.append(Eagles.Perch.new(mb.xform * Vector3(v + side * tower_x, 16.95, pe - 3.0), Eagles.Kind.LIFT))
+		eagle_perches.append(
+			Eagles.Perch.new(
+				mb.xform * Vector3(v + side * tower_x, 16.95, pe - 3.0), Eagles.Kind.LIFT
+			)
+		)
 	for side: float in [-1.0, 1.0]:
 		var mark := ModelLights.slip_mark(side < 0)
 		# The modelled wing walls and dolphins are the slip's own live part (SlipGuides).
@@ -1433,7 +1538,9 @@ static func _build_lot_foundation(mb: MeshBuilder, half_width: float) -> void:
 
 ## When the authored deck is unavailable, the concrete deck still follows the
 ## same profile as the vehicles, including the join to the raised lot.
-static func _build_plain_trestle(mb: MeshBuilder, isl: MapData.Town, v: float, end: float, mid: bool) -> void:
+static func _build_plain_trestle(
+	mb: MeshBuilder, isl: MapData.Town, v: float, end: float, mid: bool
+) -> void:
 	var front := isl.lot_front_u()
 	var deck := MeshBuilder.new()
 	var u := front
@@ -1487,14 +1594,21 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 			)
 		if i % 2 == 1 or n == 1:
 			var lu := u + Layout.TRESTLE_BAY * 0.5
-			var foot := Vector3(v + Layout.TRESTLE_LAMP_V, isl.road_y(lu) + Layout.TRESTLE_LAMP_Y, lu)
+			var foot := Vector3(
+				v + Layout.TRESTLE_LAMP_V, isl.road_y(lu) + Layout.TRESTLE_LAMP_Y, lu
+			)
 			Models._append_part(mb, lamp, mb.xform * Transform3D(Basis.IDENTITY, foot))
 			var head := foot + Vector3(-3.75, 9.8, 0.0)
 			glows.glow(
 				head, GlowBuilder.SODIUM, 0.6, 5.0, true, 0.0, Vector3.ZERO, ModelLights.LAMP_ON_AT
 			)
 			glows.pool(Vector3(head.x, isl.road_y(lu) + 0.15, lu), GlowBuilder.SODIUM, 12.0, 0.22)
-			_perch(mb.xform * (head + Vector3(0, 0.4, 0)), mb.xform * (head + Vector3(0, 0.4, 0)), 0.0, Seagulls.Kind.LAMP)
+			_perch(
+				mb.xform * (head + Vector3(0, 0.4, 0)),
+				mb.xform * (head + Vector3(0, 0.4, 0)),
+				0.0,
+				Seagulls.Kind.LAMP
+			)
 
 
 ## Along the lot's seaward edge, where it stands over the bank: a low concrete wall
@@ -1575,7 +1689,10 @@ func _build_tie_up(mb: MeshBuilder, isl: MapData.Town, i: int) -> void:
 		var dv := v + side * Layout.TIE_UP_SPACING * 0.5
 		var shared := false
 		for j in i:
-			if isl.slips[j].tie_up and absf(isl.slip_offset(j) - side * Layout.TIE_UP_SPACING * 0.5 - dv) < 1.0:
+			if (
+				isl.slips[j].tie_up
+				and absf(isl.slip_offset(j) - side * Layout.TIE_UP_SPACING * 0.5 - dv) < 1.0
+			):
 				shared = true
 		if shared:
 			continue
@@ -1625,7 +1742,15 @@ func _dolphin(mb: MeshBuilder, c: Vector3, r: float, piles: int) -> Vector3:
 		var d := Vector3(cos(ang), 0, sin(ang))
 		var foot := c + d * (r - 0.15) + Vector3(0, -6.0, 0)
 		mb.cylinder(foot, 0.78, 0.66, top + 5.4, 6, ModelPalette.WOOD)
-	mb.cylinder(c + Vector3(0, top - 0.6, 0), r + 0.3, r, 1.65, piles, Color(0.74, 0.74, 0.71), Color(0.8, 0.8, 0.77))
+	mb.cylinder(
+		c + Vector3(0, top - 0.6, 0),
+		r + 0.3,
+		r,
+		1.65,
+		piles,
+		Color(0.74, 0.74, 0.71),
+		Color(0.8, 0.8, 0.77)
+	)
 	var cap := c + Vector3(0, top + 1.05, 0)
 	for k in 3:
 		var ang := TAU * (k + 0.25) / 3.0
@@ -1697,7 +1822,6 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 
 
 # --- Roads & towns ------------------------------------------------------------------
-
 
 
 ## Shows and paves each plan street for how many of its lots are built.
@@ -1786,7 +1910,10 @@ func _build_roads() -> void:
 		for line in isl.road_cross:
 			var length := RoadGeometry.length_of(line)
 			var show := func(s: float) -> float:
-				return smoothstep(RoadMesh.HALF, RoadMesh.HALF + 5.0, s) * smoothstep(0.0, 4.0, length - s)
+				return (
+					smoothstep(RoadMesh.HALF, RoadMesh.HALF + 5.0, s)
+					* smoothstep(0.0, 4.0, length - s)
+				)
 			RoadMesh.strip(mb, line, ROAD, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
 			lines.append(line)
 		for li in isl.road_lanes.size():
@@ -2010,13 +2137,20 @@ func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> 
 			break
 		if sa > 0.4 and (entrance - b).dot(isl.dock_dir) > 10.0:
 			for index in Layout.TICKET_LANES.size() - 1:
-				var divider: float = (Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
+				var divider: float = (
+					(Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
+				)
 				var p := a + lateral * lerpf(-Layout.EXIT_V, divider, sa) + Vector3.UP * 0.04
 				var q := b + lateral * lerpf(-Layout.EXIT_V, divider, sb) + Vector3.UP * 0.04
 				var tip := p.lerp(q, 0.55)
-				mb.quad(p - lateral * 0.10, p + lateral * 0.10, tip + lateral * 0.10, tip - lateral * 0.10, LINE_WHITE, Vector3.UP)
-
-
+				mb.quad(
+					p - lateral * 0.10,
+					p + lateral * 0.10,
+					tip + lateral * 0.10,
+					tip - lateral * 0.10,
+					LINE_WHITE,
+					Vector3.UP
+				)
 
 
 func _street_lamps(mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3) -> void:
@@ -2133,7 +2267,11 @@ func _build_towns() -> void:
 		var mb := MeshBuilder.new()
 		Models._append_part(mb, ModelParts.baked(path), Transform3D.IDENTITY)
 		var shell: Vector2 = SHOP_SHELLS[shop_name]
-		mb.box(Vector3(0, -KIT_MAX_DROP / 2, 0), Vector3(shell.x, KIT_MAX_DROP, shell.y), Models.KIT_FOUNDATION)
+		mb.box(
+			Vector3(0, -KIT_MAX_DROP / 2, 0),
+			Vector3(shell.x, KIT_MAX_DROP, shell.y),
+			Models.KIT_FOUNDATION
+		)
 		# Awning and sign are drawn per shop by ShopDressing.
 		var mesh := ShopDressing.finish_bare(mb, shop_name)
 		var bounds := mesh.get_aabb()
@@ -2669,8 +2807,9 @@ func _kit_lot_heights(p: Vector3, basis: Basis, plan: Rect2) -> Vector3:
 	var sum := 0.0
 	for i in 5:
 		for j in 5:
-			var local := Vector3(plan.position.x + plan.size.x * i / 4.0, 0,
-				plan.position.y + plan.size.y * j / 4.0)
+			var local := Vector3(
+				plan.position.x + plan.size.x * i / 4.0, 0, plan.position.y + plan.size.y * j / 4.0
+			)
 			var h := terrain.height_v(p + basis * local)
 			hi = maxf(hi, h)
 			lo = minf(lo, h)
@@ -2718,8 +2857,14 @@ func _build_lighthouses() -> void:
 			_place_keepers_house(mb, p, gallery.basis)
 		for k in 3:
 			var rail_angle := (k - 1) * TAU / 16.0
-			var seat := gallery * Vector3(cos(rail_angle) * Models.LIGHTHOUSE_RAIL_RADIUS,
-					Models.LIGHTHOUSE_RAIL_Y, sin(rail_angle) * Models.LIGHTHOUSE_RAIL_RADIUS)
+			var seat := (
+				gallery
+				* Vector3(
+					cos(rail_angle) * Models.LIGHTHOUSE_RAIL_RADIUS,
+					Models.LIGHTHOUSE_RAIL_Y,
+					sin(rail_angle) * Models.LIGHTHOUSE_RAIL_RADIUS
+				)
+			)
 			_perch(seat, seat, 0.0, Seagulls.Kind.LIGHTHOUSE)
 		var lamp := gallery * (Vector3.UP * Models.LIGHTHOUSE_LENS_Y)
 		var beacon := Color(1.0, 0.92, 0.75)
@@ -2755,6 +2900,7 @@ func _place_keepers_house(mb: MeshBuilder, tower: Vector3, basis: Basis) -> void
 
 # --- Haul-outs -----------------------------------------------------------------------
 
+
 ## The seals' rock ledges: a low flat slab off the shore, dark and wet along the
 ## waterline, its top whitened by the birds, with a boulder or two about. Beaches
 ## and ledges are kept clear of trees and scattered rocks so there's room to lie.
@@ -2777,13 +2923,27 @@ func _build_haul_outs() -> void:
 				for p in outline:
 					wet.append(p * 1.02 + p.normalized() * 0.04)
 				var grey := Color(0.44, 0.41, 0.4).lerp(Color(0.52, 0.47, 0.45), r.randf())
-				mb.extrude(outline, -13.8 - h.top, 0.0, grey, grey.lerp(Color(0.8, 0.79, 0.74), 0.18), 1.3)
-				mb.extrude(wet, -13.8 - h.top, -h.top + 0.22, Color(0.2, 0.2, 0.19), Color(0, 0, 0, 0), 1.3)
+				mb.extrude(
+					outline, -13.8 - h.top, 0.0, grey, grey.lerp(Color(0.8, 0.79, 0.74), 0.18), 1.3
+				)
+				mb.extrude(
+					wet, -13.8 - h.top, -h.top + 0.22, Color(0.2, 0.2, 0.19), Color(0, 0, 0, 0), 1.3
+				)
 				for k in r.randi_range(1, 3):
-					var at := Vector3(r.randf_range(-hx, hx) * 1.1, 0.0, r.randf_range(-hz, -hz * 0.3))
+					var at := Vector3(
+						r.randf_range(-hx, hx) * 1.1, 0.0, r.randf_range(-hz, -hz * 0.3)
+					)
 					var s := r.randf_range(0.6, 1.1)
-					mb.cylinder(at + Vector3(0, -0.4, 0), s * 1.0, s * 0.35, s * 0.55 + 0.4, 5, grey.darkened(0.1),
-						grey.lerp(Color(0.8, 0.79, 0.74), 0.15), r.randf() * TAU)
+					mb.cylinder(
+						at + Vector3(0, -0.4, 0),
+						s * 1.0,
+						s * 0.35,
+						s * 0.55 + 0.4,
+						5,
+						grey.darkened(0.1),
+						grey.lerp(Color(0.8, 0.79, 0.74), 0.15),
+						r.randf() * TAU
+					)
 				_block(h.ledge.origin, maxf(hx, hz) + 1.5)
 			MapData.HaulOut.Kind.BEACH:
 				for sp in h.spots:
@@ -2856,8 +3016,16 @@ func _scatter_vegetation() -> ForestPlacements:
 			# Open water gets nothing (and draws no random numbers), so skip the slope.
 			if h <= -3.0 or _is_blocked(px, pz):
 				continue
-			var slope := Vector2(terrain.height_at(px + 3.0, pz) - terrain.height_at(px - 3.0, pz),
-				terrain.height_at(px, pz + 3.0) - terrain.height_at(px, pz - 3.0)).length() / 6.0
+			var slope := (
+				(
+					Vector2(
+						terrain.height_at(px + 3.0, pz) - terrain.height_at(px - 3.0, pz),
+						terrain.height_at(px, pz + 3.0) - terrain.height_at(px, pz - 3.0)
+					)
+					. length()
+				)
+				/ 6.0
+			)
 			if h > 3.9 and slope < 1.0:
 				var density := tree_density(px, pz, h)
 				var upland := smoothstep(12.0, 36.0, h)
@@ -2878,9 +3046,15 @@ func _scatter_vegetation() -> ForestPlacements:
 						forest.edge_cards.append(Vector3(px, h, pz))
 					continue
 				var s := rng.randf_range(0.75, 1.35) * (1.0 + upland * 0.25)
-				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.2), s) * Models.LEGACY_SCALE)
+				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(
+					Vector3(s, s * rng.randf_range(0.9, 1.2), s) * Models.LEGACY_SCALE
+				)
 				var xf := Transform3D(basis, Vector3(px, h - 0.3, pz))
-				var tint := Color(rng.randf_range(0.8, 1.0), rng.randf_range(0.85, 1.0), rng.randf_range(0.8, 0.95))
+				var tint := Color(
+					rng.randf_range(0.8, 1.0),
+					rng.randf_range(0.85, 1.0),
+					rng.randf_range(0.8, 0.95)
+				)
 				# Darkening toward the cards' shade where they mix in.
 				tint = tint.darkened(cs * 0.15)
 				if rng.randf() < (0.45 if near_town else 0.2):
@@ -2889,9 +3063,14 @@ func _scatter_vegetation() -> ForestPlacements:
 				else:
 					forest.pines.append(xf)
 					forest.pine_cols.append(tint)
-			elif (h > -3.0 and h < 2.1 and rng.randf() < 0.14) or (h > 2.1 and slope >= 1.0 and rng.randf() < 0.1):
+			elif (
+				(h > -3.0 and h < 2.1 and rng.randf() < 0.14)
+				or (h > 2.1 and slope >= 1.0 and rng.randf() < 0.1)
+			):
 				var s := rng.randf_range(0.5, 1.7)
-				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.4), s, s) * Models.LEGACY_SCALE)
+				var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(
+					Vector3(s * rng.randf_range(0.8, 1.4), s, s) * Models.LEGACY_SCALE
+				)
 				forest.rocks.append(Transform3D(basis, Vector3(px, h, pz)))
 		z += step
 	forest.rng_state = rng.state
@@ -2903,8 +3082,10 @@ func _scatter_vegetation() -> ForestPlacements:
 ## along the shore and half-buried, and boulders and stacks in the shallows at their
 ## foot. The terrain's painted cliff stays behind them and takes over far away.
 func _build_shore_rocks() -> void:
-	if not (SHORE_ROCKS or OS.has_environment("TIDEWAYS_SHORE_ROCKS")) \
-			or OS.has_environment("TIDEWAYS_NO_SHORE_ROCKS"):
+	if (
+		not (SHORE_ROCKS or OS.has_environment("TIDEWAYS_SHORE_ROCKS"))
+		or OS.has_environment("TIDEWAYS_NO_SHORE_ROCKS")
+	):
 		return
 	var t0 := Time.get_ticks_msec()
 	var r := RandomNumberGenerator.new()
@@ -2928,8 +3109,12 @@ func _build_shore_rocks() -> void:
 			var h := terrain.h_grid[j * vn + i]
 			if h < -4.0 or h > 45.0:
 				continue
-			var gx := (terrain.h_grid[j * vn + i + 1] - terrain.h_grid[j * vn + i - 1]) / (2.0 * cell)
-			var gz := (terrain.h_grid[(j + 1) * vn + i] - terrain.h_grid[(j - 1) * vn + i]) / (2.0 * cell)
+			var gx := (
+				(terrain.h_grid[j * vn + i + 1] - terrain.h_grid[j * vn + i - 1]) / (2.0 * cell)
+			)
+			var gz := (
+				(terrain.h_grid[(j + 1) * vn + i] - terrain.h_grid[(j - 1) * vn + i]) / (2.0 * cell)
+			)
 			var slope := sqrt(gx * gx + gz * gz)
 			var cliff := slope > 0.75 and h > -1.5
 			var shallows := h > -3.2 and h < 1.0
@@ -2947,7 +3132,9 @@ func _build_shore_rocks() -> void:
 				# Stand a block at the foot of the face, tall enough to reach its lip.
 				var p := Vector3(x, 0.0, z)
 				var top := maxf(terrain.height_at(p.x - out.x * 5.0, p.z - out.z * 5.0), h)
-				var foot := maxf(minf(terrain.height_at(p.x + out.x * 5.0, p.z + out.z * 5.0), h), -2.0)
+				var foot := maxf(
+					minf(terrain.height_at(p.x + out.x * 5.0, p.z + out.z * 5.0), h), -2.0
+				)
 				# Only faces that come down to the water: inland slopes keep their painted
 				# crags, and a low step stays grass.
 				if foot > 2.5 or top - foot < 1.5:
@@ -2967,12 +3154,18 @@ func _build_shore_rocks() -> void:
 			if shallows and r.randf() < (0.18 if slope > 0.5 else 0.03):
 				for k in r.randi_range(1, 3):
 					var s := r.randf_range(0.8, 3.0) if r.randf() < 0.8 else r.randf_range(3.5, 6.0)
-					var p := Vector3(x, 0.0, z) + out * r.randf_range(0.0, 6.0) + side * r.randf_range(-4.0, 4.0)
+					var p := (
+						Vector3(x, 0.0, z)
+						+ out * r.randf_range(0.0, 6.0)
+						+ side * r.randf_range(-4.0, 4.0)
+					)
 					var gh := terrain.height_at(p.x, p.z)
 					if gh < -4.0:
 						continue
 					p.y = gh - s * 0.2
-					var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * r.randf_range(0.7, 1.3), s * r.randf_range(0.8, 1.1)))
+					var b := Basis(Vector3.UP, r.randf() * TAU).scaled(
+						Vector3(s, s * r.randf_range(0.7, 1.3), s * r.randf_range(0.8, 1.1))
+					)
 					boulders[r.randi() % boulder_kit.size()].append(Transform3D(b, p))
 	var no_colors: Array[Color] = []
 	var count := 0
@@ -3010,8 +3203,13 @@ func _lift_cap(xf: Transform3D, caps: PackedVector3Array) -> void:
 		lo = Vector2(minf(lo.x, w[k].x), minf(lo.y, w[k].z))
 		hi = Vector2(maxf(hi.x, w[k].x), maxf(hi.y, w[k].z))
 	var hs := terrain.half_size
-	for cj in range(maxi(floori((lo.y + hs) / LIFT_CELL), 0), mini(ceili((hi.y + hs) / LIFT_CELL), lift_side)):
-		for ci in range(maxi(floori((lo.x + hs) / LIFT_CELL), 0), mini(ceili((hi.x + hs) / LIFT_CELL), lift_side)):
+	for cj in range(
+		maxi(floori((lo.y + hs) / LIFT_CELL), 0), mini(ceili((hi.y + hs) / LIFT_CELL), lift_side)
+	):
+		for ci in range(
+			maxi(floori((lo.x + hs) / LIFT_CELL), 0),
+			mini(ceili((hi.x + hs) / LIFT_CELL), lift_side)
+		):
 			var q := Vector2(-hs + (ci + 0.5) * LIFT_CELL, -hs + (cj + 0.5) * LIFT_CELL)
 			for k in range(0, w.size(), 3):
 				var a := w[k]
@@ -3033,8 +3231,6 @@ func _lift_cap(xf: Transform3D, caps: PackedVector3Array) -> void:
 
 func lift_image() -> Image:
 	return Image.create_from_data(lift_side, lift_side, false, Image.FORMAT_R8, grass_lift)
-
-
 
 
 func _marina_gate(m: MapData.Marina) -> void:
@@ -3118,8 +3314,6 @@ func _marina_restaurant(m: MapData.Marina) -> void:
 	)
 	var dining := _add_mesh(mesh, model + "_" + str(m.id))
 	dining.transform = m.xform() * Transform3D(Basis.IDENTITY, center)
-
-
 
 
 ## The authored airstrips: the runway on its graded strip (MapGenerator._grade_airstrips),

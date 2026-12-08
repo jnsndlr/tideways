@@ -24,7 +24,9 @@ func setup(terrain: Terrain, builder: WorldBuilder, camera_rig: CameraRig, sim: 
 	_mat = ShaderMaterial.new()
 	_mat.shader = load(SHADER)
 	_mat.set_shader_parameter("ground", ImageTexture.create_from_image(builder.ground_image()))
-	_mat.set_shader_parameter("heights", builder.water_material.get_shader_parameter("seabed_height"))
+	_mat.set_shader_parameter(
+		"heights", builder.water_material.get_shader_parameter("seabed_height")
+	)
 	_mat.set_shader_parameter("half_size", terrain.half_size)
 	if builder.lift_side > 0:
 		_mat.set_shader_parameter("lift", ImageTexture.create_from_image(builder.lift_image()))
@@ -53,8 +55,10 @@ func setup(terrain: Terrain, builder: WorldBuilder, camera_rig: CameraRig, sim: 
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Placed in the shader: the whole map, so it is never culled by its mesh's box.
-	custom_aabb = AABB(Vector3(-terrain.half_size, -50.0, -terrain.half_size),
-		Vector3(terrain.half_size * 2.0, 400.0, terrain.half_size * 2.0))
+	custom_aabb = AABB(
+		Vector3(-terrain.half_size, -50.0, -terrain.half_size),
+		Vector3(terrain.half_size * 2.0, 400.0, terrain.half_size * 2.0)
+	)
 
 
 func _process(_dt: float) -> void:

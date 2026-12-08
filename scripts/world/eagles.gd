@@ -22,7 +22,7 @@ const LAYER := 1 << (CloudLayer.VISUAL_LAYER - 1)
 # Bigger than life, like the gulls (~3.2 m across), so they read at a distance.
 const SCALE := 1.5
 const MAX_EAGLES := 32
-const FEET := 0.2               # model feet below its origin
+const FEET := 0.2  # model feet below its origin
 const SPEED := 25.0
 const SOAR_SPEED := 15.0
 const ACCEL := 14.0
@@ -68,23 +68,23 @@ class Bird:
 	var state := State.FLY
 	var timer := 0.0
 	var think := 0.0
-	var perch: Perch = null     # where it sits, or is headed
+	var perch: Perch = null  # where it sits, or is headed
 	var size := 1.0
-	var age := 0                # plumage: 0 adult, 1 sub-adult, 2 juvenile
-	var facing := 0.0           # personal offset from the perch's lookout
-	var leader: Bird = null     # flying with its mate
+	var age := 0  # plumage: 0 adult, 1 sub-adult, 2 juvenile
+	var facing := 0.0  # personal offset from the perch's lookout
+	var leader: Bird = null  # flying with its mate
 	var offset := Vector3.ZERO
-	var orbit := Vector3.ZERO   # soaring: centre of the circle (y = height it climbs to)
+	var orbit := Vector3.ZERO  # soaring: centre of the circle (y = height it climbs to)
 	var orbit_r := 45.0
 	var orbit_dir := 1.0
-	var boost := 0.0            # seconds of hard flapping left after taking off
+	var boost := 0.0  # seconds of hard flapping left after taking off
 	var flap_phase := 0.0
 	var flap_amp := 0.0
 	var flap_burst := 0.0
 	var fold := 1.0
 	var talons := 0.0
-	var mantle := 0.0           # perched: stretching its wings
-	var fish := false           # carrying one to a tree
+	var mantle := 0.0  # perched: stretching its wings
+	var fish := false  # carrying one to a tree
 	var glide_from := Vector3.ZERO
 	var glide_vel := Vector3.ZERO
 	var glide_to := Vector3.ZERO
@@ -170,7 +170,10 @@ func _on_visit(v: Wildlife.Visit) -> void:
 		flock[1].mate = flock[0]
 	for b in flock:
 		# Already about when the game starts (Wildlife's residents): sitting somewhere.
-		if v.age > 0.0 and _claim(b, _home(v), TERRITORY + _island_r(v), b.mate.perch if b.mate else null):
+		if (
+			v.age > 0.0
+			and _claim(b, _home(v), TERRITORY + _island_r(v), b.mate.perch if b.mate else null)
+		):
 			b.pos = _seat(b.perch)
 			b.yaw = _look_yaw(b)
 			b.state = State.PERCHED
@@ -178,7 +181,12 @@ func _on_visit(v: Wildlife.Visit) -> void:
 			b.timer = rng.randf_range(5.0, 200.0)
 		else:
 			# Flying in from offshore, high.
-			b.pos = v.pos + Vector3(rng.randf_range(-20, 20), rng.randf_range(80.0, 110.0), rng.randf_range(-20, 20))
+			b.pos = (
+				v.pos
+				+ Vector3(
+					rng.randf_range(-20, 20), rng.randf_range(80.0, 110.0), rng.randf_range(-20, 20)
+				)
+			)
 			var to := _home(v) - b.pos
 			b.yaw = atan2(to.x, to.z)
 			b.vel = Vector3(sin(b.yaw), 0.0, cos(b.yaw)) * SPEED
@@ -255,6 +263,7 @@ func _tick(b: Bird, dt: float) -> void:
 
 
 # --- Perched ------------------------------------------------------------------------
+
 
 func _tick_perched(b: Bird, dt: float, leaving: bool) -> void:
 	var p := b.perch
@@ -340,6 +349,7 @@ func _go_perch(b: Bird) -> void:
 
 # --- Flying -------------------------------------------------------------------------
 
+
 func _tick_fly(b: Bird, dt: float) -> void:
 	var target := _seat(b.perch)
 	var flat := Vector2(target.x - b.pos.x, target.z - b.pos.z).length()
@@ -398,7 +408,9 @@ func _follow(b: Bird, leader: Bird) -> void:
 	b.leader = leader
 	b.state = State.FOLLOW
 	var side := 1.0 if rng.randf() < 0.5 else -1.0
-	b.offset = Vector3(side * rng.randf_range(8.0, 18.0), rng.randf_range(-4.0, 6.0), -rng.randf_range(6.0, 20.0))
+	b.offset = Vector3(
+		side * rng.randf_range(8.0, 18.0), rng.randf_range(-4.0, 6.0), -rng.randf_range(6.0, 20.0)
+	)
 	b.think = rng.randf_range(10.0, 25.0)
 
 
@@ -427,7 +439,9 @@ func _tick_follow(b: Bird, dt: float) -> void:
 	if l.state == State.SOAR:
 		var rel := Vector2(l.pos.x - l.orbit.x, l.pos.z - l.orbit.z)
 		var a := rel.angle() + PI * 0.7 * l.orbit_dir
-		var slot := Vector3(l.orbit.x + cos(a) * l.orbit_r, l.pos.y + b.offset.y, l.orbit.z + sin(a) * l.orbit_r)
+		var slot := Vector3(
+			l.orbit.x + cos(a) * l.orbit_r, l.pos.y + b.offset.y, l.orbit.z + sin(a) * l.orbit_r
+		)
 		var along := Vector3(-sin(a), 0.0, cos(a)) * l.orbit_dir * SOAR_SPEED
 		_steer(b, (along + (slot - b.pos) * 0.4).limit_length(SPEED), ACCEL, dt)
 		return
@@ -480,18 +494,24 @@ func _head_away(b: Bird, dt: float) -> void:
 		b.state = State.FLY
 	var out := b.visit.exit - b.pos
 	out.y = 0.0
-	var dir := out.normalized() if out.length() > 30.0 else Vector3(b.pos.x, 0.0, b.pos.z).normalized()
+	var dir := (
+		out.normalized() if out.length() > 30.0 else Vector3(b.pos.x, 0.0, b.pos.z).normalized()
+	)
 	var want := dir * SPEED
 	want.y = clampf(120.0 - b.pos.y, -3.0, 3.0)
 	b.vel = b.vel.move_toward(want, ACCEL * dt)
 	b.pos += b.vel * dt
 	_orient(b, dt)
-	if absf(b.pos.x) > _bound + 300.0 or absf(b.pos.z) > _bound + 300.0 \
-			or (out.length() < 30.0 and not b.visit.active()):
+	if (
+		absf(b.pos.x) > _bound + 300.0
+		or absf(b.pos.z) > _bound + 300.0
+		or (out.length() < 30.0 and not b.visit.active())
+	):
 		b.state = State.AWAY
 
 
 # --- Landing / striking -------------------------------------------------------------
+
 
 func _begin_land(b: Bird) -> void:
 	b.state = State.LAND
@@ -501,7 +521,9 @@ func _begin_land(b: Bird) -> void:
 	var flat := Vector3(b.vel.x, 0.0, b.vel.z).normalized()
 	b.glide_end = flat * 2.0 + Vector3.UP * 0.5
 	b.glide_t = 0.0
-	b.glide_time = clampf(b.pos.distance_to(b.glide_to) / maxf(b.vel.length(), 12.0) * 1.4, 2.0, 6.0)
+	b.glide_time = clampf(
+		b.pos.distance_to(b.glide_to) / maxf(b.vel.length(), 12.0) * 1.4, 2.0, 6.0
+	)
 	if gulls and b.perch.kind != Kind.TREE:
 		gulls.flush(b.perch.at, GULL_CLEAR + 2.0)
 
@@ -520,8 +542,21 @@ func _tick_glide(b: Bird, dt: float) -> void:
 	var m1 := b.glide_end * t
 	var s2 := s * s
 	var s3 := s2 * s
-	b.pos = p0 * (2.0 * s3 - 3.0 * s2 + 1.0) + m0 * (s3 - 2.0 * s2 + s) + p1 * (-2.0 * s3 + 3.0 * s2) + m1 * (s3 - s2)
-	b.vel = (p0 * (6.0 * s2 - 6.0 * s) + m0 * (3.0 * s2 - 4.0 * s + 1.0) + p1 * (-6.0 * s2 + 6.0 * s) + m1 * (3.0 * s2 - 2.0 * s)) / t
+	b.pos = (
+		p0 * (2.0 * s3 - 3.0 * s2 + 1.0)
+		+ m0 * (s3 - 2.0 * s2 + s)
+		+ p1 * (-2.0 * s3 + 3.0 * s2)
+		+ m1 * (s3 - s2)
+	)
+	b.vel = (
+		(
+			p0 * (6.0 * s2 - 6.0 * s)
+			+ m0 * (3.0 * s2 - 4.0 * s + 1.0)
+			+ p1 * (-6.0 * s2 + 6.0 * s)
+			+ m1 * (3.0 * s2 - 2.0 * s)
+		)
+		/ t
+	)
 	_orient(b, dt)
 	if b.state == State.STRIKE:
 		b.talons = smoothstep(0.7, 0.92, s)
@@ -547,7 +582,7 @@ func _tick_glide(b: Bird, dt: float) -> void:
 func _perch_time(b: Bird) -> float:
 	var t := rng.randf_range(40.0, 260.0)
 	if b.fish:
-		t += rng.randf_range(120.0, 300.0)   # eating it
+		t += rng.randf_range(120.0, 300.0)  # eating it
 	if b.perch.kind != Kind.TREE:
 		t *= 0.6
 	return t
@@ -555,10 +590,17 @@ func _perch_time(b: Bird) -> float:
 
 # --- Flight helpers -----------------------------------------------------------------
 
+
 func _steer(b: Bird, want: Vector3, accel: float, dt: float) -> void:
 	if absf(b.pos.x) > _bound or absf(b.pos.z) > _bound:
-		want += Vector3(-signf(b.pos.x) if absf(b.pos.x) > _bound else 0.0, 0.0,
-			-signf(b.pos.z) if absf(b.pos.z) > _bound else 0.0) * SPEED
+		want += (
+			Vector3(
+				-signf(b.pos.x) if absf(b.pos.x) > _bound else 0.0,
+				0.0,
+				-signf(b.pos.z) if absf(b.pos.z) > _bound else 0.0
+			)
+			* SPEED
+		)
 	b.vel = b.vel.move_toward(want, accel * dt)
 	var h := Vector2(b.vel.x, b.vel.z)
 	if b.boost <= 0.0 and h.length() < MIN_AIRSPEED:
@@ -591,7 +633,10 @@ func _wings(b: Bird, dt: float) -> void:
 	b.fold = move_toward(b.fold, 0.0, dt * 2.0)
 	b.boost -= dt
 	b.flap_burst -= dt
-	var soaring := b.state == State.SOAR or (b.state == State.FOLLOW and b.leader and b.leader.state == State.SOAR)
+	var soaring := (
+		b.state == State.SOAR
+		or (b.state == State.FOLLOW and b.leader and b.leader.state == State.SOAR)
+	)
 	if b.flap_burst <= 0.0 and not soaring and rng.randf() < dt * (0.5 if b.fish else 0.18):
 		b.flap_burst = rng.randf_range(1.5, 3.5)
 	var amp := 0.0
@@ -611,6 +656,7 @@ func _wings(b: Bird, dt: float) -> void:
 
 
 # --- Lookouts -----------------------------------------------------------------------
+
 
 ## Claims a free lookout in its territory, weighted by kind and nearness to `from`
 ## (or, given `near`, the closest free one to that: beside its mate). At night,
@@ -706,8 +752,11 @@ func _island_r(v: Wildlife.Visit) -> float:
 
 func _in_territory(v: Wildlife.Visit, p: Vector3) -> bool:
 	var h := _home(v)
-	return Vector2(p.x - h.x, p.z - h.z).length() < _island_r(v) + TERRITORY \
-		and absf(p.x) < _bound and absf(p.z) < _bound
+	return (
+		Vector2(p.x - h.x, p.z - h.z).length() < _island_r(v) + TERRITORY
+		and absf(p.x) < _bound
+		and absf(p.z) < _bound
+	)
 
 
 func _boat_near(p: Vector3, r: float) -> bool:
@@ -721,6 +770,7 @@ func _boat_near(p: Vector3, r: float) -> bool:
 
 
 # --- Picking and drawing -------------------------------------------------------------
+
 
 ## The visit whose eagle is nearest `screen` (and showing), if any.
 func pick(screen: Vector2, cam: Camera3D) -> Wildlife.Visit:
@@ -747,7 +797,14 @@ func _render() -> void:
 		if k >= MAX_EAGLES or b.state == State.AWAY:
 			continue
 		b.shown_ms = now
-		var basis := (Basis(Vector3.UP, b.yaw) * Basis(Vector3.RIGHT, -b.pitch) * Basis(Vector3.BACK, b.bank)).scaled(Vector3.ONE * SCALE * b.size)
+		var basis := (
+			(
+				Basis(Vector3.UP, b.yaw)
+				* Basis(Vector3.RIGHT, -b.pitch)
+				* Basis(Vector3.BACK, b.bank)
+			)
+			. scaled(Vector3.ONE * SCALE * b.size)
+		)
 		var o := k * 16
 		_buf[o] = basis.x.x
 		_buf[o + 1] = basis.y.x

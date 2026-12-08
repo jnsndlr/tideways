@@ -94,6 +94,7 @@ func cancel_build() -> void:
 
 # --- Land ---------------------------------------------------------------------------
 
+
 func _build_land() -> void:
 	var hs := terrain.half_size
 	var n := terrain.n
@@ -173,7 +174,9 @@ func _ring_normals(rings: Array[PackedVector3Array]) -> Array[PackedVector3Array
 ## The colour at each ring point out on the smooth slopes, worked out once there
 ## rather than once per triangle meeting at it (six of them). Points nearer the map
 ## are left unset (alpha -1): their triangles colour each corner themselves.
-func _ring_colors(rings: Array[PackedVector3Array], norms: Array[PackedVector3Array]) -> Array[PackedColorArray]:
+func _ring_colors(
+	rings: Array[PackedVector3Array], norms: Array[PackedVector3Array]
+) -> Array[PackedColorArray]:
 	var hs := terrain.half_size
 	var out: Array[PackedColorArray] = []
 	for k in rings.size():
@@ -260,7 +263,15 @@ func _ring(s: float, m: int) -> PackedVector3Array:
 
 
 ## Joins two rings; the inner one has the same number of samples or twice as many.
-func _stitch(mb: MeshBuilder, a: PackedVector3Array, b: PackedVector3Array, an: PackedVector3Array, bn: PackedVector3Array, ac: PackedColorArray, bc: PackedColorArray) -> void:
+func _stitch(
+	mb: MeshBuilder,
+	a: PackedVector3Array,
+	b: PackedVector3Array,
+	an: PackedVector3Array,
+	bn: PackedVector3Array,
+	ac: PackedColorArray,
+	bc: PackedColorArray
+) -> void:
 	var na := a.size()
 	var nb := b.size()
 	if na == nb:
@@ -283,7 +294,18 @@ func _stitch(mb: MeshBuilder, a: PackedVector3Array, b: PackedVector3Array, an: 
 			_tri(mb, a[i1], a[i2], b[c1], an[i1], an[i2], bn[c1], ac[i1], ac[i2], bc[c1])
 
 
-func _tri(mb: MeshBuilder, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+func _tri(
+	mb: MeshBuilder,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	na: Vector3,
+	nb: Vector3,
+	nc: Vector3,
+	ca: Color,
+	cb: Color,
+	cc: Color
+) -> void:
 	if a.y < -15.6 and b.y < -15.6 and c.y < -15.6:
 		return
 	var nrm := (b - a).cross(c - a)
@@ -307,9 +329,29 @@ func _tri(mb: MeshBuilder, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: 
 		mb.tri_n(a, b, c, na, nb, nc, ca, cb, cc)
 	elif sm > 0.0:
 		# Smooth slopes get smooth colour too: each corner by its own normal.
-		mb.tri_n(a, b, c, na, nb, nc, _ground(a, na.y, blend, sm), _ground(b, nb.y, blend, sm), _ground(c, nc.y, blend, sm))
+		mb.tri_n(
+			a,
+			b,
+			c,
+			na,
+			nb,
+			nc,
+			_ground(a, na.y, blend, sm),
+			_ground(b, nb.y, blend, sm),
+			_ground(c, nc.y, blend, sm)
+		)
 	else:
-		mb.tri_n(a, b, c, na, nb, nc, _ground(a, nrm.y, blend), _ground(b, nrm.y, blend), _ground(c, nrm.y, blend))
+		mb.tri_n(
+			a,
+			b,
+			c,
+			na,
+			nb,
+			nc,
+			_ground(a, nrm.y, blend),
+			_ground(b, nrm.y, blend),
+			_ground(c, nrm.y, blend)
+		)
 	_wood(a, b, c, p, nrm.y, out, blend)
 
 
@@ -321,19 +363,27 @@ func _ground(p: Vector3, ny: float, blend: float, smooth := 0.0) -> Color:
 
 
 ## Forest on gentle ground near the map gets real trees, as on the islands.
-func _wood(a: Vector3, b: Vector3, c: Vector3, p: Vector3, ny: float, out: float, blend: float) -> void:
+func _wood(
+	a: Vector3, b: Vector3, c: Vector3, p: Vector3, ny: float, out: float, blend: float
+) -> void:
 	if out < CARD_FAR and p.y > 4.8 and ny > 0.72 and p.y < _treeline(p) - 180.0:
 		var area := (b - a).cross(c - a).length() * 0.5
 		# Woods as thick as the islands' at the edge (one try per 8.1 m step),
 		# filling in to the mainland's unbroken forest.
 		var dense := 1.0
 		if blend < 1.0:
-			dense = lerpf(clampf(builder.tree_density(p.x, p.z, p.y) * 81.0 / 65.6, 0.0, 1.0), 1.0, blend)
+			dense = lerpf(
+				clampf(builder.tree_density(p.x, p.z, p.y) * 81.0 / 65.6, 0.0, 1.0), 1.0, blend
+			)
 		# Modelled trees give way to cards across the band either side of the edge
 		# (WorldBuilder.card_share); a side with no port is cards all the way.
-		var cards := builder.card_share(p.x, p.z) if builder else smoothstep(TREE_FADE, TREE_BAND, out)
+		var cards := (
+			builder.card_share(p.x, p.z) if builder else smoothstep(TREE_FADE, TREE_BAND, out)
+		)
 		if cards > 0.0:
-			_scatter_cards(a, b, c, area / 420.0 * dense * cards * (1.0 - smoothstep(1050.0, CARD_FAR, out)))
+			_scatter_cards(
+				a, b, c, area / 420.0 * dense * cards * (1.0 - smoothstep(1050.0, CARD_FAR, out))
+			)
 		var want := area / 81.0 * dense * (1.0 - cards)
 		while want > 0.0:
 			if _rng.randf() < want:
@@ -344,9 +394,20 @@ func _wood(a: Vector3, b: Vector3, c: Vector3, p: Vector3, ny: float, out: float
 					v = 1.0 - v
 				var at := a + (b - a) * u + (c - a) * v
 				var s := _rng.randf_range(0.8, 1.45)
-				var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.9, 1.25), s) * Models.LEGACY_SCALE)
+				var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(
+					Vector3(s, s * _rng.randf_range(0.9, 1.25), s) * Models.LEGACY_SCALE
+				)
 				_trees.append(Transform3D(basis, at - Vector3(0, 0.3, 0)))
-				_tree_cols.append(Color(_rng.randf_range(0.75, 0.95), _rng.randf_range(0.8, 0.95), _rng.randf_range(0.8, 0.95)).darkened(cards * 0.15))
+				_tree_cols.append(
+					(
+						Color(
+							_rng.randf_range(0.75, 0.95),
+							_rng.randf_range(0.8, 0.95),
+							_rng.randf_range(0.8, 0.95)
+						)
+						. darkened(cards * 0.15)
+					)
+				)
 			want -= 1.0
 
 
@@ -354,7 +415,9 @@ func _wood(a: Vector3, b: Vector3, c: Vector3, p: Vector3, ny: float, out: float
 ## rock above the trees and the snow on the tops per pixel (backdrop.gdshader).
 func _color(p: Vector3, ny: float, smooth := 0.0) -> Color:
 	# Speckled facet by facet near the map; out on the smooth slopes, broad patches.
-	var r := lerpf(_hash(p.x, p.z), 0.5 + 0.5 * sin(p.x * 0.0019 + 0.6) * sin(p.z * 0.0023 + 2.1), smooth)
+	var r := lerpf(
+		_hash(p.x, p.z), 0.5 + 0.5 * sin(p.x * 0.0019 + 0.6) * sin(p.z * 0.0023 + 2.1), smooth
+	)
 	var h := p.y
 	var treeline := _treeline(p)
 	var col: Color
@@ -370,7 +433,6 @@ func _color(p: Vector3, ny: float, smooth := 0.0) -> Color:
 	else:
 		col = FOREST.lerp(FOREST_LIGHT, r)
 	return col.darkened(r * 0.06)
-
 
 
 func _scatter_cards(a: Vector3, b: Vector3, c: Vector3, want: float) -> void:
@@ -447,7 +509,9 @@ func _build_trees() -> void:
 				levels[l][3] if levels[l].size() > 3 else Vector3.ONE
 			)
 			_near_trees.append(mmi)
-			mmi.name = "MainlandPines_%d_%d_%d%s" % [key.x, key.y, key.z, "_lod%d" % l if l > 0 else ""]
+			mmi.name = (
+				"MainlandPines_%d_%d_%d%s" % [key.x, key.y, key.z, "_lod%d" % l if l > 0 else ""]
+			)
 			add_child(mmi)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE

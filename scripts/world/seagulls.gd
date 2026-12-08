@@ -26,8 +26,15 @@ const PER_TERMINAL := 10
 const PER_QUAY := 10
 const MAX_GULLS := 110
 # Weight of each kind of perch when picking where to go; distance falls off on top.
-const APPEAL := {Kind.LAMP: 0.5, Kind.LIFT: 1.4, Kind.DOLPHIN: 1.2, Kind.ROOF: 1.0,
-	Kind.LIGHTHOUSE: 1.0, Kind.FERRY: 2.0, Kind.BOAT: 1.6}
+const APPEAL := {
+	Kind.LAMP: 0.5,
+	Kind.LIFT: 1.4,
+	Kind.DOLPHIN: 1.2,
+	Kind.ROOF: 1.0,
+	Kind.LIGHTHOUSE: 1.0,
+	Kind.FERRY: 2.0,
+	Kind.BOAT: 1.6
+}
 const WATER_APPEAL := 0.35
 # Gulls like company: each one already on a perch (up to 4) adds this much appeal.
 const COMPANY := 0.8
@@ -40,7 +47,8 @@ const PERCH_FALLOFF := 210.0
 const TRAWLER_PERCHES := [
 	[Vector3(0, 5.52, 2.0), Vector3(0, 5.52, 4.6), 1.6],
 	[Vector3(-2.6, 6.78, -9.3), Vector3(2.6, 6.78, -9.3), 0.0],
-	[Vector3(3.12, 2.48, -8.5), Vector3(3.12, 2.48, 2.5), 0.0], [Vector3(-3.12, 2.48, -8.5), Vector3(-3.12, 2.48, 2.5), 0.0],
+	[Vector3(3.12, 2.48, -8.5), Vector3(3.12, 2.48, 2.5), 0.0],
+	[Vector3(-3.12, 2.48, -8.5), Vector3(-3.12, 2.48, 2.5), 0.0],
 	[Vector3(0, 2.62, 5.2), Vector3(0, 2.62, 7.6), 1.2],
 ]
 # A fishing boat at work draws gulls from this far (further when it is hauling or
@@ -49,7 +57,7 @@ const TRAWLER_PERCHES := [
 const FISH_ATTENTION := 660.0
 const FISH_ATTENTION_FED := 1020.0
 const FISH_CHANCE := 0.8
-const FISH_RESTLESS := 0.12     # chance a second a perched gull within reach gets up for it
+const FISH_RESTLESS := 0.12  # chance a second a perched gull within reach gets up for it
 # Spread of a raft of gulls on the water.
 const RAFT := 6.0
 # Height of the body's origin above the perch point (water: sitting in it).
@@ -71,7 +79,7 @@ const JOIN_RADIUS := 105.0
 ## strip `spread` either side of it (a roof), or a disc of radius `spread` around
 ## `a` (a raft on the water). Each gull takes its own seat on it.
 class Perch:
-	var a: Vector3          # world, or local to `ferry` / `boat`
+	var a: Vector3  # world, or local to `ferry` / `boat`
 	var b: Vector3
 	var spread := 0.0
 	var ferry: Ferry = null
@@ -87,7 +95,14 @@ class Perch:
 		kind = k
 		ferry = f
 		var length := (b - a).length()
-		capacity = maxi(1, floori((length + 1.0) * (2.0 * spread + 1.0) / 2.2) if spread > 0.0 else floori(length / 1.1) + 1)
+		capacity = maxi(
+			1,
+			(
+				floori((length + 1.0) * (2.0 * spread + 1.0) / 2.2)
+				if spread > 0.0
+				else floori(length / 1.1) + 1
+			)
+		)
 
 	func to_world(p: Vector3) -> Vector3:
 		if ferry:
@@ -121,7 +136,11 @@ class Perch:
 	## The nearest point to `p` on this perch.
 	func project(p: Vector3) -> Vector3:
 		var d := b - a
-		var t := clampf((p - a).dot(d) / d.length_squared(), 0.0, 1.0) if d.length_squared() > 1e-4 else 0.0
+		var t := (
+			clampf((p - a).dot(d) / d.length_squared(), 0.0, 1.0)
+			if d.length_squared() > 1e-4
+			else 0.0
+		)
 		var base := a.lerp(b, t)
 		if spread <= 0.0:
 			return base
@@ -142,26 +161,26 @@ class Gull:
 	var bank := 0.0
 	var pitch := 0.0
 	var state := State.PERCHED
-	var timer := 0.0            # perched: until it leaves; roam: until it heads somewhere
-	var think := 0.0            # until the next look around for company / break-away roll
-	var perch: Perch = null     # where it sits, or is headed
-	var seat := Vector3.ZERO    # its spot on the perch (in the perch's frame)
+	var timer := 0.0  # perched: until it leaves; roam: until it heads somewhere
+	var think := 0.0  # until the next look around for company / break-away roll
+	var perch: Perch = null  # where it sits, or is headed
+	var seat := Vector3.ZERO  # its spot on the perch (in the perch's frame)
 	var size := 1.0
-	var age := 0.0              # plumage: 0 adult, 0.5 second/third-year, 1 first-year
-	var leader: Gull = null     # flying with (or, while perched, about to follow)
+	var age := 0.0  # plumage: 0 adult, 0.5 second/third-year, 1 first-year
+	var leader: Gull = null  # flying with (or, while perched, about to follow)
 	var offset := Vector3.ZERO  # formation slot in the leader's frame / escort offset
-	var alt := 60.0             # cruising height for this leg
-	var orbit := Vector3.ZERO   # roam: centre of the circle (y = height)
+	var alt := 60.0  # cruising height for this leg
+	var orbit := Vector3.ZERO  # roam: centre of the circle (y = height)
 	var orbit_r := 60.0
 	var orbit_dir := 1.0
-	var escort: Vessel = null   # roam: the ferry or fishing boat it's tailing
-	var boost := 0.0            # seconds of hard flapping left after take-off
+	var escort: Vessel = null  # roam: the ferry or fishing boat it's tailing
+	var boost := 0.0  # seconds of hard flapping left after take-off
 	var flap_phase := 0.0
 	var flap_amp := 0.0
-	var flap_burst := 0.0       # > 0 while flapping between glides
+	var flap_burst := 0.0  # > 0 while flapping between glides
 	var fold := 1.0
 	var stretch := 0.0
-	var facing := 0.0           # personal offset from facing into the wind
+	var facing := 0.0  # personal offset from facing into the wind
 	var land_from := Vector3.ZERO
 	var land_vel := Vector3.ZERO
 	var land_t := 0.0
@@ -243,7 +262,12 @@ func _build_pool() -> void:
 			g.yaw = _wind_yaw + g.facing
 			g.timer = rng.randf_range(1.0, 40.0)
 		else:
-			g.pos = home + Vector3(rng.randf_range(-40, 40), rng.randf_range(10, 30), rng.randf_range(-40, 40))
+			g.pos = (
+				home
+				+ Vector3(
+					rng.randf_range(-40, 40), rng.randf_range(10, 30), rng.randf_range(-40, 40)
+				)
+			)
 			g.yaw = rng.randf() * TAU
 			g.vel = Vector3(sin(g.yaw), 0.0, cos(g.yaw)) * SPEED
 			g.fold = 0.0
@@ -311,6 +335,7 @@ func _tick(g: Gull, dt: float) -> void:
 
 # --- Perched ------------------------------------------------------------------------
 
+
 func _tick_perched(g: Gull, dt: float) -> void:
 	var p := g.perch
 	g.pos = _seat_world(g)
@@ -331,7 +356,11 @@ func _tick_perched(g: Gull, dt: float) -> void:
 	# A fishing boat at work in sight: time to go and see.
 	if g.think <= 0.0:
 		g.think = rng.randf_range(1.0, 3.0)
-		if g.timer > 3.0 and rng.randf() < FISH_RESTLESS * 2.0 * (1.0 - day_cycle.night) and _fish_near(g.pos) != null:
+		if (
+			g.timer > 3.0
+			and rng.randf() < FISH_RESTLESS * 2.0 * (1.0 - day_cycle.night)
+			and _fish_near(g.pos) != null
+		):
 			g.timer = rng.randf_range(0.2, 3.0)
 	# Now and then a stretch of the wings.
 	if g.stretch <= 0.0 and rng.randf() < dt * 0.02:
@@ -431,6 +460,7 @@ func _decide(g: Gull) -> void:
 
 # --- Flying -------------------------------------------------------------------------
 
+
 ## Heads for the seat it has claimed.
 func _fly_to(g: Gull) -> void:
 	g.state = State.FLY
@@ -461,11 +491,15 @@ func _start_roam(g: Gull, escort: Vessel = null) -> void:
 	g.state = State.ROAM
 	g.escort = escort
 	g.timer = rng.randf_range(8.0, 25.0) if escort else rng.randf_range(5.0, 15.0)
-	g.offset = Vector3(rng.randf_range(-21.0, 21.0), rng.randf_range(15.0, 36.0), rng.randf_range(42.0, 78.0))
+	g.offset = Vector3(
+		rng.randf_range(-21.0, 21.0), rng.randf_range(15.0, 36.0), rng.randf_range(42.0, 78.0)
+	)
 	if escort is FishingBoat:
 		# A loose, low, squabbling crowd over the wake.
 		g.timer = rng.randf_range(15.0, 45.0)
-		g.offset = Vector3(rng.randf_range(-36.0, 36.0), rng.randf_range(9.0, 30.0), rng.randf_range(24.0, 102.0))
+		g.offset = Vector3(
+			rng.randf_range(-36.0, 36.0), rng.randf_range(9.0, 30.0), rng.randf_range(24.0, 102.0)
+		)
 	var a := rng.randf() * TAU
 	var c := g.pos + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(30.0, 120.0)
 	g.orbit = Vector3(c.x, rng.randf_range(30.0, 105.0), c.z)
@@ -497,7 +531,9 @@ func _tick_roam(g: Gull, dt: float) -> void:
 		# Hang off the stern quarter, over the wake.
 		var dir := _escort_dir(f)
 		var side := dir.cross(Vector3.UP)
-		var aim := f.global_position - dir * g.offset.z + side * g.offset.x + Vector3.UP * g.offset.y
+		var aim := (
+			f.global_position - dir * g.offset.z + side * g.offset.x + Vector3.UP * g.offset.y
+		)
 		if f is FishingBoat:
 			# Wheeling about over it rather than holding station.
 			var wob := g.timer * 0.7 + g.flap_phase
@@ -507,7 +543,9 @@ func _tick_roam(g: Gull, dt: float) -> void:
 	else:
 		var rel := Vector2(g.pos.x - g.orbit.x, g.pos.z - g.orbit.z)
 		var a := rel.angle() + g.orbit_dir * 0.5
-		var aim := Vector3(g.orbit.x + cos(a) * g.orbit_r, g.orbit.y, g.orbit.z + sin(a) * g.orbit_r)
+		var aim := Vector3(
+			g.orbit.x + cos(a) * g.orbit_r, g.orbit.y, g.orbit.z + sin(a) * g.orbit_r
+		)
 		_steer(g, (aim - g.pos).normalized() * SPEED * 0.85, ACCEL, dt)
 		_look_for_company(g)
 
@@ -520,7 +558,11 @@ func _look_for_company(g: Gull) -> void:
 	if rng.randf() > 0.3:
 		return
 	for o in _gulls:
-		if o == g or not _airborne(o) or o.pos.distance_squared_to(g.pos) > JOIN_RADIUS * JOIN_RADIUS:
+		if (
+			o == g
+			or not _airborne(o)
+			or o.pos.distance_squared_to(g.pos) > JOIN_RADIUS * JOIN_RADIUS
+		):
 			continue
 		var head := _root(o)
 		if head != g:
@@ -533,7 +575,9 @@ func _start_follow(g: Gull, leader: Gull) -> void:
 	g.state = State.FOLLOW
 	g.escort = null
 	var side := 1.0 if rng.randf() < 0.5 else -1.0
-	g.offset = Vector3(side * rng.randf_range(2.5, 7.0), rng.randf_range(-1.5, 1.5), -rng.randf_range(2.0, 8.0))
+	g.offset = Vector3(
+		side * rng.randf_range(2.5, 7.0), rng.randf_range(-1.5, 1.5), -rng.randf_range(2.0, 8.0)
+	)
 	g.think = rng.randf_range(3.0, 6.0)
 
 
@@ -586,8 +630,21 @@ func _tick_land(g: Gull, dt: float) -> void:
 	var m1 := (flat * 1.2 + Vector3.DOWN * 0.4) * t
 	var s2 := s * s
 	var s3 := s2 * s
-	g.pos = p0 * (2.0 * s3 - 3.0 * s2 + 1.0) + m0 * (s3 - 2.0 * s2 + s) + p1 * (-2.0 * s3 + 3.0 * s2) + m1 * (s3 - s2)
-	g.vel = (p0 * (6.0 * s2 - 6.0 * s) + m0 * (3.0 * s2 - 4.0 * s + 1.0) + p1 * (-6.0 * s2 + 6.0 * s) + m1 * (3.0 * s2 - 2.0 * s)) / t
+	g.pos = (
+		p0 * (2.0 * s3 - 3.0 * s2 + 1.0)
+		+ m0 * (s3 - 2.0 * s2 + s)
+		+ p1 * (-2.0 * s3 + 3.0 * s2)
+		+ m1 * (s3 - s2)
+	)
+	g.vel = (
+		(
+			p0 * (6.0 * s2 - 6.0 * s)
+			+ m0 * (3.0 * s2 - 4.0 * s + 1.0)
+			+ p1 * (-6.0 * s2 + 6.0 * s)
+			+ m1 * (3.0 * s2 - 2.0 * s)
+		)
+		/ t
+	)
 	_orient(g, dt)
 	# Glide in, then back-flap and flare to a stop.
 	var flare := smoothstep(0.55, 0.9, s)
@@ -605,8 +662,14 @@ func _tick_land(g: Gull, dt: float) -> void:
 func _steer(g: Gull, want: Vector3, accel: float, dt: float) -> void:
 	# Stay over the map.
 	if absf(g.pos.x) > _bound or absf(g.pos.z) > _bound:
-		want += Vector3(-signf(g.pos.x) if absf(g.pos.x) > _bound else 0.0, 0.0,
-			-signf(g.pos.z) if absf(g.pos.z) > _bound else 0.0) * SPEED
+		want += (
+			Vector3(
+				-signf(g.pos.x) if absf(g.pos.x) > _bound else 0.0,
+				0.0,
+				-signf(g.pos.z) if absf(g.pos.z) > _bound else 0.0
+			)
+			* SPEED
+		)
 	g.vel = g.vel.move_toward(want, accel * dt)
 	# Gulls can't hover: keep some airspeed once clear of the perch.
 	var h := Vector2(g.vel.x, g.vel.z)
@@ -654,6 +717,7 @@ func _wings_in_flight(g: Gull, dt: float) -> void:
 
 
 # --- Helpers ------------------------------------------------------------------------
+
 
 func _airborne(g: Gull) -> bool:
 	return g.state == State.FLY or g.state == State.ROAM or g.state == State.FOLLOW
@@ -705,7 +769,10 @@ func _fish_near(p: Vector3) -> FishingBoat:
 	for b in sim.marine.fishing_boats:
 		if not b.free_nav:
 			continue
-		var fed: bool = (b.fishing() and b.work == FishingBoat.Work.HAULING) or b.state == FishingBoat.State.HOMEWARD
+		var fed: bool = (
+			(b.fishing() and b.work == FishingBoat.Work.HAULING)
+			or b.state == FishingBoat.State.HOMEWARD
+		)
 		var reach := FISH_ATTENTION_FED if fed else FISH_ATTENTION
 		var d := b.global_position.distance_to(p)
 		if d < reach and d < best_d:
@@ -728,9 +795,16 @@ func _boat_bearing_down(p: Vector3) -> bool:
 ## A seat on the water astern of fishing boat `b`, among the others there.
 func _claim_wake(g: Gull, b: FishingBoat) -> bool:
 	var h := b.heading2()
-	var stern := b.global_position - Vector3(h.x, 0.0, h.y) * (b.spec.half_length + rng.randf_range(18.0, 66.0))
+	var stern := (
+		b.global_position
+		- Vector3(h.x, 0.0, h.y) * (b.spec.half_length + rng.randf_range(18.0, 66.0))
+	)
 	for p in _perches:
-		if p.kind == Kind.WATER and p.gulls.size() < p.capacity and Vector2(p.a.x - stern.x, p.a.z - stern.z).length() < 42.0:
+		if (
+			p.kind == Kind.WATER
+			and p.gulls.size() < p.capacity
+			and Vector2(p.a.x - stern.x, p.a.z - stern.z).length() < 42.0
+		):
 			var seat: Variant = _find_seat(p)
 			if seat != null:
 				p.gulls.append(g)
@@ -739,7 +813,9 @@ func _claim_wake(g: Gull, b: FishingBoat) -> bool:
 				return true
 	if sim.terrain.height_at(stern.x, stern.z) > -4.5:
 		return false
-	var raft := Perch.new(Vector3(stern.x, 0.0, stern.z), Vector3(stern.x, 0.0, stern.z), RAFT, Kind.WATER)
+	var raft := Perch.new(
+		Vector3(stern.x, 0.0, stern.z), Vector3(stern.x, 0.0, stern.z), RAFT, Kind.WATER
+	)
 	var s0: Variant = _find_seat(raft)
 	if s0 == null:
 		return false
@@ -752,7 +828,10 @@ func _claim_wake(g: Gull, b: FishingBoat) -> bool:
 
 func _ferry_near(p: Vector3, radius: float) -> Ferry:
 	for f in sim.ferries:
-		if f.state == Ferry.State.SAILING and f.global_position.distance_squared_to(p) < radius * radius:
+		if (
+			f.state == Ferry.State.SAILING
+			and f.global_position.distance_squared_to(p) < radius * radius
+		):
 			return f
 	return null
 
@@ -772,7 +851,12 @@ func _claim(g: Gull, near: Vector3, radius: float) -> bool:
 		if d > radius:
 			continue
 		var appeal: float = WATER_APPEAL if p.kind == Kind.WATER else APPEAL[p.kind]
-		var wt := appeal * exp(-d / PERCH_FALLOFF) * (1.0 + COMPANY * mini(p.gulls.size(), 4)) * sqrt(float(mini(p.capacity, 6)))
+		var wt := (
+			appeal
+			* exp(-d / PERCH_FALLOFF)
+			* (1.0 + COMPANY * mini(p.gulls.size(), 4))
+			* sqrt(float(mini(p.capacity, 6)))
+		)
 		picks.append(p)
 		weights.append(wt)
 		total += wt
@@ -860,8 +944,12 @@ func _new_raft(near: Vector3, radius: float) -> Perch:
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(36.0, minf(radius, 210.0))
 		var p := Vector3(near.x + cos(a) * d, 0.0, near.z + sin(a) * d)
-		if absf(p.x) < _bound and absf(p.z) < _bound and sim.terrain.height_at(p.x, p.z) < -4.5 \
-				and _ferry_near(p, 120.0) == null:
+		if (
+			absf(p.x) < _bound
+			and absf(p.z) < _bound
+			and sim.terrain.height_at(p.x, p.z) < -4.5
+			and _ferry_near(p, 120.0) == null
+		):
 			return Perch.new(p, p, RAFT, Kind.WATER)
 	return null
 
@@ -871,7 +959,14 @@ func _render() -> void:
 	for g in _gulls:
 		if g.outside_view:
 			continue
-		var b := (Basis(Vector3.UP, g.yaw) * Basis(Vector3.RIGHT, -g.pitch) * Basis(Vector3.BACK, g.bank)).scaled(Vector3.ONE * SCALE * g.size)
+		var b := (
+			(
+				Basis(Vector3.UP, g.yaw)
+				* Basis(Vector3.RIGHT, -g.pitch)
+				* Basis(Vector3.BACK, g.bank)
+			)
+			. scaled(Vector3.ONE * SCALE * g.size)
+		)
 		var o := k * 16
 		_buf[o] = b.x.x
 		_buf[o + 1] = b.y.x
@@ -893,4 +988,3 @@ func _render() -> void:
 	_mm.visible_instance_count = k
 	if k > 0:
 		_mm.buffer = _buf
-

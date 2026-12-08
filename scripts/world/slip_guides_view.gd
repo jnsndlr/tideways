@@ -264,7 +264,10 @@ static func _peak_travel(anim: Animation, travel: Node3D) -> Array:
 	var shape_track := -1
 	for t in anim.get_track_count():
 		var path := str(anim.track_get_path(t))
-		if anim.track_get_type(t) == Animation.TYPE_POSITION_3D and path.ends_with(str(travel.name)):
+		if (
+			anim.track_get_type(t) == Animation.TYPE_POSITION_3D
+			and path.ends_with(str(travel.name))
+		):
 			pos_track = t
 		elif anim.track_get_type(t) == Animation.TYPE_BLEND_SHAPE and shape_track < 0:
 			shape_track = t
@@ -277,7 +280,9 @@ static func _peak_travel(anim: Animation, travel: Node3D) -> Array:
 		var d: Vector3 = anim.position_track_interpolate(pos_track, t) - rest
 		if d.length() > most:
 			most = d.length()
-			best = [d, anim.blend_shape_track_interpolate(shape_track, t) if shape_track >= 0 else 1.0]
+			best = [
+				d, anim.blend_shape_track_interpolate(shape_track, t) if shape_track >= 0 else 1.0
+			]
 		t += 1.0 / 30.0
 	return best
 

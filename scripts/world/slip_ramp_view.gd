@@ -2,17 +2,17 @@ class_name SlipRampView
 extends Node3D
 ## Moving span, apron, counterweights, hoist cables and rams in the slip frame.
 
-const RAISED := 1.5                     # height of the raised span tip above the car deck
+const RAISED := 1.5  # height of the raised span tip above the car deck
 const APRON_UP := deg_to_rad(18.0)
 const LIFT_Z := 25.0
-const LUG := Vector2(9.0, -0.5)        # cable lugs on the lifting beam (x, y in the span's frame)
-const LUG_TOP := 0.75                   # the cable's socket above the lug
+const LUG := Vector2(9.0, -0.5)  # cable lugs on the lifting beam (x, y in the span's frame)
+const LUG_TOP := 0.75  # the cable's socket above the lug
 const TOWER_X := 9.6
 const SHEAVE_Y := 14.6
 const SHEAVE_R := 0.6
 const RAM_X := 5.9
-const RAM_A := Vector2(0.5, 23.5)       # ram cylinder's eye on the span (y, z)
-const RAM_B := Vector2(0.5, 1.2)        # rod's eye on the apron (y, z)
+const RAM_A := Vector2(0.5, 23.5)  # ram cylinder's eye on the span (y, z)
+const RAM_B := Vector2(0.5, 1.2)  # rod's eye on the apron (y, z)
 const CW_TOP_DOWN := 10.6  # height of the counterweights' eyes with the span down
 
 var _ramp: SlipRamp
@@ -63,10 +63,14 @@ func _part(part: String, parent: Node3D) -> MeshInstance3D:
 
 
 func _set_pose(span_fraction: float, apron_fraction: float) -> void:
-	var tilt := asin(lerpf(SlipRamp.LAND, RAISED, smoothstep(0.0, 1.0, span_fraction)) / SlipRamp.SPAN_L)
+	var tilt := asin(
+		lerpf(SlipRamp.LAND, RAISED, smoothstep(0.0, 1.0, span_fraction)) / SlipRamp.SPAN_L
+	)
 	_span.rotation.x = -tilt
 	# The apron's angle is to the horizontal, whatever the span's.
-	_apron.rotation.x = tilt + lerpf(SlipRamp.LAND_DIP, -APRON_UP, smoothstep(0.0, 1.0, apron_fraction))
+	_apron.rotation.x = (
+		tilt + lerpf(SlipRamp.LAND_DIP, -APRON_UP, smoothstep(0.0, 1.0, apron_fraction))
+	)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
 		# The hoist cable from the sheave down to the lug, and the counterweight on the
@@ -81,7 +85,9 @@ func _set_pose(span_fraction: float, apron_fraction: float) -> void:
 		var a := _bodies[i].position
 		var b := _apron.transform * _rods[i].position
 		_bodies[i].basis = Basis.looking_at(b - a, Vector3.UP, true)
-		_rods[i].basis = Basis.looking_at(_apron.transform.affine_inverse() * a - _rods[i].position, Vector3.UP, true)
+		_rods[i].basis = Basis.looking_at(
+			_apron.transform.affine_inverse() * a - _rods[i].position, Vector3.UP, true
+		)
 
 
 ## Stretches a cable (1 m down -Y from its origin) from `top` down to `bottom`.
