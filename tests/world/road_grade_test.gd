@@ -8,6 +8,10 @@ extends SceneTree
 
 const SEEDS := [123, 4242, 777]
 func _initialize() -> void:
+	if not _steep_road_keeps_its_dock_height():
+		push_error("A steep road lost its pinned start or exceeded the allowed rise")
+		quit(1)
+		return
 	if not _joining_road_keeps_downhill_street_clear():
 		push_error("A joining road raised the ground above the existing downhill road bed")
 		quit(1)
@@ -36,6 +40,19 @@ func _initialize() -> void:
 	print("Checked the roads of %d towns" % roads)
 	print("TEST PASSED")
 	quit(0)
+
+
+## This hillside needs the full grade allowance even after easing. A dock
+## pins the first sample and the road eases into its climb from that height.
+func _steep_road_keeps_its_dock_height() -> bool:
+	var ground := PackedFloat32Array([-4, -2, 0, 2, 6, 10, 16, 20, 30, 42, 58])
+	var heights := RoadGrading.fit(ground, 4.0, 0.18, 3.25)
+	return (
+		heights.size() == ground.size()
+		and heights[0] == 3.25
+		and is_equal_approx(heights[1], 3.3349829)
+		and is_equal_approx(heights[-1], 9.4600563)
+	)
 
 
 ## A level service road joins a street that continues downhill beyond the junction.
