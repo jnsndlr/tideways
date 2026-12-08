@@ -138,7 +138,7 @@ func _turn_back(sim: Simulation, rhodo: Ferry) -> bool:
 		if rhodo.global_position.distance_to(pos) > 2.0:
 			return _fail("She jumped %.1f m turning back" % rhodo.global_position.distance_to(pos))
 		_yaw0 = rhodo.global_basis.get_euler().y
-		_lead = rhodo._minus
+		_lead = rhodo.voyage.minus_end_at_port()
 		if rhodo.destination().town.id != _origin:
 			return _fail("Turned back but bound for %s" % rhodo.destination().town.name)
 		_log(
@@ -158,7 +158,7 @@ func _check_turn(sim: Simulation, rhodo: Ferry) -> bool:
 		var swung := absf(wrapf(rhodo.global_basis.get_euler().y - _yaw0, -PI, PI))
 		if swung < PI * 0.8:
 			return _fail("She didn't swing round: turned %.0f°" % rad_to_deg(swung))
-		if rhodo._minus != _lead:
+		if rhodo.voyage.minus_end_at_port() != _lead:
 			return _fail("A different end leads after turning round")
 		_log(
 			sim, "Swung round %.0f°, under way back: %s" % [rad_to_deg(swung), rhodo.status_text()]

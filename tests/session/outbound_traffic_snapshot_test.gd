@@ -79,7 +79,10 @@ func _compare_pair(live: Simulation, rows: Array) -> void:
 		fresh.free()
 		return
 	check(
-		hull._last_sent != ferry._last_sent and hull._last_sent.model == ferry._last_sent.model,
+		(
+			hull.dock_service.dispatch_leader != ferry.dock_service.dispatch_leader
+			and hull.dock_service.dispatch_leader.model == ferry.dock_service.dispatch_leader.model
+		),
 		"Reconnect the hull to its own restored last discharge"
 	)
 	var original := _active_cars(live)
@@ -109,7 +112,7 @@ func _compare_pair(live: Simulation, rows: Array) -> void:
 	check(
 		(
 			OutboundTrafficSnapshot.capture(fresh).is_empty()
-			and hull._last_sent.is_queued_for_deletion()
+			and hull.dock_service.dispatch_leader.is_queued_for_deletion()
 		),
 		"Both discharged vehicles leave at the end of their saved roads"
 	)

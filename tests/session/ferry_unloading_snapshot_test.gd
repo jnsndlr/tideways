@@ -51,7 +51,9 @@ func _crossing(reverse: bool) -> void:
 			landing = _save(sim)
 		if walking.is_empty() and not ferry.unloading.walkers.is_empty():
 			walking = _save(sim)
-			check(ferry._last_sent == null, "Walk-ons clear before vehicles leave")
+			check(
+				ferry.dock_service.dispatch_leader == null, "Walk-ons clear before vehicles leave"
+			)
 		if ferry.unloading.vehicles.size() == 1:
 			dispatching = _save(sim)
 			initial_poses = _deck_poses(ferry)
@@ -120,11 +122,14 @@ func _deck_poses(ferry: Ferry) -> Array:
 func _compare_dispatch(live: Ferry, copy: Ferry, poses: Array) -> void:
 	check(_deck_poses(copy) == poses, "Parked transforms and retained/released cells match")
 	check(
-		copy.here().unloading_ferry == copy and copy._last_sent != null,
+		copy.here().unloading_ferry == copy and copy.dock_service.dispatch_leader != null,
 		"The correct hull owns the terminal and last discharged vehicle"
 	)
 	check(
-		copy._last_sent.body_paint == live._last_sent.body_paint,
+		(
+			copy.dock_service.dispatch_leader.body_paint
+			== live.dock_service.dispatch_leader.body_paint
+		),
 		"Last discharge matches the source actor"
 	)
 	check(

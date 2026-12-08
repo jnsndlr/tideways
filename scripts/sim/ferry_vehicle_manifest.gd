@@ -26,7 +26,7 @@ static func capture(ferry: Ferry) -> Variant:
 		var id := car.get_instance_id()
 		var released := ferry.unloading.vehicles.has(car)
 		var parked := released or ferry.aboard.has(car)
-		var from_minus := ferry._minus
+		var from_minus := ferry.voyage.minus_end_at_port()
 		if parked:
 			# The vehicle keeps its original boarding orientation across arrival.
 			from_minus = car.transform.basis.z.z > 0
@@ -44,11 +44,11 @@ static func capture(ferry: Ferry) -> Variant:
 		entry.fare_paid = car.fare_paid
 		entry.lot_arrival = car.lot_arrival
 		entry.lane_offset = car.lane_v
-		entry.last_sent = car == ferry._last_sent
+		entry.last_sent = car == ferry.dock_service.dispatch_leader
 		if parked:
 			if not _matches_pose(ferry, car, slot, from_minus):
 				return null
-			if unloading or from_minus != ferry._minus:
+			if unloading or from_minus != ferry.voyage.minus_end_at_port():
 				entry.park_from_minus = from_minus
 			if unloading:
 				entry.released = released
@@ -220,13 +220,13 @@ func install(ferry: Ferry) -> void:
 			ferry.boarding.resume_paid(ferry, car, _slots[i], _lanes[i], leader)
 			continue
 		ferry.add_child(car)
-		ferry._set_parked(car, ferry.parked_pose(_slots[i], car, _park_from_minus[i]))
+		car.park_on_deck(ferry.parked_pose(_slots[i], car, _park_from_minus[i]))
 		if _released[i]:
 			ferry.unloading.vehicles.append(car)
 		else:
 			ferry.deck.reserve(_slots[i], car.slots, _park_from_minus[i], car.get_instance_id())
 			ferry.aboard.append(car)
-	ferry._last_sent = _cars[_last] if _last >= 0 else null
+	ferry.dock_service.dispatch_leader = _cars[_last] if _last >= 0 else null
 	_cars.clear()
 
 
