@@ -335,14 +335,14 @@ func _init(s: int, authored: bool) -> void:
 		sidelight_scale = 2.7
 		lantern_scale = 2.7
 		lamp_scale = 2.1
-		_lay_out_guemes()
+		GuemesFerryLayout.apply_to(self)
 	elif hiyu:
 		chamfer = 12.1
 		end_in = 7.1
 		sidelight_scale = 2.7
 		lantern_scale = 2.7
 		lamp_scale = 2.1
-		_lay_out_hiyu()
+		HiyuFerryLayout.apply_to(self)
 	elif evergreen:
 		chamfer = 21.0
 		end_in = 7.2
@@ -369,7 +369,7 @@ func _init(s: int, authored: bool) -> void:
 ## The nets from wall to wall of the car deck: the Evergreen State's on the apron's
 ## edge, where her green bulwark ends (art/ferry_mid.py GREEN_Z - 0.3), to its inner
 ## face (0.3 thick, slanting in there); the code-built boats' just past the end rows'
-## cars (and inside the hull's end). The Guemes' are set in _lay_out_guemes.
+## cars (and inside the hull's end). GuemesFerryLayout sets the Guemes' nets.
 func _place_nets() -> void:
 	if evergreen:
 		net_z = MID_APRON_Z * MID_SCALE
@@ -392,7 +392,7 @@ func arcs(x: float) -> bool:
 ## amidships, then in with the hull's side, HIYU_WING_INSET in from it.
 func arc_x(x: float, z: float) -> float:
 	var k := MID_SCALE
-	return signf(x) * minf(absf(x), (_hiyu_beam(z / k) - HIYU_WING_INSET) * k)
+	return signf(x) * minf(absf(x), (HiyuFerryLayout.half_beam_at(z / k) - HIYU_WING_INSET) * k)
 
 
 func lane_suits(c: int, truck: bool) -> bool:
@@ -784,223 +784,6 @@ func _lay_out_jumbo() -> void:
 			deck_lights.append(_jumbo(side * 10.2, 5.20, z))
 			deck_lights.append(_jumbo(side * 10.2, 8.6, z))
 			windows.append([_jumbo(side * 13.4, 10.79, z), 0.9, 2.2, Vector3(side, 0, 0)])
-
-
-## A point in the Guemes model (metres, waterline at 0) in the hull's frame.
-static func _small(x: float, y: float, z: float) -> Vector3:
-	return Vector3(x, y, z) * MID_SCALE - Vector3(0, SMALL_DROP, 0)
-
-
-## The Guemes model's half beam at the deck at |z| (art/guemes_mid.py deck_x).
-static func _small_beam(z: float) -> float:
-	var t := clampf((absf(z) - 6.5) / 12.22, 0.0, 1.0)
-	return 7.75 * pow(maxf(0.0, 1.0 - pow(t, 2.6)), 1.0 / 2.6)
-
-
-func _lay_out_guemes() -> void:
-	var k := MID_SCALE
-	var d := SMALL_CAR_DECK
-	cols = PackedFloat32Array([-5.2 * k, -1.63 * k, 1.94 * k])
-	# The port lane's +Z end slot is the port engine room's; the lane's cars turn
-	# in past its last row to clear the box on their way over that end (and the
-	# other, alike).
-	blocked = PackedInt32Array([0])
-	net_z = 15.2 * k
-	net_half_w = (_small_beam(15.2) - 0.2) * k
-	throat_x = 2.0 * k
-	turn_z = 8.6 * k
-	lanterns.append(_small(5.75, d + 13.3, 0))
-	for e: float in [-1.0, 1.0]:
-		for x: float in [-1.0, 1.0]:
-			sidelights.append([_small(5.75 + x * 1.62, d + 5.5, e * 1.6), x, e])
-	# Deck lamps on the house's inboard face and the corner panels opposite it.
-	for e: float in [-1.0, 1.0]:
-		lamps.append([_small(3.95, d + 2.9, e * 9.0), Vector3(-1, 0, 0)])
-		lamps.append([_small(-(_small_beam(12.6) - 0.2), d + 1.95, e * 12.6), Vector3(1, 0, 0)])
-	# Lit windows: the cabin's toward the cars and outboard, the pilothouse's.
-	for z: float in [-4.0, -2.0, 0.0, 2.0, 4.0]:
-		windows.append([_small(3.9, d + 1.8, z), 0.75, 1.6, Vector3(-1, 0, 0)])
-	for e: float in [-1.0, 1.0]:
-		for z: float in [0.9, 1.65, 4.6, 5.35, 8.2]:
-			windows.append([_small(7.6, d + 1.85, e * z), 0.6, 1.6, Vector3(1, 0, 0)])
-		windows.append([_small(5.75, d + 6.4, e * 2.75), 0.9, 1.4, Vector3(0, 0, e)])
-	for x: float in [-1.0, 1.0]:
-		windows.append([_small(5.75 + x * 1.8, d + 6.4, 0), 0.9, 1.4, Vector3(x, 0, 0)])
-	# Perches: the pilothouse roof, the upper deck's rail, the port pipe rail, the
-	# corner panels' tops, the stacks.
-	perches.append([_small(5.75, d + 7.47, -2.2), _small(5.75, d + 7.47, 2.2), 1.4 * k])
-	for x: float in [3.4, 7.67]:
-		perches.append([_small(x, d + 4.7, -10.9), _small(x, d + 4.7, 10.9), 0.0])
-	perches.append([_small(-7.6, d + 1.75, -10.6), _small(-7.6, d + 1.75, 10.6), 0.0])
-	for e: float in [-1.0, 1.0]:
-		for x: float in [-1.0, 1.0]:
-			perches.append(
-				[
-					_small(x * (_small_beam(12.4) - 0.1), d + 2.2, e * 12.4),
-					_small(x * (_small_beam(14.8) - 0.1), d + 2.2, e * 14.8),
-					0.0
-				]
-			)
-	perches.append([_small(-6.25, d + 7.97, 13.4), _small(-6.25, d + 7.97, 13.5), 0.0])
-	perches.append([_small(6.35, d + 7.97, -12.4), _small(6.35, d + 7.97, -12.5), 0.0])
-
-
-## A point in the Hiyu model (metres, waterline at 0) in the hull's frame.
-static func _hiyu(x: float, y: float, z: float) -> Vector3:
-	return Vector3(x, y, z) * MID_SCALE - Vector3(0, HIYU_DROP, 0)
-
-
-# The Hiyu model's half beam at the deck every 0.5 m of |z| from midships (the
-# user's deck outline, art/hiyu_mid.py deck_x); it closes to her nose at 26.5.
-const HIYU_BEAM := [
-	9.6,
-	9.6,
-	9.6,
-	9.6,
-	9.6,
-	9.6,
-	9.6,
-	9.6,
-	9.6,
-	9.59,
-	9.57,
-	9.55,
-	9.52,
-	9.49,
-	9.45,
-	9.41,
-	9.36,
-	9.31,
-	9.25,
-	9.19,
-	9.12,
-	9.04,
-	8.96,
-	8.88,
-	8.78,
-	8.68,
-	8.57,
-	8.46,
-	8.33,
-	8.19,
-	8.05,
-	7.89,
-	7.72,
-	7.54,
-	7.34,
-	7.13,
-	6.92,
-	6.69,
-	6.46,
-	6.22,
-	5.97,
-	5.72,
-	5.45,
-	5.18,
-	4.89,
-	4.6,
-	4.29,
-	3.97,
-	3.63,
-	3.26,
-	2.87,
-	2.42,
-	1.83,
-]
-
-
-## The Hiyu model's half beam at the deck at |z| (metres).
-static func _hiyu_beam(z: float) -> float:
-	var f := absf(z) / 0.5
-	var i := mini(floori(f), HIYU_BEAM.size() - 1)
-	if i == HIYU_BEAM.size() - 1:
-		return lerpf(HIYU_BEAM[i], 0.0, clampf((absf(z) - i * 0.5) / (26.5 - i * 0.5), 0.0, 1.0))
-	return lerpf(HIYU_BEAM[i], HIYU_BEAM[i + 1], f - i)
-
-
-func _lay_out_hiyu() -> void:
-	ribs = HIYU_RIBS
-	var k := MID_SCALE
-	var d := HIYU_CAR_DECK
-	# Wing, the tunnel's two, wing; trucks keep to the tunnel, the wings having only
-	# 2.75 m under the cabins. Her ends taper too far in for the wings' end rows, so those
-	# slots stay empty, and the wing lanes arc in with her side to the nose (arc_x). The
-	# nets (the apron line, where the ramps will meet her) are where the bulwarks stop,
-	# too close for eight rows in the tunnel: its lanes have seven, shifted half a row
-	# toward -Z, their last row blocked.
-	cols = PackedFloat32Array([-6.6 * k, -2.0 * k, 2.0 * k, 6.6 * k])
-	tall = PackedInt32Array([1, 2])
-	lane_shift = PackedFloat32Array([0.0, -0.5 * ROW_SPACING, -0.5 * ROW_SPACING, 0.0])
-	var last := (rows - 1) * lanes
-	blocked = PackedInt32Array([0, 3, last, last + 1, last + 2, last + 3])
-	throat_x = 3.0 * k
-	net_z = HIYU_NET_Z * k
-	net_half_w = (_hiyu_beam(HIYU_NET_Z) - 0.17) * k
-	var cab_bot := d + 2.75
-	var upper := d + 5.6
-	var sill := upper + 1.35
-	var roof := upper + 2.85
-	# Masthead lanterns on the two masts (set diagonally), sidelights on the
-	# pilothouse's sides toward each end.
-	for e: float in [-1.0, 1.0]:
-		lanterns.append(_hiyu(-e * 1.4, d + 14.05, e * 1.2))
-		for x: float in [-1.0, 1.0]:
-			sidelights.append([_hiyu(x * 3.95, sill - 0.45, e * 1.5), x, e])
-	# Deck lamps on the cabins' ends over the wings, and on the bridge's over the tunnel.
-	for e: float in [-1.0, 1.0]:
-		for x: float in [-1.0, 1.0]:
-			lamps.append([_hiyu(x * 6.6, cab_bot + 0.6, e * 8.87), Vector3(0, 0, e)])
-			lamps.append([_hiyu(x * 1.6, d + 4.65 + 0.75, e * 4.62), Vector3(0, 0, e)])
-	# Lights filling the tunnel under the bridge and the wings under the cabins.
-	deck_lights.append(_hiyu(0, d + 4.25, 0))
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-4.5, 4.5]:
-			deck_lights.append(_hiyu(x * 6.6, cab_bot - 0.4, z))
-	# Lit windows: the cabins' down the sides and on the ends, the pilothouse's.
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-6.0, -2.0, 2.0, 6.0]:
-			windows.append(
-				[_hiyu(x * (_hiyu_beam(z) - 0.05), cab_bot + 1.5, z), 1.0, 2.0, Vector3(x, 0, 0)]
-			)
-		for e: float in [-1.0, 1.0]:
-			for cx: float in [5.3, 7.6]:
-				windows.append(
-					[_hiyu(x * cx, cab_bot + 1.5, e * 8.95), 0.95, 2.0, Vector3(0, 0, e)]
-				)
-			windows.append([_hiyu(x * 2.0, sill + 0.6, e * 2.65), 0.9, 1.4, Vector3(0, 0, e)])
-		windows.append([_hiyu(x * 4.05, sill + 0.6, 0), 0.9, 1.4, Vector3(x, 0, 0)])
-	# Perches: the pilothouse roof, the upper deck's rails (outboard and at the
-	# cabins' ends), the rails on the bulwark's corners, the stack tops.
-	perches.append([_hiyu(0, roof + 0.02, -1.8), _hiyu(0, roof + 0.02, 1.8), 3.0 * k])
-	for x: float in [-1.0, 1.0]:
-		var zs := [-8.5, -4.5, 4.5, 8.5]
-		for j in zs.size() - 1:
-			var z0: float = zs[j]
-			var z1: float = zs[j + 1]
-			perches.append(
-				[
-					_hiyu(x * (_hiyu_beam(z0) - 0.17), upper + 1.0, z0),
-					_hiyu(x * (_hiyu_beam(z1) - 0.17), upper + 1.0, z1),
-					0.0
-				]
-			)
-		perches.append([_hiyu(x * 4.85, roof + 1.0, -0.1), _hiyu(x * 4.85, roof + 1.0, 0.1), 0.0])
-		for e: float in [-1.0, 1.0]:
-			perches.append(
-				[
-					_hiyu(x * 3.7, upper + 1.0, e * 8.83),
-					_hiyu(x * (_hiyu_beam(8.83) - 0.17), upper + 1.0, e * 8.83),
-					0.0
-				]
-			)
-			for zz: Array in [[11.5, 16.5], [16.5, 21.5]]:
-				perches.append(
-					[
-						_hiyu(x * (_hiyu_beam(zz[0]) - 0.1), d + 1.7, e * zz[0]),
-						_hiyu(x * (_hiyu_beam(zz[1]) - 0.1), d + 1.7, e * zz[1]),
-						0.0
-					]
-				)
 
 
 func _lay_out_open() -> void:
