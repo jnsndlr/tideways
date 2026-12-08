@@ -21,12 +21,12 @@ static func build(fc: FerryClass) -> MeshBuilder:
 	)
 	if fc.portal:
 		# Dark to the deck, the green running up the bulwarks.
-		mb.extrude(hull, -4.2, 1.65, Models.HULL_DARK, Color(0, 0, 0, 0), 0.8)
-		mb.extrude(hull, 1.65, 2.85, Models.WSF_GREEN, Color(0.42, 0.44, 0.47))
+		mb.extrude(hull, -4.2, 1.65, ModelPalette.HULL_DARK, Color(0, 0, 0, 0), 0.8)
+		mb.extrude(hull, 1.65, 2.85, ModelPalette.WSF_GREEN, Color(0.42, 0.44, 0.47))
 	else:
-		mb.extrude(hull, -4.2, 0.45, Models.HULL_DARK, Color(0, 0, 0, 0), 0.8)
-		mb.extrude(hull, 0.45, 1.65, Models.WSF_GREEN, Color(0, 0, 0, 0))
-		mb.extrude(hull, 1.65, 2.85, Models.WHITE, Color(0.42, 0.44, 0.47))
+		mb.extrude(hull, -4.2, 0.45, ModelPalette.HULL_DARK, Color(0, 0, 0, 0), 0.8)
+		mb.extrude(hull, 0.45, 1.65, ModelPalette.WSF_GREEN, Color(0, 0, 0, 0))
+		mb.extrude(hull, 1.65, 2.85, ModelPalette.WHITE, Color(0.42, 0.44, 0.47))
 	if fc.open_deck:
 		_open_ferry(mb, fc)
 	elif fc.portal:
@@ -44,30 +44,34 @@ static func _full_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 	mb.box(Vector3(0, 3.0, 0), Vector3(2.0 * b - 1.8, 0.3, 2.0 * (l - 9.0)), Color(0.45, 0.47, 0.5))
 	# Car deck side walls with an open gallery above.
 	for x: float in [-(b - 0.45), b - 0.45]:
-		mb.box(Vector3(x, 5.1, 0), Vector3(0.9, 3.9, 2.0 * (l - 13.5)), Models.WHITE)
+		mb.box(Vector3(x, 5.1, 0), Vector3(0.9, 3.9, 2.0 * (l - 13.5)), ModelPalette.WHITE)
 		for z in fc.gallery:
-			mb.box(Vector3(x, 8.4, z), Vector3(0.9, 3.0, 1.2), Models.WHITE)
+			mb.box(Vector3(x, 8.4, z), Vector3(0.9, 3.0, 1.2), ModelPalette.WHITE)
 	# Passenger deck
-	mb.box(Vector3(0, 10.05, 0), Vector3(2.0 * b + 1.05, 0.9, 2.0 * (l - 14.7)), Models.WSF_GREEN)
-	mb.box(Vector3(0, 12.9, 0), Vector3(2.0 * b + 0.6, 4.8, 2.0 * (l - 15.0)), Models.WHITE)
-	mb.box(Vector3(0, 13.2, 0), Vector3(2.0 * b + 0.9, 1.8, 2.0 * (l - 17.4)), Models.WINDOW_LIT)
+	mb.box(
+		Vector3(0, 10.05, 0), Vector3(2.0 * b + 1.05, 0.9, 2.0 * (l - 14.7)), ModelPalette.WSF_GREEN
+	)
+	mb.box(Vector3(0, 12.9, 0), Vector3(2.0 * b + 0.6, 4.8, 2.0 * (l - 15.0)), ModelPalette.WHITE)
+	mb.box(
+		Vector3(0, 13.2, 0), Vector3(2.0 * b + 0.9, 1.8, 2.0 * (l - 17.4)), ModelPalette.WINDOW_LIT
+	)
 	# Sun deck and upper cabin
-	mb.box(Vector3(0, 17.1, 0), Vector3(2.0 * b - 6.0, 3.6, 2.0 * fc.sun_half), Models.WHITE)
+	mb.box(Vector3(0, 17.1, 0), Vector3(2.0 * b - 6.0, 3.6, 2.0 * fc.sun_half), ModelPalette.WHITE)
 	mb.box(
 		Vector3(0, 17.4, 0),
 		Vector3(2.0 * b - 5.7, 1.35, 2.0 * fc.sun_half - 4.2),
-		Models.WINDOW_LIT
+		ModelPalette.WINDOW_LIT
 	)
 	# Wheelhouses at both ends
 	var ww := 2.0 * fc.wheel_half_w
 	for z: float in [-fc.wheel_z, fc.wheel_z]:
-		mb.box(Vector3(0, 20.55, z), Vector3(ww, 3.3, 7.2), Models.WHITE)
-		mb.box(Vector3(0, 20.85, z), Vector3(ww + 0.3, 1.35, 7.5), Models.WINDOW_LIT)
-		mb.box(Vector3(0, 24.9, z), Vector3(0.45, 5.4, 0.45), Models.WHITE)
+		mb.box(Vector3(0, 20.55, z), Vector3(ww, 3.3, 7.2), ModelPalette.WHITE)
+		mb.box(Vector3(0, 20.85, z), Vector3(ww + 0.3, 1.35, 7.5), ModelPalette.WINDOW_LIT)
+		mb.box(Vector3(0, 24.9, z), Vector3(0.45, 5.4, 0.45), ModelPalette.WHITE)
 	# Funnels
 	for z in fc.funnels:
-		mb.box(Vector3(0, 22.2, z), Vector3(4.8, 6.6, 7.8), Models.WHITE)
-		mb.box(Vector3(0, 25.05, z), Vector3(4.95, 1.05, 7.95), Models.WSF_GREEN)
+		mb.box(Vector3(0, 22.2, z), Vector3(4.8, 6.6, 7.8), ModelPalette.WHITE)
+		mb.box(Vector3(0, 25.05, z), Vector3(4.95, 1.05, 7.95), ModelPalette.WSF_GREEN)
 		mb.box(Vector3(0, 26.4, z), Vector3(5.1, 1.5, 8.1), Color(0.1, 0.1, 0.1))
 	# Lifeboats
 	for x: float in [-(b - 2.1), b - 2.1]:
@@ -77,7 +81,7 @@ static func _full_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 
 ## The car deck of sizes 1 and 2, open to the sky at the ends: between bulwarks,
 ## with lane stripes down it.
-static func _open_car_deck(mb: MeshBuilder, fc: FerryClass, bulwark := Models.WHITE) -> void:
+static func _open_car_deck(mb: MeshBuilder, fc: FerryClass, bulwark := ModelPalette.WHITE) -> void:
 	var b := fc.half_beam
 	var l := fc.half_length
 	var deck_col := Color(0.45, 0.47, 0.5)
@@ -116,7 +120,7 @@ static func _open_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 	for lp: Array in fc.lamps:
 		var p: Vector3 = lp[0]
 		if p.x < 0.0:
-			mb.box(Vector3(p.x - 0.09, 6.0, p.z), Vector3(0.48, 6.0, 0.48), Models.WHITE)
+			mb.box(Vector3(p.x - 0.09, 6.0, p.z), Vector3(0.48, 6.0, 0.48), ModelPalette.WHITE)
 	# The house.
 	var hx := fc.house_x
 	var hw := fc.house_half_w
@@ -126,41 +130,41 @@ static func _open_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 	mb.box(
 		Vector3(hx, (3.0 + wy) * 0.5, 0),
 		Vector3(2.0 * hw, wy - 3.0, 2.0 * fc.house_half_len),
-		Models.WHITE
+		ModelPalette.WHITE
 	)
 	mb.box(Vector3(hx - hw - 0.03, 5.55, 0), Vector3(0.12, 4.5, 2.1), Color(0.55, 0.57, 0.6))
 	mb.box(
 		Vector3(hx, 7.8, 0),
 		Vector3(2.0 * hw + 1.5, 0.24, 2.0 * fc.house_half_len + 1.5),
-		Models.WSF_GREEN
+		ModelPalette.WSF_GREEN
 	)
 	# Wheelhouse, with windows all round, and its mast.
 	var top := wy + fc.wheel_h
 	mb.box(
 		Vector3(hx, wy + 0.12, 0),
 		Vector3(2.0 * whw + 0.9, 0.24, 2.0 * fc.wheel_half_len + 0.9),
-		Models.WSF_GREEN
+		ModelPalette.WSF_GREEN
 	)
 	mb.box(
 		Vector3(hx, wy + fc.wheel_h * 0.5, 0),
 		Vector3(2.0 * whw, fc.wheel_h, 2.0 * fc.wheel_half_len),
-		Models.WHITE
+		ModelPalette.WHITE
 	)
 	mb.box(
 		Vector3(hx, wy + 2.25, 0),
 		Vector3(2.0 * whw + 0.3, 1.26, 2.0 * fc.wheel_half_len + 0.3),
-		Models.WINDOW_LIT
+		ModelPalette.WINDOW_LIT
 	)
 	mb.box(
 		Vector3(hx, top + 0.09, 0),
 		Vector3(2.0 * whw + 0.6, 0.18, 2.0 * fc.wheel_half_len + 0.6),
-		Models.WHITE
+		ModelPalette.WHITE
 	)
-	mb.box(Vector3(hx, top + 2.25, 0), Vector3(0.36, 4.5, 0.36), Models.WHITE)
-	mb.box(Vector3(hx, top + 3.0, 0), Vector3(2.7, 0.18, 0.18), Models.WHITE)
+	mb.box(Vector3(hx, top + 2.25, 0), Vector3(0.36, 4.5, 0.36), ModelPalette.WHITE)
+	mb.box(Vector3(hx, top + 3.0, 0), Vector3(2.7, 0.18, 0.18), ModelPalette.WHITE)
 	# Exhaust stack against the far bulwark.
 	var sx := fc.stack_x
-	mb.box(Vector3(sx, 4.8, 0), Vector3(1.8, 3.6, 3.0), Models.WHITE)
+	mb.box(Vector3(sx, 4.8, 0), Vector3(1.8, 3.6, 3.0), ModelPalette.WHITE)
 	mb.cylinder(Vector3(sx, 6.6, 0), 0.6, 0.6, fc.stack_top - 7.8, 6, Color(0.3, 0.3, 0.32))
 	mb.cylinder(Vector3(sx, fc.stack_top - 1.2, 0), 0.66, 0.66, 1.2, 6, Color(0.1, 0.1, 0.1))
 
@@ -170,7 +174,7 @@ static func _open_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 ## the tall centre lane between them, and the upper deck on top, railed all round,
 ## carries the double-ended pilothouse, the stacks, a rescue boat and life rafts.
 static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
-	_open_car_deck(mb, fc, Models.WSF_GREEN)
+	_open_car_deck(mb, fc, ModelPalette.WSF_GREEN)
 	var b := fc.half_beam
 	var hl := fc.house_half_len
 	var si := fc.side_in
@@ -185,10 +189,10 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 		mb.box(
 			Vector3(x * (b - 0.45), (5.7 + lo) * 0.5, 0),
 			Vector3(0.9, lo - 5.7, 2.0 * ll),
-			Models.WHITE
+			ModelPalette.WHITE
 		)
 		for zs: float in [-1.0, 1.0]:
-			_fillet(mb, x * (b - 0.9), x * b, zs * ll, zs * hl, 5.7, lo, Models.WHITE)
+			_fillet(mb, x * (b - 0.9), x * b, zs * ll, zs * hl, 5.7, lo, ModelPalette.WHITE)
 		var z := -(ll - 2.4)
 		while z <= ll - 2.4 + 0.03:
 			mb.box(Vector3(x * (b - 0.3), 6.75, z), Vector3(0.9, 1.35, 2.7), dark)
@@ -196,23 +200,27 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 		# The cabin over the outer lane, a green line at its foot, windows down the
 		# side, on the inboard face and at the ends.
 		var cx := x * (si + b) * 0.5
-		mb.box(Vector3(cx, (lo + ct) * 0.5, 0), Vector3(b - si, ct - lo, 2.0 * hl), Models.WHITE)
+		mb.box(
+			Vector3(cx, (lo + ct) * 0.5, 0), Vector3(b - si, ct - lo, 2.0 * hl), ModelPalette.WHITE
+		)
 		mb.box(
 			Vector3(cx, lo + 0.18, 0),
 			Vector3(b - si + 0.12, 0.36, 2.0 * hl + 0.12),
-			Models.WSF_GREEN
+			ModelPalette.WSF_GREEN
 		)
 		z = -(hl - 2.7)
 		while z <= hl - 2.7 + 0.03:
-			mb.box(Vector3(x * b, 10.35, z), Vector3(0.3, 1.65, 3.0), Models.WINDOW)
+			mb.box(Vector3(x * b, 10.35, z), Vector3(0.3, 1.65, 3.0), ModelPalette.WINDOW)
 			z += fc.cabin_window_step()
 		for zs: float in [-1.0, 1.0]:
 			mb.box(
 				Vector3(x * si, 10.35, zs * (fc.span_half_len + 0.5 * (hl - fc.span_half_len))),
 				Vector3(0.3, 1.5, hl - fc.span_half_len - 2.4),
-				Models.WINDOW
+				ModelPalette.WINDOW
 			)
-			mb.box(Vector3(x * (b - 2.7), 10.35, zs * hl), Vector3(3.0, 1.65, 0.3), Models.WINDOW)
+			mb.box(
+				Vector3(x * (b - 2.7), 10.35, zs * hl), Vector3(3.0, 1.65, 0.3), ModelPalette.WINDOW
+			)
 			# A clearance board on the overhang's end, yellow with black stripes.
 			mb.box(
 				Vector3(x * (si + 1.35), lo + 0.45, zs * (hl + 0.03)),
@@ -230,13 +238,13 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 			mb.box(
 				Vector3(x * (si + 0.3), (3.0 + lo) * 0.5, pz),
 				Vector3(0.48, lo - 3.0, 0.48),
-				Models.WHITE
+				ModelPalette.WHITE
 			)
 	# The bridge over the centre lane, with its own clearance board.
 	mb.box(
 		Vector3(0, (fc.span_y + ct) * 0.5, 0),
 		Vector3(2.0 * si + 0.06, ct - fc.span_y, 2.0 * fc.span_half_len),
-		Models.WHITE
+		ModelPalette.WHITE
 	)
 	for zs: float in [-1.0, 1.0]:
 		mb.box(
@@ -256,7 +264,7 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 		mb.box(
 			Vector3(x * (si + b) * 0.5, ct - 0.24, 0),
 			Vector3(b - si + 0.36, 0.48, 2.0 * hl + 0.36),
-			Models.WSF_GREEN
+			ModelPalette.WSF_GREEN
 		)
 	mb.box(
 		Vector3(0, ct + 0.12, 0), Vector3(2.0 * si, 0.24, 2.0 * fc.span_half_len + 0.3), floor_col
@@ -264,7 +272,7 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 	mb.box(
 		Vector3(0, ct - 0.24, 0),
 		Vector3(2.0 * si, 0.48, 2.0 * fc.span_half_len + 0.36),
-		Models.WSF_GREEN
+		ModelPalette.WSF_GREEN
 	)
 	var rail := Color(0.12, 0.42, 0.3)
 	for x: float in [-1.0, 1.0]:
@@ -295,15 +303,25 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 	var wl := fc.wheel_half_len
 	var top := wy + fc.wheel_h
 	mb.box(
-		Vector3(0, wy + fc.wheel_h * 0.5, 0), Vector3(2.0 * whw, fc.wheel_h, 2.0 * wl), Models.WHITE
+		Vector3(0, wy + fc.wheel_h * 0.5, 0),
+		Vector3(2.0 * whw, fc.wheel_h, 2.0 * wl),
+		ModelPalette.WHITE
 	)
 	mb.box(
-		Vector3(0, wy + 2.55, 0), Vector3(2.0 * whw + 0.3, 1.8, 2.0 * wl + 0.3), Models.WINDOW_LIT
+		Vector3(0, wy + 2.55, 0),
+		Vector3(2.0 * whw + 0.3, 1.8, 2.0 * wl + 0.3),
+		ModelPalette.WINDOW_LIT
 	)
 	mb.box(
-		Vector3(0, top - 0.3, 0), Vector3(2.0 * whw + 0.72, 0.6, 2.0 * wl + 0.72), Models.WSF_GREEN
+		Vector3(0, top - 0.3, 0),
+		Vector3(2.0 * whw + 0.72, 0.6, 2.0 * wl + 0.72),
+		ModelPalette.WSF_GREEN
 	)
-	mb.box(Vector3(0, top + 0.06, 0), Vector3(2.0 * whw + 0.3, 0.15, 2.0 * wl + 0.3), Models.WHITE)
+	mb.box(
+		Vector3(0, top + 0.06, 0),
+		Vector3(2.0 * whw + 0.3, 0.15, 2.0 * wl + 0.3),
+		ModelPalette.WHITE
+	)
 	for zs: float in [-1.0, 1.0]:
 		var mz := zs * fc.mast_z
 		mb.box(
@@ -312,12 +330,12 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 			Color(0.3, 0.3, 0.32)
 		)
 		mb.box(Vector3(0, top + 2.7, mz), Vector3(4.2, 0.18, 0.18), Color(0.3, 0.3, 0.32))
-		mb.box(Vector3(0, top + 4.35, mz), Vector3(2.7, 0.15, 0.24), Models.WHITE)
+		mb.box(Vector3(0, top + 4.35, mz), Vector3(2.7, 0.15, 0.24), ModelPalette.WHITE)
 	mb.box(Vector3(whw - 0.9, top + 2.7, 0), Vector3(0.15, 5.4, 0.15), Color(0.3, 0.3, 0.32))
 	# Stacks either side of the pilothouse.
 	for x: float in [-1.0, 1.0]:
 		var sx := x * fc.stack_dx()
-		mb.box(Vector3(sx, ct + 1.05, 0), Vector3(1.8, 2.1, 2.4), Models.WHITE)
+		mb.box(Vector3(sx, ct + 1.05, 0), Vector3(1.8, 2.1, 2.4), ModelPalette.WHITE)
 		mb.cylinder(
 			Vector3(sx, ct + 2.1, 0), 0.48, 0.48, fc.stack_top - ct - 3.0, 6, Color(0.3, 0.3, 0.32)
 		)
@@ -330,7 +348,7 @@ static func _portal_ferry(mb: MeshBuilder, fc: FerryClass) -> void:
 	for p: Vector3 in [
 		Vector3(rx, 0, hl - 4.2), Vector3(-rx, 0, hl - 4.2), Vector3(-rx, 0, -(hl - 4.2))
 	]:
-		mb.cylinder(Vector3(p.x, ct + 0.24, p.z), 0.78, 0.78, 1.5, 6, Models.WHITE)
+		mb.cylinder(Vector3(p.x, ct + 0.24, p.z), 0.78, 0.78, 1.5, 6, ModelPalette.WHITE)
 
 
 ## A concave fillet between x0 and x1: fills the corner of the (z, y) rectangle from

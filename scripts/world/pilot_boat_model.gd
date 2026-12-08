@@ -17,7 +17,7 @@ const MID_PILOT_HULLS := [Color(0.78, 0.13, 0.1), Color(0.14, 0.15, 0.16), Color
 const MID_PILOT_TRIMS := [Color(0.78, 0.13, 0.1), Color(0.78, 0.13, 0.1), Color(0.9, 0.4, 0.1)]
 # The red lantern sits on a bracket forward of the mast, the white one on its top.
 const MID_PILOT_RED := Vector3(0, 3.5, 0.93)
-# Sidelight lamps (Models.add_sidelight) on the deckhouse sides, just below the windows.
+# Sidelight lamps (ModelLights.add_sidelight) on the deckhouse sides, just below the windows.
 const MID_PILOT_SIDELIGHT := Vector3(1.1, 1.42, 1.15)
 const MID_PILOT_SIDELIGHT_SCALE := 0.75
 const MID_PILOT_STERN_LIGHT := Vector3(0, 1.45, -4.46)
@@ -35,8 +35,8 @@ static func _mid_pilot(variant: int) -> MeshBuilder:
 	var paint := {
 		"hull": MID_PILOT_HULLS[variant % MID_PILOT_HULLS.size()],
 		"trim": MID_PILOT_TRIMS[variant % MID_PILOT_TRIMS.size()],
-		"glass": Models.WINDOW_LIT,
-		"lens": Models.lamp_glass(GlowBuilder.LED)
+		"glass": ModelPalette.WINDOW_LIT,
+		"lens": ModelLights.lamp_glass(GlowBuilder.LED)
 	}
 	for part: String in paint:
 		var p := ModelParts.merge_named(ASSET, [part])
@@ -44,10 +44,10 @@ static func _mid_pilot(variant: int) -> MeshBuilder:
 		mb.normals.append_array(p.normals)
 		for i in p.verts.size():
 			mb.colors.append(paint[part])
-	Models.add_lantern(mb, MID_PILOT_RED, GlowBuilder.RED, PILOT_LANTERN)
-	Models.add_lantern(mb, PILOT_WHITE, GlowBuilder.LED, PILOT_LANTERN)
+	ModelLights.add_lantern(mb, MID_PILOT_RED, GlowBuilder.RED, PILOT_LANTERN)
+	ModelLights.add_lantern(mb, PILOT_WHITE, GlowBuilder.LED, PILOT_LANTERN)
 	for sx: float in [-1.0, 1.0]:
-		Models.add_sidelight(
+		ModelLights.add_sidelight(
 			mb,
 			Vector3(sx * MID_PILOT_SIDELIGHT.x, MID_PILOT_SIDELIGHT.y, MID_PILOT_SIDELIGHT.z),
 			sx,
@@ -93,16 +93,16 @@ static func hull(variant: int) -> ArrayMesh:
 	mb.extrude(outline, 0.05, 0.95, hull, deck)
 	# The heavy rubber fender all round the gunwale.
 	mb.extrude(_pilot_outline(0.14), 0.62, 0.95, fender, Color(0, 0, 0, 0))
-	mb.extrude(_pilot_outline(0.04), 0.1, 0.18, Models.WHITE, Color(0, 0, 0, 0))
+	mb.extrude(_pilot_outline(0.04), 0.1, 0.18, ModelPalette.WHITE, Color(0, 0, 0, 0))
 	# Deckhouse, windows all round, and the roof in the station's colour with a
 	# rail round it.
-	mb.box(Vector3(0, 1.6, 0.4), Vector3(2.2, 1.3, 3.4), Models.WHITE)
-	mb.box(Vector3(0, 1.85, 0.4), Vector3(2.24, 0.48, 3.44), Models.WINDOW_LIT)
+	mb.box(Vector3(0, 1.6, 0.4), Vector3(2.2, 1.3, 3.4), ModelPalette.WHITE)
+	mb.box(Vector3(0, 1.85, 0.4), Vector3(2.24, 0.48, 3.44), ModelPalette.WINDOW_LIT)
 	mb.box(Vector3(0, 2.3, 0.4), Vector3(2.4, 0.12, 3.6), top)
 	for x: float in [-1.0, 1.0]:
-		mb.box(Vector3(x * 1.1, 2.6, 0.4), Vector3(0.05, 0.05, 3.2), Models.WHITE)
-	mb.box(Vector3(0, 2.6, -1.25), Vector3(2.2, 0.05, 0.05), Models.WHITE)
-	mb.box(Vector3(0, 2.6, 2.05), Vector3(2.2, 0.05, 0.05), Models.WHITE)
+		mb.box(Vector3(x * 1.1, 2.6, 0.4), Vector3(0.05, 0.05, 3.2), ModelPalette.WHITE)
+	mb.box(Vector3(0, 2.6, -1.25), Vector3(2.2, 0.05, 0.05), ModelPalette.WHITE)
+	mb.box(Vector3(0, 2.6, 2.05), Vector3(2.2, 0.05, 0.05), ModelPalette.WHITE)
 	# A band of the top colour round the hull below the fender.
 	mb.extrude(_pilot_outline(0.02), 0.38, 0.55, top, Color(0, 0, 0, 0))
 	# Sidelights on the deckhouse's forward corners.
@@ -110,30 +110,32 @@ static func hull(variant: int) -> ArrayMesh:
 		mb.box(
 			Vector3(x * PILOT_SIDELIGHT.x, PILOT_SIDELIGHT.y, PILOT_SIDELIGHT.z),
 			Vector3(0.06, 0.16, 0.24),
-			Models.LENS_RED if x > 0.0 else Models.LENS_GREEN
+			ModelPalette.LENS_RED if x > 0.0 else ModelPalette.LENS_GREEN
 		)
 	# The mast: radar, then the pilot's red and white lanterns.
 	mb.box(
 		Vector3(0, (2.36 + PILOT_WHITE.y) * 0.5, PILOT_WHITE.z),
 		Vector3(0.12, PILOT_WHITE.y - 2.36, 0.12),
-		Models.WHITE
+		ModelPalette.WHITE
 	)
-	mb.box(Vector3(0, 3.05, PILOT_WHITE.z), Vector3(1.4, 0.08, 0.26), Models.WHITE)
+	mb.box(Vector3(0, 3.05, PILOT_WHITE.z), Vector3(1.4, 0.08, 0.26), ModelPalette.WHITE)
 	mb.box(Vector3(0, 3.2, PILOT_WHITE.z), Vector3(0.8, 0.06, 0.08), Color(0.2, 0.2, 0.22))
-	Models.add_lantern(mb, PILOT_RED, GlowBuilder.RED, PILOT_LANTERN)
-	Models.add_lantern(mb, PILOT_WHITE, GlowBuilder.LED, PILOT_LANTERN)
+	ModelLights.add_lantern(mb, PILOT_RED, GlowBuilder.RED, PILOT_LANTERN)
+	ModelLights.add_lantern(mb, PILOT_WHITE, GlowBuilder.LED, PILOT_LANTERN)
 	# Foredeck rails where the pilot steps across, a bitt aft and the stern light.
 	for x: float in [-1.0, 1.0]:
-		mb.box(Vector3(x * 1.05, 1.35, 3.0), Vector3(0.05, 0.05, 1.6), Models.WHITE)
+		mb.box(Vector3(x * 1.05, 1.35, 3.0), Vector3(0.05, 0.05, 1.6), ModelPalette.WHITE)
 		for z: float in [2.3, 3.0, 3.7]:
 			mb.box(
 				Vector3(x * 1.05 * (1.0 - (z - 2.3) * 0.3), 1.15, z),
 				Vector3(0.05, 0.4, 0.05),
-				Models.WHITE
+				ModelPalette.WHITE
 			)
 	mb.cylinder(Vector3(0, 0.95, -3.4), 0.14, 0.14, 0.35, 8, Color(0.2, 0.2, 0.22))
-	mb.cylinder(Vector3(0.6, 0.95, -2.4), 0.3, 0.3, 0.5, 8, Models.WHITE)
-	mb.box(Vector3(0, 0.8, -4.52), Vector3(0.14, 0.1, 0.04), Models.lamp_glass(GlowBuilder.LED))
+	mb.cylinder(Vector3(0.6, 0.95, -2.4), 0.3, 0.3, 0.5, 8, ModelPalette.WHITE)
+	mb.box(
+		Vector3(0, 0.8, -4.52), Vector3(0.14, 0.1, 0.04), ModelLights.lamp_glass(GlowBuilder.LED)
+	)
 	return mb.commit()
 
 
@@ -178,7 +180,7 @@ static func lights() -> ArrayMesh:
 static func navigation_lights() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	var sl := (
-		Models.sidelight_glow_at(MID_PILOT_SIDELIGHT, 1.0, MID_PILOT_SIDELIGHT_SCALE)
+		ModelLights.sidelight_glow_at(MID_PILOT_SIDELIGHT, 1.0, MID_PILOT_SIDELIGHT_SCALE)
 		if authored
 		else PILOT_SIDELIGHT + Vector3(0.04, 0, 0.1)
 	)
@@ -210,7 +212,7 @@ static func navigation_lights() -> ArrayMesh:
 static func duty_lights() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	gb.glow(
-		Models.lantern_glow_at(PILOT_WHITE, PILOT_LANTERN),
+		ModelLights.lantern_glow_at(PILOT_WHITE, PILOT_LANTERN),
 		GlowBuilder.LED,
 		0.17,
 		6.0,
@@ -220,7 +222,7 @@ static func duty_lights() -> ArrayMesh:
 		0.0
 	)
 	gb.glow(
-		Models.lantern_glow_at(_pilot_red(), PILOT_LANTERN),
+		ModelLights.lantern_glow_at(_pilot_red(), PILOT_LANTERN),
 		GlowBuilder.RED,
 		0.17,
 		6.0,

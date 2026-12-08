@@ -449,8 +449,8 @@ func _rebuild_tie_up_pier(town: MapData.Town, mb: MeshBuilder) -> void:
 		var lookout := TieUpPier.SMALL_CAP + Vector3.RIGHT * v
 		eagle_perches.append(Eagles.Perch.new(mb.xform * lookout, Eagles.Kind.DOLPHIN))
 		var cap := TieUpPier.LARGE_CAP + Vector3.RIGHT * v
-		var mark := Models.slip_mark(v in pier.port_rows)
-		Models.add_cage_lantern(mb, cap, mark, Models.DOLPHIN_LANTERN)
+		var mark := ModelLights.slip_mark(v in pier.port_rows)
+		ModelLights.add_cage_lantern(mb, cap, mark, ModelLights.DOLPHIN_LANTERN)
 		_add_dolphin_glow(glows, cap, mark)
 
 
@@ -624,7 +624,7 @@ func _build_slip_guide_lights(guide: SlipGuides) -> void:
 	var glows := GlowBuilder.new()
 	glows.xform = guide.slip_to_world
 	for i in guide.outer_caps.size():
-		_add_dolphin_glow(glows, guide.outer_caps[i], Models.slip_mark(i == 0))
+		_add_dolphin_glow(glows, guide.outer_caps[i], ModelLights.slip_mark(i == 0))
 	var lights := guide.get_node_or_null(^"Lights") as MeshInstance3D
 	if not lights:
 		lights = MeshInstance3D.new()
@@ -638,7 +638,16 @@ func _build_slip_guide_lights(guide: SlipGuides) -> void:
 
 
 func _add_dolphin_glow(glows: GlowBuilder, cap: Vector3, mark: Color) -> void:
-	glows.glow(Models.cage_lantern_glow_at(cap, Models.DOLPHIN_LANTERN), mark, 0.42, 3.5, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+	glows.glow(
+		ModelLights.cage_lantern_glow_at(cap, ModelLights.DOLPHIN_LANTERN),
+		mark,
+		0.42,
+		3.5,
+		true,
+		0.0,
+		Vector3.ZERO,
+		ModelLights.LAMP_ON_AT
+	)
 
 
 ## Fitted slip guides have room for three gulls across each deck. Only the inner
@@ -1096,8 +1105,21 @@ func _terminal_for(isl: MapData.Town) -> void:
 	_terminal_model(preload("res://assets/models/ferry_ticket_plaza.glb"),
 		mb.xform.translated_local(Vector3(0, plaza_y, tu)))
 	for v: float in Layout.TICKET_LANES:
-		mb.box(Vector3(v, plaza_y + 6.12, tu), Vector3(1.6, 0.12, 1.2), Models.lamp_glass(GlowBuilder.LED))
-		glows.glow(Vector3(v, plaza_y + 6.0, tu), GlowBuilder.LED, 0.48, 4.0, false, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+		mb.box(
+			Vector3(v, plaza_y + 6.12, tu),
+			Vector3(1.6, 0.12, 1.2),
+			ModelLights.lamp_glass(GlowBuilder.LED)
+		)
+		glows.glow(
+			Vector3(v, plaza_y + 6.0, tu),
+			GlowBuilder.LED,
+			0.48,
+			4.0,
+			false,
+			0.0,
+			Vector3.ZERO,
+			ModelLights.LAMP_ON_AT
+		)
 	glows.pool(Vector3(-6, plaza_y + 0.15, tu), GlowBuilder.SODIUM, 16.5, 0.3)
 
 	# Light poles
@@ -1105,8 +1127,21 @@ func _terminal_for(isl: MapData.Town) -> void:
 		for pu: float in [Layout.LOT_FRONT - 3.0, Layout.LOT_BACK + 3.0]:
 			mb.box(Vector3(v, ly + 7.5, pu), Vector3(0.54, 15.0, 0.54), Color(0.35, 0.36, 0.38))
 			mb.box(Vector3(v, ly + 15.0, pu), Vector3(1.8, 0.54, 1.8), Color(0.95, 0.95, 0.8))
-			mb.box(Vector3(v, ly + 14.61, pu), Vector3(1.44, 0.24, 1.44), Models.lamp_glass(GlowBuilder.SODIUM))
-			glows.glow(Vector3(v, ly + 14.55, pu), GlowBuilder.SODIUM, 0.9, 6.0, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+			mb.box(
+				Vector3(v, ly + 14.61, pu),
+				Vector3(1.44, 0.24, 1.44),
+				ModelLights.lamp_glass(GlowBuilder.SODIUM)
+			)
+			glows.glow(
+				Vector3(v, ly + 14.55, pu),
+				GlowBuilder.SODIUM,
+				0.9,
+				6.0,
+				true,
+				0.0,
+				Vector3.ZERO,
+				ModelLights.LAMP_ON_AT
+			)
 			glows.pool(Vector3(v * 0.7, ly + 0.15, pu), GlowBuilder.SODIUM, 24.0, 0.22)
 			var top := mb.xform * Vector3(v, ly + 15.27, pu)
 			_perch(top, top, 0.0, Seagulls.Kind.LAMP)
@@ -1176,12 +1211,23 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	else:
 		mb.box(Vector3(v, ly - 0.36, pe - 4.5), Vector3(15.6, 1.08, 9.0), Color(0.4, 0.42, 0.45))
 		for side: float in [-8.7, 8.7]:
-			mb.box(Vector3(v + side, 8.4, pe - 3.0), Vector3(1.5, 16.8, 1.5), Models.WSF_GREEN)
-		mb.box(Vector3(v, 16.2, pe - 3.0), Vector3(18.9, 1.5, 1.5), Models.WSF_GREEN)
+			mb.box(
+				Vector3(v + side, 8.4, pe - 3.0), Vector3(1.5, 16.8, 1.5), ModelPalette.WSF_GREEN
+			)
+		mb.box(Vector3(v, 16.2, pe - 3.0), Vector3(18.9, 1.5, 1.5), ModelPalette.WSF_GREEN)
 	# Steady red 360° light on top of the lift, for ferries lining up at night.
 	var top := Vector3(v, 16.95, pe - 3.0)
-	Models.add_cage_lantern(mb, top, GlowBuilder.RED, LIFT_LANTERN)
-	glows.glow(Models.cage_lantern_glow_at(top, LIFT_LANTERN), GlowBuilder.RED, 0.6, 7.0, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+	ModelLights.add_cage_lantern(mb, top, GlowBuilder.RED, LIFT_LANTERN)
+	glows.glow(
+		ModelLights.cage_lantern_glow_at(top, LIFT_LANTERN),
+		GlowBuilder.RED,
+		0.6,
+		7.0,
+		true,
+		0.0,
+		Vector3.ZERO,
+		ModelLights.LAMP_ON_AT
+	)
 	# Along the lift's cross beam, either side of the lantern.
 	for side: float in [-1.0, 1.0]:
 		_perch(mb.xform * Vector3(v + side * 1.35, 16.95, pe - 3.0), mb.xform * Vector3(v + side * beam_x, 16.95, pe - 3.0),
@@ -1189,7 +1235,7 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		# An eagle on top of each tower.
 		eagle_perches.append(Eagles.Perch.new(mb.xform * Vector3(v + side * tower_x, 16.95, pe - 3.0), Eagles.Kind.LIFT))
 	for side: float in [-1.0, 1.0]:
-		var mark := Models.slip_mark(side < 0)
+		var mark := ModelLights.slip_mark(side < 0)
 		# The modelled wing walls and dolphins are the slip's own live part (SlipGuides).
 		if not SlipModel.authored_guides:
 			var ww: Array = Layout.WING_WALL
@@ -1204,11 +1250,11 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 			# The outer dolphins carry the slip's lanterns.
 			var outer := Layout.DOLPHIN_OUTER
 			var cap := _dolphin(mb, Vector3(v + side * outer.y, 0, outer.x), outer.z, 8)
-			Models.add_cage_lantern(mb, cap, mark, Models.DOLPHIN_LANTERN)
+			ModelLights.add_cage_lantern(mb, cap, mark, ModelLights.DOLPHIN_LANTERN)
 			_add_dolphin_glow(glows, cap, mark)
 		# Channel buoy, flashing.
 		var buoy := Vector3(v + side * 25.5, 0.0, Layout.CHANNEL_BUOY_U)
-		var phase := Models.blink_phase_at(mb.xform * buoy)
+		var phase := ModelLights.blink_phase_at(mb.xform * buoy)
 		var glow_at := _buoy_model(
 			mb.xform, buoy, side < 0, "%s Buoy %d %s" % [isl.name, int(v), "G" if side < 0 else "R"]
 		)
@@ -1218,14 +1264,29 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 			)
 			glow_at = Models.buoy_glow_at(buoy)
 		glows.glow(
-			glow_at, mark, 0.66, 7.0, true, Models.blink_of(phase), Vector3.ZERO, Models.LAMP_ON_AT
+			glow_at,
+			mark,
+			0.66,
+			7.0,
+			true,
+			ModelLights.blink_of(phase),
+			Vector3.ZERO,
+			ModelLights.LAMP_ON_AT
 		)
 		# A caged lamp on the inside of each lift tower, lighting the ramp.
 		var lamp := Vector3(v + side * 7.95, 13.8, pe - 3.0)
 		var out := Vector3(-side, 0, 0)
-		Models.add_bulkhead_lamp(mb, lamp, out, GlowBuilder.WARM, LIFT_LAMP)
-		glows.glow(Models.bulkhead_glow_at(lamp, out, LIFT_LAMP), GlowBuilder.WARM,
-			Models.bulkhead_glow_size(LIFT_LAMP), 5.0, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+		ModelLights.add_bulkhead_lamp(mb, lamp, out, GlowBuilder.WARM, LIFT_LAMP)
+		glows.glow(
+			ModelLights.bulkhead_glow_at(lamp, out, LIFT_LAMP),
+			GlowBuilder.WARM,
+			ModelLights.bulkhead_glow_size(LIFT_LAMP),
+			5.0,
+			true,
+			0.0,
+			Vector3.ZERO,
+			ModelLights.LAMP_ON_AT
+		)
 	glows.pool(Vector3(v, ly + 0.15, pe - 9.0), GlowBuilder.SODIUM, 10.5, 0.3)
 
 
@@ -1309,16 +1370,16 @@ func _build_nav_aids() -> void:
 				if at != Vector3.INF:
 					if kind == "bell":
 						bell_buoys.append(p)
-					var phase := Models.blink_phase_at(p)
+					var phase := ModelLights.blink_phase_at(p)
 					glows.glow(
 						at,
 						col,
 						0.6,
 						7.0,
 						true,
-						Models.blink_of(phase),
+						ModelLights.blink_of(phase),
 						Vector3.ZERO,
-						Models.LAMP_ON_AT
+						ModelLights.LAMP_ON_AT
 					)
 					_block(p, 12.0)
 					n += 1
@@ -1338,16 +1399,16 @@ func _build_nav_aids() -> void:
 				path, xf, base, 0.0, "%s Channel Marker %s" % [town.name, "G" if side < 0 else "R"]
 			)
 			if at != Vector3.INF:
-				var phase := Models.blink_phase_at(w)
+				var phase := ModelLights.blink_phase_at(w)
 				glows.glow(
 					xf * at,
 					GlowBuilder.GREEN if side < 0 else GlowBuilder.RED,
 					0.6,
 					7.0,
 					true,
-					Models.blink_of(phase),
+					ModelLights.blink_of(phase),
 					Vector3.ZERO,
-					Models.LAMP_ON_AT
+					ModelLights.LAMP_ON_AT
 				)
 				_block(w, 10.0)
 
@@ -1387,7 +1448,11 @@ static func _build_plain_trestle(mb: MeshBuilder, isl: MapData.Town, v: float, e
 	while u < end:
 		for side: float in [-6.6, 6.6]:
 			var top := isl.road_y(u) - 1.2
-			mb.box(Vector3(v + side, (top - 10.5) * 0.5, u), Vector3(1.2, top + 10.5, 1.2), Models.WOOD)
+			mb.box(
+				Vector3(v + side, (top - 10.5) * 0.5, u),
+				Vector3(1.2, top + 10.5, 1.2),
+				ModelPalette.WOOD
+			)
 		u += 9.0 if not mid else 4.5
 
 
@@ -1425,7 +1490,9 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 			var foot := Vector3(v + Layout.TRESTLE_LAMP_V, isl.road_y(lu) + Layout.TRESTLE_LAMP_Y, lu)
 			Models._append_part(mb, lamp, mb.xform * Transform3D(Basis.IDENTITY, foot))
 			var head := foot + Vector3(-3.75, 9.8, 0.0)
-			glows.glow(head, GlowBuilder.SODIUM, 0.6, 5.0, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
+			glows.glow(
+				head, GlowBuilder.SODIUM, 0.6, 5.0, true, 0.0, Vector3.ZERO, ModelLights.LAMP_ON_AT
+			)
 			glows.pool(Vector3(head.x, isl.road_y(lu) + 0.15, lu), GlowBuilder.SODIUM, 12.0, 0.22)
 			_perch(mb.xform * (head + Vector3(0, 0.4, 0)), mb.xform * (head + Vector3(0, 0.4, 0)), 0.0, Seagulls.Kind.LAMP)
 
@@ -1484,18 +1551,26 @@ func _build_tie_up(mb: MeshBuilder, isl: MapData.Town, i: int) -> void:
 		var a := Vector3(v, (y0 + y1) * 0.5 - 0.3, (cu + cu1) * 0.5)
 		var saved := mb.xform
 		mb.xform = saved * Transform3D(Basis(Vector3.RIGHT, atan2(y0 - y1, cu1 - cu)), a)
-		mb.box(Vector3.ZERO, Vector3(2.4, 0.3, Vector2(cu1 - cu, y1 - y0).length() + 0.05), Models.WOOD)
+		mb.box(
+			Vector3.ZERO,
+			Vector3(2.4, 0.3, Vector2(cu1 - cu, y1 - y0).length() + 0.05),
+			ModelPalette.WOOD
+		)
 		mb.xform = saved
 		cu = cu1
 	var u := lf + 3.0
 	while u < pe:
 		for side: float in [-1.2, 1.2]:
 			var pile_top := isl.road_y(u) - 0.45
-			mb.box(Vector3(v + side, (pile_top - 10.5) * 0.5, u), Vector3(0.6, pile_top + 10.5, 0.6), Models.WOOD)
+			mb.box(
+				Vector3(v + side, (pile_top - 10.5) * 0.5, u),
+				Vector3(0.6, pile_top + 10.5, 0.6),
+				ModelPalette.WOOD
+			)
 		u += 6.0
 	# A fendered head across the catwalk's end, where her end lies.
 	mb.box(Vector3(v, ly - 0.6, pe), Vector3(12.0, 1.2, 2.4), CONCRETE)
-	mb.box(Vector3(v, ly - 1.8, pe + 1.4), Vector3(10.0, 3.0, 0.5), Models.HULL_DARK)
+	mb.box(Vector3(v, ly - 1.8, pe + 1.4), Vector3(10.0, 3.0, 0.5), ModelPalette.HULL_DARK)
 	for side: float in [-1.0, 1.0]:
 		var dv := v + side * Layout.TIE_UP_SPACING * 0.5
 		var shared := false
@@ -1507,8 +1582,8 @@ func _build_tie_up(mb: MeshBuilder, isl: MapData.Town, i: int) -> void:
 		var inner_cap := _dolphin(mb, Vector3(dv, 0, pe + 22.0), 2.4, 6)
 		eagle_perches.append(Eagles.Perch.new(mb.xform * inner_cap, Eagles.Kind.DOLPHIN))
 		var cap := _dolphin(mb, Vector3(dv, 0, pe + 62.0), 3.15, 8)
-		var mark := Models.slip_mark(side < 0)
-		Models.add_cage_lantern(mb, cap, mark, Models.DOLPHIN_LANTERN)
+		var mark := ModelLights.slip_mark(side < 0)
+		ModelLights.add_cage_lantern(mb, cap, mark, ModelLights.DOLPHIN_LANTERN)
 		_add_dolphin_glow(glows, cap, mark)
 
 
@@ -1528,13 +1603,15 @@ func _wing_wall(mb: MeshBuilder, a: Vector2, b: Vector2, side: float) -> void:
 	var saved := mb.xform
 	mb.xform = saved * Transform3D(Basis(out, Vector3.UP, along), (p0 + p1) * 0.5)
 	# Fender panel, the timber wall behind it and a cap along the top.
-	mb.box(Vector3(0.36, 1.8, 0), Vector3(0.72, 10.8, length + 0.6), Models.HULL_DARK)
-	mb.box(Vector3(1.5, 1.2, 0), Vector3(1.65, 13.2, length), Models.WOOD)
+	mb.box(Vector3(0.36, 1.8, 0), Vector3(0.72, 10.8, length + 0.6), ModelPalette.HULL_DARK)
+	mb.box(Vector3(1.5, 1.2, 0), Vector3(1.65, 13.2, length), ModelPalette.WOOD)
 	mb.box(Vector3(1.35, 7.65, 0), Vector3(2.7, 0.54, length + 0.9), Color(0.72, 0.72, 0.7))
 	var n := maxi(2, ceili(length / 5.1))
 	for i in n + 1:
 		var z := -length * 0.5 + length * i / n
-		mb.cylinder(Vector3(3.0, -6.0, z), 0.72, 0.66, 13.8, 6, Models.WOOD, Color(0.62, 0.6, 0.56))
+		mb.cylinder(
+			Vector3(3.0, -6.0, z), 0.72, 0.66, 13.8, 6, ModelPalette.WOOD, Color(0.62, 0.6, 0.56)
+		)
 	mb.xform = saved
 
 
@@ -1542,12 +1619,12 @@ func _wing_wall(mb: MeshBuilder, a: Vector2, b: Vector2, side: float) -> void:
 ## frame), `r` across, under a concrete cap. Returns the top of the cap.
 func _dolphin(mb: MeshBuilder, c: Vector3, r: float, piles: int) -> Vector3:
 	var top := 10.2
-	mb.cylinder(c + Vector3(0, -6.0, 0), 0.9, 0.84, top + 6.0, 6, Models.WOOD)
+	mb.cylinder(c + Vector3(0, -6.0, 0), 0.9, 0.84, top + 6.0, 6, ModelPalette.WOOD)
 	for i in piles:
 		var ang := TAU * i / piles
 		var d := Vector3(cos(ang), 0, sin(ang))
 		var foot := c + d * (r - 0.15) + Vector3(0, -6.0, 0)
-		mb.cylinder(foot, 0.78, 0.66, top + 5.4, 6, Models.WOOD)
+		mb.cylinder(foot, 0.78, 0.66, top + 5.4, 6, ModelPalette.WOOD)
 	mb.cylinder(c + Vector3(0, top - 0.6, 0), r + 0.3, r, 1.65, piles, Color(0.74, 0.74, 0.71), Color(0.8, 0.8, 0.77))
 	var cap := c + Vector3(0, top + 1.05, 0)
 	for k in 3:
@@ -1953,7 +2030,14 @@ func _street_lamps(mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3)
 		Models._append_part(mb, ModelParts.baked(STREETLIGHT), xf)
 		var head := xf * Vector3(1.55, 5.18, 0.0)
 		glows.glow(
-			head, GlowBuilder.SODIUM, 0.66, 5.0, p.y < 12.0, 0.0, Vector3.ZERO, Models.LAMP_ON_AT
+			head,
+			GlowBuilder.SODIUM,
+			0.66,
+			5.0,
+			p.y < 12.0,
+			0.0,
+			Vector3.ZERO,
+			ModelLights.LAMP_ON_AT
 		)
 		glows.pool(Vector3(head.x, p.y + 0.36, head.z) + out * 1.5, GlowBuilder.SODIUM, 15.0, 0.22)
 		var cap := xf * Vector3(1.55, 5.4, 0.0)
@@ -2573,7 +2657,7 @@ func _build_radio_towers() -> void:
 				false,
 				0.0,
 				Vector3.ZERO,
-				Models.LAMP_ON_AT
+				ModelLights.LAMP_ON_AT
 			)
 
 
@@ -2597,7 +2681,16 @@ func _kit_lot_heights(p: Vector3, basis: Basis, plan: Rect2) -> Vector3:
 ## A lamp by the door and the light it throws on the path.
 func _entry_light(xf: Transform3D, lamp: Vector3, entry: Vector3, waterfront: bool) -> void:
 	glows.xform = xf
-	glows.glow(lamp + Vector3(0, 0, 0.08), GlowBuilder.WARM, 0.22, 3.5, waterfront, 0.0, Vector3(0, 0, 1), Models.LAMP_ON_AT)
+	glows.glow(
+		lamp + Vector3(0, 0, 0.08),
+		GlowBuilder.WARM,
+		0.22,
+		3.5,
+		waterfront,
+		0.0,
+		Vector3(0, 0, 1),
+		ModelLights.LAMP_ON_AT
+	)
 	glows.pool(Vector3(lamp.x, entry.y + 0.05, entry.z - 0.6), GlowBuilder.WARM, 4.5, 0.3)
 
 
@@ -2956,7 +3049,9 @@ func _marina_gate(m: MapData.Marina) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map.map_seed * 97 + m.id * 13 + 5
 	var arch_path: String = MARINA_ARCHES[rng.randi_range(0, MARINA_ARCHES.size() - 1)]
-	var arch := Models._cached(arch_path, func(): return ModelParts.baked(arch_path).commit())
+	var arch := ModelMeshCache.get_or_build(
+		arch_path, func(): return ModelParts.baked(arch_path).commit()
+	)
 	# Over the pier's foot, or over the top of its cliff stair where it has one.
 	var at := Vector3(
 		0, maxf(DockKit.HIGH, terrain.height_v(xf * Vector3(0, 0, face + 1.0))), face + 1.0
@@ -2985,7 +3080,7 @@ func _marina_gate(m: MapData.Marina) -> void:
 		var yaw := -s2 * PI * 0.5  # front (+Z) turned to face the pier
 		var basis := xf.basis * Basis(Vector3.UP, yaw)
 		terrain.level_now(c, basis.z, -4.5, 4.5, -4.5, 4.5, h, TownLotFit.PAD_BLEND)
-		var office := Models._cached(
+		var office := ModelMeshCache.get_or_build(
 			MARINA_OFFICE,
 			func():
 				var mb := MeshBuilder.new()
@@ -3014,7 +3109,7 @@ func _marina_restaurant(m: MapData.Marina) -> void:
 				return
 	var model: String = PIER_RESTAURANTS[m.id % PIER_RESTAURANTS.size()]
 	var path := "res://assets/models/coastal_shops/%s.glb" % model
-	var mesh := Models._cached(
+	var mesh := ModelMeshCache.get_or_build(
 		path,
 		func():
 			var shell := MeshBuilder.new()
@@ -3044,7 +3139,9 @@ func _build_airstrips() -> void:
 		var slope := isl.airstrip_slope
 		var on_strip := func(x: float, z: float, yaw := 0.0) -> Transform3D:
 			return xf * Transform3D(Basis(Vector3.UP, yaw), Vector3(x, slope * x + STRIP_LIFT, z))
-		var runway := Models._cached(RUNWAY, func(): return ModelParts.baked(RUNWAY).commit())
+		var runway := ModelMeshCache.get_or_build(
+			RUNWAY, func(): return ModelParts.baked(RUNWAY).commit()
+		)
 		_add_mesh(runway, isl.name + " Runway", false).transform = tilted
 		# The apron: asphalt from the taxiway mouth to the building row, a yellow lead-in line.
 		var mb := MeshBuilder.new()
@@ -3063,13 +3160,17 @@ func _build_airstrips() -> void:
 		for px: float in STANDS:
 			mb.box(Vector3(px, 0.07, STAND_Z), Vector3(0.25, 0.02, 10.0), APRON_LINE)
 		_add_mesh(mb.commit(), isl.name + " Apron", false)
-		var hangar := Models._cached(HANGAR, func(): return ModelParts.baked(HANGAR).commit())
+		var hangar := ModelMeshCache.get_or_build(
+			HANGAR, func(): return ModelParts.baked(HANGAR).commit()
+		)
 		var hxf: Transform3D = on_strip.call(HANGAR_AT.x, HANGAR_AT.z)
 		_add_mesh(hangar, isl.name + " Hangar").transform = hxf
 		_entry_light(hxf, Vector3(0.0, 9.2, 7.8), Vector3(0.0, 0.3, 9.0), false)
 		for b: Array in AIRFIELD_ROW:
 			var path: String = AIRFIELD % b[0]
-			var m := Models._cached(path, func(): return ModelParts.baked(path).commit())
+			var m := ModelMeshCache.get_or_build(
+				path, func(): return ModelParts.baked(path).commit()
+			)
 			var bxf: Transform3D = on_strip.call(b[1], b[2], b[3])
 			_add_mesh(m, "%s %s" % [isl.name, b[0]]).transform = bxf
 			_entry_light(bxf, Vector3(0.0, 3.2, 5.0), Vector3(0.0, 0.1, 6.0), false)
@@ -3091,7 +3192,7 @@ func _build_airstrips() -> void:
 					false,
 					0.0,
 					Vector3.ZERO,
-					Models.LAMP_ON_AT
+					ModelLights.LAMP_ON_AT
 				)
 			lx += 46.0
 		for end: float in [-241.0, 241.0]:
@@ -3104,7 +3205,7 @@ func _build_airstrips() -> void:
 					false,
 					0.0,
 					Vector3.ZERO,
-					Models.LAMP_ON_AT
+					ModelLights.LAMP_ON_AT
 				)
 		var u := -250.0
 		while u <= 250.0:
@@ -3454,7 +3555,7 @@ func _marina_seaplane_dock(
 			true,
 			0.0,
 			Vector3.ZERO,
-			Models.LAMP_ON_AT
+			ModelLights.LAMP_ON_AT
 		)
 		# Moored nose in, so it heads back out to sea when it leaves.
 		var moor := xf * Vector3(moor_v, 0.0, u_end + DockKit.RUN * SEAPLANE_EXT * 0.5 + 1.0)
@@ -3493,7 +3594,7 @@ func _marina_furniture(
 					true,
 					0.0,
 					Vector3.ZERO,
-					Models.LAMP_ON_AT
+					ModelLights.LAMP_ON_AT
 				)
 			elif r.randf() < 0.45:
 				_marina_prop(kit, MARINA_DOCK_BOX, Vector3(x, DockKit.LOW, u + 1.6 * e), yaw)
@@ -3516,16 +3617,16 @@ func _marina_furniture(
 	var end := Vector3(bv, DockKit.LOW, u0 + dir * (DockKit.RUN * n - 0.8))
 	mb.box(end + Vector3(0, 2.0, 0), Vector3(0.22, 4.0, 0.22), Color(0.25, 0.26, 0.28))
 	var lamp := end + Vector3(0, 4.0, 0)
-	Models.add_lantern(mb, lamp, GlowBuilder.WARM, 2.2)
+	ModelLights.add_lantern(mb, lamp, GlowBuilder.WARM, 2.2)
 	glows.glow(
-		Models.lantern_glow_at(lamp, 2.2),
+		ModelLights.lantern_glow_at(lamp, 2.2),
 		GlowBuilder.WARM,
 		0.4,
 		3.5,
 		true,
 		0.0,
 		Vector3.ZERO,
-		Models.LAMP_ON_AT
+		ModelLights.LAMP_ON_AT
 	)
 	glows.pool(end + Vector3(0, 0.1, -dir * 2.5), GlowBuilder.WARM, 7.0, 0.22)
 
@@ -3652,16 +3753,16 @@ func _build_marinas() -> void:
 			var post := Vector3(side * (hh - 0.9), DockKit.LOW, MARINA_HEAD_C)
 			mb.box(post + Vector3(0, 2.4, 0), Vector3(0.3, 4.8, 0.3), Color(0.25, 0.26, 0.28))
 			var lamp := post + Vector3(0, 4.8, 0)
-			Models.add_lantern(mb, lamp, GlowBuilder.WARM, 2.7)
+			ModelLights.add_lantern(mb, lamp, GlowBuilder.WARM, 2.7)
 			glows.glow(
-				Models.lantern_glow_at(lamp, 2.7),
+				ModelLights.lantern_glow_at(lamp, 2.7),
 				GlowBuilder.WARM,
 				0.48,
 				4.0,
 				true,
 				0.0,
 				Vector3.ZERO,
-				Models.LAMP_ON_AT
+				ModelLights.LAMP_ON_AT
 			)
 			glows.pool(
 				Vector3(side * (hh - 3.6), DockKit.LOW + 0.03, MARINA_HEAD_C),
@@ -3682,84 +3783,21 @@ func _build_marinas() -> void:
 			bu += 4.5
 
 
-## A timber jetty out to a wharf the boats lie alongside (the boats themselves
-## are MarineTraffic's): bollards and tyre fenders along its face, and
-## floodlights for working in the dark. A fish quay has a fish shed and stacked
-## totes on it and a hoist over the water; the pilot station its pilot house,
-## with a lookout and radar mast.
 func _build_coast_guard() -> void:
 	CoastGuardStation.build(self)
 
 
 func _build_quays() -> void:
-	var plank := Color(0.5, 0.42, 0.33)
-	var cap := Color(0.6, 0.6, 0.57)
-	var tyre := Color(0.1, 0.1, 0.11)
-	var steel := Color(0.35, 0.36, 0.38)
 	var r := RandomNumberGenerator.new()
 	for q in map.wharves():
 		if not await _frames.can_continue():
 			return
 		var fish := q is MapData.FishQuay
 		r.seed = map.map_seed * 13 + q.id + (0 if fish else 7919)
-		var mb := MeshBuilder.new()
-		mb.xform = q.xform()
-		glows.xform = mb.xform
-		var deck := 3.6
+		_add_mesh(QuayModel.build(q, r, glows, _perch), q.title(map).capitalize())
 		var face := Layout.QUAY_FACE_U
 		var back := Layout.QUAY_JETTY_END - 6.0
 		var hh := Layout.QUAY_HALF
-		# The jetty, on its pilings.
-		mb.box(Vector3(0, deck - 0.45, (back - 6.0) * 0.5), Vector3(12.0, 0.9, back + 6.0), plank)
-		var u := 0.0
-		while u < back:
-			for side: float in [-5.4, 5.4]:
-				mb.box(Vector3(side, -4.8, u), Vector3(0.9, 16.2, 0.9), Models.WOOD)
-			u += 9.0
-		# The wharf: a heavy timber deck with a concrete cap along its face.
-		var mid := (back + face) * 0.5
-		mb.box(Vector3(0, deck - 0.6, mid), Vector3(hh * 2.0, 1.2, face - back), plank)
-		# The cap starts on the deck and the lower facing ends at its underside.
-		# All three fronts share a plane, so their height bands must meet edge to edge.
-		mb.box(Vector3(0, deck + 0.135, face - 1.05), Vector3(hh * 2.0, 0.27, 2.1), cap)
-		mb.box(Vector3(0, deck - 2.85, face - 0.24), Vector3(hh * 2.0, 3.3, 0.48), Models.WOOD)
-		var v := -hh + 1.2
-		while v <= hh - 0.9:
-			mb.box(Vector3(v, -5.4, face - 0.6), Vector3(1.08, 16.8, 1.08), Models.WOOD)
-			mb.box(Vector3(v, -4.8, back + 0.9), Vector3(0.96, 16.2, 0.96), Models.WOOD)
-			v += 9.6
-		# Tyre fenders hung along the face, and bollards for the boats' lines.
-		v = -hh + 4.5
-		while v < hh - 3.0:
-			mb.box(Vector3(v, 0.9, face + 0.36), Vector3(2.25, 2.25, 0.78), tyre)
-			mb.box(Vector3(v, 0.9, face + 0.78), Vector3(1.2, 1.2, 0.12), Color(0.03, 0.03, 0.03))
-			v += 10.8 + r.randf() * 3.6
-		var spread := (Layout.QUAY_BERTH_SPACING if fish else Layout.STATION_BERTH_SPACING) * 0.37
-		for b in q.berths():
-			for o: float in [-spread, 0.0, spread]:
-				var bp := Vector3(q.berth_v(b) + o, deck + 0.27, face - 1.35)
-				mb.cylinder(bp, 0.51, 0.45, 1.2, 8, Color(0.16, 0.17, 0.18))
-				mb.cylinder(bp + Vector3(0, 1.2, 0), 0.72, 0.72, 0.21, 8, Color(0.16, 0.17, 0.18))
-		if fish:
-			_fish_quay_props(mb, q, r, deck, back, face, hh)
-		else:
-			_pilot_station_props(mb, q, r, deck, back, face, hh)
-		# Floodlights on poles, lighting the wharf and the boats alongside (at the
-		# pilot station, only at the end away from the pilot house).
-		for fv: float in [-hh + 12.0, hh - 12.0]:
-			if not fish and signf(fv) == -q.side:
-				continue
-			var pole := Vector3(fv, deck, back + 1.8)
-			mb.box(pole + Vector3(0, 10.5, 0), Vector3(0.6, 21.0, 0.6), steel)
-			mb.box(pole + Vector3(0, 21.0, 0.9), Vector3(2.7, 1.05, 1.5), Color(0.25, 0.26, 0.27))
-			mb.box(pole + Vector3(0, 20.58, 1.26), Vector3(2.25, 0.24, 0.9), Models.lamp_glass(GlowBuilder.LED))
-			glows.glow(pole + Vector3(0, 20.55, 1.35), GlowBuilder.LED, 0.96, 7.0, true, 0.0, Vector3(0, 0, 1), Models.LAMP_ON_AT)
-			glows.pool(Vector3(fv * 0.85, deck + 0.15, (back + face) * 0.5 + 3.0), GlowBuilder.LED, 22.5, 0.22)
-			var top := mb.xform * (pole + Vector3(0, 21.6, 0.9))
-			_perch(top, top, 0.0, Seagulls.Kind.LAMP)
-		_perch(mb.xform * Vector3(-hh + 3.0, deck + 0.48, face - 1.05), mb.xform * Vector3(hh - 3.0, deck + 0.48, face - 1.05),
-			0.0, Seagulls.Kind.DOLPHIN)
-		_add_mesh(mb.commit(), q.title(map).capitalize())
 		# Keep trees and houses off the wharf and the jetty's landing.
 		var bu := -30.0
 		while bu < face:
@@ -3769,115 +3807,6 @@ func _build_quays() -> void:
 				_block(q.at(bu, bv), 3.0)
 				bv += 4.5
 			bu += 4.5
-
-
-## The fish shed at one end, its big door onto the wharf, totes stacked about,
-## and a hoist for landing the catch.
-func _fish_quay_props(mb: MeshBuilder, q: MapData.Wharf, r: RandomNumberGenerator, deck: float, back: float,
-		face: float, hh: float) -> void:
-	var shed_wall := Color(0.6, 0.24, 0.19)
-	var trim := Color(0.9, 0.89, 0.84)
-	var totes := [Color(0.18, 0.38, 0.66), Color(0.9, 0.48, 0.14), Color(0.86, 0.86, 0.82)]
-	# The fish shed at one end, its big door onto the wharf.
-	var sv := -q.side * (hh - 24.0)
-	var sz := Vector3(33.0, 9.0, 13.8)
-	var sc := Vector3(sv, deck + sz.y * 0.5, back + sz.z * 0.5 + 0.9)
-	mb.box(sc, sz, shed_wall)
-	mb.box(sc + Vector3(0, -1.05, sz.z * 0.5 + 0.03), Vector3(9.6, 6.9, 0.12), shed_wall.darkened(0.45))
-	for wv: float in [-11.4, 11.4]:
-		mb.box(sc + Vector3(wv, 1.2, sz.z * 0.5 + 0.03), Vector3(3.0, 2.1, 0.12), Models.WINDOW)
-	mb.box(sc + Vector3(0, sz.y * 0.5 - 0.18, 0), Vector3(sz.x + 0.3, 0.36, sz.z + 0.3), trim)
-	var ry := deck + sz.y
-	var rx := sz.x * 0.5 + 0.75
-	var rz := sz.z * 0.5 + 1.05
-	var roof := Color(0.3, 0.31, 0.33)
-	var l0 := sc + Vector3(-rx, ry - sc.y, -rz)
-	var l1 := sc + Vector3(rx, ry - sc.y, -rz)
-	var f0 := sc + Vector3(-rx, ry - sc.y, rz)
-	var f1 := sc + Vector3(rx, ry - sc.y, rz)
-	var t0 := sc + Vector3(-rx, ry - sc.y + 4.5, 0)
-	var t1 := sc + Vector3(rx, ry - sc.y + 4.5, 0)
-	mb.quad(l0, t0, t1, l1, roof, Vector3(0, 1, -1))
-	mb.quad(f0, f1, t1, t0, roof, Vector3(0, 1, 1))
-	mb.quad(l0, l1, f1, f0, roof.darkened(0.4), Vector3.DOWN)
-	for e: float in [-1.0, 1.0]:
-		var ex := sc.x + e * sz.x * 0.5
-		mb.tri(Vector3(ex, ry, sc.z - sz.z * 0.5), Vector3(ex, ry, sc.z + sz.z * 0.5),
-			Vector3(ex, ry + 4.2, sc.z), shed_wall, Vector3(e, 0, 0))
-	_perch(mb.xform * Vector3(sc.x - rx + 1.8, ry + 4.5, sc.z), mb.xform * Vector3(sc.x + rx - 1.8, ry + 4.5, sc.z), 0.0, Seagulls.Kind.ROOF)
-	# Fish totes stacked about the wharf.
-	for k in 9:
-		var tv := r.randf_range(-hh + 9.0, hh - 9.0)
-		if absf(tv - sv) < sz.x * 0.5 + 4.5:
-			continue
-		var tu := r.randf_range(back + 3.0, face - 6.6)
-		var high := r.randi_range(1, 4)
-		var col: Color = totes[r.randi_range(0, totes.size() - 1)]
-		for t in high:
-			mb.box(Vector3(tv, deck + 0.9 + t * 1.65, tu), Vector3(3.6, 1.56, 2.4), col.darkened(r.randf() * 0.15))
-	# A hoist for landing the catch, its boom out over the berths.
-	var hv := q.side * 6.0
-	mb.box(Vector3(hv, deck + 7.8, face - 3.6), Vector3(1.05, 15.6, 1.05), Color(0.85, 0.72, 0.18))
-	var saved := mb.xform
-	mb.xform = saved * Transform3D(Basis(Vector3.RIGHT, -0.55), Vector3(hv, deck + 1.0, face - 1.2))
-	mb.box(Vector3(0, 0, 9.0), Vector3(0.72, 0.72, 19.2), Color(0.85, 0.72, 0.18))
-	mb.xform = saved
-	mb.box(Vector3(hv, deck + 8.4, face + 12.0), Vector3(0.09, 4.2, 0.09), Color(0.2, 0.2, 0.2))
-	var hook := mb.xform * Vector3(hv, deck + 15.6, face - 3.6)
-	_perch(hook, hook, 0.0, Seagulls.Kind.LAMP)
-
-
-## The pilot house at one end of the wharf (where the pilots wait between ships
-## and the boats' crews keep watch), a lookout mast with the radar and a
-## windsock, a liferaft and lifebuoys.
-func _pilot_station_props(mb: MeshBuilder, q: MapData.Wharf, _r: RandomNumberGenerator, deck: float, back: float,
-		face: float, hh: float) -> void:
-	var wall := Color(0.92, 0.91, 0.87)
-	var band := Color(0.86, 0.33, 0.1)
-	var roof := Color(0.22, 0.24, 0.27)
-	var sv := -q.side * (hh - 21.0)
-	var sz := Vector3(27.0, 16.8, 14.4)
-	var sc := Vector3(sv, deck + sz.y * 0.5, back + sz.z * 0.5 + 0.9)
-	mb.box(sc, sz, wall)
-	# An orange band at the eaves and round the ground floor, windows all round,
-	# the upper floor's the watch room.
-	mb.box(sc + Vector3(0, sz.y * 0.5 - 0.9, 0), Vector3(sz.x + 0.18, 1.8, sz.z + 0.18), band)
-	mb.box(sc + Vector3(0, -sz.y * 0.5 + 0.75, 0), Vector3(sz.x + 0.18, 1.5, sz.z + 0.18), band.darkened(0.2))
-	mb.box(sc + Vector3(0, 3.6, 0), Vector3(sz.x + 0.12, 3.3, sz.z - 2.4), Models.WINDOW_LIT)
-	mb.box(sc + Vector3(0, 3.6, 0), Vector3(sz.x - 2.4, 3.3, sz.z + 0.12), Models.WINDOW_LIT)
-	for wv: float in [-7.8, 7.8]:
-		mb.box(sc + Vector3(wv, -3.6, sz.z * 0.5 + 0.03), Vector3(4.2, 2.7, 0.12), Models.WINDOW)
-	# Seat the door on the projecting ground-floor band.
-	mb.box(sc + Vector3(0, -5.25, sz.z * 0.5 + 0.15), Vector3(3.3, 6.3, 0.12), band.darkened(0.45))
-	# A flat roof with a rail, the mast on it.
-	var ry := deck + sz.y
-	mb.box(Vector3(sc.x, ry + 0.24, sc.z), Vector3(sz.x + 1.5, 0.48, sz.z + 1.5), roof)
-	for e: float in [-1.0, 1.0]:
-		mb.box(Vector3(sc.x, ry + 1.8, sc.z + e * (sz.z * 0.5 + 0.6)), Vector3(sz.x + 1.2, 0.18, 0.18), wall)
-		mb.box(Vector3(sc.x + e * (sz.x * 0.5 + 0.6), ry + 1.8, sc.z), Vector3(0.18, 0.18, sz.z + 1.2), wall)
-	var mast := Vector3(sc.x + q.side * 7.5, ry, sc.z)
-	mb.box(mast + Vector3(0, 9.0, 0), Vector3(0.6, 18.0, 0.6), wall)
-	mb.box(mast + Vector3(0, 13.8, 0), Vector3(4.8, 0.24, 0.24), wall)
-	mb.box(mast + Vector3(0, 15.9, 0), Vector3(0.9, 0.9, 0.9), roof)
-	mb.box(mast + Vector3(0, 16.65, 0), Vector3(7.2, 0.36, 1.05), wall)
-	Models.add_lantern(mb, mast + Vector3(0, 18.0, 0), GlowBuilder.RED, 2.7)
-	glows.glow(Models.lantern_glow_at(mast + Vector3(0, 18.0, 0), 2.7), GlowBuilder.RED, 0.48, 5.0, true, 0.0, Vector3.ZERO, Models.LAMP_ON_AT)
-	# The windsock, streaming off the yard.
-	var sock := mast + Vector3(2.4, 13.8, 0)
-	mb.box(sock + Vector3(1.35, -0.3, 0), Vector3(2.7, 0.9, 0.9), band)
-	mb.box(sock + Vector3(3.3, -0.54, 0), Vector3(1.5, 0.6, 0.6), wall)
-	var top := mb.xform * (mast + Vector3(0, 19.2, 0))
-	_perch(top, top, 0.0, Seagulls.Kind.LAMP)
-	_perch(mb.xform * Vector3(sc.x - sz.x * 0.5 + 1.5, ry + 0.6, sc.z), mb.xform * Vector3(sc.x + sz.x * 0.5 - 1.5, ry + 0.6, sc.z),
-		0.0, Seagulls.Kind.ROOF)
-	# A liferaft canister in its cradle and lifebuoys on posts along the face.
-	var lr := Vector3(-sv * 0.35, deck + 1.2, back + 4.2)
-	mb.box(lr, Vector3(4.8, 1.5, 2.7), Color(0.3, 0.32, 0.34))
-	mb.cylinder(lr + Vector3(0, 0.75, 0), 1.2, 1.2, 1.5, 8, Color(0.95, 0.95, 0.93))
-	for lv: float in [-hh * 0.5, hh * 0.5]:
-		mb.box(Vector3(lv, deck + 1.8, face - 3.0), Vector3(0.36, 3.6, 0.36), Color(0.2, 0.2, 0.22))
-		mb.box(Vector3(lv, deck + 3.0, face - 2.76), Vector3(2.1, 2.1, 0.3), band)
-		mb.box(Vector3(lv, deck + 3.0, face - 2.7), Vector3(1.05, 1.05, 0.36), Color(0.2, 0.2, 0.22))
 
 
 func _build_route_overlay() -> void:

@@ -39,12 +39,12 @@ static func hull(furled := false) -> ArrayMesh:
 				Vector2(-0.65, 0.6)
 			]
 		)
-		mb.extrude(hull, -0.3, 0.35, Models.WHITE, Color(0.75, 0.62, 0.45), 0.7)
+		mb.extrude(hull, -0.3, 0.35, ModelPalette.WHITE, Color(0.75, 0.62, 0.45), 0.7)
 		mb.box(Vector3(0, 2.3, 0.3), Vector3(0.08, 4.0, 0.08), Color(0.8, 0.8, 0.8))
 		if furled:
 			mb.box(Vector3(0, 0.78, -0.55), Vector3(0.07, 0.07, 1.8), Color(0.8, 0.8, 0.8))
 			mb.box(Vector3(0, 0.9, -0.5), Vector3(0.2, 0.18, 1.6), Color(0.2, 0.32, 0.5))
-	Models.add_lantern(mb, MAST_TOP, GlowBuilder.LED, LANTERN)
+	ModelLights.add_lantern(mb, MAST_TOP, GlowBuilder.LED, LANTERN)
 	return mb.commit()
 
 
@@ -75,13 +75,13 @@ static func jib() -> ArrayMesh:
 static func anchor_light() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	gb.glow(
-		Models.lantern_glow_at(MAST_TOP, LANTERN),
+		ModelLights.lantern_glow_at(MAST_TOP, LANTERN),
 		GlowBuilder.LED,
 		0.13,
 		4.0,
 		true,
 		0.0,
 		Vector3.ZERO,
-		Models.LAMP_ON_AT
+		ModelLights.LAMP_ON_AT
 	)
 	return gb.commit()

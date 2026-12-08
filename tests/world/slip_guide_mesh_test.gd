@@ -157,7 +157,9 @@ func check_lantern_mesh(guide: SlipGuides) -> String:
 	if positions.size() != 16:
 		return "Each outer cap needs one lamp quad and one water reflection"
 	for i in 2:
-		var center := guide.to_global(Models.cage_lantern_glow_at(guide.outer_caps[i], Models.DOLPHIN_LANTERN))
+		var center := guide.to_global(
+			ModelLights.cage_lantern_glow_at(guide.outer_caps[i], ModelLights.DOLPHIN_LANTERN)
+		)
 		var first := i * 8
 		if not positions[first].is_equal_approx(center) or not positions[first + 4].is_equal_approx(center):
 			return "The glow and reflection must be centered above the fitted outer cap"
@@ -165,6 +167,9 @@ func check_lantern_mesh(guide: SlipGuides) -> String:
 			return "Port lantern and reflection must be green and starboard red"
 		for vertex in [first, first + 4]:
 			var mode := GlowBuilder.GLOW if vertex == first else GlowBuilder.REFLECT
-			if params[vertex * 4 + 1] != mode or not is_equal_approx(params[vertex * 4 + 2], Models.LAMP_ON_AT):
+			if (
+				params[vertex * 4 + 1] != mode
+				or not is_equal_approx(params[vertex * 4 + 2], ModelLights.LAMP_ON_AT)
+			):
 				return "Each lantern and reflection must switch on at the lamp-glass threshold"
 	return ""

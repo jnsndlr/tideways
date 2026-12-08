@@ -109,10 +109,12 @@ static func tanker(variant: int) -> ArrayMesh:
 	for x: float in [-2.0, -1.4, 1.4, 2.0]:
 		mb.box(Vector3(x, 3.5, zc), Vector3(0.3, 0.3, span), pipe)
 	# The catwalk on its posts, high over the lines.
-	mb.box(Vector3(0, 5.0, zc), Vector3(1.1, 0.12, span), Models.WHITE)
+	mb.box(Vector3(0, 5.0, zc), Vector3(1.1, 0.12, span), ModelPalette.WHITE)
 	for i in 9:
 		mb.box(
-			Vector3(0, 4.1, z0 + 1.0 + i * (span - 2.0) / 8.0), Vector3(0.2, 1.8, 0.2), Models.WHITE
+			Vector3(0, 4.1, z0 + 1.0 + i * (span - 2.0) / 8.0),
+			Vector3(0.2, 1.8, 0.2),
+			ModelPalette.WHITE
 		)
 	# Tank hatches and vent posts down either side.
 	for i in 6:
@@ -132,7 +134,7 @@ static func tanker(variant: int) -> ArrayMesh:
 	mb.box(Vector3.ZERO, Vector3(0.36, 0.36, a.distance_to(b)), Color(0.88, 0.72, 0.2))
 	mb.xform = Transform3D.IDENTITY
 	# Fire monitors on their platform before the bridge.
-	mb.box(Vector3(0, 5.6, -20.2), Vector3(4.0, 0.15, 1.4), Models.WHITE)
+	mb.box(Vector3(0, 5.6, -20.2), Vector3(4.0, 0.15, 1.4), ModelPalette.WHITE)
 	for x: float in [-1.4, 1.4]:
 		mb.box(Vector3(x, 5.9, -20.2), Vector3(0.3, 0.5, 0.6), Color(0.75, 0.15, 0.13))
 	return mb.commit()
@@ -196,7 +198,7 @@ static func bulker(variant: int) -> ArrayMesh:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		mb.cylinder(Vector3(0, 3.2, z), 0.75, 0.65, 3.4, 8, crane)
 		mb.box(Vector3(0, 7.3, z), Vector3(2.0, 1.6, 2.2), crane)
-		mb.box(Vector3(side * 0.6, 7.5, z + 1.12), Vector3(0.7, 0.6, 0.06), Models.GLASS)
+		mb.box(Vector3(side * 0.6, 7.5, z + 1.12), Vector3(0.7, 0.6, 0.06), ModelPalette.GLASS)
 		var a := Vector3(side * 0.5, 7.6, z + 0.6)
 		var b := Vector3(side * 2.2, 9.8, z + 9.0)
 		mb.xform = Transform3D(Basis.looking_at(b - a), (a + b) * 0.5)
@@ -227,19 +229,19 @@ static func _cargo_hull(mb: MeshBuilder, topsides: Color, deck: Color, funnel: C
 	)
 	mb.extrude(hull, -2.6, 0.25, Color(0.55, 0.14, 0.12), Color(0, 0, 0, 0), 0.85)
 	mb.extrude(hull, 0.25, 3.2, topsides, deck)
-	mb.extrude(hull, 0.18, 0.32, Models.WHITE, Color(0, 0, 0, 0))
+	mb.extrude(hull, 0.18, 0.32, ModelPalette.WHITE, Color(0, 0, 0, 0))
 	# Forecastle and the breakwater behind it.
 	mb.box(Vector3(0, 3.6, 26.0), Vector3(8.0, 0.8, 5.0), topsides)
-	mb.box(Vector3(0, 4.4, 23.4), Vector3(10.4, 1.6, 0.25), Models.WHITE)
+	mb.box(Vector3(0, 4.4, 23.4), Vector3(10.4, 1.6, 0.25), ModelPalette.WHITE)
 	# Accommodation block, bridge with its wings, and the funnel.
-	mb.box(Vector3(0, 7.2, -25.0), Vector3(10.0, 8.0, 6.0), Models.WHITE)
+	mb.box(Vector3(0, 7.2, -25.0), Vector3(10.0, 8.0, 6.0), ModelPalette.WHITE)
 	for y: float in [5.2, 7.4, 9.6]:
-		mb.box(Vector3(0, y, -25.0), Vector3(10.1, 0.6, 6.1), Models.WINDOW_LIT)
-	mb.box(Vector3(0, 11.6, -24.0), Vector3(12.4, 1.4, 3.2), Models.WHITE)
-	mb.box(Vector3(0, 11.7, -24.0), Vector3(12.5, 0.5, 3.3), Models.WINDOW_LIT)
+		mb.box(Vector3(0, y, -25.0), Vector3(10.1, 0.6, 6.1), ModelPalette.WINDOW_LIT)
+	mb.box(Vector3(0, 11.6, -24.0), Vector3(12.4, 1.4, 3.2), ModelPalette.WHITE)
+	mb.box(Vector3(0, 11.7, -24.0), Vector3(12.5, 0.5, 3.3), ModelPalette.WINDOW_LIT)
 	mb.box(Vector3(0, 12.4, -24.0), Vector3(12.8, 0.2, 3.6), Color(0.3, 0.32, 0.34))
-	mb.box(Vector3(0, 14.0, -24.0), Vector3(0.25, 3.0, 0.25), Models.WHITE)
-	Models.add_lantern(mb, CARGO_AFT_MAST, GlowBuilder.LED, CARGO_LANTERN)
+	mb.box(Vector3(0, 14.0, -24.0), Vector3(0.25, 3.0, 0.25), ModelPalette.WHITE)
+	ModelLights.add_lantern(mb, CARGO_AFT_MAST, GlowBuilder.LED, CARGO_LANTERN)
 	mb.box(Vector3(0, 13.4, -28.6), Vector3(2.6, 3.6, 2.8), funnel)
 	mb.box(Vector3(0, 15.45, -28.6), Vector3(2.65, 0.5, 2.85), Color(0.1, 0.1, 0.1))
 	# Port (+X) red, starboard green, on the bridge wings' ends.
@@ -247,11 +249,11 @@ static func _cargo_hull(mb: MeshBuilder, topsides: Color, deck: Color, funnel: C
 		mb.box(
 			Vector3(x * CARGO_SIDELIGHT.x, CARGO_SIDELIGHT.y, CARGO_SIDELIGHT.z),
 			Vector3(0.2, 0.35, 0.45),
-			Models.lamp_glass(GlowBuilder.RED if x > 0.0 else GlowBuilder.GREEN)
+			ModelLights.lamp_glass(GlowBuilder.RED if x > 0.0 else GlowBuilder.GREEN)
 		)
 	# Foremast.
 	mb.box(Vector3(0, 6.1, 28.5), Vector3(0.3, 5.8, 0.3), Color(0.85, 0.75, 0.2))
-	Models.add_lantern(mb, CARGO_FORE_MAST, GlowBuilder.LED, CARGO_LANTERN)
+	ModelLights.add_lantern(mb, CARGO_FORE_MAST, GlowBuilder.LED, CARGO_LANTERN)
 
 
 ## The mid-poly container ship in `variant`'s livery, loaded as the variant stows it.
@@ -277,18 +279,20 @@ static func _mid_cargo_ship(glb: String, paint: Dictionary) -> MeshBuilder:
 	mb.append_part(lib["fixed"], one)
 	var parts := paint.merged(
 		{
-			"glass": Models.WINDOW_LIT,
-			"window": Models.WINDOW,
-			"lens": Models.lamp_glass(GlowBuilder.LED)
+			"glass": ModelPalette.WINDOW_LIT,
+			"window": ModelPalette.WINDOW,
+			"lens": ModelLights.lamp_glass(GlowBuilder.LED)
 		}
 	)
 	for part: String in parts:
 		mb.append_part(lib[part], one, Color.WHITE, parts[part])
-	Models.add_lantern(mb, CargoMidData.FORE_MAST, GlowBuilder.LED, CARGO_LANTERN)
-	Models.add_lantern(mb, CargoMidData.AFT_MAST, GlowBuilder.LED, CARGO_LANTERN)
+	ModelLights.add_lantern(mb, CargoMidData.FORE_MAST, GlowBuilder.LED, CARGO_LANTERN)
+	ModelLights.add_lantern(mb, CargoMidData.AFT_MAST, GlowBuilder.LED, CARGO_LANTERN)
 	for sx: float in [-1.0, 1.0]:
 		var sl := CargoMidData.SIDELIGHT
-		Models.add_sidelight(mb, Vector3(sx * sl.x, sl.y, sl.z), sx, 1.0, MID_CARGO_SIDELIGHT_SCALE)
+		ModelLights.add_sidelight(
+			mb, Vector3(sx * sl.x, sl.y, sl.z), sx, 1.0, MID_CARGO_SIDELIGHT_SCALE
+		)
 	return mb
 
 
@@ -300,7 +304,7 @@ static func lights(mid: bool) -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	for top: Vector3 in [CARGO_FORE_MAST, CARGO_AFT_MAST]:
 		gb.glow(
-			Models.lantern_glow_at(top, CARGO_LANTERN),
+			ModelLights.lantern_glow_at(top, CARGO_LANTERN),
 			GlowBuilder.LED,
 			0.35,
 			9.0,
@@ -337,7 +341,7 @@ static func _mid_cargo_lights() -> ArrayMesh:
 	var gb := GlowBuilder.new()
 	for top: Vector3 in [CargoMidData.FORE_MAST, CargoMidData.AFT_MAST]:
 		gb.glow(
-			Models.lantern_glow_at(top, CARGO_LANTERN),
+			ModelLights.lantern_glow_at(top, CARGO_LANTERN),
 			GlowBuilder.LED,
 			0.35,
 			9.0,
@@ -350,7 +354,7 @@ static func _mid_cargo_lights() -> ArrayMesh:
 	for sx: float in [-1.0, 1.0]:
 		var w := Vector3(sx * sl.x, sl.y, sl.z)
 		gb.glow(
-			Models.sidelight_glow_at(w, sx, MID_CARGO_SIDELIGHT_SCALE),
+			ModelLights.sidelight_glow_at(w, sx, MID_CARGO_SIDELIGHT_SCALE),
 			GlowBuilder.RED if sx > 0.0 else GlowBuilder.GREEN,
 			0.25,
 			7.0,

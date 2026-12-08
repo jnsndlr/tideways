@@ -101,7 +101,9 @@ func _rebuild() -> void:
 		_add_dolphin(mb, wall.side, _guide.inner_caps[i], SlipModel.INNER_DOLPHIN_GLB)
 		var cap := _guide.outer_caps[i]
 		_add_dolphin(mb, wall.side, cap, SlipModel.OUTER_DOLPHIN_GLB)
-		Models.add_cage_lantern(mb, cap, Models.slip_mark(wall.side < 0), Models.DOLPHIN_LANTERN)
+		ModelLights.add_cage_lantern(
+			mb, cap, ModelLights.slip_mark(wall.side < 0), ModelLights.DOLPHIN_LANTERN
+		)
 	var fixed := MeshInstance3D.new()
 	fixed.name = "Fixed"
 	fixed.mesh = mb.commit()
