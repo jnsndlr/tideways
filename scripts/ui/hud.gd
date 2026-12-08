@@ -26,13 +26,6 @@ const SPEED_LABELS := ["Paused", "1x", "8x", "16x", "32x", "Real time", "4x"]
 
 const COST_TAG_SECONDS := 2.6
 var selected_plane: AirTraffic.Craft
-var _leave_dialog: ConfirmationDialog
-var _game_menu: PopupMenu
-var _layout_editor := preload("res://scripts/ui/hud_layout_editor.gd").new()
-var _menu_button: Button
-var _clash_cache := {}  # ferry -> [msec checked, text]
-var _session: WorldSession
-var _offers_dock_sites := false
 var sim: Simulation
 var wildlife: Wildlife
 var rig: CameraRig
@@ -50,9 +43,18 @@ var selected_ferry: Ferry
 var selected_vessel: Vessel   # anything afloat but a ferry
 
 var root: Control
-var _label_layer: Control
 var font: SystemFont
 var bold: SystemFont
+## The left-hand menu (COMPANY … MENU); the island editor sits its toggle below it.
+var sidebar: PanelContainer
+var _leave_dialog: ConfirmationDialog
+var _game_menu: PopupMenu
+var _layout_editor := preload("res://scripts/ui/hud_layout_editor.gd").new()
+var _menu_button: Button
+var _clash_cache := {}  # ferry -> [msec checked, text]
+var _session: WorldSession
+var _offers_dock_sites := false
+var _label_layer: Control
 var _labels := {}
 var _stat := {}
 var _queue_total_dirty := true
@@ -67,8 +69,6 @@ var _info_scroll: ScrollContainer
 var _info_title: Label
 var _info_sub: Label
 var _info_grid: GridContainer
-## The left-hand menu (COMPANY … MENU); the island editor sits its toggle below it.
-var sidebar: PanelContainer
 var _upgrades_box := TerminalUpgradesPanel.new()
 ## Buys the shown locked dock site on an island with no terminal yet (main map).
 var _dock_button := Button.new()
