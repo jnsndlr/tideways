@@ -11,6 +11,65 @@ const LEGACY_SCALE := 3.0
 const BUOY_LAMP_Y := 4.95
 const BUOY_LANTERN := 3.3
 
+const ROCK_STONE := Color(0.64, 0.53, 0.43)
+const ROCK_STONE_LIGHT := Color(0.8, 0.68, 0.55)
+const ROCK_MOSS := Color(0.5, 0.58, 0.24)
+
+const KIT_HOUSES_DIR := "res://assets/models/coastal_houses/"
+## The coastal house kit (docs/coastal-house-kit.md), at scale 1, origin at ground
+## level, +Z to the street.
+const KIT_HOUSES := [
+	"cottage_braced_stoop",
+	"cottage_rain_porch",
+	"craftsman_gable_porch",
+	"craftsman_veranda",
+	"craftsman_two_story_gable_porch",
+	"craftsman_two_story_veranda",
+	"cabin_lookout_deck",
+	"cabin_mudroom",
+	"contemporary_single_shed_view_terrace",
+	"contemporary_single_shed_screened_entry",
+	"contemporary_butterfly_view_terrace",
+	"contemporary_butterfly_screened_entry",
+	"contemporary_offset_gable_view_terrace",
+	"contemporary_offset_gable_screened_entry",
+	"contemporary_raised_clerestory_view_terrace",
+	"contemporary_raised_clerestory_screened_entry",
+]
+const KIT_FOUNDATION := Color(0.46, 0.45, 0.42)
+# How far the foundation runs below the floor, so houses on slopes never float.
+const KIT_FOUNDATION_DEPTH := 6.0
+
+## A bald eagle at life size, 2.1 m across (+Z forward, wings out along X), modelled
+## in Blender (EAGLE_GLB, built by art/eagle_mid.py) to eagle.gdshader's conventions:
+## wing vertices alpha 0.5 carrying their folded pose in UV / UV2.x, legs 0.93, tail
+## 0.97. Null if the model is missing (then there are no eagles).
+const EAGLE_GLB := "res://assets/models/eagle_mid.glb"
+
+# Motor yacht (+Z is the bow), at the sailboats' scale: about 5.5 m long and
+# 1.8 m in the beam, a saloon with a raked windscreen, a flybridge under a bimini,
+# and a radar arch carrying its masthead (or, at anchor, anchor) light.
+const YACHT_ARCH_TOP := Vector3(0, 2.1, -0.85)
+const YACHT_LANTERN := 0.5
+const YACHT_SIDELIGHT := Vector3(0.74, 1.4, 0.44)
+const YACHT_HULLS := [Color(0.94, 0.95, 0.94), Color(0.1, 0.16, 0.3), Color(0.78, 0.8, 0.82)]
+const YACHT_STRIPES := [Color(0.1, 0.2, 0.42), Color(0.94, 0.95, 0.94), Color(0.13, 0.13, 0.15)]
+const YACHT_CANVAS := [Color(0.13, 0.22, 0.38), Color(0.82, 0.78, 0.68), Color(0.2, 0.2, 0.22)]
+const TEAK := Color(0.62, 0.45, 0.28)
+const CUSHION := Color(0.88, 0.85, 0.77)
+
+const LIGHTHOUSE_KIT := "res://assets/models/lighthouse_kit.glb"
+const LIGHTHOUSE_TOWERS := ["doubleband", "timber", "ironwork", "brick"]
+const LIGHTHOUSE_ROOFS := ["oxblood", "copper", "graphite"]
+const LIGHTHOUSE_HOUSES := ["keepershouse", "porchbungalow", "brickquarters"]
+const LIGHTHOUSE_VARIANTS := 24
+const LIGHTHOUSE_LENS_Y := 2.08
+const LIGHTHOUSE_RAIL_Y := 1.53
+const LIGHTHOUSE_RAIL_RADIUS := 3.07
+
+static var _kit_markers := {}
+static var _kit_footprints := {}
+
 
 static func rock_material() -> ShaderMaterial:
 	return ModelMaterials.rock_material()
@@ -78,11 +137,6 @@ static func rock() -> ArrayMesh:
 				mb.uvs.append(Vector2(0.0, d))
 			return mb.commit(boulder_material())
 	)
-
-
-const ROCK_STONE := Color(0.64, 0.53, 0.43)
-const ROCK_STONE_LIGHT := Color(0.8, 0.68, 0.55)
-const ROCK_MOSS := Color(0.5, 0.58, 0.24)
 
 
 ## Shoreline rock kit: chunky, faceted pieces about 1 m across (scale them up) with
@@ -241,32 +295,6 @@ static func house(wall: Color, roof: Color, stories: int) -> ArrayMesh:
 	)
 
 
-const KIT_HOUSES_DIR := "res://assets/models/coastal_houses/"
-## The coastal house kit (docs/coastal-house-kit.md), at scale 1, origin at ground
-## level, +Z to the street.
-const KIT_HOUSES := [
-	"cottage_braced_stoop",
-	"cottage_rain_porch",
-	"craftsman_gable_porch",
-	"craftsman_veranda",
-	"craftsman_two_story_gable_porch",
-	"craftsman_two_story_veranda",
-	"cabin_lookout_deck",
-	"cabin_mudroom",
-	"contemporary_single_shed_view_terrace",
-	"contemporary_single_shed_screened_entry",
-	"contemporary_butterfly_view_terrace",
-	"contemporary_butterfly_screened_entry",
-	"contemporary_offset_gable_view_terrace",
-	"contemporary_offset_gable_screened_entry",
-	"contemporary_raised_clerestory_view_terrace",
-	"contemporary_raised_clerestory_screened_entry",
-]
-const KIT_FOUNDATION := Color(0.46, 0.45, 0.42)
-# How far the foundation runs below the floor, so houses on slopes never float.
-const KIT_FOUNDATION_DEPTH := 6.0
-
-
 static func uses_authored_house_colors(kit_name: String) -> bool:
 	return kit_name.begins_with("contemporary")
 
@@ -342,9 +370,6 @@ static func kit_marker(name: String, marker: String) -> Vector3:
 	return _kit_markers[key]
 
 
-static var _kit_markers := {}
-
-
 ## A kit house's plan in its own frame (x, z), porch, deck and steps included, so
 ## placement can sit the floor above every bit of ground the house covers.
 static func kit_footprint(name: String) -> Rect2:
@@ -353,9 +378,6 @@ static func kit_footprint(name: String) -> Rect2:
 		_cache_kit_placement(name, root)
 		root.free()
 	return _kit_footprints[name]
-
-
-static var _kit_footprints := {}
 
 
 static func _cache_kit_placement(name: String, root: Node) -> void:
@@ -458,13 +480,6 @@ static func ferry_thin_shadow(fc: FerryClass) -> ArrayMesh:
 static func seagull() -> ArrayMesh:
 	var key := "seagull_mid" if SeagullModel.baked_fold else "seagull"
 	return ModelMeshCache.get_or_build(key, func(): return SeagullModel.build(vc_material()))
-
-
-## A bald eagle at life size, 2.1 m across (+Z forward, wings out along X), modelled
-## in Blender (EAGLE_GLB, built by art/eagle_mid.py) to eagle.gdshader's conventions:
-## wing vertices alpha 0.5 carrying their folded pose in UV / UV2.x, legs 0.93, tail
-## 0.97. Null if the model is missing (then there are no eagles).
-const EAGLE_GLB := "res://assets/models/eagle_mid.glb"
 
 
 static func eagle() -> ArrayMesh:
@@ -623,19 +638,6 @@ static func trawler_steaming_lights() -> ArrayMesh:
 
 static func trawler_working_lights() -> ArrayMesh:
 	return ModelMeshCache.get_or_build("trawler_working", TrawlerModel.working_lights)
-
-
-# Motor yacht (+Z is the bow), at the sailboats' scale: about 5.5 m long and
-# 1.8 m in the beam, a saloon with a raked windscreen, a flybridge under a bimini,
-# and a radar arch carrying its masthead (or, at anchor, anchor) light.
-const YACHT_ARCH_TOP := Vector3(0, 2.1, -0.85)
-const YACHT_LANTERN := 0.5
-const YACHT_SIDELIGHT := Vector3(0.74, 1.4, 0.44)
-const YACHT_HULLS := [Color(0.94, 0.95, 0.94), Color(0.1, 0.16, 0.3), Color(0.78, 0.8, 0.82)]
-const YACHT_STRIPES := [Color(0.1, 0.2, 0.42), Color(0.94, 0.95, 0.94), Color(0.13, 0.13, 0.15)]
-const YACHT_CANVAS := [Color(0.13, 0.22, 0.38), Color(0.82, 0.78, 0.68), Color(0.2, 0.2, 0.22)]
-const TEAK := Color(0.62, 0.45, 0.28)
-const CUSHION := Color(0.88, 0.85, 0.77)
 
 
 static func _yacht_outline(grow := 0.0) -> PackedVector2Array:
@@ -878,16 +880,6 @@ static func tug_nav_lights() -> ArrayMesh:
 
 static func tug_mast_light() -> ArrayMesh:
 	return ModelMeshCache.get_or_build("tug_mast", TugModel.mast_light)
-
-
-const LIGHTHOUSE_KIT := "res://assets/models/lighthouse_kit.glb"
-const LIGHTHOUSE_TOWERS := ["doubleband", "timber", "ironwork", "brick"]
-const LIGHTHOUSE_ROOFS := ["oxblood", "copper", "graphite"]
-const LIGHTHOUSE_HOUSES := ["keepershouse", "porchbungalow", "brickquarters"]
-const LIGHTHOUSE_VARIANTS := 24
-const LIGHTHOUSE_LENS_Y := 2.08
-const LIGHTHOUSE_RAIL_Y := 1.53
-const LIGHTHOUSE_RAIL_RADIUS := 3.07
 
 
 ## Four shafts and three caps. Returns the gallery's
