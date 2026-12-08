@@ -191,11 +191,11 @@ class Gull:
 var sim: Simulation
 var day_cycle: DayCycle
 var rng := RandomNumberGenerator.new()
-var _perches: Array[Perch] = []
-var _gulls: Array[Gull] = []
 ## Where eagles are sitting on (or coming in to) the gulls' perches: no gull takes a
 ## seat within Eagles.GULL_CLEAR of one.
 var eagle_seats: Array[Vector3] = []
+var _perches: Array[Perch] = []
+var _gulls: Array[Gull] = []
 var _wind_yaw := 0.0
 var _bound := 900.0
 var _mm: MultiMesh

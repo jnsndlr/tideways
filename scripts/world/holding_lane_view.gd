@@ -1,6 +1,7 @@
 class_name HoldingLaneView
 extends MeshInstance3D
-## Local to the terminal's lot (Island.lot_offset()). Construction begins after the traffic lanes clear.
+## Local to the terminal's lot (Island.lot_offset()). Construction begins after the traffic
+## lanes clear.
 
 var crew: PavingCrew
 

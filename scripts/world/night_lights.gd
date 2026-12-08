@@ -3,7 +3,8 @@ extends Node3D
 ## Switches the night lights on from dusk to dawn and keeps the moving ones in place.
 ## The map's fixed lights are one mesh (WorldBuilder), each vessel carries its own,
 ## and every car on the road is an instance of a multimesh (one per model's lamp
-## layout) refilled each frame from the traffic. The camera's focus distance goes to the glow shader for bokeh.
+## layout) refilled each frame from the traffic. The camera's focus distance goes to the glow shader
+## for bokeh.
 
 signal switched(on: bool)
 

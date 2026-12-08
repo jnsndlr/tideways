@@ -43,9 +43,9 @@ const CARD_SPRITE := "res://assets/textures/pine_card.png"
 const CARD_FAR := 3000.0
 const CARD_TILE := 768.0
 
-var _frames := BuildFrameBudget.new()
 var terrain: Terrain
 var builder: WorldBuilder
+var _frames := BuildFrameBudget.new()
 var _rng := RandomNumberGenerator.new()
 var _trees: Array[Transform3D] = []
 var _tree_cols: Array[Color] = []
