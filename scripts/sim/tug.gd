@@ -5,11 +5,13 @@ extends ShipTender
 ## fetched off; then it heads home (see Pilotage). Between jobs it lies alongside
 ## at the pilot station.
 
-const ASTERN := 72.0           # its station: this far astern of the tanker's stern, along its track,
-const OFF := 12.0               # and this far out to one side of its wake
+const ASTERN := 72.0  # its station: this far astern of the tanker's stern, along its track,
+const OFF := 12.0  # and this far out to one side of its wake
 
 
-func setup(t: MarineTraffic, nm: String, sp: VesselSpec, st: MapData.PilotStation, b: int, variant: int) -> void:
+func setup(
+	t: MarineTraffic, nm: String, sp: VesselSpec, st: MapData.PilotStation, b: int, variant: int
+) -> void:
 	traffic = t
 	vessel_name = nm
 	name = nm
@@ -30,7 +32,9 @@ func escort(sh: CargoShip, meet: Vector2) -> void:
 
 ## Off the tanker's quarter (ship frame, for the hooks that want it).
 func _station(g: float) -> Vector2:
-	return Vector2(-(ship.half_seg + ship.hull_radius + ASTERN), ship.hull_radius * 0.5 + hull_radius + g)
+	return Vector2(
+		-(ship.half_seg + ship.hull_radius + ASTERN), ship.hull_radius * 0.5 + hull_radius + g
+	)
 
 
 ## Astern of the tanker along its track (so it follows the tanker round its
@@ -38,7 +42,11 @@ func _station(g: float) -> Vector2:
 ## wake: further in, straight astern, where that would be shoal.
 func _station_world(g: float) -> Vector2:
 	var back := ship.s - (ship.half_seg + ship.hull_radius + ASTERN)
-	var p := ship.path.sample(back) if back > 0.0 else ship.pos2() - ship.heading2() * (ship.half_seg + ship.hull_radius + ASTERN)
+	var p := (
+		ship.path.sample(back)
+		if back > 0.0
+		else ship.pos2() - ship.heading2() * (ship.half_seg + ship.hull_radius + ASTERN)
+	)
 	var t := ship.path.tangent(maxf(back, 0.0), 30.0)
 	var right := Vector2(-t.y, t.x)
 	var lat := ship.hull_radius * 0.5 + hull_radius + g
@@ -92,12 +100,17 @@ func _release_ship() -> void:
 
 func _pose(_delta: float) -> void:
 	var f := clampf(speed / cruise, 0.0, 1.0)
-	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -0.015 * f + sin(_bob * 0.7) * 0.008) \
-			* Basis(Vector3.BACK, sin(_bob * 0.8) * 0.022)
+	basis = (
+		Basis(Vector3.UP, _yaw)
+		* Basis(Vector3.RIGHT, -0.015 * f + sin(_bob * 0.7) * 0.008)
+		* Basis(Vector3.BACK, sin(_bob * 0.8) * 0.022)
+	)
 
 
 func restricted_text() -> String:
-	return "escorting " + ship.vessel_name if ship != null and is_instance_valid(ship) else "escorting"
+	return (
+		"escorting " + ship.vessel_name if ship != null and is_instance_valid(ship) else "escorting"
+	)
 
 
 func status_text() -> String:

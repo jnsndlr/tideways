@@ -13,7 +13,7 @@ extends RefCounted
 const PILOT_NAMES := ["Pacific Pilot", "Salish Pilot", "Haro Pilot", "Strait Pilot"]
 const TUG_NAMES := ["Sea Bear", "Tenacious", "Saturna", "Kodiak", "Valiant", "Ocean Ranger"]
 const RANK_TENDER := 1600
-const LAND_LEAD := 45.0        # seconds early a boat aims to be for a pilot coming off
+const LAND_LEAD := 45.0  # seconds early a boat aims to be for a pilot coming off
 const REACH := 4400.0
 const SHORT_PASSAGE := 2500.0
 
@@ -42,7 +42,14 @@ func _init(t: MarineTraffic) -> void:
 			var tug := Tug.new()
 			t.sim.add_child(tug)
 			var sp := VesselTypes.pick(VesselTypes.tugs(), t.rng)
-			tug.setup(t, TUG_NAMES[k % TUG_NAMES.size()], sp, station, b, t.rng.randi_range(0, sp.variants - 1))
+			tug.setup(
+				t,
+				TUG_NAMES[k % TUG_NAMES.size()],
+				sp,
+				station,
+				b,
+				t.rng.randi_range(0, sp.variants - 1)
+			)
 			tugs.append(tug)
 			t.register(tug, RANK_TENDER)
 		else:
@@ -50,7 +57,9 @@ func _init(t: MarineTraffic) -> void:
 			t.sim.add_child(boat)
 			var sp := VesselTypes.pick(VesselTypes.pilot_boats(), t.rng)
 			# A station's boats wear its colours.
-			boat.setup(t, PILOT_NAMES[(k + b) % PILOT_NAMES.size()], sp, station, b, k % sp.variants)
+			boat.setup(
+				t, PILOT_NAMES[(k + b) % PILOT_NAMES.size()], sp, station, b, k % sp.variants
+			)
 			pilot_boats.append(boat)
 			t.register(boat, RANK_TENDER)
 
@@ -114,7 +123,13 @@ func _board(ship: CargoShip) -> void:
 ## A ship with its pilot aboard nearing its landing ground: a boat sets off in
 ## time to be there as it comes up.
 func _land(ship: CargoShip) -> void:
-	if not ship.pilot_aboard or not ship.land_here or ship.pilot_landed or _has_boat(ship) or ship.s > ship.land_s:
+	if (
+		not ship.pilot_aboard
+		or not ship.land_here
+		or ship.pilot_landed
+		or _has_boat(ship)
+		or ship.s > ship.land_s
+	):
 		return
 	var meet := ship.path.sample(ship.land_s)
 	var boat := _nearest(meet)
@@ -127,7 +142,11 @@ func _land(ship: CargoShip) -> void:
 
 ## A laden tanker with no escort: the free tug goes out to meet it.
 func _escort(ship: CargoShip) -> void:
-	if not ship.needs_escort() or ship.escorted or (ship.escort != null and is_instance_valid(ship.escort)):
+	if (
+		not ship.needs_escort()
+		or ship.escorted
+		or (ship.escort != null and is_instance_valid(ship.escort))
+	):
 		return
 	if ship.s > ship.land_s - 1050.0:
 		return
@@ -138,7 +157,11 @@ func _escort(ship: CargoShip) -> void:
 
 
 func _has_boat(ship: CargoShip) -> bool:
-	return ship.pilot_boat != null and is_instance_valid(ship.pilot_boat) and ship.pilot_boat.ship == ship
+	return (
+		ship.pilot_boat != null
+		and is_instance_valid(ship.pilot_boat)
+		and ship.pilot_boat.ship == ship
+	)
 
 
 ## The free pilot boat that could get to `p` soonest.

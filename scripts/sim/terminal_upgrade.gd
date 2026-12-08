@@ -40,10 +40,18 @@ func detail() -> String:
 	if blocked != "":
 		return blocked
 	var h := build_minutes / 60.0
-	var time := "%d min" % roundi(build_minutes) if h < 2.0 else ("%d h" % roundi(h) if is_equal_approx(h, roundf(h)) else "%.1f h" % h)
+	var time := (
+		"%d min" % roundi(build_minutes)
+		if h < 2.0
+		else ("%d h" % roundi(h) if is_equal_approx(h, roundf(h)) else "%.1f h" % h)
+	)
 	if kind == Kind.LANE:
 		return "Your share of a town-funded expansion · Builds in " + time
-	return "Builds in " + time + (" · includes %s of dredging" % _money(dredge_price) if dredge_price > 0 else "")
+	return (
+		"Builds in "
+		+ time
+		+ (" · includes %s of dredging" % _money(dredge_price) if dredge_price > 0 else "")
+	)
 
 
 static func _money(n: int) -> String:

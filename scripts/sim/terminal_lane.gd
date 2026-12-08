@@ -3,6 +3,7 @@ extends RefCounted
 ## One holding lane. Runtime IDs connect waiting records to their vehicle nodes.
 ## Rules can also run with ordinary integer IDs, as on the ferry deck.
 
+
 class WaitingVehicle:
 	var vehicle_id: int
 	var slots: int

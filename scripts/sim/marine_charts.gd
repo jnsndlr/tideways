@@ -70,4 +70,9 @@ func build(terrain_key := "") -> void:
 		var spots := 0
 		for cove in anchorages:
 			spots += cove.spots.size()
-		print("Anchorages: %d coves, %d spots (%d ms)" % [anchorages.size(), spots, Time.get_ticks_msec() - start])
+		print(
+			(
+				"Anchorages: %d coves, %d spots (%d ms)"
+				% [anchorages.size(), spots, Time.get_ticks_msec() - start]
+			)
+		)

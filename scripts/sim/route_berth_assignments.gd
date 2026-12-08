@@ -51,10 +51,17 @@ func plan() -> void:
 				continue
 			var side := _departure_side(g)
 			for i in working:
-				if i == at or calls[i] + 1 >= calls[at] or not _group_fits(g, i) or terminal.slip_shut(i):
+				if (
+					i == at
+					or calls[i] + 1 >= calls[at]
+					or not _group_fits(g, i)
+					or terminal.slip_shut(i)
+				):
 					continue
 				# The emptiest slip, on the side the route heads off to.
-				var score: float = calls[i] * 10.0 - side * signf(town.slip_offset(i) - town.slip_offset(at))
+				var score: float = (
+					calls[i] * 10.0 - side * signf(town.slip_offset(i) - town.slip_offset(at))
+				)
 				if score < best_score:
 					best_score = score
 					best_g = g
@@ -143,9 +150,13 @@ func apply_when_clear() -> void:
 		var curves := {}
 		for rid in moving:
 			var to: int = _pending[rid]
-			var c := _reaimed_curve(sim.map.routes[rid], town.slip_offset(to) - town.slip_offset(town.slip_index(rid)))
+			var c := _reaimed_curve(
+				sim.map.routes[rid], town.slip_offset(to) - town.slip_offset(town.slip_index(rid))
+			)
 			if c == null:
-				push_warning("%s: route %d can't move to slip %d (land in the way)" % [town.name, rid, to])
+				push_warning(
+					"%s: route %d can't move to slip %d (land in the way)" % [town.name, rid, to]
+				)
 				curves.clear()
 				break
 			curves[rid] = c

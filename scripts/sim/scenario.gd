@@ -16,10 +16,12 @@ extends RefCounted
 
 const OPENING := "res://maps/opening.json"
 
+
 class Boat:
 	var key := ""
 	var name := ""
 	var size := 2
+
 
 ## A boat and the stops it calls at in turn. Two stops shuttle back and forth.
 ## The stop editor changes them in play (Simulation.reschedule); departure times
@@ -65,12 +67,20 @@ static func load_file(path: String) -> Scenario:
 			key = "%s/%d" % [key, int(t.get("dock", 0)) if t is Dictionary else 0]
 		s.terminals.append(key)
 		var sizes: Array[int] = []
-		for slip in (t.get("slips", []) if t is Dictionary else []):
-			sizes.append(MapData.Slip.size_from_name(str(slip.get("size", "small")) if slip is Dictionary else str(slip)))
+		for slip in t.get("slips", []) if t is Dictionary else []:
+			sizes.append(
+				MapData.Slip.size_from_name(
+					str(slip.get("size", "small")) if slip is Dictionary else str(slip)
+				)
+			)
 		s.slips[key] = sizes if not sizes.is_empty() else [1]
 		var ties: Array[int] = []
 		for slip in (t.get("tie_ups", []) if t is Dictionary else []).slice(0, 2):
-			ties.append(MapData.Slip.size_from_name(str(slip.get("size", "small")) if slip is Dictionary else str(slip)))
+			ties.append(
+				MapData.Slip.size_from_name(
+					str(slip.get("size", "small")) if slip is Dictionary else str(slip)
+				)
+			)
 		s.tie_ups[key] = ties
 		s.lanes[key] = int(t.get("lanes", 0)) if t is Dictionary else 0
 	if data.get("mission") is Dictionary:
@@ -146,7 +156,7 @@ func links() -> Array[PackedStringArray]:
 	var seen := {}
 	for schedule in schedules:
 		var n := schedule.stops.size()
-		for i in (n if n > 2 else n - 1):
+		for i in n if n > 2 else n - 1:
 			var a := schedule.stops[i]
 			var b := schedule.stops[(i + 1) % n]
 			var id := "%s|%s" % ([a, b] if a < b else [b, a])

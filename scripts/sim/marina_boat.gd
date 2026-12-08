@@ -13,11 +13,11 @@ const BERTH_ENTRY_RADIUS := 36.0  # take the fixed approach at the fairway entra
 # longer boats lie further out.
 const BERTH_HALF_LENGTH := 5.4
 
-var marina: MapData.Marina     # where it is moored, or where it last left from
+var marina: MapData.Marina  # where it is moored, or where it last left from
 var berth := 0
-var dest: MapData.Marina       # where it is bound (its berth there reserved)
+var dest: MapData.Marina  # where it is bound (its berth there reserved)
 var dest_berth := 0
-var path: NavPath              # the leg it is motoring along (backing out, or in to its berth)
+var path: NavPath  # the leg it is motoring along (backing out, or in to its berth)
 var s := 0.0
 var trips := 0
 ## Kept in a finger slip: goes out less often, and always comes home to it.
@@ -82,7 +82,9 @@ class BerthGroup:
 func _tick_individual(_delta: float) -> void:
 	pass
 
+
 # --- Hooks ----------------------------------------------------------------------------
+
 
 ## Lying in its berth.
 func _moored() -> bool:
@@ -105,6 +107,7 @@ func _pose(_delta: float) -> void:
 
 
 # --- At the berth ---------------------------------------------------------------------
+
 
 func marina_name(m: MapData.Marina) -> String:
 	return traffic.sim.map.islands[m.island].name + " Marina"
@@ -157,13 +160,20 @@ func _pose_moored() -> void:
 
 # --- Out and in -----------------------------------------------------------------------
 
+
 ## Starts backing out of its berth (the caller holds the marina's lock).
 func _start_backing_out() -> void:
 	if FleetKernel.available:
 		FleetKernel.forget_boat(get_instance_id())
 	_leaving = marina
-	path = NavPath.new(PackedVector2Array([_berth_pos(marina, berth, Layout.MARINA_BERTH_U),
-		_berth_pos(marina, berth, Layout.MARINA_BACKOUT_U)]))
+	path = NavPath.new(
+		PackedVector2Array(
+			[
+				_berth_pos(marina, berth, Layout.MARINA_BERTH_U),
+				_berth_pos(marina, berth, Layout.MARINA_BACKOUT_U)
+			]
+		)
+	)
 	s = 0.0
 
 
@@ -212,7 +222,10 @@ func _motor_out(delta: float) -> void:
 
 ## Whether it has motored far enough from the marina it is leaving to let go of it.
 func _clear_of_marina(dist: float) -> bool:
-	return _leaving != null and pos2().distance_to(_berth_pos(_leaving, berth, Layout.MARINA_BACKOUT_U)) > dist
+	return (
+		_leaving != null
+		and pos2().distance_to(_berth_pos(_leaving, berth, Layout.MARINA_BACKOUT_U)) > dist
+	)
 
 
 ## Lets go of the marina it is leaving.
@@ -306,6 +319,7 @@ func _berth_in(delta: float) -> void:
 
 
 # --- Vessel ---------------------------------------------------------------------------
+
 
 func waiting_on() -> Array[Vessel]:
 	var out := super()

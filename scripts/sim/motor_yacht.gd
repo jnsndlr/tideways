@@ -19,23 +19,22 @@ extends MarinaBoat
 
 signal state_changed
 
-
 enum State { MOORED, LEAVING, CRUISING, ANCHORING, SETTING, ANCHORED, WEIGHING, WAITING, ARRIVING }
 enum Trip { COVE, MARINA, RUN }
 
 const LEAVE_HOURS := Vector2(8.5, 14.0)
-const BACK_BY := 18.5          # weighs anchor for home by then (unless staying the night)
-const MORNING := Vector2(7.5, 10.5)   # leaving an overnight anchorage
-const AT_ANCHOR := Vector2(90.0, 300.0)    # game minutes
-const DWELL := Vector2(120.0, 400.0)       # in a berth after a trip
+const BACK_BY := 18.5  # weighs anchor for home by then (unless staying the night)
+const MORNING := Vector2(7.5, 10.5)  # leaving an overnight anchorage
+const AT_ANCHOR := Vector2(90.0, 300.0)  # game minutes
+const DWELL := Vector2(120.0, 400.0)  # in a berth after a trip
 # Chance it goes out on a given day, by season (spring, summer, autumn, winter).
 const OUTINGS := [0.55, 0.9, 0.5, 0.2]
 const OVERNIGHT := [0.12, 0.3, 0.1, 0.0]
 const GOAL_R := 36.0
 const HOLD_R := 24.0
 const CLEAR_OF_MARINA := 66.0
-const SCOPE := 15.0             # how far it lies back from its anchor
-const APPROACH := 84.0         # lines up this far downwind of its spot
+const SCOPE := 15.0  # how far it lies back from its anchor
+const APPROACH := 84.0  # lines up this far downwind of its spot
 const ANCHOR_SPEED := 2.4
 const SET_SPEED := 1.05
 const WEIGH_TIME := 20.0
@@ -56,9 +55,9 @@ var trip := Trip.COVE
 var dwell := 0.0
 var spot: Anchorage.Spot
 var overnight := false
-var _outbound := false         # bound for its cove (rather than home)
+var _outbound := false  # bound for its cove (rather than home)
 var _goals: Array[Vector2] = []
-var _leave_at := 0.0            # (anchored) when it weighs anchor
+var _leave_at := 0.0  # (anchored) when it weighs anchor
 var _timer := 0.0
 var _swing := 0.0
 var _no_wake := false
@@ -68,7 +67,15 @@ var _roll := 0.0
 var _last_yaw := 0.0
 
 
-func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: int, variant: int, first_dwell: float) -> void:
+func setup(
+	t: MarineTraffic,
+	nm: String,
+	sp: VesselSpec,
+	m: MapData.Marina,
+	b: int,
+	variant: int,
+	first_dwell: float
+) -> void:
 	traffic = t
 	vessel_name = nm
 	name = nm
@@ -115,8 +122,14 @@ func _tick_individual(delta: float) -> void:
 			_berth_in(delta)
 	var under_way := state in [State.CRUISING, State.ANCHORING, State.WAITING, State.ARRIVING]
 	var d := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	wake.update(delta, global_position, d, speed * delta if under_way else 0.0,
-			clampf(speed / cruise, 0.0, 1.0) if under_way else 0.0, under_way and speed > 0.3)
+	wake.update(
+		delta,
+		global_position,
+		d,
+		speed * delta if under_way else 0.0,
+		clampf(speed / cruise, 0.0, 1.0) if under_way else 0.0,
+		under_way and speed > 0.3
+	)
 
 
 func _now() -> float:
@@ -134,7 +147,9 @@ func _moor() -> void:
 func _maybe_go_out() -> void:
 	var season := traffic.sim.season() % 4
 	if traffic.rng.randf() > OUTINGS[season]:
-		dwell = (24.0 - traffic.sim.hour() + LEAVE_HOURS.x) * 60.0 + traffic.rng.randf_range(0.0, 120.0)
+		dwell = (
+			(24.0 - traffic.sim.hour() + LEAVE_HOURS.x) * 60.0 + traffic.rng.randf_range(0.0, 120.0)
+		)
 		return
 	depart()
 
@@ -197,7 +212,12 @@ func _waypoint(from: Vector2) -> Vector2:
 	for k in 16:
 		var a := traffic.rng.randf() * TAU
 		var p := from + Vector2(cos(a), sin(a)) * traffic.rng.randf_range(360.0, 900.0)
-		if absf(p.x) < lim and absf(p.y) < lim and nav.open_at(p, false) and not nav.find_path(from, p, false).is_empty():
+		if (
+			absf(p.x) < lim
+			and absf(p.y) < lim
+			and nav.open_at(p, false)
+			and not nav.find_path(from, p, false).is_empty()
+		):
 			return p
 	return Vector2.INF
 
@@ -220,6 +240,7 @@ func start_at_anchor() -> bool:
 
 
 # --- Out on the water ---------------------------------------------------------------
+
 
 func _backed_out() -> void:
 	state = State.CRUISING
@@ -268,7 +289,9 @@ func _navigate(delta: float) -> void:
 			# Up to the spot slowly, head to wind, to stop over it.
 			var left := pos2().distance_to(spot.pos)
 			target = minf(target, minf(ANCHOR_SPEED, 0.45 + sqrt(2.0 * 0.75 * left)))
-	_make_way(delta, want_yaw, target, spec.turn if speed > spec.motor_speed * 1.5 else spec.motor_turn)
+	_make_way(
+		delta, want_yaw, target, spec.turn if speed > spec.motor_speed * 1.5 else spec.motor_turn
+	)
 	_pose(delta)
 
 
@@ -276,7 +299,10 @@ func _navigate(delta: float) -> void:
 ## itself, if that is foul).
 func _approach_point() -> Vector2:
 	var p := spot.pos - traffic.sim.wind_from() * APPROACH
-	if traffic.nav.open_at(p, false) and traffic.sim.terrain.height_at(p.x, p.y) < -spec.draft - 1.8:
+	if (
+		traffic.nav.open_at(p, false)
+		and traffic.sim.terrain.height_at(p.x, p.y) < -spec.draft - 1.8
+	):
 		return p
 	return spot.pos
 
@@ -292,6 +318,7 @@ func _berthed() -> void:
 
 
 # --- At anchor ----------------------------------------------------------------------
+
 
 ## Over its spot: lets go, and drops back on the cable.
 func _let_go_anchor() -> void:
@@ -313,7 +340,9 @@ func _set_anchor(delta: float) -> void:
 	_pose(delta)
 	if _timer >= SCOPE:
 		_anchored()
-		_leave_at = _morning() if overnight else _now() + traffic.rng.randf_range(AT_ANCHOR.x, AT_ANCHOR.y)
+		_leave_at = (
+			_morning() if overnight else _now() + traffic.rng.randf_range(AT_ANCHOR.x, AT_ANCHOR.y)
+		)
 
 
 func _anchored() -> void:
@@ -338,8 +367,11 @@ func _lie_at_anchor(delta: float) -> void:
 	_yaw = rotate_toward(_yaw, _swing_yaw(), 0.08 * delta)
 	var p := spot.pos - Vector2(sin(_yaw), cos(_yaw)) * SCOPE
 	position = Vector3(p.x, sin(_bob * 1.3) * 0.12, p.y)
-	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, sin(_bob * 0.9) * 0.012) \
-			* Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+	basis = (
+		Basis(Vector3.UP, _yaw)
+		* Basis(Vector3.RIGHT, sin(_bob * 0.9) * 0.012)
+		* Basis(Vector3.BACK, sin(_bob * 1.1) * 0.025)
+	)
 	if delta <= 0.0:
 		return
 	var h := traffic.sim.hour()
@@ -378,6 +410,7 @@ func _weigh(delta: float) -> void:
 
 
 # --- Speed and attitude ---------------------------------------------------------------
+
 
 ## Off the plane near harbours, near boats lying at a berth or at anchor, and in
 ## coves: looked for a little ahead, so it is down to speed by the time it gets
@@ -422,8 +455,11 @@ func _pose(delta: float) -> void:
 	_last_yaw = _yaw
 	_roll = move_toward(_roll, clampf(rate * f * 0.25, -0.12, 0.12), 0.3 * delta)
 	position.y = sin(_bob * 1.4) * 0.12 + 0.24 * smoothstep(0.55, 0.9, f)
-	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_trim + sin(_bob * 1.1) * 0.01) \
-			* Basis(Vector3.BACK, _roll + sin(_bob * 0.9) * 0.02)
+	basis = (
+		Basis(Vector3.UP, _yaw)
+		* Basis(Vector3.RIGHT, -_trim + sin(_bob * 1.1) * 0.01)
+		* Basis(Vector3.BACK, _roll + sin(_bob * 0.9) * 0.02)
+	)
 
 
 ## A clean small wake off the plane; climbing onto it, a big wave train (the hump
@@ -438,6 +474,7 @@ func wake_hull() -> Vector4:
 
 
 # --- Vessel ---------------------------------------------------------------------------
+
 
 func _moored() -> bool:
 	return state == State.MOORED
@@ -484,7 +521,10 @@ func status_text() -> String:
 		State.SETTING:
 			return "Dropping anchor " + spot.place
 		State.ANCHORED:
-			return "At anchor %s%s" % [spot.place, " for the night" if overnight and _leave_at - _now() > 120.0 else ""]
+			return (
+				"At anchor %s%s"
+				% [spot.place, " for the night" if overnight and _leave_at - _now() > 120.0 else ""]
+			)
 		State.WEIGHING:
 			return "Weighing anchor"
 	if helm and helm.give_way_why != "":

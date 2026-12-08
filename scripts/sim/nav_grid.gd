@@ -26,7 +26,7 @@ const SMALL_DOCK_REACH := 260.0
 const LARGE_DOCK_REACH := 520.0
 const DOCK_COST := 8.0
 
-var ext := 0.0      # the grids cover [-ext, ext] on both axes
+var ext := 0.0  # the grids cover [-ext, ext] on both axes
 var n := 0
 var terrain: Terrain
 var helm_water := PackedByteArray()
@@ -58,7 +58,9 @@ func _init(
 		for i in n:
 			var c := center(Vector2i(i, j))
 			var h := terrain.height_at(c.x, c.y)
-			for o: Vector2 in [Vector2(-7.5, -7.5), Vector2(7.5, -7.5), Vector2(-7.5, 7.5), Vector2(7.5, 7.5)]:
+			for o: Vector2 in [
+				Vector2(-7.5, -7.5), Vector2(7.5, -7.5), Vector2(-7.5, 7.5), Vector2(7.5, 7.5)
+			]:
 				h = maxf(h, terrain.height_at(c.x + o.x, c.y + o.y))
 			land[j * n + i] = 1 if h > LAND_DEPTH else 0
 	var dist := LandDistanceField.compute(land, n, CELL, should_stop)
@@ -102,7 +104,9 @@ func _restore_grid(bake: MarineChartBake, should_stop: Callable) -> void:
 
 
 func cell(p: Vector2) -> Vector2i:
-	return Vector2i(clampi(floori((p.x + ext) / CELL), 0, n - 1), clampi(floori((p.y + ext) / CELL), 0, n - 1))
+	return Vector2i(
+		clampi(floori((p.x + ext) / CELL), 0, n - 1), clampi(floori((p.y + ext) / CELL), 0, n - 1)
+	)
 
 
 func center(c: Vector2i) -> Vector2:
@@ -234,7 +238,9 @@ func _nearest_open(g: AStarGrid2D, c: Vector2i) -> Vector2i:
 
 ## A path from `from` to `to` (both included), or empty if there is none.
 ## `avoid` is a list of Vector3(x, z, radius) circles to keep out of as well.
-func find_path(from: Vector2, to: Vector2, big: bool, avoid: Array[Vector3] = []) -> PackedVector2Array:
+func find_path(
+	from: Vector2, to: Vector2, big: bool, avoid: Array[Vector3] = []
+) -> PackedVector2Array:
 	var g := large if big else small
 	var closed: Array[Vector2i] = []
 	var ends := [cell(from), cell(to)]
@@ -319,7 +325,14 @@ func _sight(g: AStarGrid2D, a: Vector2, b: Vector2, max_weight := INF) -> bool:
 ## land they avoid and rounding cuts in towards it, so the result is checked
 ## against the seabed `half_width` either side of the track, falling back to
 ## gentler versions and at worst the path as it was.
-func finish(pts: PackedVector2Array, keep: float, cut: float, iterations: int, half_width: float, taper := 75.0) -> PackedVector2Array:
+func finish(
+	pts: PackedVector2Array,
+	keep: float,
+	cut: float,
+	iterations: int,
+	half_width: float,
+	taper := 75.0
+) -> PackedVector2Array:
 	for f: float in [1.0, 0.5, 0.25]:
 		var out := smooth(keep_right(pts, keep * f, taper), iterations, cut * f)
 		if afloat(out, half_width):
@@ -354,7 +367,11 @@ static func keep_right(pts: PackedVector2Array, amount: float, taper := 75.0) ->
 		var a := pts[maxi(i - 1, 0)]
 		var b := pts[mini(i + 1, pts.size() - 1)]
 		var t := (b - a).normalized()
-		var f := 1.0 if taper <= 0.0 else clampf(minf(path.cum[i], path.length - path.cum[i]) / taper, 0.0, 1.0)
+		var f := (
+			1.0
+			if taper <= 0.0
+			else clampf(minf(path.cum[i], path.length - path.cum[i]) / taper, 0.0, 1.0)
+		)
 		out.append(pts[i] + Vector2(-t.y, t.x) * amount * f)
 	return out
 

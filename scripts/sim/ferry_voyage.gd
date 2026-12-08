@@ -46,8 +46,15 @@ func arrive() -> void:
 	state_time = 0.0
 
 
-func sailing_speed(delta: float, run_length: float, current_speed: float,
-		cruise: float, traffic_limit: float, corridor_wait: float, harbour := 1.0) -> float:
+func sailing_speed(
+	delta: float,
+	run_length: float,
+	current_speed: float,
+	cruise: float,
+	traffic_limit: float,
+	corridor_wait: float,
+	harbour := 1.0
+) -> float:
 	var brake_v := speed_limit(run_length - traveled, cruise, harbour)
 	# Picks up from wherever it is (it may have stopped for traffic mid-crossing).
 	var target := minf(cruise, minf(brake_v, traffic_limit))

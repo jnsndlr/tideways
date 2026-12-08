@@ -64,25 +64,35 @@ class Species:
 	var id := ""
 	var name := ""
 	var plural := ""
-	var draw := 1.0                     # reputation per sighting
-	var group := Vector2i(1, 1)         # group size range
-	var hours := 3.0                    # length of a visit, game hours
-	var daily_chance := 1.0             # visits per day (fractions roll)
-	var window := Vector2(6.5, 18.0)    # hours of the day a visit can start in
+	var draw := 1.0  # reputation per sighting
+	var group := Vector2i(1, 1)  # group size range
+	var hours := 3.0  # length of a visit, game hours
+	var daily_chance := 1.0  # visits per day (fractions roll)
+	var window := Vector2(6.5, 18.0)  # hours of the day a visit can start in
 	var behavior := Behavior.CIRCLE_ISLAND
-	var speed := 13.5                   # cruising, m per game minute
+	var speed := 13.5  # cruising, m per game minute
 	var enabled := false
-	var keep := 0.0                     # how far boats keep off (0: they don't steer round it)
-	var depth := DEEP                   # shallowest water it swims in
-	var patch := Vector2(240.0, 600.0)   # FORAGE: how far off the island it feeds
-	var roam := 180.0                    # FORAGE: how far it wanders about there
+	var keep := 0.0  # how far boats keep off (0: they don't steer round it)
+	var depth := DEEP  # shallowest water it swims in
+	var patch := Vector2(240.0, 600.0)  # FORAGE: how far off the island it feeds
+	var roam := 180.0  # FORAGE: how far it wanders about there
 	var bow_rides := false
 	var haul := Vector3(1.0, 1.0, 0.0)  # HAUL_OUT: liking for beach, rock, dock
-	var resident := 0                   # HAUL_OUT, PERCH: groups always about somewhere on the map
-	var callout := false                # announced in the HUD when reported and sighted
+	var resident := 0  # HAUL_OUT, PERCH: groups always about somewhere on the map
+	var callout := false  # announced in the HUD when reported and sighted
 
-	func _init(i: String, n: String, p: String, d: float, g: Vector2i, h: float, c: float,
-			b: Behavior, s: float, on := false) -> void:
+	func _init(
+		i: String,
+		n: String,
+		p: String,
+		d: float,
+		g: Vector2i,
+		h: float,
+		c: float,
+		b: Behavior,
+		s: float,
+		on := false
+	) -> void:
 		id = i
 		name = n
 		plural = p
@@ -102,8 +112,8 @@ class Species:
 
 class Member:
 	var role := Role.ADULT
-	var length := 5.0                   # metres
-	var mother := -1                    # index of a calf's mother in the group
+	var length := 5.0  # metres
+	var mother := -1  # index of a calf's mother in the group
 
 
 class Visit:
@@ -111,28 +121,28 @@ class Visit:
 	var members: Array[Member] = []
 	var target: MapData.Island
 	var day := 0
-	var start := 0.0                    # minute of the day it began
-	var age := 0.0                      # game minutes so far
+	var start := 0.0  # minute of the day it began
+	var age := 0.0  # game minutes so far
 	var length := 180.0
 	var phase := Phase.ARRIVE
-	var pos := Vector3.ZERO             # centre of the group, at the surface
-	var heading := 0.0                  # yaw (+Z forward)
+	var pos := Vector3.ZERO  # centre of the group, at the surface
+	var heading := 0.0  # yaw (+Z forward)
 	var speed := 0.0
-	var base_r := 180.0                  # circling radius around the target
+	var base_r := 180.0  # circling radius around the target
 	var orbit_r := 180.0
 	var orbit_dir := 1.0
 	var seed := 0.0
 	var exit := Vector3.ZERO
-	var site: MapData.HaulOut           # HAUL_OUT: where it lies up
-	var patch := Vector3.ZERO           # FORAGE: centre of where it feeds
-	var wander := Vector3.ZERO          # FORAGE: where it's heading in the patch
+	var site: MapData.HaulOut  # HAUL_OUT: where it lies up
+	var patch := Vector3.ZERO  # FORAGE: centre of where it feeds
+	var wander := Vector3.ZERO  # FORAGE: where it's heading in the patch
 	var wander_t := 0.0
-	var escort: Vessel                  # the boat whose bow it's riding
-	var escort_t := 0.0                 # riding: time left; otherwise until it may again
-	var seen := {}                      # island id -> who saw them ("Cedar Star", "the dock")
+	var escort: Vessel  # the boat whose bow it's riding
+	var escort_t := 0.0  # riding: time left; otherwise until it may again
+	var seen := {}  # island id -> who saw them ("Cedar Star", "the dock")
 	var credited: Array[MapData.Island] = []
 	var photographed := false
-	var marker: Node3D                  # rides along with the group, for the camera
+	var marker: Node3D  # rides along with the group, for the camera
 
 	func active() -> bool:
 		return phase != Phase.GONE
@@ -154,11 +164,11 @@ class Visit:
 class Reputation:
 	var value := 0.0
 	var floor := 0.0
-	var best := 0.0                     # highest value this season
-	var sightings := 0                  # this season
+	var best := 0.0  # highest value this season
+	var sightings := 0  # this season
 	var last_day := -1
 	var last_species := ""
-	var callout_day := -100             # last day one of the rarer visitors was seen
+	var callout_day := -100  # last day one of the rarer visitors was seen
 
 
 var sim: Simulation
@@ -169,8 +179,8 @@ var visits: Array[Visit] = []
 ## Research / policy hooks: more visits overall, and per-island pull (island id -> x).
 var attraction := 1.0
 var island_attraction := {}
-var _rep := {}                          # island id -> Reputation
-var _planned: Array = []                # [Species, minute of day]
+var _rep := {}  # island id -> Reputation
+var _planned: Array = []  # [Species, minute of day]
 var _planned_day := -1
 var _season := -1
 
@@ -191,23 +201,143 @@ func setup(s: Simulation) -> void:
 ## night), and there are always a few groups of them hauled out somewhere.
 static func table() -> Array[Species]:
 	var out: Array[Species] = [
-		Species.new("orca", "Orca", "Orcas", 3.0, Vector2i(2, 8), 3.0, 1.0, Behavior.CIRCLE_ISLAND, 13.5, true).with(
-			{"keep": 135.0, "callout": true}),
-		Species.new("humpback", "Humpback whale", "Humpback whales", 2.4, Vector2i(1, 3), 4.0, 0.5, Behavior.FORAGE, 9.0, true).with(
-			{"keep": 150.0, "patch": Vector2(270.0, 660.0), "roam": 240.0, "callout": true}),
-		Species.new("gray", "Gray whale", "Gray whales", 1.8, Vector2i(1, 2), 5.0, 0.4, Behavior.FORAGE, 7.5, true).with(
-			{"keep": 120.0, "depth": -6.0, "patch": Vector2(66.0, 150.0), "roam": 135.0, "callout": true}),
-		Species.new("sea_lion", "Sea lion", "Sea lions", 0.08, Vector2i(3, 12), 10.0, 0.7, Behavior.HAUL_OUT, 10.5, true).with(
-			{"window": Vector2(0.0, 24.0), "haul": Vector3(0.3, 1.0, 1.6), "resident": 2}),
-		Species.new("dalls_porpoise", "Dall's porpoise", "Dall's porpoises", 0.15, Vector2i(3, 9), 1.5, 0.8, Behavior.FORAGE, 21.0, true).with(
-			{"patch": Vector2(360.0, 780.0), "roam": 270.0, "bow_rides": true}),
-		Species.new("harbor_porpoise", "Harbor porpoise", "Harbor porpoises", 0.15, Vector2i(2, 6), 2.0, 0.9, Behavior.FORAGE, 12.0, true).with(
-			{"patch": Vector2(120.0, 360.0), "roam": 150.0}),
-		Species.new("harbor_seal", "Harbor seal", "Harbor seals", 0.03, Vector2i(5, 18), 10.0, 0.9, Behavior.HAUL_OUT, 7.5, true).with(
-			{"window": Vector2(0.0, 24.0), "haul": Vector3(1.0, 1.4, 0.08), "resident": 3}),
+		(
+			Species
+			. new(
+				"orca",
+				"Orca",
+				"Orcas",
+				3.0,
+				Vector2i(2, 8),
+				3.0,
+				1.0,
+				Behavior.CIRCLE_ISLAND,
+				13.5,
+				true
+			)
+			. with({"keep": 135.0, "callout": true})
+		),
+		(
+			Species
+			. new(
+				"humpback",
+				"Humpback whale",
+				"Humpback whales",
+				2.4,
+				Vector2i(1, 3),
+				4.0,
+				0.5,
+				Behavior.FORAGE,
+				9.0,
+				true
+			)
+			. with({"keep": 150.0, "patch": Vector2(270.0, 660.0), "roam": 240.0, "callout": true})
+		),
+		(
+			Species
+			. new(
+				"gray",
+				"Gray whale",
+				"Gray whales",
+				1.8,
+				Vector2i(1, 2),
+				5.0,
+				0.4,
+				Behavior.FORAGE,
+				7.5,
+				true
+			)
+			. with(
+				{
+					"keep": 120.0,
+					"depth": -6.0,
+					"patch": Vector2(66.0, 150.0),
+					"roam": 135.0,
+					"callout": true
+				}
+			)
+		),
+		(
+			Species
+			. new(
+				"sea_lion",
+				"Sea lion",
+				"Sea lions",
+				0.08,
+				Vector2i(3, 12),
+				10.0,
+				0.7,
+				Behavior.HAUL_OUT,
+				10.5,
+				true
+			)
+			. with({"window": Vector2(0.0, 24.0), "haul": Vector3(0.3, 1.0, 1.6), "resident": 2})
+		),
+		(
+			Species
+			. new(
+				"dalls_porpoise",
+				"Dall's porpoise",
+				"Dall's porpoises",
+				0.15,
+				Vector2i(3, 9),
+				1.5,
+				0.8,
+				Behavior.FORAGE,
+				21.0,
+				true
+			)
+			. with({"patch": Vector2(360.0, 780.0), "roam": 270.0, "bow_rides": true})
+		),
+		(
+			Species
+			. new(
+				"harbor_porpoise",
+				"Harbor porpoise",
+				"Harbor porpoises",
+				0.15,
+				Vector2i(2, 6),
+				2.0,
+				0.9,
+				Behavior.FORAGE,
+				12.0,
+				true
+			)
+			. with({"patch": Vector2(120.0, 360.0), "roam": 150.0})
+		),
+		(
+			Species
+			. new(
+				"harbor_seal",
+				"Harbor seal",
+				"Harbor seals",
+				0.03,
+				Vector2i(5, 18),
+				10.0,
+				0.9,
+				Behavior.HAUL_OUT,
+				7.5,
+				true
+			)
+			. with({"window": Vector2(0.0, 24.0), "haul": Vector3(1.0, 1.4, 0.08), "resident": 3})
+		),
 		# Lone birds and mated pairs, each holding an island for a day and a half or so.
-		Species.new("bald_eagle", "Bald eagle", "Bald eagles", 0.05, Vector2i(1, 2), 30.0, 0.0, Behavior.PERCH, 0.0, true).with(
-			{"window": Vector2(0.0, 24.0), "resident": 4}),
+		(
+			Species
+			. new(
+				"bald_eagle",
+				"Bald eagle",
+				"Bald eagles",
+				0.05,
+				Vector2i(1, 2),
+				30.0,
+				0.0,
+				Behavior.PERCH,
+				0.0,
+				true
+			)
+			. with({"window": Vector2(0.0, 24.0), "resident": 4})
+		),
 	]
 	return out
 
@@ -351,7 +481,9 @@ func _create_visit(
 		v.wander = v.patch
 		out = Vector2(v.patch.x - target.center.x, v.patch.z - target.center.y).angle()
 	v.pos = _offshore(target, out + rng.randf_range(-0.8, 0.8))
-	v.exit = _offshore(target, out + rng.randf_range(0.9, 2.2) * (1.0 if rng.randf() < 0.5 else -1.0))
+	v.exit = _offshore(
+		target, out + rng.randf_range(0.9, 2.2) * (1.0 if rng.randf() < 0.5 else -1.0)
+	)
 	var aim := Vector3(target.center.x, 0.0, target.center.y)
 	if site:
 		aim = site.water
@@ -560,7 +692,10 @@ func _offshore(isl: MapData.Island, ang: float) -> Vector3:
 	var c := Vector3(isl.center.x, 0.0, isl.center.y)
 	for attempt in 30:
 		var a := ang + rng.randf_range(-0.5, 0.5) * (1.0 + attempt * 0.1)
-		var p := c + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(isl.radius + 360.0, isl.radius + 900.0)
+		var p := (
+			c
+			+ Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(isl.radius + 360.0, isl.radius + 900.0)
+		)
 		if absf(p.x) < bound and absf(p.z) < bound and _open(p, 54.0):
 			return p
 	return c + Vector3(cos(ang), 0.0, sin(ang)) * (isl.radius + 330.0)
@@ -590,7 +725,7 @@ func _tick(v: Visit, dt: float) -> void:
 	var dist := Vector2(v.pos.x - c.x, v.pos.z - c.z).length()
 	var aim := v.exit
 	var cruise := v.species.speed
-	var free := false               # heading straight for `aim`, no looking out for the shallows
+	var free := false  # heading straight for `aim`, no looking out for the shallows
 	match v.phase:
 		Phase.ARRIVE:
 			if v.site:
@@ -702,8 +837,11 @@ func _escort_aim(v: Visit, dt: float) -> Vector3:
 	v.escort_t -= dt
 	var bow := b.pos2() + b.heading2() * (b.half_seg + b.hull_radius + 7.5)
 	var ahead := bow + b.heading2() * 60.0
-	if v.escort_t <= 0.0 or b.speed < BOW_SPEED * 0.6 \
-			or sim.terrain.height_at(ahead.x, ahead.y) > v.species.depth:
+	if (
+		v.escort_t <= 0.0
+		or b.speed < BOW_SPEED * 0.6
+		or sim.terrain.height_at(ahead.x, ahead.y) > v.species.depth
+	):
 		var at := Vector3(bow.x, 0.0, bow.y)
 		_drop_escort(v)
 		return at
@@ -725,7 +863,9 @@ func _drop_escort(v: Visit) -> void:
 func _orbit_aim(v: Visit, dt: float) -> Vector3:
 	var c := Vector3(v.target.center.x, 0.0, v.target.center.y)
 	var rel := Vector2(v.pos.x - c.x, v.pos.z - c.z)
-	var r := v.orbit_r + 66.0 * sin(v.age * 0.045 + v.seed) + 30.0 * sin(v.age * 0.11 + v.seed * 2.3)
+	var r := (
+		v.orbit_r + 66.0 * sin(v.age * 0.045 + v.seed) + 30.0 * sin(v.age * 0.11 + v.seed * 2.3)
+	)
 	r = maxf(r, v.target.radius + 36.0)
 	var a := rel.angle() + v.orbit_dir * 0.5
 	var aim := c + Vector3(cos(a), 0.0, sin(a)) * r
@@ -794,8 +934,10 @@ func _look(v: Visit) -> void:
 		var m := sim.map.marinas[v.site.marina]
 		_credit(v, sim.map.islands[m.island], "the %s marina" % sim.map.islands[m.island].name)
 	for f in sim.ferries:
-		if f.state == Ferry.State.SAILING \
-				and p.distance_to(Vector2(f.global_position.x, f.global_position.z)) < FERRY_RADIUS:
+		if (
+			f.state == Ferry.State.SAILING
+			and p.distance_to(Vector2(f.global_position.x, f.global_position.z)) < FERRY_RADIUS
+		):
 			_credit(v, sim.map.island_of(f.term_a.town), "the " + f.ferry_name)
 			_credit(v, sim.map.island_of(f.term_b.town), "the " + f.ferry_name)
 

@@ -26,7 +26,12 @@ func fuel_cost(fc: FerryClass, metres: float, speed: float) -> float:
 
 ## Captain forecasts integrate speed squared over distance as the vessel accelerates.
 func forecast_fuel(fc: FerryClass, integrated_speed_squared: float) -> float:
-	return _fuel_per_gallon * fc.burn * integrated_speed_squared / (fc.cruise * fc.cruise * METRES_PER_NM)
+	return (
+		_fuel_per_gallon
+		* fc.burn
+		* integrated_speed_squared
+		/ (fc.cruise * fc.cruise * METRES_PER_NM)
+	)
 
 
 func crew_per_hour(fc: FerryClass) -> float:
