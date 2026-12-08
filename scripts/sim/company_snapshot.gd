@@ -230,7 +230,7 @@ static func _install_fleet(
 		else:
 			# A scenario can start this working hull parked at a different slip.
 			ferry.berth = Ferry.Berth.WORKING
-			ferry._lay_up.tie_up = -1
+			ferry.lay_up.tie_up = -1
 			if not FerryCrossingSnapshot.restore(voyage, ferry, make_vehicle):
 				return false
 		ferry.ferry_name = hull.display_name

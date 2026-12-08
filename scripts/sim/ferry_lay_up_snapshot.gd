@@ -50,16 +50,11 @@ static func capture(f: Ferry) -> Dictionary:
 		or f.berth == Ferry.Berth.DELIVERING
 		or f.holding
 		or f.held_aboard()
-		or o._turn_t >= 0
-		or not o._manual_pending.is_empty()
+		or not o.between_orders()
 		or not f.next_stops.is_empty()
 	):
 		return {}
-	if (
-		f.manual
-		and f.berth != Ferry.Berth.WORKING
-		and (not o._manual_landed or o.manual_slip != f.tie_up)
-	):
+	if f.manual and f.berth != Ferry.Berth.WORKING and (not o.landed or o.manual_slip != f.tie_up):
 		return {}
 	if (
 		(f.voyage.positioning and not f.manual)
@@ -80,7 +75,7 @@ static func capture(f: Ferry) -> Dictionary:
 		"stranded_walkers": o.stranded_walk_ons,
 	}
 	if f.between_sailings():
-		record.departure_due = f._lay_up.gap_due
+		record.departure_due = f.lay_up.gap_due
 	if o.manual:
 		var plan := f.itinerary.suspended
 		if (
@@ -95,7 +90,7 @@ static func capture(f: Ferry) -> Dictionary:
 			"target": f.sim.map.towns[o.manual_target].key,
 			"slip": o.manual_slip,
 			"unload_first": o.unload_before_tie_up,
-			"landed": o._manual_landed,
+			"landed": o.landed,
 			"resume": o.resume_due,
 			"stops": plan.stops.map(func(i): return f.sim.map.towns[i].key),
 			"departures": plan.times.duplicate(),
@@ -105,11 +100,11 @@ static func capture(f: Ferry) -> Dictionary:
 		record.forward = SnapshotVector3.encode(f.global_basis.z)
 		if f.shifting():
 			record.shift = {
-				"start": SnapshotVector3.encode(f._shift.points[0]),
-				"forward": SnapshotVector3.encode(f._shift_basis.z),
-				"distance": f._shift_s,
-				"yaw": f._shift_yaw,
-				"churn": f._shift_churn,
+				"start": SnapshotVector3.encode(f.lay_up.shift.path.points[0]),
+				"forward": SnapshotVector3.encode(f.lay_up.shift.start_basis.z),
+				"distance": f.lay_up.shift.distance,
+				"yaw": f.lay_up.shift.yaw,
+				"churn": f.lay_up.shift.churn,
 			}
 		if f.berth == Ferry.Berth.TO_TIE_UP and not f.shifting():
 			var ramp := f.ramp_at(f.here())
@@ -163,7 +158,7 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 	f.manual_orders.manual_target = target.town.id
 	f.manual_orders.manual_slip = int(order.slip)
 	f.manual_orders.unload_before_tie_up = order.get("unload_first", true)
-	f.manual_orders._manual_landed = order.landed
+	f.manual_orders.landed = order.landed
 	f.manual_orders.resume_due = order.resume
 	return true
 
@@ -185,7 +180,7 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 		return false
 	if (
 		f.manual
-		and f.manual_orders._manual_landed
+		and f.manual_orders.landed
 		and (f.here().town.id != f.manual_orders.manual_target or f.state == Ferry.State.SAILING)
 	):
 		return false
@@ -198,7 +193,7 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 	if (
 		f.manual
 		and berth != Ferry.Berth.WORKING
-		and (not f.manual_orders._manual_landed or f.manual_orders.manual_slip != int(r.tie))
+		and (not f.manual_orders.landed or f.manual_orders.manual_slip != int(r.tie))
 	):
 		return false
 	if (
@@ -240,11 +235,9 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 			return false
 	elif r.has("shift") or r.has("ramp") or r.has("position") or r.has("forward"):
 		return false
-	f._lay_up.gap_due = r.get("departure_due", -1.0)
-	f._lay_up.tie_up = int(r.tie)
-	f.berth = berth as Ferry.Berth
-	f._lay_up.lay_up_requested = r.requested
-	f._lay_up.return_requested = r.returning
+	f.lay_up.restore_berth(
+		berth as Ferry.Berth, int(r.tie), r.requested, r.returning, r.get("departure_due", -1.0)
+	)
 	f.voyage.positioning = r.positioning
 	f.manual_orders.stranded_cars = int(r.stranded_cars)
 	f.manual_orders.stranded_walk_ons = int(r.stranded_walkers)
@@ -253,8 +246,8 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 
 
 static func _install_berth(r: Dictionary, f: Ferry, berth: int) -> bool:
-	var tie := f._tie_up_point(int(r.tie))
-	var working := f._tie_up_point(f.slip_at(f.here()))
+	var tie := f.slip_position(int(r.tie))
+	var working := f.slip_position(f.slip_at(f.here()))
 	var pos := SnapshotVector3.decode(r.position)
 	if (
 		(berth == Ferry.Berth.TO_WORKING and not r.has("shift"))
@@ -311,18 +304,18 @@ static func _install_shift(
 	):
 		return false
 	f.global_transform = Transform3D(_basis(shift.forward), start)
-	f._start_shift(destination)
-	if shift.distance < 0 or shift.distance > f._shift.length:
+	f.begin_slip_shift(destination)
+	if shift.distance < 0 or shift.distance > f.lay_up.shift.path.length:
 		return false
-	var expected := _point_on_shift(f._shift.points, shift.distance)
+	var expected := _point_on_shift(f.lay_up.shift.path.points, shift.distance)
 	if expected.distance_to(SnapshotVector3.decode(r.position)) > 0.05:
 		return false
-	var heading := Basis(Vector3.UP, shift.yaw) * f._shift_basis.z
+	var heading := Basis(Vector3.UP, shift.yaw) * f.lay_up.shift.start_basis.z
 	if heading.distance_to(SnapshotVector3.decode(r.forward)) > 0.001:
 		return false
-	f._shift_s = shift.distance
-	f._shift_yaw = shift.yaw
-	f._shift_churn = shift.churn
+	f.lay_up.shift.distance = shift.distance
+	f.lay_up.shift.yaw = shift.yaw
+	f.lay_up.shift.churn = shift.churn
 	return true
 
 
