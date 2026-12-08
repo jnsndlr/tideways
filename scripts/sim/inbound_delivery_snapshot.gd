@@ -39,7 +39,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 		not ferry.aboard.is_empty()
 		or not ferry.passengers_aboard.is_empty()
 		or ferry.trips != 0
-		or ferry._end_slip != [-1, -1]
+		or ferry.voyage.end_slips != [-1, -1]
 	):
 		return {}
 	var town := ferry.here().town
@@ -50,15 +50,16 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"offset": town.slip_offset(ferry.tie_up),
 		"tie_up": town.slips[ferry.tie_up].tie_up,
 		"assigned": ferry.assigned,
-		"reversed": ferry._rev,
-		"ramp_synced": ferry._ramp_synced,
-		"loading_since": ferry._loading_since,
+		"reversed": ferry.voyage.reversed,
+		"ramp_synced": ferry.dock_service.ramp_synced,
+		"loading_since": ferry.dock_service.loading_since,
 		"state_time": ferry.voyage.state_time,
 		"ferry_position": SnapshotVector3.encode(ferry.global_position),
 		"ferry_rotation": SnapshotVector3.encode(ferry.global_rotation),
 		"light_seed": ferry.room_seed,
 	}
 	if not delivered:
+		var pose := tow.coupling_pose()
 		(
 			delivery
 			. merge(
@@ -69,10 +70,10 @@ static func capture(ferry: Ferry) -> Dictionary:
 					"speed": tow.speed,
 					"committed": tow.committed,
 					"waiting": tow.waiting,
-					"bob": tow._bob,
-					"dock_yaw": tow._dock_yaw,
-					"flip": tow._flip,
-					"side": tow._side,
+					"bob": pose.bob,
+					"dock_yaw": pose.dock_yaw,
+					"flip": pose.flip,
+					"side": pose.side,
 					"tug_light_seed": tow.room_seed,
 				}
 			)
@@ -93,12 +94,12 @@ static func restore(row: Dictionary, ferry: Ferry, stops: Array[int], delivered:
 	var slip := _berth(term, row, ferry)
 	if slip < 0:
 		return false
-	ferry._rev = row.reversed
+	ferry.voyage.reversed = row.reversed
 	ferry.start_delivery(term, slip)
 	ferry.assigned = row.assigned
 	ferry.itinerary.set_circuit(stops, [ferry.route, ferry.route], stops.find(term.town.id))
-	ferry._ramp_synced = row.ramp_synced
-	ferry._loading_since = row.loading_since
+	ferry.dock_service.ramp_synced = row.ramp_synced
+	ferry.dock_service.loading_since = row.loading_since
 	ferry.voyage.state_time = row.state_time
 	ferry.room_seed = row.light_seed
 	var target := ferry.global_position
@@ -129,30 +130,12 @@ static func _restore_tow(row: Dictionary, ferry: Ferry, target: Vector3) -> bool
 	var tow := DeliveryTow.new()
 	ferry.sim.add_child(tow)
 	tow.setup(ferry.sim, ferry, path)
-	if (
-		row.distance < 0
-		or row.distance >= tow.path.length
-		or row.speed < 0
-		or row.speed > tow._tow_speed() + 0.001
-	):
-		return false
-	if (
-		(row.waiting or row.committed)
-		and tow.path.length - row.distance > DeliveryTow.COMMIT_AT + 0.01
-	):
+	var pose := DeliveryTow.CouplingPose.new(row.bob, row.dock_yaw, row.flip, row.side)
+	if not tow.resume_delivery(row.distance, row.speed, row.committed, row.waiting, pose):
 		return false
 	tow.vessel_name = row.tug
 	tow.name = row.tug
 	tow.room_seed = row.tug_light_seed
-	tow.s = row.distance
-	tow.speed = row.speed
-	tow.committed = row.committed
-	tow.waiting = row.waiting
-	tow._bob = row.bob
-	tow._dock_yaw = row.dock_yaw
-	tow._flip = row.flip
-	tow._side = row.side
-	tow._place(0.0)
 	ferry.sim.tows.append(tow)
 	ferry.sim.marine.register(tow, MarineTraffic.RANK_FERRY)
 	return true

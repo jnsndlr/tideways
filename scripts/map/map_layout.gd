@@ -35,18 +35,18 @@ class IslandSpec:
 	var x := 0.0
 	var z := 0.0
 	var radius := 560.0
-	var height := 1.0       # times the usual height for its size
-	var hills := 1.0        # height variance inland
-	var peak := 0.0         # a mountain rising from the middle
-	var lakes := 1.0        # how far the valleys may dip under the sea (0: never)
+	var height := 1.0  # times the usual height for its size
+	var hills := 1.0  # height variance inland
+	var peak := 0.0  # a mountain rising from the middle
+	var lakes := 1.0  # how far the valleys may dip under the sea (0: never)
 	var shape_seed := 1
 	var stretch := 1.0
-	var angle := 0.0        # degrees
+	var angle := 0.0  # degrees
 	var roughness := 1.0
 	var forest := 1.0
 	var fields := 0.4
 	var pinned := false
-	var mainland := false   # sits on the mainland's coast, its land joined to it
+	var mainland := false  # sits on the mainland's coast, its land joined to it
 	# Ferry docks placed and locked by hand: the only places a terminal can go on
 	# an authored map (an island with none never gets one). Saved relative to the
 	# island, so moving or turning it carries them along. A generated map's
@@ -124,7 +124,12 @@ class IslandSpec:
 			s.airstrip_heading = float(a.get("heading", 0.0))
 		# The old single hand-placed dock, in world coordinates.
 		if bool(d.get("dock", false)) and s.docks.is_empty():
-			s.docks.append(s.dock_from_world(Vector2(float(d.get("dock_x", 0.0)), float(d.get("dock_z", 0.0))), float(d.get("dock_angle", 0.0))))
+			s.docks.append(
+				s.dock_from_world(
+					Vector2(float(d.get("dock_x", 0.0)), float(d.get("dock_z", 0.0))),
+					float(d.get("dock_angle", 0.0))
+				)
+			)
 		return s
 
 	func duplicate() -> IslandSpec:
@@ -137,7 +142,7 @@ class IslandSpec:
 class DockSpec:
 	var u := 0.0
 	var v := 0.0
-	var facing := 0.0      # degrees, relative to the island's angle
+	var facing := 0.0  # degrees, relative to the island's angle
 	var tier := "standard"
 	## The town this dock serves; its terminal takes the town's name (TID-319).
 	var town := ""
@@ -146,7 +151,12 @@ class DockSpec:
 	var beach_half_width := 0.0
 
 	func to_dict() -> Dictionary:
-		var d := {"u": snappedf(u, 0.001), "v": snappedf(v, 0.001), "facing": snappedf(facing, 0.0001), "tier": tier}
+		var d := {
+			"u": snappedf(u, 0.001),
+			"v": snappedf(v, 0.001),
+			"facing": snappedf(facing, 0.0001),
+			"tier": tier
+		}
 		if not town.is_empty():
 			d["town"] = town
 		if not community_type.is_empty():
@@ -177,14 +187,13 @@ const DOCK_TIERS := {
 }
 const DOCK_TIER_ORDER := ["small", "standard", "hard"]
 
-
-static func dock_price(tier: String) -> int:
-	return int(DOCK_TIERS.get(tier, DOCK_TIERS["standard"])["price"])
-
-
 ## Seeds the mainland, islets, towns and everything else not in `islands`.
 var world_seed := 1
 var islands: Array[IslandSpec] = []
+
+
+static func dock_price(tier: String) -> int:
+	return int(DOCK_TIERS.get(tier, DOCK_TIERS["standard"])["price"])
 
 
 func to_dict() -> Dictionary:

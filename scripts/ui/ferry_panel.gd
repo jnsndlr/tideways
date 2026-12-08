@@ -91,6 +91,7 @@ func setup(s: Simulation, make_label: Callable) -> void:
 	add_theme_stylebox_override("panel", _box(BG_OUTER, BORDER_CREAM, 14, 2, 14, 12))
 
 	_scroll = ScrollContainer.new()
+	_scroll.name = "FerryScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_scroll)
 
@@ -153,12 +154,14 @@ func _build_header() -> Control:
 	left.add_theme_constant_override("separation", 4)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_label = _make_label.call("M/V FERRY", 22, CREAM_TEXT, true)
+	_name_label.name = "FerryName"
 	_class_label = _make_label.call("Class", 12, SEAFOAM_MUTED, false)
 	var status_pill := PanelContainer.new()
 	status_pill.add_theme_stylebox_override(
 		"panel", _box(Color(0.11, 0.30, 0.28, 0.95), Color(0.45, 0.78, 0.58, 0.65), 12, 1, 10, 4)
 	)
 	_status_label = _make_label.call("● In service", 11, CREAM_TEXT, true)
+	_status_label.name = "FerryStatus"
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_pill.add_child(_status_label)
 	left.add_child(_name_label)
@@ -198,6 +201,7 @@ func _build_tabs() -> Control:
 	for i in TAB_NAMES.size():
 		var b := Button.new()
 		b.text = TAB_NAMES[i]
+		b.name = TAB_NAMES[i] + "Tab"
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 34
@@ -351,6 +355,7 @@ func _build_schedule_tab() -> Control:
 		_make_label.call("SCHEDULE & STOPS (DRAG ≡ TO REORDER)", 11, SEAFOAM_MUTED, true)
 	)
 	_schedule_editor = ScheduleEditor.new()
+	_schedule_editor.name = "ScheduleEditor"
 	_schedule_editor.setup(sim, _make_label, true)
 	_schedule_editor.applied.connect(
 		func():

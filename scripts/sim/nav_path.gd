@@ -3,7 +3,7 @@ extends RefCounted
 ## A polyline on the water plane (x, z) walked by arc length.
 
 var pts := PackedVector2Array()
-var cum := PackedFloat32Array()   # distance from the start to each point
+var cum := PackedFloat32Array()  # distance from the start to each point
 var length := 0.0
 
 

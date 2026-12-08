@@ -55,6 +55,7 @@ static func pick(types: Array[VesselSpec], rng: RandomNumberGenerator) -> Vessel
 
 # --- Base types -----------------------------------------------------------------------
 
+
 static func _sloop() -> VesselSpec:
 	var s := VesselSpec.new()
 	s.id = "sloop"

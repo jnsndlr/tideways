@@ -13,10 +13,10 @@ signal ground_right_clicked(screen_pos: Vector2)
 
 const MIN_DIST := 42.0
 const MAX_DIST := 4400.0
-const MIN_PITCH := 0.06   # ~3.5°: down near the water, looking up the passage
+const MIN_PITCH := 0.06  # ~3.5°: down near the water, looking up the passage
 ## The camera never goes lower than this above the water or ground.
 const MIN_EYE := 7.5
-const MAX_PITCH := 1.50   # ~86°
+const MAX_PITCH := 1.50  # ~86°
 
 var camera: Camera3D
 var terrain: Terrain
@@ -38,9 +38,9 @@ var _rot_press := Vector2.ZERO
 var _press_pos := Vector2.ZERO
 var _moved := false
 var _last_ticks := 0
-var _last_magnify := 0        # ticks (usec) of the latest pinch event
-var _follow_pan := Vector2.ZERO   # swipe accumulated while following, before it breaks the follow
-var _touches := {}                # finger index -> screen position
+var _last_magnify := 0  # ticks (usec) of the latest pinch event
+var _follow_pan := Vector2.ZERO  # swipe accumulated while following, before it breaks the follow
+var _touches := {}  # finger index -> screen position
 ## Set once a second finger lands; the emulated mouse stays muted until every finger lifts,
 ## so a pinch never turns into a one-finger pan or a tap on release.
 var _multi_touch := false
@@ -50,7 +50,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = 42.0
 	camera.near = 1.5
-	camera.far = 45000.0 # the mainland's far peaks, seen across the map
+	camera.far = 45000.0  # the mainland's far peaks, seen across the map
 	add_child(camera)
 	_last_ticks = Time.get_ticks_usec()
 	_update_camera()

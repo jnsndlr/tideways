@@ -7,10 +7,10 @@ extends Node
 ## screen, fading down to a soft bed once a map is built. Its level is set by the
 ## Music bus (GameSettings).
 
+enum Mood { FULL, SOFT }
+
 const FOLDER := "res://assets/audio/music"
 const EXTENSIONS := ["mp3", "ogg", "wav"]
-
-enum Mood { FULL, SOFT }
 
 ## Level of each mood on top of the Music bus volume.
 const MOOD_DB := {Mood.FULL: 0.0, Mood.SOFT: -11.0}
@@ -107,5 +107,9 @@ func _fade_to(mood: Mood, seconds := FADE) -> void:
 	_tween = create_tween()
 	# Game speed is Engine.time_scale; the fade should take real seconds.
 	_tween.set_ignore_time_scale(true)
-	_tween.tween_property(_player, "volume_db", target, seconds) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	(
+		_tween
+		. tween_property(_player, "volume_db", target, seconds)
+		. set_trans(Tween.TRANS_SINE)
+		. set_ease(Tween.EASE_IN_OUT)
+	)

@@ -18,6 +18,8 @@ from lark.exceptions import UnexpectedInput
 
 from private_access import check_private_access
 
+FORMAT_WIDTH = 100
+
 
 def git(*args):
     return subprocess.check_output(["git", *args])
@@ -40,6 +42,16 @@ def edits(before, after):
             if op[0] != "equal"]
 
 
+def matches_base_format(path, before):
+    if not before:
+        return False
+    try:
+        expected = format_code(before, max_line_length=FORMAT_WIDTH)
+    except UnexpectedInput:
+        return False
+    return path.read_bytes() == expected.encode("utf-8")
+
+
 def check_file(path, before):
     source = path.read_text(encoding="utf-8")
     lines = source.splitlines(keepends=True)
@@ -53,7 +65,7 @@ def check_file(path, before):
     findings = []
     try:
         problems = lint_code(source)
-        formatted = format_code(source, max_line_length=100)
+        formatted = format_code(source, max_line_length=FORMAT_WIDTH)
     except UnexpectedInput as error:
         return [f"{path}:{error.line}: GDScript parser: {error.get_context(source).strip()}"]
     # Some rules report on the declaration, although edits inside its body
@@ -63,9 +75,16 @@ def check_file(path, before):
     except UnexpectedInput:
         # A change can repair old syntax that this toolkit could not parse.
         previous = Counter((p.name, p.description) for p in problems)
+    previous_length = len(before.splitlines())
     for problem in problems:
         key = (problem.name, problem.description)
-        if problem.line - 1 in changed or previous[key] <= 0:
+        if problem.name == "max-file-lines":
+            # This finding is reported on EOF regardless of which line caused it.
+            grew = previous[key] <= 0 or len(lines) > previous_length
+            report = grew and not matches_base_format(path, before)
+        else:
+            report = problem.line - 1 in changed or previous[key] <= 0
+        if report:
             findings.append(f"{path}:{problem.line}: {problem.description} ({problem.name})")
         previous[key] -= 1
     for _, start, end, _, _ in edits(lines, formatted.splitlines(keepends=True)):

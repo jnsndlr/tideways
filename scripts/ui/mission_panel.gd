@@ -29,11 +29,13 @@ func setup(simulation: Simulation, mi: Mission, sidebar: Control, make_label: Ca
 	_title = make_label.call("MISSION · " + mission.title.to_upper(), 13, HudStyle.ACCENT, true)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.mouse_filter = Control.MOUSE_FILTER_STOP
-	_title.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_folded = not _folded
-			_brief.visible = not _folded and mission.brief != ""
-			_rows.visible = not _folded)
+	_title.gui_input.connect(
+		func(e):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_folded = not _folded
+				_brief.visible = not _folded and mission.brief != ""
+				_rows.visible = not _folded
+	)
 	head.add_child(_title)
 	_day = make_label.call("", 12, HudStyle.MUTED)
 	head.add_child(_day)

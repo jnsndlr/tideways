@@ -17,7 +17,7 @@ extends RefCounted
 
 var title := ""
 var brief := ""
-var days := 0                  # 0: no limit
+var days := 0  # 0: no limit
 var goals: Array[Dictionary] = []
 var start_day := -1
 

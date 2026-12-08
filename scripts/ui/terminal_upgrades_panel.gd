@@ -13,6 +13,7 @@ func setup(title: Label) -> void:
 	add_theme_constant_override("separation", 4)
 	add_child(title)
 	add_child(HSeparator.new())
+	_rows.name = "UpgradeRows"
 	add_child(_rows)
 
 
@@ -57,7 +58,13 @@ func _same_rows(offers: Array[TerminalUpgrade]) -> bool:
 	for i in offers.size():
 		var a := offers[i]
 		var b := _offers[i]
-		if a.kind != b.kind or a.slip != b.slip or a.title != b.title or a.price != b.price or a.build_minutes != b.build_minutes:
+		if (
+			a.kind != b.kind
+			or a.slip != b.slip
+			or a.title != b.title
+			or a.price != b.price
+			or a.build_minutes != b.build_minutes
+		):
 			return false
 		if not (is_nan(a.v) and is_nan(b.v)) and not is_equal_approx(a.v, b.v):
 			return false

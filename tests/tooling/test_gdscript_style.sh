@@ -19,6 +19,44 @@ git add sample.gd chooser.gd
 git -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m baseline
 check() { uv run --locked --script "$checker" --base HEAD; }
 
+write_long_script() {
+  printf 'extends Node\n'
+  for ((i=1; i<=$1; i++)); do
+    printf '# Existing line %s\n' "$i"
+  done
+  printf '# %s\n' "$2"
+}
+write_long_script 1010 "Original end" > long.gd
+git add long.gd
+git -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m length
+write_long_script 1008 "Changed end" > long.gd
+check
+write_long_script 1011 "Original end" > long.gd
+if check > output; then
+  echo "Growth above the existing file length was accepted" >&2
+  exit 1
+fi
+grep -F 'long.gd:' output | grep -F 'max-file-lines'
+git restore long.gd
+
+# gdformat inserts two blank lines after extends, taking this base across 1,000.
+write_long_script 996 "Original end" > format_only.gd
+printf 'func example() -> int:\n\treturn 1\n' >> format_only.gd
+git add format_only.gd
+git -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m formatter-base
+{ printf 'extends Node\n\n\n'; git show HEAD:format_only.gd | tail -n +2; } > format_only.gd
+check
+cp format_only.gd newly_oversized.gd
+sed 's/return 1/return 2/' newly_oversized.gd > format_only.gd
+if check > output; then
+  echo "A changed return value or a new oversized file escaped the length check" >&2
+  exit 1
+fi
+grep -F 'format_only.gd:' output | grep -F 'max-file-lines'
+grep -F 'newly_oversized.gd:' output | grep -F 'max-file-lines'
+git restore format_only.gd
+rm newly_oversized.gd
+
 printf '\n\nfunc added() -> int:\n\treturn 1\n' >> sample.gd
 check
 write_chooser 6 > chooser.gd

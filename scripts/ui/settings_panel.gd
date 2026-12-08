@@ -11,13 +11,19 @@ const MUTED := Color(0.58, 0.66, 0.68)
 const ACCENT := Color(0.47, 0.86, 0.6)
 
 ## Bus -> label shown.
-const SLIDERS := [["Master", "Master volume"], ["Music", "Music"], ["Radio", "Radio calls"],
-	["Effects", "Interface sounds"], ["Ambience", "Environment sounds"]]
+const SLIDERS := [
+	["Master", "Master volume"],
+	["Music", "Music"],
+	["Radio", "Radio calls"],
+	["Effects", "Interface sounds"],
+	["Ambience", "Environment sounds"]
+]
 ## Flag -> label shown.
 const TOGGLES := [["floating_costs", "Show running costs over boats as they're paid"]]
 ## Map layers, as flags too. Water areas only exist on maps that have them.
-const MAP_TOGGLES := [["show_routes", "Ferry routes"], ["show_names", "Town names"],
-	["show_areas", "Water areas"]]
+const MAP_TOGGLES := [
+	["show_routes", "Ferry routes"], ["show_names", "Town names"], ["show_areas", "Water areas"]
+]
 
 var _close: Button
 var _save_error := Label.new()
@@ -101,10 +107,12 @@ func _toggle(key: String, text: String) -> CheckButton:
 	check.text = text
 	check.button_pressed = GameSettings.flag(key)
 	check.add_theme_font_size_override("font_size", 15)
-	check.toggled.connect(func(on: bool) -> void:
-		var err := GameSettings.set_flag(key, on)
-		check.set_pressed_no_signal(GameSettings.flag(key))
-		_show_save_result(err))
+	check.toggled.connect(
+		func(on: bool) -> void:
+			var err := GameSettings.set_flag(key, on)
+			check.set_pressed_no_signal(GameSettings.flag(key))
+			_show_save_result(err)
+	)
 	return check
 
 
@@ -130,12 +138,14 @@ func _volume_row(bus: String, text: String) -> Control:
 	var show := func(v: float) -> void:
 		pct.text = "Off" if v <= 0.001 else "%d%%" % roundi(v * 100.0)
 	show.call(slider.value)
-	slider.value_changed.connect(func(v: float) -> void:
-		var err := GameSettings.set_volume(bus, v)
-		var applied := GameSettings.volume(bus)
-		slider.set_value_no_signal(applied)
-		show.call(applied)
-		_show_save_result(err))
+	slider.value_changed.connect(
+		func(v: float) -> void:
+			var err := GameSettings.set_volume(bus, v)
+			var applied := GameSettings.volume(bus)
+			slider.set_value_no_signal(applied)
+			show.call(applied)
+			_show_save_result(err)
+	)
 	return row
 
 
@@ -158,6 +168,11 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+	if (
+		event is InputEventKey
+		and event.pressed
+		and not event.echo
+		and (event as InputEventKey).physical_keycode == KEY_ESCAPE
+	):
 		get_viewport().set_input_as_handled()
 		close()

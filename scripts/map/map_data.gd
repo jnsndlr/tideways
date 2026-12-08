@@ -8,9 +8,12 @@ extends RefCounted
 const HOLDING_LANE_PRICE := 2500
 const TALL_SHIP_ISLAND := "Eagle Island"
 
+## Lane groups are keyed by route id; an idle terminal's one group by this.
+const NO_ROUTE := -1
+
 
 class Island:
-	var key := ""                   # durable within this region; shared by its terminal
+	var key := ""  # durable within this region; shared by its terminal
 	var id := 0
 	var name := ""
 	var center := Vector2.ZERO  # x, z
@@ -23,10 +26,10 @@ class Island:
 	# site off the town (the coast guard station)
 	var service_ramp := PackedVector3Array()
 	var radius := 120.0
-	var strength := 1.0             # elevation multiplier
+	var strength := 1.0  # elevation multiplier
 	var inhabited := true
 	var is_mainland := false
-	var mainland_port := false      # set against the mainland's shore (the layout's `mainland`)
+	var mainland_port := false  # set against the mainland's shore (the layout's `mainland`)
 	var population := 0
 	var growth := 0.0  # base % per year
 	var wildlife_appeal := 1.0  # how strongly it pulls marine wildlife visits
@@ -37,7 +40,7 @@ class Island:
 	# Shape (see Terrain.Stamp): 0 shape_seed samples the noise where the island stands.
 	var shape_seed := 0
 	var stretch := 1.0
-	var angle := 0.0                # radians
+	var angle := 0.0  # radians
 	var roughness := 1.0
 	var hills := 1.0
 	var peak := 0.0
@@ -46,7 +49,7 @@ class Island:
 	var forest := 1.0
 	var fields := 0.4
 
-	var ferry := true               # with no scenario: built at its first dock site
+	var ferry := true  # with no scenario: built at its first dock site
 	## Dock sites locked by hand in the layout (MapLayout.DockSpec), in the world.
 	## On an authored map a terminal can only stand at one of them, and every one
 	## is its own town (MapData.Town). Empty on a generated map.
@@ -64,9 +67,9 @@ class Island:
 class Town:
 	const PURCHASED_SITE_LANES := 2
 
-	var key := ""                   # "<island key>/<n>": n is its dock site (or 0)
+	var key := ""  # "<island key>/<n>": n is its dock site (or 0)
 	var id := 0
-	var island := 0                 # island id
+	var island := 0  # island id
 	var name := ""
 	var population := 0
 	var community_type := "residential"  # "rural", "residential", or "industrial"
@@ -79,18 +82,18 @@ class Town:
 	var has_dock := false
 	## The company's terminal stands here and is open (bought and finished).
 	var built := false
-	var site := -1                  # which of its island's dock_sites (-1: generated)
-	var center := Vector2.ZERO      # where planning measures from (island centre or shore)
-	var shore := Vector3.ZERO       # where the pier meets land, y = 0
-	var dock_dir := Vector3.FORWARD # horizontal unit vector pointing out to sea
-	var slips: Array[Slip] = []     # left → right along lateral()
+	var site := -1  # which of its island's dock_sites (-1: generated)
+	var center := Vector2.ZERO  # where planning measures from (island centre or shore)
+	var shore := Vector3.ZERO  # where the pier meets land, y = 0
+	var dock_dir := Vector3.FORWARD  # horizontal unit vector pointing out to sea
+	var slips: Array[Slip] = []  # left → right along lateral()
 	var lot_half_width := 36.0
 	# The approach: the lot stands at lot_y on the ground behind the shore, a trestle of
 	# approach_bays (Layout.TRESTLE_BAY each, the last landing on the span's hinge)
 	# running down from it. Fitted to the ground by MapGenerator._fit_approaches().
 	var approach_bays := 1
 	var lot_y := Layout.LOT_Y
-	var open_lanes := 0             # lanes paved at the start (more are bought); 0: the whole lot
+	var open_lanes := 0  # lanes paved at the start (more are bought); 0: the whole lot
 	## A positive quote reserves one expansion site on the left of this lot.
 	var lane_extension_price := 0
 	## Contiguous holding lanes needed alongside the extension for materials and machines.
@@ -244,9 +247,9 @@ class TownLot:
 ## where the pier meets the shore, +Z ("u") out to sea, +X ("v") lateral.
 class Harbour:
 	var id := 0
-	var island := 0                 # island id
-	var shore := Vector3.ZERO       # where the pier meets land, y = 0
-	var dir := Vector3.FORWARD      # horizontal unit vector pointing out to sea
+	var island := 0  # island id
+	var shore := Vector3.ZERO  # where the pier meets land, y = 0
+	var dir := Vector3.FORWARD  # horizontal unit vector pointing out to sea
 
 	func lateral() -> Vector3:
 		return Vector3.UP.cross(dir)
@@ -283,7 +286,8 @@ class Harbour:
 
 
 ## A small-boat pier with a T-head (see Layout's marina frame).
-class Marina extends Harbour:
+class Marina:
+	extends Harbour
 	## Regional expansion arm: lateral position and the resident sail/yacht counts.
 	var extra_arm := Vector3i.ZERO
 	## Finger slips out along the branch docks (filled in by WorldBuilder): each
@@ -313,7 +317,8 @@ class Marina extends Harbour:
 ## whose seaward face the boats lie against, bow to stern, all pointing `side`
 ## along v. They come in along the lane off the face from astern and crab in
 ## sideways, and leave the same way round: crab out, then ahead along the lane.
-class Wharf extends Harbour:
+class Wharf:
+	extends Harbour
 	var side := 1.0
 
 	func approach() -> Vector2:
@@ -335,7 +340,9 @@ class Wharf extends Harbour:
 
 
 ## The fishing boats' wharf.
-class FishQuay extends Wharf:
+class FishQuay:
+	extends Wharf
+
 	func berth_v(i: int) -> float:
 		return (i - (Layout.QUAY_BERTHS - 1) * 0.5) * Layout.QUAY_BERTH_SPACING
 
@@ -347,7 +354,9 @@ class FishQuay extends Wharf:
 
 
 ## Where the pilot boats and tugs that work with the ships are based.
-class PilotStation extends Wharf:
+class PilotStation:
+	extends Wharf
+
 	func berth_v(i: int) -> float:
 		return (i - (Layout.STATION_BERTHS - 1) * 0.5) * Layout.STATION_BERTH_SPACING
 
@@ -364,13 +373,13 @@ class HaulOut:
 	enum Kind { BEACH, ROCK, DOCK }
 	var id := 0
 	var kind := Kind.BEACH
-	var island := 0                 # island id it's on (may be an islet)
-	var near := 0                   # nearest inhabited island: its appeal, its name
-	var marina := -1                # a DOCK's marina id
-	var water := Vector3.ZERO       # where the group waits offshore, y = 0
-	var out := Vector3.FORWARD      # horizontal unit vector out to sea
-	var top := 0.0                  # a ROCK's or DOCK's flat top (beaches follow the ground)
-	var ledge := Transform3D()      # a ROCK's slab (+Z out to sea), drawn by WorldBuilder
+	var island := 0  # island id it's on (may be an islet)
+	var near := 0  # nearest inhabited island: its appeal, its name
+	var marina := -1  # a DOCK's marina id
+	var water := Vector3.ZERO  # where the group waits offshore, y = 0
+	var out := Vector3.FORWARD  # horizontal unit vector out to sea
+	var top := 0.0  # a ROCK's or DOCK's flat top (beaches follow the ground)
+	var ledge := Transform3D()  # a ROCK's slab (+Z out to sea), drawn by WorldBuilder
 	var ledge_size := Vector3.ONE
 	var spots: Array[HaulSpot] = []
 
@@ -386,7 +395,7 @@ class HaulSpot:
 	var edge := Vector3.ZERO
 	var entry := Vector3.ZERO
 	var yaw := 0.0
-	var big := true                 # room for a sea lion, not just a seal
+	var big := true  # room for a sea lion, not just a seal
 
 
 ## A berth at a terminal. It belongs to the terminal, not to a route: every
@@ -398,7 +407,7 @@ class Slip:
 	## Each size takes boats up to this FerryClass size (small 1–2, medium 3–4, large 5).
 	const LARGEST_BOAT := [0, 2, 4, 5]
 
-	var size := 1                   # 1 small, 2 medium, 3 large
+	var size := 1  # 1 small, 2 medium, 3 large
 	var routes: Array[int] = []
 	var tie_up := false
 	## Its lateral offset in the terminal frame once pinned (Town.slip_offset): NAN
@@ -425,9 +434,9 @@ class Route:
 	## Width in metres of each heading filter. Reserve this distance before the first turn.
 	const YAW_EASE_METRES := 16
 
-	var key := ""                   # independent of the runtime array position
+	var key := ""  # independent of the runtime array position
 	var id := 0
-	var a := 0      # town id
+	var a := 0  # town id
 	var b := 0
 	var curve: Curve3D
 	var length := 0.0
@@ -448,8 +457,12 @@ var islands: Array[Island] = []
 var towns: Array[Town] = []
 var routes: Array[Route] = []
 
-## Lane groups are keyed by route id; an idle terminal's one group by this.
-const NO_ROUTE := -1
+var marinas: Array[Marina] = []
+var quays: Array[FishQuay] = []
+var stations: Array[PilotStation] = []
+var haul_outs: Array[HaulOut] = []
+## Sandy beaches cut into the shore (MapGenerator._place_beaches).
+var beaches: Array[Beach] = []
 
 
 static func is_route(key: int) -> bool:
@@ -484,19 +497,13 @@ func town_by_key(key: String) -> Town:
 ## The island a town stands on.
 func island_of(t: Town) -> Island:
 	return islands[t.island]
-var marinas: Array[Marina] = []
-var quays: Array[FishQuay] = []
-var stations: Array[PilotStation] = []
-var haul_outs: Array[HaulOut] = []
-## Sandy beaches cut into the shore (MapGenerator._place_beaches).
-var beaches: Array[Beach] = []
 
 
 class Beach:
-	var shore := Vector3.ZERO       # the middle of its waterline, y = 0
-	var dir := Vector3.FORWARD      # out to sea
+	var shore := Vector3.ZERO  # the middle of its waterline, y = 0
+	var dir := Vector3.FORWARD  # out to sea
 	var half_width := 40.0
-	var beside := false             # next to a ferry lot or marina
+	var beside := false  # next to a ferry lot or marina
 
 
 ## Every wharf on the map: fish quays and pilot stations.

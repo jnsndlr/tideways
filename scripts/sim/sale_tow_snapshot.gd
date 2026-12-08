@@ -28,40 +28,41 @@ static func capture(tow: DeliveryTow) -> Dictionary:
 	var town := hull.here().town
 	if hull.tie_up >= town.slips.size():
 		return {}
+	var motion := tow.sale_motion()
 	var row := {
 		"hull": hull.fleet_key,
 		"name": hull.ferry_name,
 		"size": hull.fc.size,
 		"town": town.key,
 		"route": hull.route.key,
-		"reversed": hull._rev,
-		"ramp_synced": hull._ramp_synced,
+		"reversed": hull.voyage.reversed,
+		"ramp_synced": hull.dock_service.ramp_synced,
 		"condition": hull.condition,
 		"hull_basis":
 		[
-			SnapshotVector3.encode(hull.global_basis.x),
-			SnapshotVector3.encode(hull.global_basis.y),
-			SnapshotVector3.encode(hull.global_basis.z),
+			SnapshotVector3.encode(motion.hull_transform.basis.x),
+			SnapshotVector3.encode(motion.hull_transform.basis.y),
+			SnapshotVector3.encode(motion.hull_transform.basis.z),
 		],
-		"hull_position": SnapshotVector3.encode(hull.global_position),
-		"hull_speed": hull.speed,
+		"hull_position": SnapshotVector3.encode(motion.hull_transform.origin),
+		"hull_speed": motion.hull_speed,
 		"hull_lights": hull.room_seed,
 		"tug": tow.vessel_name,
 		"tug_lights": tow.room_seed,
-		"phase": DeliveryTow.Phase.keys()[tow.phase],
+		"phase": DeliveryTow.Phase.keys()[motion.phase],
 		"path": DeliveryChannelSnapshot.capture(tow.path),
-		"distance": tow.s,
-		"speed": tow.speed,
-		"committed": tow.committed,
-		"bob": tow._bob,
-		"yaw": tow._yaw,
-		"dock_yaw": tow._dock_yaw,
-		"flip": tow._flip,
-		"tug_position": SnapshotVector3.encode(tow.global_position)
+		"distance": motion.distance,
+		"speed": motion.speed,
+		"committed": motion.committed,
+		"bob": motion.bob,
+		"yaw": motion.yaw,
+		"dock_yaw": motion.dock_yaw,
+		"flip": motion.flip,
+		"tug_position": SnapshotVector3.encode(motion.tug_position)
 	}
 	# A manually stopped hull can be sold partway through a shift to a reserved slip.
-	if hull.tie_up < 0 or tow._berth.distance_to(hull._tie_up_point(hull.tie_up)) > 0.5:
-		row.pickup = SnapshotVector3.encode(tow._berth)
+	if hull.tie_up < 0 or tow.pickup_point().distance_to(hull.slip_position(hull.tie_up)) > 0.5:
+		row.pickup = SnapshotVector3.encode(tow.pickup_point())
 	if hull.tie_up >= 0:
 		row.offset = town.slip_offset(hull.tie_up)
 		row.tie_up = town.slips[hull.tie_up].tie_up
@@ -86,7 +87,7 @@ static func restore(row: Variant, sim: Simulation) -> bool:
 		return false
 	var hull := sim.create_ferry_actor(row.hull, route, row.name, int(row.size))
 	hull.purchased = not original
-	hull._rev = row.reversed
+	hull.voyage.reversed = row.reversed
 	if slot >= 0:
 		hull.start_delivery(term, slot)
 	else:
@@ -95,7 +96,7 @@ static func restore(row: Variant, sim: Simulation) -> bool:
 		hull.berth = Ferry.Berth.DELIVERING
 	if row.has("pickup"):
 		hull.global_position = SnapshotVector3.decode(row.pickup)
-	hull._ramp_synced = row.ramp_synced
+	hull.dock_service.ramp_synced = row.ramp_synced
 	hull.room_seed = row.hull_lights
 	hull.condition = row.condition
 	var path := DeliveryChannelSnapshot.read(row.path, hull, hull.global_position)
@@ -107,63 +108,36 @@ static func restore(row: Variant, sim: Simulation) -> bool:
 	var tow := DeliveryTow.new()
 	sim.add_child(tow)
 	tow.setup(sim, hull, path, true)
-	if not _install_motion(row, tow):
+	if not tow.resume_sale(_read_motion(row)):
 		return false
+	tow.vessel_name = row.tug
+	tow.name = row.tug
+	tow.room_seed = row.tug_lights
 	sim.tows.append(tow)
 	sim.marine.register(tow, MarineTraffic.RANK_FERRY)
 	return true
 
 
-static func _install_motion(row: Dictionary, tow: DeliveryTow) -> bool:
-	var hull := tow.ferry
-	var phase: DeliveryTow.Phase = DeliveryTow.Phase[row.phase]
-	var leaving := phase == DeliveryTow.Phase.PULLING
-	var limit := tow._out.length - tow._gap() if leaving else tow._back.length
-	if row.distance < 0 or row.distance > limit or row.speed < 0 or row.speed > tow.cruise + 0.001:
-		return false
-	if (
-		phase == DeliveryTow.Phase.TURNING
-		and (not is_equal_approx(row.distance, limit) or row.speed != 0)
-	):
-		return false
-	if not is_equal_approx(row.hull_speed, row.speed if leaving else 0.0):
-		return false
-	if row.committed != (not leaving or row.distance < Terminal.REFIT_HOLD):
-		return false
-	var hull_at := tow._out.sample(row.distance) if leaving else Vector2(tow._berth.x, tow._berth.z)
-	var tug_at := (
-		tow._out.sample(row.distance + tow._gap()) if leaving else tow._back.sample(row.distance)
-	)
-	var saved_hull := SnapshotVector3.decode(row.hull_position)
-	var saved_tug := SnapshotVector3.decode(row.tug_position)
-	if (
-		saved_hull.distance_to(Vector3(hull_at.x, 0, hull_at.y)) > 0.1
-		or saved_tug.distance_to(Vector3(tug_at.x, 0, tug_at.y)) > 0.1
-	):
-		return false
-	tow.phase = phase
-	tow.s = row.distance
-	tow.speed = row.speed
-	tow.committed = row.committed
-	tow._dock_yaw = row.dock_yaw
-	tow._flip = row.flip
-	tow._bob = row.bob
-	tow.vessel_name = row.tug
-	tow.name = row.tug
-	tow.room_seed = row.tug_lights
-	tow._set_pose(Vector2(saved_tug.x, saved_tug.z), row.yaw, 0)
+static func _read_motion(row: Dictionary) -> DeliveryTow.SaleMotion:
+	var motion := DeliveryTow.SaleMotion.new()
+	motion.phase = DeliveryTow.Phase[row.phase]
+	motion.distance = row.distance
+	motion.speed = row.speed
+	motion.committed = row.committed
+	motion.dock_yaw = row.dock_yaw
+	motion.flip = row.flip
+	motion.bob = row.bob
+	motion.yaw = row.yaw
+	motion.tug_position = SnapshotVector3.decode(row.tug_position)
 	var axes: Array = row.hull_basis
 	var basis := Basis(
 		SnapshotVector3.decode(axes[0]),
 		SnapshotVector3.decode(axes[1]),
 		SnapshotVector3.decode(axes[2])
 	)
-	hull.global_transform = Transform3D(basis, saved_hull)
-	hull.speed = row.hull_speed
-	if leaving:
-		tow.consort = hull
-		hull.consort = tow
-	return true
+	motion.hull_transform = Transform3D(basis, SnapshotVector3.decode(row.hull_position))
+	motion.hull_speed = row.hull_speed
+	return motion
 
 
 static func _route(sim: Simulation, term: Terminal, key: String) -> MapData.Route:

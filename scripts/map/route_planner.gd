@@ -38,7 +38,9 @@ func _init(t: Terrain, half_size: float, should_stop := Callable()) -> void:
 		for i in n:
 			var c := center(Vector2i(i, j))
 			var h := terrain.height_at(c.x, c.y)
-			for o: Vector2 in [Vector2(-10, -10), Vector2(10, -10), Vector2(-10, 10), Vector2(10, 10)]:
+			for o: Vector2 in [
+				Vector2(-10, -10), Vector2(10, -10), Vector2(-10, 10), Vector2(10, 10)
+			]:
 				h = maxf(h, terrain.height_at(c.x + o.x, c.y + o.y))
 			land[j * n + i] = 1 if h > LAND_DEPTH else 0
 	dist = LandDistanceField.compute(land, n, CELL, should_stop)
@@ -59,7 +61,9 @@ func _init(t: Terrain, half_size: float, should_stop := Callable()) -> void:
 
 
 func cell(p: Vector2) -> Vector2i:
-	return Vector2i(clampi(floori((p.x + ext) / CELL), 0, n - 1), clampi(floori((p.y + ext) / CELL), 0, n - 1))
+	return Vector2i(
+		clampi(floori((p.x + ext) / CELL), 0, n - 1), clampi(floori((p.y + ext) / CELL), 0, n - 1)
+	)
 
 
 func center(c: Vector2i) -> Vector2:
@@ -74,14 +78,18 @@ func clearance_at(p: Vector2) -> float:
 ## The room `p` must keep off land on a route whose ends lie at `s` and `g`: none
 ## extra at the ends, rising `slope` metres per metre out from `taper_from`
 ## metres, up to `full`.
-static func need_at(p: Vector2, s: Vector2, g: Vector2, full: float, taper_from: float, slope: float) -> float:
+static func need_at(
+	p: Vector2, s: Vector2, g: Vector2, full: float, taper_from: float, slope: float
+) -> float:
 	var out := minf(p.distance_to(s), p.distance_to(g)) - taper_from
 	return clampf(out * slope, MIN_CLEAR, maxf(full, MIN_CLEAR))
 
 
 ## A path from `s` to `g` keeping need_at(...) off land, as the fewest straight
 ## legs (s, corners..., g), or empty if there is none.
-func waypoints(s: Vector2, g: Vector2, full: float, taper_from: float, slope: float, should_stop := Callable()) -> PackedVector2Array:
+func waypoints(
+	s: Vector2, g: Vector2, full: float, taper_from: float, slope: float, should_stop := Callable()
+) -> PackedVector2Array:
 	if should_stop.is_valid() and should_stop.call():
 		return PackedVector2Array()
 	_close_near(s, g, full, taper_from, slope)
@@ -127,7 +135,11 @@ func _nearest_open(c: Vector2i) -> Vector2i:
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
 				var q := c + Vector2i(i, j)
-				if maxi(absi(i), absi(j)) == r and _grid.region.has_point(q) and not _grid.is_point_solid(q):
+				if (
+					maxi(absi(i), absi(j)) == r
+					and _grid.region.has_point(q)
+					and not _grid.is_point_solid(q)
+				):
 					return q
 	return Vector2i(-1, -1)
 

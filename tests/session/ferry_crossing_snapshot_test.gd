@@ -23,12 +23,12 @@ func _castaway_pose() -> void:
 	hull.state = Ferry.State.SAILING
 	hull.itinerary.call = 1
 	hull.traveled = 30
-	hull._lie = 0.018
+	hull.landing.lie = 0.018
 	hull.place_underway()
 	var visible := hull.global_transform
 	hull._update_lie(DT)
 	check(
-		hull._lie < 0.018 and hull.global_transform == visible,
+		hull.landing.lie < 0.018 and hull.global_transform == visible,
 		"Landing angle eases after the visible castaway pose is applied"
 	)
 	var copy := _world()
@@ -40,7 +40,7 @@ func _castaway_pose() -> void:
 	check(
 		(
 			copy.ferries[0].global_transform.is_equal_approx(visible)
-			and copy.ferries[0]._lie == hull._lie
+			and copy.ferries[0].landing.lie == hull.landing.lie
 		),
 		"Restore both the displayed pose and the angle for the next frame"
 	)
@@ -127,8 +127,8 @@ func _run_case(reverse: bool) -> void:
 		_step(ferry)
 		if (
 			casting_off.is_empty()
-			and ferry._casting_off
-			and ferry._ramp(ferry.here()).apron_fraction >= 0.4
+			and ferry.dock_service.casting_off
+			and ferry.ramp_at(ferry.here()).apron_fraction >= 0.4
 		):
 			casting_off = _save(ferry)
 		if departure_minute < 0 and ferry.state == Ferry.State.SAILING:
@@ -313,7 +313,7 @@ func _compare_resume(
 	if restored:
 		var checkpoint := saved.duplicate(true)
 		if not forward_leader.is_empty():
-			var rig := ferry._last_sent
+			var rig := ferry.dock_service.dispatch_leader
 			check(
 				(
 					is_instance_valid(rig)
@@ -380,7 +380,7 @@ func _arrive_and_board_again(ferry: Ferry) -> Dictionary:
 	for frame in LIMIT:
 		_step(ferry)
 		if ferry.state == Ferry.State.UNLOADING and unloading.is_empty():
-			for car in ferry._unload_queue:
+			for car in ferry.unloading.vehicles:
 				unloading.append(car.model)
 		if next.fare_paid > 0:
 			break

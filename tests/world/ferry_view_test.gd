@@ -37,7 +37,7 @@ func run() -> void:
 	ferry._update_trail(delta)
 	check_wind(view, expected + Vector2(0, -2.0) * (1.5 * delta))
 	ferry.voyage.arrive()
-	var ramp := ferry._ramp(ferry.here())
+	var ramp := ferry.ramp_at(ferry.here())
 	if ramp:
 		ramp.snap_down()
 	ferry.advance_service(0.0)

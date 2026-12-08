@@ -6,16 +6,16 @@ extends RefCounted
 enum Hull { SLOOP, CONTAINER, TANKER, BULK_CARRIER, TRAWLER, MOTOR_YACHT, PILOT_BOAT, TUG }
 
 var id := ""
-var kind := ""                  # its class, for the HUD ("Sailboat")
-var type_name := ""             # this type of it ("Cruising yacht")
-var weight := 1.0               # how often it turns up among its class
+var kind := ""  # its class, for the HUD ("Sailboat")
+var type_name := ""  # this type of it ("Cruising yacht")
+var weight := 1.0  # how often it turns up among its class
 
 # The hull itself, and the clearance kept round it (the capsule other vessels keep
 # out of stands `pad` proud of it).
 var half_length := 5.4
 var half_beam := 1.86
 var pad := 0.0
-var draft := 3.0                # depth of water it floats in
+var draft := 3.0  # depth of water it floats in
 
 # Handling. A sailboat's `cruise` is on a beam reach in a moderate breeze; it
 # motors at `motor_speed`.
@@ -23,7 +23,7 @@ var cruise := 9.0
 var motor_speed := 6.0
 var accel := 1.05
 var decel := 1.8
-var turn := 0.45                # rad/s (under sail, for a sailboat)
+var turn := 0.45  # rad/s (under sail, for a sailboat)
 var motor_turn := 0.8
 
 # Wake: breadcrumbs dropped every `wake_spacing` metres and kept `wake_life`
@@ -40,7 +40,7 @@ var shape := Vector4(4.2, 0.0, 0.9, 0.9)
 # Scaled types retain their base hull family (e.g. the feeder uses the container hull).
 var hull: Hull
 var size_factor := 1.0
-var variants := 1               # range of variant indices available when spawning
+var variants := 1  # range of variant indices available when spawning
 ## A real-size model drawn as is, in place of its hull family's (marina slip powerboats).
 var art_path := ""
 

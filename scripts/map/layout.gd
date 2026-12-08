@@ -5,22 +5,22 @@ extends RefCounted
 ## Terminal-local frame: origin where the pier meets the shore, +Z ("u") points out to
 ## sea along the pier, +X ("v") is lateral. The holding lot sits at negative u.
 
-const LOT_Y := 3.15             # top surface of lot, piers and ferry car deck
-const RAMP_HINGE_U := 2.0        # transfer span hinge along the dock axis
-const LOT_FRONT := -6.0         # seaward edge of the holding lot
+const LOT_Y := 3.15  # top surface of lot, piers and ferry car deck
+const RAMP_HINGE_U := 2.0  # transfer span hinge along the dock axis
+const LOT_FRONT := -6.0  # seaward edge of the holding lot
 const LOT_LENGTH := 72.0
 const LOT_BACK := LOT_FRONT - LOT_LENGTH  # road entrance edge
-const PIER_END := 30.0          # end of the pier / transfer span
-const LANE_HEAD := -15.0         # first queue slot in each lane
+const PIER_END := 30.0  # end of the pier / transfer span
+const LANE_HEAD := -15.0  # first queue slot in each lane
 const LANE_WIDTH := 7.2
-const EXIT_CLEAR := 8.7         # lanes keep clear of the central exit lane
-const EXIT_V := 2.4             # lateral position of the exit lane
+const EXIT_CLEAR := 8.7  # lanes keep clear of the central exit lane
+const EXIT_V := 2.4  # lateral position of the exit lane
 # Ticket-plaza model origin, vehicle centres and extent of its tapered approach.
 const TICKET_U := LOT_BACK - 6.0
 const TICKET_LANES := [-14.4, -8.4, -EXIT_V]
 const TICKET_EXTRA_WIDTH := 12.8
 const TICKET_FAN_LENGTH := 30.0
-const SLOT := 7.8               # spacing between queued cars
+const SLOT := 7.8  # spacing between queued cars
 # Far enough apart that ferries at neighbouring slips, lying alongside or
 # coming and going straight in and out, never come near each other.
 const MAX_WORKING_SLIPS := 3
@@ -32,14 +32,16 @@ const SLIP_SPACING := 60.0
 const TIE_UP_SPACING := 45.0
 const FERRY_HALF := 45.0
 const DOCK_U := PIER_END + FERRY_HALF + 0.4  # centre of a 90 m hull docked (route ends)
-const CHANNEL_BUOY_U := PIER_END + 138.0     # each slip's pair of channel buoys
+const CHANNEL_BUOY_U := PIER_END + 138.0  # each slip's pair of channel buoys
 # Each slip's wing walls (u, v of the starboard one's ends, mirrored to port): one
 # straight wall either side, splayed WING_ANGLE off the centreline, that takes
 # any size of hull's end.
 const WING_ANGLE := deg_to_rad(38.0)
 const WING_LENGTH := 24.0
-const WING_WALL := [Vector2(PIER_END + 0.9, 9.0),
-	Vector2(PIER_END + 0.9 + WING_LENGTH * cos(WING_ANGLE), 9.0 + WING_LENGTH * sin(WING_ANGLE))]
+const WING_WALL := [
+	Vector2(PIER_END + 0.9, 9.0),
+	Vector2(PIER_END + 0.9 + WING_LENGTH * cos(WING_ANGLE), 9.0 + WING_LENGTH * sin(WING_ANGLE))
+]
 # Guide dolphins either side of each slip (u, v off the centreline, cluster
 # radius): an inner pair the longer hulls lie against, and a lit outer pair that
 # lines ferries up coming in.
@@ -48,7 +50,6 @@ const DOLPHIN_OUTER := Vector3(PIER_END + 87.0, 20.7, 4.05)
 # Maximum fender face offset and depth behind it, in metres.
 const SLIP_FACE_MAX := 20.7
 const DOLPHIN_DEPTH := 5.8
-
 
 const DECK_Y := LOT_Y
 
@@ -63,12 +64,40 @@ const TRESTLE_BAY := 12.0
 const TRESTLE_VC := 18.0
 const TRESTLE_MAX_GRADE := 0.075
 const TRESTLE_MAX_BAYS := 8
-const TRESTLE_SLAB := 0.7          # deck top to the underside of its slab
+const TRESTLE_SLAB := 0.7  # deck top to the underside of its slab
 # The trestle's deck edges across its slip's centreline (walkway on -v, barrier on +v).
 const TRESTLE_V_WALK := -9.2
 const TRESTLE_V_OUT := 7.55
-const TRESTLE_LAMP_V := 7.41       # the light poles stand on the barrier
+const TRESTLE_LAMP_V := 7.41  # the light poles stand on the barrier
 const TRESTLE_LAMP_Y := 0.85
+
+# Marina frame, like a terminal's: origin where the pier meets the shore, +Z ("u")
+# out along the pier. The pier ends in a T-head; sailboats lie bow-in against its
+# seaward face, side by side, and back straight out to MARINA_BACKOUT_U to leave.
+const MARINA_PIER_END := 48.0
+const MARINA_HEAD_U := 51.0  # centre of the T-head float
+const MARINA_HEAD_HALF := 21.6  # its half length along v
+const MARINA_BERTHS := 4
+const MARINA_BERTH_SPACING := 9.0
+const MARINA_BERTH_U := 61.8  # moored hull centre (bow just off the float)
+const MARINA_BACKOUT_U := 87.0  # where a departing boat stops reversing
+const MARINA_APPROACH_U := 99.0  # where an arriving boat lines up for its berth
+# Fish quay frame, like a marina's. A jetty runs out to a wharf along v whose
+# seaward face (at QUAY_FACE_U) the boats lie alongside, bow to stern, pointing
+# the quay's `side` along v. They come and go along the lane QUAY_LANE_U out,
+# running QUAY_RUN either side of the wharf, crabbing between it and the berth.
+const QUAY_JETTY_END := 21.0
+const QUAY_FACE_U := 39.0
+const QUAY_HALF := 72.0  # the wharf's half length along v
+const QUAY_BERTHS := 2
+const QUAY_BERTH_SPACING := 69.0
+const QUAY_FENDER := 1.5  # between the face and a hull lying alongside
+const QUAY_LANE_U := 90.0
+const QUAY_RUN := 180.0
+# A pilot station is laid out like a fish quay, with a berth more for its
+# shorter boats.
+const STATION_BERTHS := 3
+const STATION_BERTH_SPACING := 48.0
 
 
 ## The road's height at `u` from the lot's edge (u0, h0) to the span's hinge (u1, h1).
@@ -94,36 +123,6 @@ static func approach_y(u: float, u0: float, h0: float, u1: float, h1: float) -> 
 static func approach_rise(bays: int) -> float:
 	var length := TRESTLE_BAY * bays
 	return TRESTLE_MAX_GRADE * length * (1.0 - minf(TRESTLE_VC / length, 0.5))
-
-# Marina frame, like a terminal's: origin where the pier meets the shore, +Z ("u")
-# out along the pier. The pier ends in a T-head; sailboats lie bow-in against its
-# seaward face, side by side, and back straight out to MARINA_BACKOUT_U to leave.
-const MARINA_PIER_END := 48.0
-const MARINA_HEAD_U := 51.0        # centre of the T-head float
-const MARINA_HEAD_HALF := 21.6      # its half length along v
-const MARINA_BERTHS := 4
-const MARINA_BERTH_SPACING := 9.0
-const MARINA_BERTH_U := 61.8       # moored hull centre (bow just off the float)
-const MARINA_BACKOUT_U := 87.0     # where a departing boat stops reversing
-const MARINA_APPROACH_U := 99.0    # where an arriving boat lines up for its berth
-
-
-# Fish quay frame, like a marina's. A jetty runs out to a wharf along v whose
-# seaward face (at QUAY_FACE_U) the boats lie alongside, bow to stern, pointing
-# the quay's `side` along v. They come and go along the lane QUAY_LANE_U out,
-# running QUAY_RUN either side of the wharf, crabbing between it and the berth.
-const QUAY_JETTY_END := 21.0
-const QUAY_FACE_U := 39.0
-const QUAY_HALF := 72.0            # the wharf's half length along v
-const QUAY_BERTHS := 2
-const QUAY_BERTH_SPACING := 69.0
-const QUAY_FENDER := 1.5           # between the face and a hull lying alongside
-const QUAY_LANE_U := 90.0
-const QUAY_RUN := 180.0
-# A pilot station is laid out like a fish quay, with a berth more for its
-# shorter boats.
-const STATION_BERTHS := 3
-const STATION_BERTH_SPACING := 48.0
 
 
 ## Lateral lane positions grouped per slip (left → right), clear of the exit lane.

@@ -25,7 +25,13 @@ var _shown: Dictionary[String, Variant] = {}
 var _last_species := ""
 
 
-func _init(town: MapData.Town, terminal: Terminal, simulation: Simulation, animals: Wildlife, can_buy_docks: bool) -> void:
+func _init(
+	town: MapData.Town,
+	terminal: Terminal,
+	simulation: Simulation,
+	animals: Wildlife,
+	can_buy_docks: bool
+) -> void:
 	isl = town
 	term = terminal
 	sim = simulation
@@ -96,9 +102,15 @@ func refresh() -> void:
 			_update("Vehicles waiting", str(queue.waiting))
 		_update("Lanes", _lanes_text(term))
 		if _indices.has("In newest lane"):
-			if _changed("Newest waiting", queue.newest_waiting) or _shown.get("Newest inbound") != queue.newest_inbound:
+			if (
+				_changed("Newest waiting", queue.newest_waiting)
+				or _shown.get("Newest inbound") != queue.newest_inbound
+			):
 				_shown["Newest inbound"] = queue.newest_inbound
-				_update("In newest lane", "%d waiting · %d spaces inbound" % [queue.newest_waiting, queue.newest_inbound])
+				_update(
+					"In newest lane",
+					"%d waiting · %d spaces inbound" % [queue.newest_waiting, queue.newest_inbound]
+				)
 	if _clock != now or _queue_dirty or _layout_dirty:
 		_refresh_live()
 	_clock = now
@@ -327,7 +339,12 @@ func _build_rows() -> Array:
 			var stage: String = {
 				Terminal.RefitStage.CLEARING: "Slip closed · waiting for it to clear",
 				Terminal.RefitStage.ARRIVING: "Crane scow coming in",
-				Terminal.RefitStage.WORKING: "Driving piles for the new slip" if term.refit_new else "Driving new dolphins and wing walls",
+				Terminal.RefitStage.WORKING:
+				(
+					"Driving piles for the new slip"
+					if term.refit_new
+					else "Driving new dolphins and wing walls"
+				),
 				Terminal.RefitStage.LEAVING: "Crane scow leaving",
 			}[term.refit_stage]
 			rows.append(["New slip" if term.refit_new else "Slip refit", stage])
@@ -337,7 +354,9 @@ func _build_rows() -> Array:
 		if isl.lane_extension_price > 0 and term.has_service():
 			var destination := sim.map.towns[term.lane_keys()[0]].name
 			rows.append(["Extra lane to", destination])
-			var lane_work := term.build_remaining > 0.0 or term.work_stage == Terminal.WorkStage.DRAINING
+			var lane_work := (
+				term.build_remaining > 0.0 or term.work_stage == Terminal.WorkStage.DRAINING
+			)
 			if queue.has_newest and not lane_work:
 				rows.append(["In newest lane", ""])
 			if lane_work:
@@ -354,9 +373,25 @@ func _build_rows() -> Array:
 				if term.work_stage != Terminal.WorkStage.DRAINING:
 					rows.append(["Lane opens in", ""])
 			elif not term.site_lanes.is_empty():
-				rows.append(["Unpaved lot", "room for %d more lane%s" % [term.site_lanes.size(), "" if term.site_lanes.size() == 1 else "s"]])
+				rows.append(
+					[
+						"Unpaved lot",
+						(
+							"room for %d more lane%s"
+							% [term.site_lanes.size(), "" if term.site_lanes.size() == 1 else "s"]
+						)
+					]
+				)
 			elif not queue.has_newest and term.can_stage_construction():
-				rows.append(["While building", _staging_loss(isl.construction_staging_lanes, term.slots_per_lane) + " closed"])
+				rows.append(
+					[
+						"While building",
+						(
+							_staging_loss(isl.construction_staging_lanes, term.slots_per_lane)
+							+ " closed"
+						)
+					]
+				)
 		if term.has_service():
 			rows.append(["Avg. wait", ""])
 		rows.append(["Carried today", ""])
@@ -396,7 +431,15 @@ func _slips_text(isl: MapData.Town) -> String:
 			if not r.in_service:
 				continue
 			names.append(sim.map.towns[r.b if r.a == isl.id else r.a].name.trim_suffix(" Island"))
-		parts.append("%s: %s" % [slip.size_name().capitalize(), ", ".join(names) if not names.is_empty() else "idle"])
+		parts.append(
+			(
+				"%s: %s"
+				% [
+					slip.size_name().capitalize(),
+					", ".join(names) if not names.is_empty() else "idle"
+				]
+			)
+		)
 	return " · ".join(parts)
 
 
@@ -407,7 +450,12 @@ func _lanes_text(term: Terminal) -> String:
 		var parts: PackedStringArray = []
 		for dest in summary.destinations:
 			var name: String = sim.map.towns[dest.town_id].name.trim_suffix(" Island")
-			parts.append("%s %d%s" % [name, dest.lanes, " (%d sharing)" % dest.sharing if dest.sharing > 0 else ""])
+			parts.append(
+				(
+					"%s %d%s"
+					% [name, dest.lanes, " (%d sharing)" % dest.sharing if dest.sharing > 0 else ""]
+				)
+			)
 		_lane_text = " · ".join(parts) if not parts.is_empty() else "-"
 		_displayed_queue = summary
 	return _lane_text

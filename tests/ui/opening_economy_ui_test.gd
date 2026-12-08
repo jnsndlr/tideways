@@ -52,21 +52,31 @@ func play_opening() -> bool:
 func check_finances(hud: Hud, ledger: CompanyLedger) -> bool:
 	if not await click_speed_stop(0) or not await press("FINANCES"):
 		return false
-	var panel := hud._finance_panel
-	if not panel.is_visible_in_tree() or panel._cash.text != HudStyle.fmt_money(ledger.cash):
+	var panel := ui_control(hud, "Finances")
+	if (
+		not panel.is_visible_in_tree()
+		or ui_label(panel, "AvailableCash").text != HudStyle.fmt_money(ledger.cash)
+	):
 		return fail("Finances did not show the company's current cash")
 	for line: String in ["fares", "fuel", "crew"]:
 		var amount: float = ledger.today[line]
 		var expected := HudStyle.fmt_money(amount)
 		if line != "fares":
 			expected = "-" + expected
-		if amount <= 0.0 or panel._cells[[line, 0]].text != expected:
+		if amount <= 0.0 or ui_label(panel, line + "_today").text != expected:
 			return fail("Finances should show the posted first-sailing %s" % line)
 	var net := CompanyLedger.net(ledger.today)
 	var displayed_net := ("+" if net > 0.0 else "") + HudStyle.fmt_money(net)
-	if panel._cells[["net", 0]].text != displayed_net:
+	if ui_label(panel, "net_today").text != displayed_net:
 		return fail("Finances did not show the net after operating costs")
 	return await press("FINANCES")
+
+
+func inspector_observes(port: Terminal) -> bool:
+	for connection in port.queue_changed.get_connections():
+		if connection.callable.get_object() is TerminalInspectorRows:
+			return true
+	return false
 
 
 func inspect_port(hud: Hud, port: Terminal) -> bool:
@@ -74,20 +84,23 @@ func inspect_port(hud: Hud, port: Terminal) -> bool:
 	hud.rig.focus_on(port.town.town_center, 390.0)
 	hud.rig.snap()
 	await process_frame
-	var label: Control = hud._labels[port.town.id]
+	var label: Control = ui_control(hud, "Town%d" % port.town.id)
 	if not click_control(label, label.size * 0.5, "Port Rosario") or hud.selected_town != port.town:
 		return fail("Port Rosario's map label did not open its inspector")
-	if hud._info_panel.visible or not hud._terminal_bar.visible:
+	if ui_control(hud, "SelectionInspector").visible or not ui_control(hud, "TerminalBar").visible:
 		return fail("Selecting Port Rosario should open the compact terminal bar")
 	# Let several periodic refreshes run with only the compact terminal bar open.
-	for tick in 6:
-		hud._refresh = 0.0
-		hud._process(1.0 / 60.0)
-	if hud._terminal_rows != null or hud._upgrades_box._rows.get_child_count() != 0:
+	for frame in 100:
+		await process_frame
+	if inspector_observes(port) or ui_control(hud, "UpgradeRows").get_child_count() != 0:
 		return fail("The compact port bar populated a closed inspector page")
-	if not await press("Details") or not hud._terminal_rows or not hud._info_grid.visible:
+	if (
+		not await press("Details")
+		or not inspector_observes(port)
+		or not ui_control(hud, "InspectorDetails").visible
+	):
 		return fail("Opening Details should populate the current port rows")
-	if hud._upgrades_box._rows.get_child_count() != 0:
+	if ui_control(hud, "UpgradeRows").get_child_count() != 0:
 		return fail("Viewing Details populated the hidden Upgrades page")
 	return await press("Upgrades")
 
@@ -166,13 +179,14 @@ func buy_lane(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	var expected_cash := CompanyLedger.STARTING_CASH + CompanyLedger.net(ledger.today)
 	if absf(ledger.cash - expected_cash) > 0.0001:
 		return fail("Cash no longer reconciles with the day's fares, expenses and one purchase")
-	if not await press("Details") or not hud._info_grid.is_visible_in_tree():
+	if not await press("Details") or not ui_control(hud, "InspectorDetails").is_visible_in_tree():
 		return fail("The updated capacity should be visible on Details")
 	for frame in 12:
 		await process_frame
-	for i in range(0, hud._info_grid.get_child_count(), 2):
-		if hud._info_grid.get_child(i).text == "Holding capacity":
-			if hud._info_grid.get_child(i + 1).text == "21 car spaces":
+	var details := ui_control(hud, "InspectorDetails")
+	for i in range(0, details.get_child_count(), 2):
+		if details.get_child(i).text == "Holding capacity":
+			if details.get_child(i + 1).text == "21 car spaces":
 				return await buy_working_slip(hud, port, ledger)
 			break
 	return fail("The Port Rosario inspector did not show 21 usable car spaces")
@@ -188,7 +202,8 @@ func buy_working_slip(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 	for button: Button in hud.find_children("*", "Button", true, false):
 		if button.text != label or not button.is_visible_in_tree():
 			continue
-		hud._info_scroll.ensure_control_visible(button)
+		var scroll := ui_control(hud, "InspectorScroll") as ScrollContainer
+		scroll.ensure_control_visible(button)
 		await process_frame
 		await process_frame
 		if not is_instance_valid(button) or not button.is_visible_in_tree() or button.disabled:

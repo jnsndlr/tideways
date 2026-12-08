@@ -8,8 +8,11 @@ extends RefCounted
 static func capture(sim: Simulation) -> Variant:
 	var released_by := {}
 	for ferry in sim.ferries:
-		if is_instance_valid(ferry._last_sent) and ferry._last_sent.is_leaving_terminal():
-			released_by[ferry._last_sent] = ferry.fleet_key
+		if (
+			is_instance_valid(ferry.dock_service.dispatch_leader)
+			and ferry.dock_service.dispatch_leader.is_leaving_terminal()
+		):
+			released_by[ferry.dock_service.dispatch_leader] = ferry.fleet_key
 	var records := []
 	var indexes := {}
 	var road_ahead := 0
@@ -80,10 +83,9 @@ static func restore(rows: Array, sim: Simulation, make_vehicle: Callable) -> boo
 			if (
 				ferry == null
 				or ferry.state != Ferry.State.UNLOADING
-				or is_instance_valid(ferry._last_sent)
+				or not ferry.dock_service.resume_outbound_leader(car)
 			):
 				return false
-			ferry._last_sent = car
 	return true
 
 

@@ -16,7 +16,7 @@ var _buy_box := VBoxContainer.new()
 var _classes := VBoxContainer.new()
 var _confirm := Button.new()
 var _where_title := Label.new()
-var _size := 0                 # the class picked (0: none yet)
+var _size := 0  # the class picked (0: none yet)
 
 
 func setup(title: Label, s: Simulation) -> void:
@@ -27,6 +27,7 @@ func setup(title: Label, s: Simulation) -> void:
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
 	column.add_child(title)
+	_list.name = "FleetRows"
 	column.add_child(_list)
 	column.add_child(HSeparator.new())
 	_buy_button.text = "Buy a boat"
@@ -49,10 +50,12 @@ func setup(title: Label, s: Simulation) -> void:
 		_classes.add_child(b)
 	_where_title.add_theme_font_size_override("font_size", 11)
 	_where_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_where_title.name = "DeliveryBerth"
 	_buy_box.add_child(_where_title)
 	_confirm.focus_mode = Control.FOCUS_NONE
 	_confirm.custom_minimum_size.y = 48
 	_confirm.pressed.connect(func(): _buy(_size))
+	_confirm.name = "ConfirmPurchase"
 	_buy_box.add_child(_confirm)
 	hide()
 
@@ -147,5 +150,8 @@ func refresh(ferries: Array[Ferry]) -> void:
 	for i in ferries.size():
 		var ferry := ferries[i]
 		var row := _list.get_child(i) as Button
-		row.text = "%s  ·  %d/%d  ·  %s" % [ferry.ferry_name, ferry.load_count(), ferry.fc.capacity, ferry.status_text()]
+		row.text = (
+			"%s  ·  %d/%d  ·  %s"
+			% [ferry.ferry_name, ferry.load_count(), ferry.fc.capacity, ferry.status_text()]
+		)
 	_refresh_buy()

@@ -6,17 +6,19 @@ enum Entry { MENU, MAIN_MAP, SANDBOX }
 
 var models: ModelSelection
 var simulation: SimulationLaunchSettings
-var entry := Entry.MENU
 var values: Dictionary[String, String] = {}
+var _initial_entry := Entry.MENU
 
 
 func _init(arguments: PackedStringArray) -> void:
 	models = ModelSelection.new(arguments)
-	if not arguments.is_empty():
-		entry = Entry.MAIN_MAP if "--main" in arguments else Entry.SANDBOX
 	var raw_sizes := ""
 	var force_sizes := false
 	for argument in arguments:
+		if argument == "--main" or argument.begins_with("--scenario="):
+			_initial_entry = Entry.MAIN_MAP
+		elif argument.begins_with("--seed=") and _initial_entry == Entry.MENU:
+			_initial_entry = Entry.SANDBOX
 		if argument.begins_with("--ferry-sizes="):
 			raw_sizes = argument.trim_prefix("--ferry-sizes=")
 			force_sizes = true
@@ -31,3 +33,10 @@ func _init(arguments: PackedStringArray) -> void:
 		"--rough-landings" in arguments, sizes, FerryHullAssets.select(models)
 	)
 	values.make_read_only()
+
+
+## A direct world launch or the first menu consumes this process startup request.
+func take_initial_entry() -> Entry:
+	var requested := _initial_entry
+	_initial_entry = Entry.MENU
+	return requested

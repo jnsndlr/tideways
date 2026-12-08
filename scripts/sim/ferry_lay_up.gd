@@ -13,6 +13,7 @@ const GAP_TIE_UP := 150.0
 ## Minutes to spare on return, before boarding opens.
 const GAP_MARGIN := 5.0
 
+var shift := SlipShift.new()
 var berth := Berth.WORKING:
 	set(value):
 		if value != berth:
@@ -79,9 +80,72 @@ func leave_tie_up() -> void:
 	berth = Berth.TO_WORKING
 
 
+## Install the validated berth, publishing the change after its associated orders are ready.
+func restore_berth(
+	location: Berth, slip: int, requested: bool, returning: bool, departure: float
+) -> void:
+	tie_up = slip
+	lay_up_requested = requested
+	return_requested = returning
+	gap_due = departure
+	berth = location
+
+
 func finish_shift() -> void:
 	if berth == Berth.TO_TIE_UP:
 		berth = Berth.TIED_UP
 	elif berth == Berth.TO_WORKING:
 		berth = Berth.WORKING
 		gap_due = -1.0
+
+
+## The approach and progress of an active maneuver between slips at the same terminal.
+class SlipShift:
+	var path: SlipShiftPath
+	var start_basis := Basis()  # her basis as she set off
+	var shoreward := Vector3.ZERO  # her shoreward heading as she set off
+	var yaw := 0.0  # how far she has turned from _shift_basis (eased)
+	var churn := 0.0  # how hard her props work moving slips, 0..1
+	var distance := 0.0
+
+	func begin(pose: Transform3D, to: Vector3, town: MapData.Town, half_length: float) -> void:
+		path = SlipShiftPath.build(pose.origin, to, town, half_length)
+		start_basis = pose.basis
+		shoreward = -town.dock_dir
+		shoreward.y = 0.0
+		shoreward = shoreward.normalized()
+		distance = 0.0
+		yaw = 0.0
+		churn = 0.0
+
+	func advance_pose(current_pose: Transform3D, delta: float) -> Transform3D:
+		var s := distance
+		var points := path.points
+		var pos := points[-1]
+		var tangent := Vector3.ZERO
+		for k in range(1, points.size()):
+			var seg := points[k].distance_to(points[k - 1])
+			if s <= seg or k == points.size() - 1:
+				pos = points[k - 1].lerp(points[k], clampf(s / maxf(seg, 0.001), 0.0, 1.0))
+				# Look a little ahead along the path so the heading doesn't kink at each point.
+				var j := mini(k + 2, points.size() - 1)
+				var i := maxi(k - 3, 0)
+				if k < path.back_count:
+					j = mini(j, path.back_count - 1)
+					tangent = points[i] - points[j]  # going astern: her bow points away from her way
+				else:
+					i = maxi(i, path.back_count - 1)
+					tangent = points[j] - points[i]
+				break
+			s -= seg
+		tangent.y = 0.0
+		var xf := current_pose
+		xf.origin = pos
+		if tangent.length_squared() > 1e-6 and shoreward != Vector3.ZERO:
+			var t := tangent.normalized()
+			var target := atan2(shoreward.cross(t).y, shoreward.dot(t))
+			yaw = lerp_angle(yaw, target, 1.0 - exp(-delta * 10.0))
+			if distance >= path.length - 0.01:
+				yaw = 0.0
+			xf.basis = Basis(Vector3.UP, yaw) * start_basis
+		return xf

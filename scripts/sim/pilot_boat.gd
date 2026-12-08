@@ -13,13 +13,15 @@ signal transfer_ended
 
 enum Job { BOARD, LAND }
 
-const TRANSFER := Vector2(25.0, 40.0)    # game minutes on the ladder
+const TRANSFER := Vector2(25.0, 40.0)  # game minutes on the ladder
 
 var job := Job.BOARD
 var _timer := 0.0
 
 
-func setup(t: MarineTraffic, nm: String, sp: VesselSpec, st: MapData.PilotStation, b: int, variant: int) -> void:
+func setup(
+	t: MarineTraffic, nm: String, sp: VesselSpec, st: MapData.PilotStation, b: int, variant: int
+) -> void:
 	traffic = t
 	vessel_name = nm
 	name = nm
@@ -93,14 +95,21 @@ func _release_ship() -> void:
 ## Running fast and light, she sits up by the bow.
 func _pose(_delta: float) -> void:
 	var f := clampf(speed / cruise, 0.0, 1.0)
-	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -0.04 * smoothstep(0.3, 0.8, f) + sin(_bob * 0.8) * 0.008) \
-			* Basis(Vector3.BACK, sin(_bob * 0.83) * 0.02)
+	basis = (
+		Basis(Vector3.UP, _yaw)
+		* Basis(Vector3.RIGHT, -0.04 * smoothstep(0.3, 0.8, f) + sin(_bob * 0.8) * 0.008)
+		* Basis(Vector3.BACK, sin(_bob * 0.83) * 0.02)
+	)
 
 
 func restricted_text() -> String:
 	if ship == null:
 		return "working"
-	return "alongside " + ship.vessel_name if state == State.WORKING else "working with " + ship.vessel_name
+	return (
+		"alongside " + ship.vessel_name
+		if state == State.WORKING
+		else "working with " + ship.vessel_name
+	)
 
 
 func status_text() -> String:
@@ -114,13 +123,20 @@ func status_text() -> String:
 		State.LEAVING:
 			return "Leaving " + wharf_name()
 		State.OUTBOUND:
-			return "Running the pilot out to " + who if job == Job.BOARD else "Running out to fetch the pilot off " + who
+			return (
+				"Running the pilot out to " + who
+				if job == Job.BOARD
+				else "Running out to fetch the pilot off " + who
+			)
 		State.STANDING_BY:
 			return "Standing by for " + who
 		State.CLOSING:
 			return "Coming alongside " + who
 		State.WORKING:
-			return ("Pilot boarding " if job == Job.BOARD else "Pilot coming down the ladder of ") + who
+			return (
+				("Pilot boarding " if job == Job.BOARD else "Pilot coming down the ladder of ")
+				+ who
+			)
 		State.SHEERING:
 			return "Sheering off from " + who
 		State.WAITING:

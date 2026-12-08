@@ -14,6 +14,8 @@ When one person runs several agents, the assignee alone does not show which agen
 
 Link any prototype you keep to a Linear ticket before handoff or merge. Either person can finish their own work or hand it off. Put the PR links in merge order on the ticket, explain how to try the change and what the player should experience, move it to **Ready for verification**, and clear the assignee.
 
+For a handoff between chats, use the verifier named in the [team’s Linear guide](https://linear.app/tideways/document/start-here-tideways-release-planning-5ecd09fccfe5). Address that chat directly: “You own verification, fixes and merge for PRs … when their checks pass.” Include the merge order and any PR expressly reserved for another agent. Record the same scope on the existing Linear handoff. On a shared ticket the author can keep working on a later PR while the verifier owns the ready ones. If a routing instruction seems to conflict, check the originating contributor’s message and the receiving chat’s identity. Ask the contributor only if those still leave a real conflict.
+
 Either person can claim the handoff by assigning it to themselves and moving it to **In Review**. Their agent may perform the checks, fix issues and merge without a second approval. Pause for a design decision or an unresolved failure. When explicitly asked to land their own change, the author can also verify and merge it directly.
 
 1. Update the branch or combined stack against current main. Review the entire diff that will land. Before merging the first PR in a dependent stack, inspect the combined diff for responsibilities accumulating in shared classes. Decide which branch should carry each necessary refactor, then verify each prefix as it lands.

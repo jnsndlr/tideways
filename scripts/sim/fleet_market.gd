@@ -21,13 +21,23 @@ func delivery_slip(size: int) -> Array:
 		return []
 	for term: Terminal in sim.terminals.values():
 		for i in term.town.tie_ups():
-			if term.town.slips[i].fits(size) and not term.tie_up_closed(i) and not berth_reserved(term, i) and _delivery_route(term) != null:
+			if (
+				term.town.slips[i].fits(size)
+				and not term.tie_up_closed(i)
+				and not berth_reserved(term, i)
+				and _delivery_route(term) != null
+			):
 				return [term, i]
 	for idle_only in [true, false]:
 		for term: Terminal in sim.terminals.values():
 			var town := term.town
 			for j in town.slips.size():
-				if town.slips[j].building or town.slips[j].tie_up or not town.slips[j].fits(size) or term.tie_up_closed(j):
+				if (
+					town.slips[j].building
+					or town.slips[j].tie_up
+					or not town.slips[j].fits(size)
+					or term.tie_up_closed(j)
+				):
 					continue
 				if berth_reserved(term, j) or _delivery_route(term) == null:
 					continue
@@ -42,7 +52,14 @@ func berth_reserved(term: Terminal, slip: int, except: Ferry = null) -> bool:
 	if sim.occupant(term, slip, except) != null:
 		return true
 	for t in sim.tows:
-		if not t.outbound and is_instance_valid(t.ferry) and t.ferry != except and t.ferry.tow == t and t.ferry.here() == term and t.ferry.tie_up == slip:
+		if (
+			not t.outbound
+			and is_instance_valid(t.ferry)
+			and t.ferry != except
+			and t.ferry.tow == t
+			and t.ferry.here() == term
+			and t.ferry.tie_up == slip
+		):
 			return true
 	return false
 
@@ -162,7 +179,11 @@ func sell_ferry(f: Ferry) -> bool:
 	f.aboard.clear()
 	sim.stops_changed(f)
 	# A tug comes for her and sim.tows her away out to sea (DeliveryTow, outbound).
-	var pts := DeliveryTow.plan(sim, f.global_position, f.here().town.dock_dir, f.fc.half_beam) if sim.marine else PackedVector2Array()
+	var pts := (
+		DeliveryTow.plan(sim, f.global_position, f.here().town.dock_dir, f.fc.half_beam)
+		if sim.marine
+		else PackedVector2Array()
+	)
 	if pts.size() < 2:
 		f.queue_free()
 		return true

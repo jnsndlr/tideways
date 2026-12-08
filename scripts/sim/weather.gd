@@ -21,12 +21,18 @@ extends RefCounted
 ##   storm     0..1: how dark and heavy the clouds are (Storm only, for now)
 ##   weight    how often the rolls pick it
 const KINDS := {
-	"Clear": {"coverage": 0.04, "horizon": Vector4(0.25, 0.018, 0.7, 0.5), "storm": 0.0, "weight": 1.0},
-	"Few Clouds": {"coverage": 0.18, "horizon": Vector4(0.45, 0.024, 0.8, 0.45), "storm": 0.0, "weight": 2.2},
-	"Partly Cloudy": {"coverage": 0.34, "horizon": Vector4(0.6, 0.03, 0.85, 0.45), "storm": 0.0, "weight": 2.4},
-	"Mostly Cloudy": {"coverage": 0.48, "horizon": Vector4(0.75, 0.032, 0.9, 0.45), "storm": 0.0, "weight": 1.4},
-	"Overcast": {"coverage": 0.64, "horizon": Vector4(0.95, 0.026, 0.9, 0.5), "storm": 0.15, "weight": 1.0},
-	"Storm": {"coverage": 0.86, "horizon": Vector4(1.0, 0.026, 1.0, 0.55), "storm": 1.0, "weight": 0.5},
+	"Clear":
+	{"coverage": 0.04, "horizon": Vector4(0.25, 0.018, 0.7, 0.5), "storm": 0.0, "weight": 1.0},
+	"Few Clouds":
+	{"coverage": 0.18, "horizon": Vector4(0.45, 0.024, 0.8, 0.45), "storm": 0.0, "weight": 2.2},
+	"Partly Cloudy":
+	{"coverage": 0.34, "horizon": Vector4(0.6, 0.03, 0.85, 0.45), "storm": 0.0, "weight": 2.4},
+	"Mostly Cloudy":
+	{"coverage": 0.48, "horizon": Vector4(0.75, 0.032, 0.9, 0.45), "storm": 0.0, "weight": 1.4},
+	"Overcast":
+	{"coverage": 0.64, "horizon": Vector4(0.95, 0.026, 0.9, 0.5), "storm": 0.15, "weight": 1.0},
+	"Storm":
+	{"coverage": 0.86, "horizon": Vector4(1.0, 0.026, 1.0, 0.55), "storm": 1.0, "weight": 0.5},
 }
 const ORDER := ["Clear", "Few Clouds", "Partly Cloudy", "Mostly Cloudy", "Overcast", "Storm"]
 ## Game minutes between rolls, and how long the sky takes to change.
@@ -47,9 +53,9 @@ var _rng := RandomNumberGenerator.new()
 var _from := 0.34
 var _from_horizon := horizon
 var _from_storm := 0.0
-var _ease := 0.0     # game minutes the current change takes
-var _eased := 0.0    # game minutes into it
-var _hold := 0.0     # game minutes until the next roll
+var _ease := 0.0  # game minutes the current change takes
+var _eased := 0.0  # game minutes into it
+var _hold := 0.0  # game minutes until the next roll
 
 
 func setup(seed: int) -> void:

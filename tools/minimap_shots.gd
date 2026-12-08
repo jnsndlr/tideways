@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path . --script tools/minimap_shots.gd -- --out=DIR
 
 const HOURS := [12.0, 23.0]
+var chart: HudMinimap
 var main: Node
 var frames := 0
 var out := "user://"
@@ -19,21 +20,21 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	frames += 1
-	if main.get("hud") == null or main.hud.get("_minimap_rect") == null or main.get("sim") == null:
+	if main.get("hud") == null or main.get("sim") == null:
 		return false
+	if not chart:
+		chart = main.hud.find_child("Minimap", true, false) as HudMinimap
+		if not chart:
+			return false
 	if ready_at < 0:
 		ready_at = frames
 	var step := (frames - ready_at) / 60
 	if (frames - ready_at) % 60 == 0 and step < HOURS.size():
 		main.sim.minutes = HOURS[step] * 60.0
 	if (frames - ready_at) % 60 == 40 and step < HOURS.size():
-		for c in main.hud.get_children():
-			if c is SubViewport:
-				c.render_target_update_mode = SubViewport.UPDATE_ONCE
+		chart.redraw_chart()
 	if (frames - ready_at) % 60 == 55 and step < HOURS.size():
-		main.hud._minimap_rect.texture.get_image().save_png(
-			"%s/minimap_h%d.png" % [out, int(HOURS[step])]
-		)
+		chart.chart_image().save_png("%s/minimap_h%d.png" % [out, int(HOURS[step])])
 		root.get_viewport().get_texture().get_image().save_png(
 			"%s/screen_h%d.png" % [out, int(HOURS[step])]
 		)
