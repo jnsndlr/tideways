@@ -85,6 +85,25 @@ func exercise_layout() -> bool:
 	return true
 
 
+## A present sighting follows the group. A past sighting opens its island.
+func exercise_wildlife_sightings(hud: Hud) -> bool:
+	if not await press("WILDLIFE"):
+		return false
+	var island := hud.map.island_of(hud.sim.ferries[0].here().town)
+	var wildlife := hud.wildlife
+	var visit := wildlife.start_visit(wildlife.find_species("orca"), island)
+	var group := visit.title()
+	if not await press("• " + group, true) or hud.rig.follow != visit.marker:
+		return fail("Choosing a live sighting should follow its group")
+	visit.phase = Wildlife.Phase.GONE
+	if not await press("WILDLIFE") or not await press("WILDLIFE"):
+		return false
+	if not await press(group, true) or hud.selected_island != island or hud.rig.follow != null:
+		return fail("Choosing a past sighting should focus its island")
+	hud.clear_selection()
+	return true
+
+
 func sandbox_save_enabled(hud: Hud) -> bool:
 	if not await press("MENU"):
 		return false
@@ -137,10 +156,8 @@ func exercise_shortcuts(hud: Hud) -> bool:
 
 
 func exercise_map_controls(hud: Hud) -> bool:
-	if not await press("WILDLIFE") or not await press("• ", true):
+	if not await exercise_wildlife_sightings(hud):
 		return false
-	if hud.rig.follow == null or hud.selected_ferry != null:
-		return fail("Active sighting did not switch the camera to wildlife")
 	var target := ui_control(hud, "MinimapMap")
 	if not click_control(target, target.size * Vector2(0.75, 0.25), "Minimap"):
 		return false
