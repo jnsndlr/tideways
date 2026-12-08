@@ -635,7 +635,7 @@ func _free_slot(car: Vehicle) -> int:
 func _physics_process(_delta: float) -> void:
 	if FerryServiceClock.step_seconds > 0.0:
 		advance_service(FerryServiceClock.step_seconds)
-		advance_yield_timer(FerryServiceClock.step_seconds)
+		yielding.advance_timer(FerryServiceClock.step_seconds)
 
 
 func advance_service(delta: float) -> void:
@@ -1078,7 +1078,7 @@ func _tick_sailing(delta: float) -> void:
 	var remaining := run_length() - traveled
 	var zone := FerryVoyage.DOCKING_ZONE
 	var rem := maxf(remaining, 0.0)
-	var traffic_limit := yield_speed()
+	var traffic_limit := yielding.safe_speed()
 	var reach := _flex_reach()
 	var leaving_end := 0 if at_a else 1
 	if voyage.end_slips[leaving_end] >= 0 and traveled - _inset > reach + 5.0:
@@ -2449,7 +2449,7 @@ func _tick_free(delta: float) -> void:
 		if absf(turn) > 0.6:
 			want *= 0.35
 	# Other hulls in her way (MarineTraffic's check along her real path): she slows and stops.
-	want = minf(want, yield_speed())
+	want = minf(want, yielding.safe_speed())
 	if speed < 0.3 and want < 0.3 and dist > 10.0:
 		free_course.stuck += delta
 		if free_course.stuck > 4.0 and is_instance_valid(blocker):

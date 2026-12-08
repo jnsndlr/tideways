@@ -88,10 +88,10 @@ func run() -> void:
 	clearance.update(boats, 1.0 / 30.0)
 	check(crossing.waiting_queries == 0, "disjoint tracks need no wait-chain traversal")
 	crossing.origin = saved_origin
-	follower.go_t = 3.0
+	follower.yielding.go_t = 3.0
 	clearance.update(boats, 1.0 / 30.0)
 	check(follower.blocker == null and is_inf(follower.clear), "stuck breaker ignores future paths")
-	follower.go_t = 0.0
+	follower.yielding.go_t = 0.0
 	follower.direction = Vector2.RIGHT
 	follower.speed = 6.0
 	follower.cruise = 6.0
@@ -212,14 +212,14 @@ func check_ferry_yield_timer() -> void:
 	var clearance := MarineClearance.new()
 	var service_step := 8.0 / FerryServiceClock.HZ
 	for draws_per_tick in [1, 2]:
-		ferry.stuck_t = 0.0
-		ferry.go_t = 0.0
+		ferry.yielding.stuck_t = 0.0
+		ferry.yielding.go_t = 0.0
 		for tick in range(1, 70):
-			ferry.advance_yield_timer(service_step)
+			ferry.yielding.advance_timer(service_step)
 			for draw in draws_per_tick:
 				clearance.update(boats, service_step / draws_per_tick)
 			check(
-				(ferry.go_t > 0.0) == (tick >= 31 and tick < 69),
+				(ferry.yielding.go_t > 0.0) == (tick >= 31 and tick < 69),
 				"Ferry override window at tick %d with %d renders" % [tick, draws_per_tick]
 			)
 	ferry.free()

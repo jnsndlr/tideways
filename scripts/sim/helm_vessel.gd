@@ -38,7 +38,7 @@ func _make_way(delta: float, want_yaw: float, target: float, turn: float) -> voi
 	if drive < target:
 		target = drive
 		decel = _coast()
-	var safe := yield_speed()
+	var safe := yielding.safe_speed()
 	if safe < target - 0.15:
 		brake_time += delta
 		target = safe
@@ -162,6 +162,21 @@ func _check_stuck(delta: float) -> void:
 		return
 	_stuck = 0.0
 	helm.replan(traffic.avoid_circles(blocker, 9.0))
+
+
+## Headings it could steer to make good `bearing`, as [[yaw, extra cost], ...].
+func helm_courses(bearing: float) -> Array:
+	return [[bearing, 0.0]]
+
+
+## Best speed on heading `yaw`.
+func helm_speed(_yaw: float) -> float:
+	return cruise
+
+
+## How fast it can swing round, rad/s (the helm reckons on it to judge a turn).
+func helm_turn_rate() -> float:
+	return 0.6
 
 
 func helm_yaw() -> float:

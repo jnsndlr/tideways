@@ -109,6 +109,8 @@ func _check_repeated_slots() -> bool:
 		if field.water_mat.get_shader_parameter("wake_repeat_mask") != row[1] or field.water_mat.get_shader_parameter("wake_count") != traffic.vessels.size():
 			push_error("Unexpected repeat mask or wake count for slot case %s" % [row])
 			valid = false
+	traffic.vessels.clear()
+	valid = _check_refit_wake(field) and valid
 	field.free()
 	simulation.free()
 	traffic.free()
@@ -135,4 +137,29 @@ func _check_berthed_sources() -> bool:
 	valid = valid and traffic.wake_candidates().is_empty()
 	world.free()
 	traffic.free()
+	return valid
+
+
+## The refit craft enters through the wake group rather than the traffic roster.
+## Its full hull, waterline and thrust use the same shader contract as a ferry.
+func _check_refit_wake(field: WakeField) -> bool:
+	var shape := Vector4(4.0, 0.25, 3.0, 0.5)
+	var crew := SlipRefitCrew.WakeSource.new(8, 2, 0.3, 0.5, shape, 4, 30)
+	field.add_child(crew)
+	crew.step(0.1, 5.0, true)
+	crew.position.z += 6.0
+	crew.step(0.1, 5.0, true)
+	field.notification(Node.NOTIFICATION_PROCESS)
+	var hulls: PackedVector4Array = field.water_mat.get_shader_parameter("wake_hull")
+	var hull := Vector4(2.0, 16.0, 0.3, 0.5)
+	var valid: bool = (
+		field.water_mat.get_shader_parameter("wake_count") == 1
+		and hulls[0].is_equal_approx(
+			Vector4(hull.x / WakeField.UNIT, hull.y / WakeField.UNIT, hull.z, hull.w)
+		)
+		and crew.wake_waterline() == HullWaterline.from_shape(hull, shape)
+		and crew.front_thrust() == 0.0
+		and crew.stern_push() == 0.0
+	)
+	crew.free()
 	return valid

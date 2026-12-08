@@ -180,7 +180,7 @@ func _process(delta: float) -> void:
 	var ease := spec.half_length * 2.0 + 60.0
 	var target := cruise if path_left() > ease else maxf(0.8, cruise * path_left() / ease)
 	speed = move_toward(speed, target, (spec.accel if target > speed else spec.decel) * delta)
-	speed = minf(speed, yield_speed())
+	speed = minf(speed, yielding.safe_speed())
 	s += speed * delta
 	# Never sidestep on the lane into the berth.
 	if path_left() < spec.half_length * 2.0 + LANE_PAD + 20.0:
@@ -256,7 +256,7 @@ func can_dodge() -> bool:
 func status_text() -> String:
 	if docked:
 		return "Alongside at the coast guard station"
-	var holding := holding_text()
+	var holding := yielding.holding_text()
 	if holding != "":
 		return holding
 	if _phase != "":

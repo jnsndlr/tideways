@@ -374,8 +374,8 @@ static func _gnoise(p: Vector2) -> float:
 
 ## A wake for something that isn't a Vessel: it leaves a trail behind wherever it
 ## moves, which WakeField hands to the water shader with the fleet's.
-class WakeSource extends Node3D:
-	var wake: WakeTrail
+class WakeSource:
+	extends WaterborneBody
 	var _hull: Vector4
 	var _shape: Vector4
 	var _last := Vector3.INF
@@ -400,18 +400,8 @@ class WakeSource extends Node3D:
 		wake.update(delta, at, moved / travel if going else Vector3.ZERO, travel if going else 0.0,
 				clampf(speed / cruise, 0.0, 1.0) if going else 0.0, going)
 
-	func pos2() -> Vector2:
-		return Vector2(global_position.x, global_position.z)
-
 	func wake_hull() -> Vector4:
 		return _hull
 
-	func front_thrust() -> float:
-		return 0.0
-
-	func stern_push() -> float:
-		return 0.0
-
-	## Its waterline as Vessel.wake_waterline draws one from its hull and shape.
-	func wake_waterline() -> PackedFloat32Array:
-		return HullWaterline.from_shape(_hull, _shape)
+	func wake_shape() -> Vector4:
+		return _shape

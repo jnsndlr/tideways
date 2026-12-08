@@ -56,7 +56,7 @@ const STAND_ON_SOON := 8.0
 # Water kept under the keel.
 const UNDER_KEEL := 0.9
 
-var v: Vessel
+var v: HelmVessel
 var traffic: MarineTraffic
 var big := false
 var goal := Vector2.INF
@@ -74,7 +74,7 @@ var _last := 0.0
 var _slow := 0.0  # how long it has been barely making way
 
 
-func _init(vessel: Vessel, t: MarineTraffic, large := false) -> void:
+func _init(vessel: HelmVessel, t: MarineTraffic, large := false) -> void:
 	v = vessel
 	traffic = t
 	big = large
@@ -275,7 +275,9 @@ func _decide() -> void:
 	# (MarineTraffic: no nearer than it is); and if that one is waiting for it to
 	# get out of the way, sitting still settles nothing.
 	var pinned := now_gap < 6.0
-	var deadlock := v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.waits_for(v)
+	var deadlock := (
+		v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.yielding.waits_for(v)
+	)
 	for round in 2:
 		var factors := [1.0] if round == 0 else SLOWER
 		for c: Array in cands:
@@ -352,7 +354,7 @@ func _decide() -> void:
 func _compiled_course(
 	p: Vector2, yaw: float, courses: Array, threats: Array[Threat], radius: float
 ) -> bool:
-	if v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.waits_for(v):
+	if v.blocked_by_hull and is_instance_valid(v.blocker) and v.blocker.yielding.waits_for(v):
 		return false
 	var nav := traffic.nav
 	var sea := nav.terrain
@@ -456,7 +458,7 @@ func _threats(p: Vector2, candidates: Array[Vessel] = []) -> Array[Threat]:
 			continue
 		# (Working alongside a ship, it is no threat to it, nor it to the ship.)
 		if (
-			Vessel.paired(v, o)
+			VesselYield.paired(v, o)
 			and (v.road() == Vessel.Road.RESTRICTED or o.road() == Vessel.Road.RESTRICTED)
 		):
 			continue
