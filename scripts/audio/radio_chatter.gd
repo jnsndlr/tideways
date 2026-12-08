@@ -10,6 +10,8 @@ extends Node
 ## screen, the loading screen that follows stays quiet; none start in game (one
 ## already going finishes).
 
+enum Place { MENU, LOADING, GAME }
+
 const FOLDER := "res://assets/audio/radio"
 const EXTENSIONS := ["mp3", "ogg", "wav"]
 const COOLDOWN := 120.0
@@ -18,8 +20,6 @@ const MENU_DELAY := Vector2(4.0, 10.0)
 const LOADING_DELAY := Vector2(1.0, 3.0)
 ## After a call on the title screen, the next one (once the cooldown allows).
 const MENU_REPEAT := Vector2(10.0, 40.0)
-
-enum Place { MENU, LOADING, GAME }
 
 ## Real time the last call started (ms), kept for the whole run.
 static var _last_start := -1
