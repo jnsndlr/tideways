@@ -18,11 +18,11 @@ const ART_SIZE := Vector2(180, 166)
 const FRAME_SIZE := Vector2(164, 150)
 const FRAME_ORIGIN := Vector2(8, 12)
 const GRIP_Y := 17.0
-const SLOP := 8.0                # a press that travels further than this is a drag
-const FEEDBACK_MSEC := 280.0     # a brief outline on release, never a lasting one
+const SLOP := 8.0  # a press that travels further than this is a drag
+const FEEDBACK_MSEC := 280.0  # a brief outline on release, never a lasting one
 const REDRAW_MSEC := 80
 const ACCENT := Color("a9e5cc")
-const PIN_RADIUS := 14.0         # tap area around the pin, in control pixels
+const PIN_RADIUS := 14.0  # tap area around the pin, in control pixels
 
 var sim: Simulation
 var day_cycle: DayCycle
@@ -39,7 +39,7 @@ var pinned := false:
 		pinned = on
 		queue_redraw()
 
-var _state := ""     # "clear", "cloudy" or "storm"
+var _state := ""  # "clear", "cloudy" or "storm"
 var _night := false
 var _label := ""
 var _temperature := ""
@@ -94,7 +94,9 @@ func _refresh() -> void:
 	if sim == null:
 		return
 	var label := sim.weather.label()
-	var state := "storm" if label == "Storm" else ("clear" if label in ["Clear", "Few Clouds"] else "cloudy")
+	var state := (
+		"storm" if label == "Storm" else ("clear" if label in ["Clear", "Few Clouds"] else "cloudy")
+	)
 	var night := is_night()
 	var temperature := "%d°C" % sim.temperature()
 	var key := [label, night, temperature, effects_shown]
@@ -174,11 +176,15 @@ func _paper_shape(points: PackedVector2Array, color: Color, depth := 2.0) -> voi
 
 
 func _sky_top() -> Color:
-	return Color("17354f") if _night else (Color("5293b4") if _state == "clear" else Color("526e82"))
+	return (
+		Color("17354f") if _night else (Color("5293b4") if _state == "clear" else Color("526e82"))
+	)
 
 
 func _sky_horizon() -> Color:
-	return Color("526c87") if _night else (Color("e5d9b2") if _state == "clear" else Color("a6b9b8"))
+	return (
+		Color("526c87") if _night else (Color("e5d9b2") if _state == "clear" else Color("a6b9b8"))
+	)
 
 
 ## A small grained gradient, rebuilt only when the conditions or day and night change.
@@ -204,14 +210,34 @@ func _prepare_sky() -> void:
 
 
 func _prepare_cloud() -> void:
-	var corners := PackedVector2Array([Vector2(-43, 9), Vector2(-46, 2), Vector2(-40, -6), Vector2(-29, -8),
-		Vector2(-23, -17), Vector2(-11, -20), Vector2(0, -16), Vector2(12, -20), Vector2(27, -16), Vector2(32, -8),
-		Vector2(43, -5), Vector2(47, 3), Vector2(41, 10), Vector2(23, 12), Vector2(1, 11), Vector2(-20, 12)])
+	var corners := PackedVector2Array(
+		[
+			Vector2(-43, 9),
+			Vector2(-46, 2),
+			Vector2(-40, -6),
+			Vector2(-29, -8),
+			Vector2(-23, -17),
+			Vector2(-11, -20),
+			Vector2(0, -16),
+			Vector2(12, -20),
+			Vector2(27, -16),
+			Vector2(32, -8),
+			Vector2(43, -5),
+			Vector2(47, 3),
+			Vector2(41, 10),
+			Vector2(23, 12),
+			Vector2(1, 11),
+			Vector2(-20, 12)
+		]
+	)
 	var curve := Curve2D.new()
 	curve.bake_interval = 1.5
 	for i in corners.size() + 1:
 		var index := i % corners.size()
-		var tangent := (corners[(index + 1) % corners.size()] - corners[posmod(index - 1, corners.size())]) * 0.16
+		var tangent := (
+			(corners[(index + 1) % corners.size()] - corners[posmod(index - 1, corners.size())])
+			* 0.16
+		)
 		curve.add_point(corners[index], -tangent, tangent)
 	_cloud_outline = curve.get_baked_points()
 
@@ -234,8 +260,17 @@ func _pine(x: float, y: float, height: float, color: Color) -> void:
 	for tier in 3:
 		var top := y - height + height * tier * 0.22
 		var width := height * (0.19 + tier * 0.055)
-		_paper_shape(PackedVector2Array([Vector2(x, top), Vector2(x - width, top + height * 0.45),
-			Vector2(x + width, top + height * 0.45)]), color, 1.2)
+		_paper_shape(
+			PackedVector2Array(
+				[
+					Vector2(x, top),
+					Vector2(x - width, top + height * 0.45),
+					Vector2(x + width, top + height * 0.45)
+				]
+			),
+			color,
+			1.2
+		)
 
 
 func _draw() -> void:
@@ -252,13 +287,22 @@ func _draw() -> void:
 			draw_circle(celestial, 10 + glow * 3, Color(0.8, 0.87, 1, 0.025))
 		draw_circle(celestial, 9.0, Color("efe9cb"))
 		# A half-lit moon: the shared weather has no moon phase yet.
-		draw_circle(celestial + Vector2(-9, 0), 9.0, _sky_top().lerp(_sky_horizon(), 24.0 / 85.0), true, -1.0, true)
+		draw_circle(
+			celestial + Vector2(-9, 0),
+			9.0,
+			_sky_top().lerp(_sky_horizon(), 24.0 / 85.0),
+			true,
+			-1.0,
+			true
+		)
 	else:
 		for glow in range(5, 0, -1):
 			draw_circle(celestial, 10 + glow * 3, Color(1, 0.85, 0.5, 0.035))
 		draw_circle(celestial, 10.0, Color("ffe8a6"))
 		draw_circle(celestial + Vector2(-2, -2), 7.0, Color("fff2c7"))
-	var cloud_color := Color("6c7f96") if _night else (Color("879ba5") if _state == "storm" else Color("d7e0dc"))
+	var cloud_color := (
+		Color("6c7f96") if _night else (Color("879ba5") if _state == "storm" else Color("d7e0dc"))
+	)
 	var drift := sin(_time * TAU / 60.0) * 6.0
 	_cloud(Vector2(42 + drift, 25), 0.68, cloud_color.lightened(0.13))
 	if _state == "clear":
@@ -267,9 +311,23 @@ func _draw() -> void:
 		_cloud(Vector2(103 - drift, 36), 0.95, cloud_color)
 		_cloud(Vector2(34 + drift, 45), 0.72, cloud_color.darkened(0.12))
 	# Layered rocky shore silhouettes, deliberately asymmetric.
-	_paper_shape(PackedVector2Array([Vector2(7, 77), Vector2(20, 68), Vector2(33, 70), Vector2(49, 57), Vector2(61, 62),
-		Vector2(77, 75), Vector2(98, 78), Vector2(157, 76), Vector2(157, 100), Vector2(7, 100)]),
-		Color("344d65") if _night else Color("617e83"))
+	_paper_shape(
+		PackedVector2Array(
+			[
+				Vector2(7, 77),
+				Vector2(20, 68),
+				Vector2(33, 70),
+				Vector2(49, 57),
+				Vector2(61, 62),
+				Vector2(77, 75),
+				Vector2(98, 78),
+				Vector2(157, 76),
+				Vector2(157, 100),
+				Vector2(7, 100)
+			]
+		),
+		Color("344d65") if _night else Color("617e83")
+	)
 	var water := Color("203d55") if _night else Color("366877")
 	# Three separate paper water planes, each casting a small shadow.
 	for plane in 3:
@@ -284,30 +342,90 @@ func _draw() -> void:
 		var x := 47 + fmod(i * 31.7, 106.0)
 		var y := 82 + fmod(i * 11.3, 20.0)
 		var shimmer := 0.12 + 0.1 * sin(_time * TAU / 4.0 + i * 2)
-		draw_line(Vector2(x, y), Vector2(minf(155.0, x + 5 + fmod(i * 3, 12.0)), y), Color(0.81, 0.91, 0.84, shimmer), 1.0, true)
-	_paper_shape(PackedVector2Array([Vector2(7, 82), Vector2(22, 74), Vector2(34, 77), Vector2(43, 86), Vector2(59, 91),
-		Vector2(69, 103), Vector2(7, 103)]), Color("172e40") if _night else Color("284e53"))
-	_paper_shape(PackedVector2Array([Vector2(7, 90), Vector2(21, 84), Vector2(29, 86), Vector2(25, 95), Vector2(45, 98),
-		Vector2(51, 103), Vector2(7, 103)]), Color("243c4b") if _night else Color("426869"))
-	draw_polyline(PackedVector2Array([Vector2(8, 89), Vector2(20, 84), Vector2(28, 86)]),
-		Color("45596a") if _night else Color("8c9a80"), 1.0, true)
+		draw_line(
+			Vector2(x, y),
+			Vector2(minf(155.0, x + 5 + fmod(i * 3, 12.0)), y),
+			Color(0.81, 0.91, 0.84, shimmer),
+			1.0,
+			true
+		)
+	_paper_shape(
+		PackedVector2Array(
+			[
+				Vector2(7, 82),
+				Vector2(22, 74),
+				Vector2(34, 77),
+				Vector2(43, 86),
+				Vector2(59, 91),
+				Vector2(69, 103),
+				Vector2(7, 103)
+			]
+		),
+		Color("172e40") if _night else Color("284e53")
+	)
+	_paper_shape(
+		PackedVector2Array(
+			[
+				Vector2(7, 90),
+				Vector2(21, 84),
+				Vector2(29, 86),
+				Vector2(25, 95),
+				Vector2(45, 98),
+				Vector2(51, 103),
+				Vector2(7, 103)
+			]
+		),
+		Color("243c4b") if _night else Color("426869")
+	)
+	draw_polyline(
+		PackedVector2Array([Vector2(8, 89), Vector2(20, 84), Vector2(28, 86)]),
+		Color("45596a") if _night else Color("8c9a80"),
+		1.0,
+		true
+	)
 	for tree: Vector3 in [Vector3(14, 85, 29), Vector3(27, 88, 36), Vector3(39, 94, 24)]:
 		_pine(tree.x, tree.y, tree.z, Color("102936") if _night else Color("183e42"))
 	# The words sit on a quiet solid base, never on the moving scene.
 	draw_line(Vector2(10, 105), Vector2(154, 105), Color("47706f"), 1.0, true)
 	var temperature_width := font.get_string_size(_temperature, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	# The longer condition names step down a size to keep clear of the temperature.
-	var label_size := 15 if font.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x < 132.0 - temperature_width else 13
-	draw_string(font, Vector2(12, 124), _label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, Color("edf3e8"))
-	draw_string(font, Vector2(152 - temperature_width, 124), _temperature, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d0dfd5"))
+	var label_size := (
+		15
+		if (
+			font.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			< 132.0 - temperature_width
+		)
+		else 13
+	)
+	draw_string(
+		font, Vector2(12, 124), _label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, Color("edf3e8")
+	)
+	draw_string(
+		font,
+		Vector2(152 - temperature_width, 124),
+		_temperature,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		15,
+		Color("d0dfd5")
+	)
 	draw_circle(Vector2(14, 138), 2.0, Color("95cbb3") if effects_shown else Color("e2bd79"))
-	draw_string(font, Vector2(22, 142), "Weather shown" if effects_shown else "Map effects hidden",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("abc8be") if effects_shown else Color("edcd91"))
+	draw_string(
+		font,
+		Vector2(22, 142),
+		"Weather shown" if effects_shown else "Map effects hidden",
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		10,
+		Color("abc8be") if effects_shown else Color("edcd91")
+	)
 
 	# Over the scene, in the control's own coordinates: the grip and tap feedback.
 	draw_set_transform(Vector2.ZERO)
 	for i in 3:
-		draw_circle(Vector2(size.x * 0.5 - 5 + i * 5, GRIP_Y * size.y / ART_SIZE.y), 1.0, Color("a9c9c4"))
+		draw_circle(
+			Vector2(size.x * 0.5 - 5 + i * 5, GRIP_Y * size.y / ART_SIZE.y), 1.0, Color("a9c9c4")
+		)
 	_draw_pin(_pin_center())
 	var feedback := 1.0 - (Time.get_ticks_msec() - _feedback_at) / FEEDBACK_MSEC
 	if feedback > 0.0:

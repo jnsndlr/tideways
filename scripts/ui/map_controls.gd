@@ -23,7 +23,6 @@ var side := 1
 var fraction := 1.0
 
 
-
 func setup(sim: Simulation, day_cycle: DayCycle, font: Font) -> void:
 	widget.setup(sim, day_cycle, font)
 	widget.tapped.connect(func() -> void: set_weather_shown(not weather_shown))

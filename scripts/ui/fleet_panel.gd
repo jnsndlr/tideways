@@ -16,7 +16,7 @@ var _buy_box := VBoxContainer.new()
 var _classes := VBoxContainer.new()
 var _confirm := Button.new()
 var _where_title := Label.new()
-var _size := 0                 # the class picked (0: none yet)
+var _size := 0  # the class picked (0: none yet)
 
 
 func setup(title: Label, s: Simulation) -> void:
@@ -150,5 +150,8 @@ func refresh(ferries: Array[Ferry]) -> void:
 	for i in ferries.size():
 		var ferry := ferries[i]
 		var row := _list.get_child(i) as Button
-		row.text = "%s  ·  %d/%d  ·  %s" % [ferry.ferry_name, ferry.load_count(), ferry.fc.capacity, ferry.status_text()]
+		row.text = (
+			"%s  ·  %d/%d  ·  %s"
+			% [ferry.ferry_name, ferry.load_count(), ferry.fc.capacity, ferry.status_text()]
+		)
 	_refresh_buy()

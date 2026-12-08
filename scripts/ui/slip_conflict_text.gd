@@ -29,21 +29,47 @@ static func summary(f: Ferry, result: Dictionary, her := "she") -> Array[String]
 		var theirs: int = cs[0].other_sailings
 		var recurring := false
 		if she_held.size() > 0 and she_held.size() >= ceili(mine * RECURRING):
-			lines.append("Every day %s holds offshore for the %s at %s on %d of %d sailings." % [
-				her, other.ferry_name, where, she_held.size(), mine])
+			lines.append(
+				(
+					"Every day %s holds offshore for the %s at %s on %d of %d sailings."
+					% [her, other.ferry_name, where, she_held.size(), mine]
+				)
+			)
 			recurring = true
 		if they_held.size() > 0 and they_held.size() >= ceili(theirs * RECURRING):
-			lines.append("Every day the %s holds offshore for %s at %s on %d of her %d sailings." % [
-				other.ferry_name, _object(her), where, they_held.size(), theirs])
+			lines.append(
+				(
+					"Every day the %s holds offshore for %s at %s on %d of her %d sailings."
+					% [other.ferry_name, _object(her), where, they_held.size(), theirs]
+				)
+			)
 			recurring = true
 		if not recurring:
 			var k := {}
 			for c in cs:
 				k[c.sailing] = true
-			lines.append("%d sailing%s want%s %s's slip while the %s is there: whoever comes in second holds offshore." % [
-				k.size(), "" if k.size() == 1 else "s", "s" if k.size() == 1 else "", where, other.ferry_name])
+			(
+				lines
+				. append(
+					(
+						"%d sailing%s want%s %s's slip while the %s is there: whoever comes in second holds offshore."
+						% [
+							k.size(),
+							"" if k.size() == 1 else "s",
+							"s" if k.size() == 1 else "",
+							where,
+							other.ferry_name
+						]
+					)
+				)
+			)
 	for other: Ferry in result.untimed:
-		lines.append("The %s sails as loading allows, so clashes at a slip you share can't be planned." % other.ferry_name)
+		lines.append(
+			(
+				"The %s sails as loading allows, so clashes at a slip you share can't be planned."
+				% other.ferry_name
+			)
+		)
 	return lines
 
 
@@ -63,10 +89,16 @@ static func short_text(result: Dictionary) -> String:
 				they[c.other_sailing] = true
 		if she.size() > best_n:
 			best_n = she.size()
-			best = "Holds for the %s on %d of %d sailings" % [other.ferry_name, she.size(), result.sailings]
+			best = (
+				"Holds for the %s on %d of %d sailings"
+				% [other.ferry_name, she.size(), result.sailings]
+			)
 		if they.size() > best_n:
 			best_n = they.size()
-			best = "The %s holds for her on %d of %d" % [other.ferry_name, they.size(), cs[0].other_sailings]
+			best = (
+				"The %s holds for her on %d of %d"
+				% [other.ferry_name, they.size(), cs[0].other_sailings]
+			)
 	return best
 
 
@@ -83,8 +115,14 @@ static func clash_text(sim: Simulation, c: Dictionary) -> String:
 	var where := sim.map.towns[c.island].name.trim_suffix(" Island")
 	var mins := maxi(1, roundi(c.hold))
 	if c.she_holds:
-		return "%s %s: the %s is alongside · she holds ~%d min offshore" % [where, Timetable.text(c.at), c.other.ferry_name, mins]
-	return "%s %s: she is alongside · the %s holds ~%d min offshore" % [where, Timetable.text(c.at), c.other.ferry_name, mins]
+		return (
+			"%s %s: the %s is alongside · she holds ~%d min offshore"
+			% [where, Timetable.text(c.at), c.other.ferry_name, mins]
+		)
+	return (
+		"%s %s: she is alongside · the %s holds ~%d min offshore"
+		% [where, Timetable.text(c.at), c.other.ferry_name, mins]
+	)
 
 
 static func _slip_names(sim: Simulation, cs: Array) -> String:

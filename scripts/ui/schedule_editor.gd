@@ -16,11 +16,11 @@ extends PanelContainer
 
 signal applied
 
-const TAP := 52.0 ## least height of anything to tap (about 44 pt on an iPad in landscape)
-const HOLD_DELAY := 0.4 ## seconds a stepper is held before it repeats
-const REPEAT := 0.09 ## seconds between repeats while held
-const DRAG_SLOP := 10.0 ## a press that moves this far is a drag, not a tap
-const LIST_MAX := 330.0 ## tallest the sailings list grows before it scrolls
+const TAP := 52.0  ## least height of anything to tap (about 44 pt on an iPad in landscape)
+const HOLD_DELAY := 0.4  ## seconds a stepper is held before it repeats
+const REPEAT := 0.09  ## seconds between repeats while held
+const DRAG_SLOP := 10.0  ## a press that moves this far is a drag, not a tap
+const LIST_MAX := 330.0  ## tallest the sailings list grows before it scrolls
 
 
 class _StopRow:
@@ -275,10 +275,15 @@ func _rebuild() -> void:
 	if problem == "" and _timed and _times.is_empty():
 		problem = "Add a sailing, or let her sail as loading allows"
 	if problem == "" and Timetable.any_too_soon(_times, offsets[-1]):
-		problem = "A sailing in red comes too soon after the one before: a round takes %d min" % ceili(offsets[-1])
+		problem = (
+			"A sailing in red comes too soon after the one before: a round takes %d min"
+			% ceili(offsets[-1])
+		)
 	var stops_same := _draft == ferry.stops and ferry.next_stops.is_empty()
 	# (A boat bought in play has placeholder stops until her first are applied.)
-	var unchanged := ferry.assigned and stops_same and _times == ferry.timetable and _pace == ferry.pace
+	var unchanged := (
+		ferry.assigned and stops_same and _times == ferry.timetable and _pace == ferry.pace
+	)
 	_problem.text = problem
 	_problem.visible = problem != ""
 	_apply.disabled = problem != "" or unchanged
@@ -313,13 +318,20 @@ func _rebuild_timetable(offsets: Array[float]) -> void:
 	if not have_round:
 		_round_note.text = "Times follow once her stops make a round."
 		return
-	var stops_text := "%d min under way, %d min alongside at each stop for a full deck" % [
-		roundi(round_min - _draft.size() * ferry.planned_dwell()), roundi(ferry.planned_dwell())]
+	var stops_text := (
+		"%d min under way, %d min alongside at each stop for a full deck"
+		% [roundi(round_min - _draft.size() * ferry.planned_dwell()), roundi(ferry.planned_dwell())]
+	)
 	if not _timed:
-		_round_note.text = "She sails from each stop as soon as she has loaded. A round takes about %d min (%s)." % [ceili(round_min), stops_text]
+		_round_note.text = (
+			"She sails from each stop as soon as she has loaded. A round takes about %d min (%s)."
+			% [ceili(round_min), stops_text]
+		)
 		return
-	_round_note.text = "Times she leaves %s. A round takes %d min (%s), so sailings must be at least that far apart." % [
-		_name(_draft[0]), ceili(round_min), stops_text]
+	_round_note.text = (
+		"Times she leaves %s. A round takes %d min (%s), so sailings must be at least that far apart."
+		% [_name(_draft[0]), ceili(round_min), stops_text]
+	)
 	var red := Timetable.too_soon(_times, round_min)
 	for k in _times.size():
 		var box := VBoxContainer.new()
@@ -354,7 +366,11 @@ func _rebuild_timetable(offsets: Array[float]) -> void:
 		_sailings.add_child(box)
 	var next := _next_sailing(round_min)
 	_add_sailing.disabled = next < 0 or not _allowed(_times + [next], round_min, red)
-	_add_sailing.text = "Add a sailing at %s" % Timetable.text(next) if not _add_sailing.disabled else "No room for another sailing"
+	_add_sailing.text = (
+		"Add a sailing at %s" % Timetable.text(next)
+		if not _add_sailing.disabled
+		else "No room for another sailing"
+	)
 
 
 ## The timetable with sailing `k` moved `step` minutes (kept in order), or [] if
@@ -445,7 +461,10 @@ func _input(event: InputEvent) -> void:
 	if mb and mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
 			_dragging = false
-			var on_list := _sailings_scroll.is_visible_in_tree() and _sailings_scroll.get_global_rect().has_point(mb.position)
+			var on_list := (
+				_sailings_scroll.is_visible_in_tree()
+				and _sailings_scroll.get_global_rect().has_point(mb.position)
+			)
 			_press_at = mb.position if on_list else Vector2.INF
 			_press_scroll = _sailings_scroll.scroll_vertical
 		else:
@@ -587,7 +606,10 @@ static func _money(v: float) -> String:
 func _rebuild_cost(offsets: Array[float]) -> void:
 	for i in _pace_buttons.size():
 		_pace_buttons[i].set_pressed_no_signal(i == _pace)
-		_pace_buttons[i].text = "%s%s" % [FerryPace.label(i), " (now)" if i == ferry.pace and _pace != ferry.pace else ""]
+		_pace_buttons[i].text = (
+			"%s%s"
+			% [FerryPace.label(i), " (now)" if i == ferry.pace and _pace != ferry.pace else ""]
+		)
 	_cost_change.text = ""
 	_cost_change.add_theme_color_override("font_color", HudStyle.MUTED)
 	if offsets.is_empty():
@@ -595,16 +617,26 @@ func _rebuild_cost(offsets: Array[float]) -> void:
 		return
 	var all_day := 24.0 * ferry.crew_per_hour()
 	if not _timed or _times.is_empty():
-		_cost.text = "Crew on all day: %s a day in wages, plus about %s fuel a round at %s." % [
-			_money(all_day), _money(ferry.round_fuel(_draft, _pace)), FerryPace.label(_pace).to_lower()]
+		_cost.text = (
+			"Crew on all day: %s a day in wages, plus about %s fuel a round at %s."
+			% [
+				_money(all_day),
+				_money(ferry.round_fuel(_draft, _pace)),
+				FerryPace.label(_pace).to_lower()
+			]
+		)
 		return
 	var draft := ferry.daily_cost(_draft, _times, _pace)
 	var total: float = draft.fuel + draft.crew
-	_cost.text = "About %s a day · fuel %s · crew %s (%s h)" % [
-		_money(total), _money(draft.fuel), _money(draft.crew), _hours(draft.hours)]
+	_cost.text = (
+		"About %s a day · fuel %s · crew %s (%s h)"
+		% [_money(total), _money(draft.fuel), _money(draft.crew), _hours(draft.hours)]
+	)
 	var now := ferry.planned_daily_cost()
 	if now.is_empty():
-		_cost_change.text = "Now: as loading allows, crew on all day (%s in wages alone)" % _money(all_day)
+		_cost_change.text = (
+			"Now: as loading allows, crew on all day (%s in wages alone)" % _money(all_day)
+		)
 		return
 	var diff: float = total - (now.fuel + now.crew)
 	if absf(diff) < 0.5:
@@ -625,6 +657,7 @@ static func _hours(h: float) -> String:
 
 
 # --- Slip clashes with the other boats (stage 4, slice 4) ---------------------------
+
 
 ## Warns, under the sailings and on each one it touches, where the draft and
 ## another boat's timetable want one slip at once. Never blocks Apply.

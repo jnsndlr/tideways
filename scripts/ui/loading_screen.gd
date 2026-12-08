@@ -9,6 +9,8 @@ extends Control
 
 signal load_failed(message: String)
 
+enum Phase { LOADING, ENTERING, FADING }
+
 const LAYER_NAME := "RegionLoading"
 const SKY_TOP := Color(0.05, 0.09, 0.11)
 const SKY_GLOW := Color(0.86, 0.56, 0.4)
@@ -36,8 +38,6 @@ const TIPS := [
 	"A full deck is a happy deck.",
 	"Mind the tide on the way in.",
 ]
-
-enum Phase { LOADING, ENTERING, FADING }
 
 var _path := ""
 var _requested := false
@@ -221,6 +221,7 @@ func _share(build: float) -> float:
 
 # --- Illustration -------------------------------------------------------------
 
+
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
@@ -244,7 +245,9 @@ func _draw() -> void:
 	for i in 14:
 		var y := hz + 4 + i * i * 1.6
 		var half := h * 0.06 * (1.0 - i / 16.0) * (0.7 + 0.3 * sin(_t * 2.3 + i * 1.9))
-		draw_line(Vector2(sun.x - half, y), Vector2(sun.x + half, y), Color(SUN, 0.5 - i * 0.03), 2.0)
+		draw_line(
+			Vector2(sun.x - half, y), Vector2(sun.x + half, y), Color(SUN, 0.5 - i * 0.03), 2.0
+		)
 
 	for r in 9:
 		if _wave_row_y(r, hz, h) < route_y:
@@ -273,7 +276,8 @@ func _gradient(rect: Rect2, top: Color, bottom: Color) -> void:
 	var e := rect.end
 	draw_polygon(
 		PackedVector2Array([p, Vector2(e.x, p.y), e, Vector2(p.x, e.y)]),
-		PackedColorArray([top, top, bottom, bottom]))
+		PackedColorArray([top, top, bottom, bottom])
+	)
 
 
 func _island(x0: float, x1: float, base: float, height: float, col: Color, seed: float) -> void:
@@ -292,16 +296,31 @@ func _pier(at: Vector2, dir: float) -> void:
 	var x := at.x if dir > 0 else at.x - len
 	draw_rect(Rect2(x, at.y - 7, len, 5), Color(0.24, 0.2, 0.18))
 	for i in 4:
-		draw_line(Vector2(x + 4 + i * 13, at.y - 2), Vector2(x + 4 + i * 13, at.y + 6), Color(0.16, 0.13, 0.12), 3.0)
+		draw_line(
+			Vector2(x + 4 + i * 13, at.y - 2),
+			Vector2(x + 4 + i * 13, at.y + 6),
+			Color(0.16, 0.13, 0.12),
+			3.0
+		)
 
 
 func _lighthouse(base: Vector2, h: float) -> void:
 	var th := h * 0.06
 	var tw := th * 0.28
-	draw_colored_polygon(PackedVector2Array([
-		base + Vector2(-tw * 0.6, 0), base + Vector2(tw * 0.6, 0),
-		base + Vector2(tw * 0.38, -th), base + Vector2(-tw * 0.38, -th)]), Color(0.88, 0.86, 0.8))
-	draw_rect(Rect2(base + Vector2(-tw * 0.5, -th * 0.55), Vector2(tw, th * 0.15)), Color(0.72, 0.24, 0.2))
+	draw_colored_polygon(
+		PackedVector2Array(
+			[
+				base + Vector2(-tw * 0.6, 0),
+				base + Vector2(tw * 0.6, 0),
+				base + Vector2(tw * 0.38, -th),
+				base + Vector2(-tw * 0.38, -th)
+			]
+		),
+		Color(0.88, 0.86, 0.8)
+	)
+	draw_rect(
+		Rect2(base + Vector2(-tw * 0.5, -th * 0.55), Vector2(tw, th * 0.15)), Color(0.72, 0.24, 0.2)
+	)
 	var lamp := base + Vector2(0, -th - 5)
 	var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 	draw_circle(lamp, 26, Color(1, 0.9, 0.6, 0.12 * pulse))
@@ -348,8 +367,18 @@ func _ferry(at: Vector2, h: float) -> void:
 		var back := f * 150.0 * s
 		var spread := (2.0 + f * 16.0) * s
 		var a := 0.32 * (1.0 - f)
-		draw_line(stern + Vector2(-back, -spread * 0.4), stern + Vector2(-back - 14 * s, -spread * 0.5), Color(1, 1, 1, a), 2.0 * s)
-		draw_line(stern + Vector2(-back, spread * 0.5), stern + Vector2(-back - 14 * s, spread * 0.6), Color(1, 1, 1, a), 2.0 * s)
+		draw_line(
+			stern + Vector2(-back, -spread * 0.4),
+			stern + Vector2(-back - 14 * s, -spread * 0.5),
+			Color(1, 1, 1, a),
+			2.0 * s
+		)
+		draw_line(
+			stern + Vector2(-back, spread * 0.5),
+			stern + Vector2(-back - 14 * s, spread * 0.6),
+			Color(1, 1, 1, a),
+			2.0 * s
+		)
 
 	# Smoke from the funnel, drifting back.
 	for i in 5:
@@ -361,8 +390,10 @@ func _ferry(at: Vector2, h: float) -> void:
 	var hull := Color(0.74, 0.22, 0.2)
 	var white := Color(0.94, 0.94, 0.91)
 	var lit := Color(1.0, 0.85, 0.55)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-58, -2), Vector2(68, -9), Vector2(54, 16), Vector2(-54, 16)]), hull)
+	draw_colored_polygon(
+		PackedVector2Array([Vector2(-58, -2), Vector2(68, -9), Vector2(54, 16), Vector2(-54, 16)]),
+		hull
+	)
 	draw_line(Vector2(-57, 4), Vector2(62, -1), white, 2.0)
 	draw_rect(Rect2(-50, -20, 96, 18), white)
 	draw_rect(Rect2(-34, -33, 60, 13), white)
@@ -388,7 +419,17 @@ func _gulls(w: float, h: float) -> void:
 		var y := h * (0.2 + i * 0.07) + sin(_t * 0.9 + i * 2.0) * 10.0
 		var flap := sin(_t * (6.0 + i)) * 4.0
 		var gs := 1.0 - i * 0.18
-		draw_polyline(PackedVector2Array([
-			Vector2(x - 9 * gs, y - 2 - flap * gs), Vector2(x - 3 * gs, y - 1),
-			Vector2(x, y + 1), Vector2(x + 3 * gs, y - 1), Vector2(x + 9 * gs, y - 2 - flap * gs)]),
-			Color(0.92, 0.92, 0.9, 0.85), 1.8, true)
+		draw_polyline(
+			PackedVector2Array(
+				[
+					Vector2(x - 9 * gs, y - 2 - flap * gs),
+					Vector2(x - 3 * gs, y - 1),
+					Vector2(x, y + 1),
+					Vector2(x + 3 * gs, y - 1),
+					Vector2(x + 9 * gs, y - 2 - flap * gs)
+				]
+			),
+			Color(0.92, 0.92, 0.9, 0.85),
+			1.8,
+			true
+		)
