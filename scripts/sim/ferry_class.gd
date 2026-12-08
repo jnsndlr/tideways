@@ -181,8 +181,6 @@ var net_half_w := 0.0
 var chamfer := 9.0
 var end_in := 4.8
 var hull_radius := 12.9             # capsule round the hull (corners just touching)
-var _fender_contact_points := PackedVector3Array()
-var _waterline := PackedFloat32Array()  # see waterline()
 var sidelight_scale := 3.9
 var lantern_scale := 3.6
 var lamp_scale := 2.7
@@ -228,6 +226,9 @@ var lamps := []                        # deck lamps: [point, out]
 var windows := []                      # lit-window reflections: [point, size, energy, facing]
 var deck_lights := PackedVector3Array() # lights filling the enclosed car deck (NightLights)
 var perches := []                      # gull perches: [from, to, spread]
+
+var _fender_contact_points := PackedVector3Array()
+var _waterline := PackedFloat32Array()  # see waterline()
 
 
 ## What a new boat of this class costs.

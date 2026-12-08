@@ -44,7 +44,7 @@ const ESCAPES := 12
 const KEEP_SMALL := 18.0
 const KEEP_SHIP := 42.0
 const KEEP_AHEAD_OF_SHIP := 48.0
-const KEEP_MOORED := 12.0       # from boats lying at a berth or at anchor
+const KEEP_MOORED := 12.0  # from boats lying at a berth or at anchor
 const WILDLIFE_RADIUS := 45.0
 # As the give-way vessel it opens the pass wider (like MarineTraffic.CPA_KEEP)
 # from anything under way, so it acts early rather than shaving past.
@@ -64,14 +64,14 @@ var route := PackedVector2Array()
 var wp := 0
 var want_yaw := 0.0
 var want_speed := 0.0
-var give_way_to: Variant = null    # what it is keeping clear of now, if anything
+var give_way_to: Variant = null  # what it is keeping clear of now, if anything
 var give_way_why := ""
-var blocked_land := false          # its course is closed by land just ahead
+var blocked_land := false  # its course is closed by land just ahead
 
 var _timer := 0.0
 var _replan := 0.0
 var _last := 0.0
-var _slow := 0.0                   # how long it has been barely making way
+var _slow := 0.0  # how long it has been barely making way
 
 
 func _init(vessel: Vessel, t: MarineTraffic, large := false) -> void:
@@ -128,9 +128,16 @@ func update(delta: float) -> void:
 func _advance() -> void:
 	var p := v.pos2()
 	var nav := traffic.nav
-	while wp < route.size() - 1 and (p.distance_to(route[wp]) < 36.0 or nav.clear_line(p, route[wp + 1], big)):
+	while (
+		wp < route.size() - 1
+		and (p.distance_to(route[wp]) < 36.0 or nav.clear_line(p, route[wp + 1], big))
+	):
 		wp += 1
-	if wp < route.size() - 1 and not nav.clear_line(p, route[wp], big) and _replan < REPLAN_EVERY - 2.0:
+	if (
+		wp < route.size() - 1
+		and not nav.clear_line(p, route[wp], big)
+		and _replan < REPLAN_EVERY - 2.0
+	):
 		_plan()
 
 
@@ -140,14 +147,15 @@ func aim() -> Vector2:
 
 # --- Deciding ----------------------------------------------------------------
 
+
 class Threat:
 	var what: Variant
-	var why := ""            # the rule that makes us keep clear, "" if stand-on
+	var why := ""  # the rule that makes us keep clear, "" if stand-on
 	var keep := 0.0
-	var ahead_keep := 0.0    # extra kept clear ahead of its bow
-	var moored := false      # lying at a berth or at anchor: kept clear of though it is the stand-on vessel
+	var ahead_keep := 0.0  # extra kept clear ahead of its bow
+	var moored := false  # Keep clear of a berthed or anchored stand-on vessel.
 	var radius := 0.0
-	var a := PackedVector2Array()   # its hull (or centre) at each sample time
+	var a := PackedVector2Array()  # its hull (or centre) at each sample time
 	var b := PackedVector2Array()
 	var fwd := PackedVector2Array()
 	var centre := Vector2.ZERO  # a circle round every sample of its hull (a cheap clear-of test)
@@ -322,7 +330,10 @@ func _decide() -> void:
 	# wanted, if it has turned or slowed for it.
 	give_way_to = null
 	give_way_why = ""
-	var changed := absf(angle_difference(best_yaw, base_yaw)) > 0.1 or best_speed < v.helm_speed(base_yaw) * 0.8
+	var changed := (
+		absf(angle_difference(best_yaw, base_yaw)) > 0.1
+		or best_speed < v.helm_speed(base_yaw) * 0.8
+	)
 	if changed:
 		var worst := 0.0
 		for t: Threat in threats:
@@ -444,7 +455,10 @@ func _threats(p: Vector2, candidates: Array[Vessel] = []) -> Array[Threat]:
 		if absf(position.x - p.x) > reach or absf(position.z - p.y) > reach:
 			continue
 		# (Working alongside a ship, it is no threat to it, nor it to the ship.)
-		if Vessel.paired(v, o) and (v.road() == Vessel.Road.RESTRICTED or o.road() == Vessel.Road.RESTRICTED):
+		if (
+			Vessel.paired(v, o)
+			and (v.road() == Vessel.Road.RESTRICTED or o.road() == Vessel.Road.RESTRICTED)
+		):
 			continue
 		var q := Vector2(position.x, position.z)
 		var t := Threat.new()
