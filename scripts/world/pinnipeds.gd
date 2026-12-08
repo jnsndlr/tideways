@@ -33,15 +33,15 @@ const CLICK_GRACE := 1500
 class Kind:
 	var id := ""
 	var mesh: ArrayMesh
-	var scale := 1.3                    # bigger than life, so they read
-	var neck_z := 0.3                   # pinniped.gdshader's bend points
+	var scale := 1.3  # bigger than life, so they read
+	var neck_z := 0.3  # pinniped.gdshader's bend points
 	var hip_z := -0.2
 	var tints: Array[Color] = []
-	var crawl := 0.45                   # m per game minute on land
-	var swim := 7.5                    # in the water
-	var alert := 180.0                  # a boat under way this close: heads up
-	var flush := 90.0                   # this close: into the water
-	var tide := 1.0                     # how much more it hauls out at low tide
+	var crawl := 0.45  # m per game minute on land
+	var swim := 7.5  # in the water
+	var alert := 180.0  # a boat under way this close: heads up
+	var flush := 90.0  # this close: into the water
+	var tide := 1.0  # how much more it hauls out at low tide
 	var mm: MultiMesh
 	var buf := PackedFloat32Array()
 
@@ -56,7 +56,7 @@ class Animal:
 	var visit: Wildlife.Visit
 	var kind: Kind
 	var mother: Animal
-	var length := 1.6           # metres, as drawn
+	var length := 1.6  # metres, as drawn
 	var tint := Color.WHITE
 	var bull := false
 	var state := State.SWIM
@@ -70,17 +70,17 @@ class Animal:
 	var head := 0.0
 	var tail := 0.0
 	var phase := 0.0
-	var sway := 0.0             # pinniped.gdshader's w: > 0 swimming sway, < 0 arch
-	var under := false          # dived, between breaths
-	var breath := 0.0           # until it next dives or comes up
-	var timer := 0.0            # in the current state / pose
-	var spot := -1              # index into the site's spots, while it has one
+	var sway := 0.0  # pinniped.gdshader's w: > 0 swimming sway, < 0 arch
+	var under := false  # dived, between breaths
+	var breath := 0.0  # until it next dives or comes up
+	var timer := 0.0  # in the current state / pose
+	var spot := -1  # index into the site's spots, while it has one
 	var path: Array[Vector3] = []
 	var leg := 0
-	var hop := -1.0             # 0..1 through a lunge onto (or a dive off) a ledge or float
-	var banana := false         # likes to lie with head and tail up
-	var sleep_roll := 0.0       # on its side, asleep
-	var hurry := false          # flushed
+	var hop := -1.0  # 0..1 through a lunge onto (or a dive off) a ledge or float
+	var banana := false  # likes to lie with head and tail up
+	var sleep_roll := 0.0  # on its side, asleep
+	var hurry := false  # flushed
 	var shown_ms := -100000
 
 
@@ -90,8 +90,8 @@ class Pod:
 	var visit: Wildlife.Visit
 	var kind: Kind
 	var animals: Array[Animal] = []
-	var taken: Array = []       # spot index -> the Animal there (or heading there)
-	var disturbed := INF        # how close the nearest boat under way is
+	var taken: Array = []  # spot index -> the Animal there (or heading there)
+	var disturbed := INF  # how close the nearest boat under way is
 	var gone := 0.0
 
 
@@ -120,12 +120,53 @@ func setup(w: Wildlife, t: Terrain, water: ShaderMaterial = null) -> void:
 	water_mat = water
 	rng.seed = w.sim.map.map_seed * 43 + 17
 	for k: Kind in [
-		Kind.new("harbor_seal", Models.harbor_seal(), {"neck_z": 0.33, "hip_z": -0.22,
-			"tints": [Color(0.78, 0.8, 0.8), Color(0.62, 0.6, 0.56), Color(0.45, 0.44, 0.43), Color(0.82, 0.76, 0.64)] as Array[Color],
-			"crawl": 0.45, "swim": 6.6, "alert": 210.0, "flush": 96.0, "tide": 2.5}),
-		Kind.new("sea_lion", Models.sea_lion(), {"scale": 1.15, "neck_z": 0.27, "hip_z": -0.24,
-			"tints": [Color(0.42, 0.3, 0.2), Color(0.5, 0.36, 0.24), Color(0.3, 0.22, 0.16), Color(0.66, 0.5, 0.32)] as Array[Color],
-			"crawl": 0.8, "swim": 9.0, "alert": 66.0, "flush": 21.0, "tide": 0.0}),
+		Kind.new(
+			"harbor_seal",
+			Models.harbor_seal(),
+			{
+				"neck_z": 0.33,
+				"hip_z": -0.22,
+				"tints":
+				(
+					[
+						Color(0.78, 0.8, 0.8),
+						Color(0.62, 0.6, 0.56),
+						Color(0.45, 0.44, 0.43),
+						Color(0.82, 0.76, 0.64)
+					]
+					as Array[Color]
+				),
+				"crawl": 0.45,
+				"swim": 6.6,
+				"alert": 210.0,
+				"flush": 96.0,
+				"tide": 2.5
+			}
+		),
+		Kind.new(
+			"sea_lion",
+			Models.sea_lion(),
+			{
+				"scale": 1.15,
+				"neck_z": 0.27,
+				"hip_z": -0.24,
+				"tints":
+				(
+					[
+						Color(0.42, 0.3, 0.2),
+						Color(0.5, 0.36, 0.24),
+						Color(0.3, 0.22, 0.16),
+						Color(0.66, 0.5, 0.32)
+					]
+					as Array[Color]
+				),
+				"crawl": 0.8,
+				"swim": 9.0,
+				"alert": 66.0,
+				"flush": 21.0,
+				"tide": 0.0
+			}
+		),
 	]:
 		kinds[k.id] = k
 		var mat := ShaderMaterial.new()
@@ -198,7 +239,11 @@ func _on_visit(v: Wildlife.Visit) -> void:
 	# most of them out on the haul-out, the rest milling about off it.
 	if v.phase == Wildlife.Phase.HAULED:
 		for o in p.animals:
-			if rng.randf() < 0.8 and (o.mother == null or o.mother.state == State.REST) and _take_spot(o, p):
+			if (
+				rng.randf() < 0.8
+				and (o.mother == null or o.mother.state == State.REST)
+				and _take_spot(o, p)
+			):
 				var sp := v.site.spots[o.spot]
 				o.pos = sp.at
 				o.yaw = sp.yaw
@@ -260,7 +305,11 @@ func _nearest_boat(site: MapData.HaulOut, reaction_distance: float) -> float:
 	var sim := wildlife.sim
 	if sim.marine == null:
 		return INF
-	var c := Vector2(site.spots[0].at.x, site.spots[0].at.z) if not site.spots.is_empty() else Vector2(site.water.x, site.water.z)
+	var c := (
+		Vector2(site.spots[0].at.x, site.spots[0].at.z)
+		if not site.spots.is_empty()
+		else Vector2(site.water.x, site.water.z)
+	)
 	var best := INF
 	for b in sim.marine.helm_candidates(c, reaction_distance):
 		if b.speed < 3.0 or b is Ferry or b is CargoShip:
@@ -285,7 +334,10 @@ func _tick_animal(o: Animal, p: Pod, dt: float) -> void:
 		State.REST:
 			if leaving and o.timer > 8.0:
 				o.timer = rng.randf_range(0.0, 8.0)
-			if p.disturbed < k.flush and v.site.kind != MapData.HaulOut.Kind.DOCK or p.disturbed < k.flush * 0.5:
+			if (
+				p.disturbed < k.flush and v.site.kind != MapData.HaulOut.Kind.DOCK
+				or p.disturbed < k.flush * 0.5
+			):
 				_leave(o, p, true)
 			elif o.timer <= 0.0:
 				if leaving or rng.randf() < 0.01:
@@ -300,6 +352,7 @@ func _tick_animal(o: Animal, p: Pod, dt: float) -> void:
 
 
 # --- In the water ------------------------------------------------------------------
+
 
 ## Low in the water, just the head and a bit of back showing.
 func _swim_y(o: Animal) -> float:
@@ -317,7 +370,9 @@ func _swim(o: Animal, p: Pod, dt: float, leaving: bool) -> void:
 		o.offset = Basis(Vector3.UP, dt * 0.02) * o.offset
 	var slot := v.pos + Basis(Vector3.UP, v.heading) * o.offset
 	if o.mother and o.mother.state != State.REST:
-		slot = o.mother.pos + Vector3(sin(o.mother.yaw + 1.6), 0.0, cos(o.mother.yaw + 1.6)) * L * 0.6
+		slot = (
+			o.mother.pos + Vector3(sin(o.mother.yaw + 1.6), 0.0, cos(o.mother.yaw + 1.6)) * L * 0.6
+		)
 	if terrain.height_at(slot.x, slot.z) > -2.7:
 		slot = v.pos
 	var to := slot - o.pos
@@ -372,11 +427,15 @@ func _swim(o: Animal, p: Pod, dt: float, leaving: bool) -> void:
 		return
 	# Off the haul-out: come out, lie at the surface for a while, or swim on.
 	o.timer = rng.randf_range(4.0, 30.0)
-	var tide := wildlife.sim.tide().x / 1.6          # -1 low .. 1 high
+	var tide := wildlife.sim.tide().x / 1.6  # -1 low .. 1 high
 	var keen := 0.5 - 0.25 * k.tide * tide
 	if p.disturbed < k.alert:
 		keen = 0.0
-	if rng.randf() < keen and not o.under and (o.mother == null or o.mother.state == State.REST or o.mother.state == State.CLIMB):
+	if (
+		rng.randf() < keen
+		and not o.under
+		and (o.mother == null or o.mother.state == State.REST or o.mother.state == State.CLIMB)
+	):
 		if _take_spot(o, p):
 			return
 	if rng.randf() < 0.25:
@@ -423,6 +482,7 @@ func _take_spot(o: Animal, p: Pod) -> bool:
 
 # --- Coming out, going back in -------------------------------------------------------
 
+
 func _leave(o: Animal, p: Pod, hurry: bool) -> void:
 	if o.spot < 0 or (o.state == State.CLIMB and o.leg == 0):
 		# Not out of the water yet: just don't.
@@ -435,7 +495,9 @@ func _leave(o: Animal, p: Pod, hurry: bool) -> void:
 	var climbing_out := o.state == State.CLIMB and o.leg == 1
 	o.state = State.LEAVE
 	o.hurry = hurry
-	o.path = [Vector3(o.pos.x, o.y, o.pos.z), sp.edge, sp.entry + (sp.entry - sp.edge).normalized() * 2.0]
+	o.path = [
+		Vector3(o.pos.x, o.y, o.pos.z), sp.edge, sp.entry + (sp.entry - sp.edge).normalized() * 2.0
+	]
 	if climbing_out:
 		# Still on the way out of the water: straight back in from where it is.
 		o.path[1] = o.pos
@@ -472,7 +534,10 @@ func _follow_path(o: Animal, p: Pod, dt: float) -> void:
 		var p1 := Vector3(leg_to.x, 0.0, leg_to.z)
 		o.pos = p0.lerp(p1, smoothstep(0.0, 1.0, s))
 		if out:
-			o.y = lerpf(top, _swim_y(o) - 0.3 * L, smoothstep(0.0, 1.0, s)) + 0.18 * L * sin(PI * s * 0.6)
+			o.y = (
+				lerpf(top, _swim_y(o) - 0.3 * L, smoothstep(0.0, 1.0, s))
+				+ 0.18 * L * sin(PI * s * 0.6)
+			)
 			o.pitch = -0.7 * sin(PI * s)
 		else:
 			o.y = lerpf(_swim_y(o) - 0.1 * L, top, smoothstep(0.1, 0.8, s)) + 0.12 * L * sin(PI * s)
@@ -547,6 +612,7 @@ func _arrived(o: Animal, p: Pod) -> void:
 
 # --- Lying up --------------------------------------------------------------------------
 
+
 func _next_pose(o: Animal) -> void:
 	var r := rng.randf()
 	var sea_lion := o.kind.id == "sea_lion"
@@ -605,13 +671,19 @@ func _rest(o: Animal, p: Pod, dt: float) -> void:
 			tail = 0.6 + 0.3 * sin(o.phase * 9.0)
 			head = 0.25
 	o.phase += dt * 0.6
-	o.yaw = lerp_angle(o.yaw, sp.yaw if absf(angle_difference(o.yaw, sp.yaw)) > 0.4 else o.yaw, 1.0 - exp(-dt * 0.8))
+	o.yaw = lerp_angle(
+		o.yaw,
+		sp.yaw if absf(angle_difference(o.yaw, sp.yaw)) > 0.4 else o.yaw,
+		1.0 - exp(-dt * 0.8)
+	)
 	o.head = move_toward(o.head, head, dt * (2.0 if pose == Pose.LOOK else 0.6))
 	o.tail = move_toward(o.tail, tail, dt * 0.8)
 	o.pitch = move_toward(o.pitch, pitch, dt * 0.6)
 	o.roll = move_toward(o.roll, roll, dt * (0.3 if pose == Pose.SLEEP else 0.7))
 	o.sway = 0.0
-	var ground := site.top if site.kind != MapData.HaulOut.Kind.BEACH else terrain.height_at(o.pos.x, o.pos.z)
+	var ground := (
+		site.top if site.kind != MapData.HaulOut.Kind.BEACH else terrain.height_at(o.pos.x, o.pos.z)
+	)
 	# Propped up on its fore flippers, the hips stay on the ground.
 	o.y = ground + 0.25 * L * sin(maxf(o.pitch, 0.0)) + 0.05 * L * absf(sin(o.roll))
 	if site.kind == MapData.HaulOut.Kind.BEACH and pose != Pose.SIT:
@@ -660,8 +732,12 @@ func _render() -> void:
 		for o in p.animals:
 			if n >= MAX_PER_KIND:
 				break
-			var b := Basis(Vector3.UP, o.yaw) * Basis(Vector3.RIGHT, -o.pitch) * Basis(Vector3.BACK, o.roll) \
+			var b := (
+				Basis(Vector3.UP, o.yaw)
+				* Basis(Vector3.RIGHT, -o.pitch)
+				* Basis(Vector3.BACK, o.roll)
 				* Basis.from_scale(Vector3(1.12 if o.bull else 1.0, 1.0, 1.0) * o.length)
+			)
 			var buf := kd.buf
 			var i := n * 20
 			buf[i] = b.x.x
@@ -750,4 +826,6 @@ func _clear_foam() -> void:
 	water_mat.set_shader_parameter("seal_count", bodies.size())
 	if not bodies.is_empty():
 		water_mat.set_shader_parameter("seal_body", _foam_clear)
-		water_mat.set_shader_parameter("seal_bounds", Vector4(lo.x, lo.y, hi.x, hi.y) / WakeField.UNIT)
+		water_mat.set_shader_parameter(
+			"seal_bounds", Vector4(lo.x, lo.y, hi.x, hi.y) / WakeField.UNIT
+		)

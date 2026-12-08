@@ -61,13 +61,17 @@ static func _instance(mesh: ArrayMesh, label: String) -> MeshInstance3D:
 
 ## Wheel/drum axis is transverse. The cap colour picks out the hub or rim
 ## without adding extra material slots.
-static func _axle(mb: MeshBuilder, center: Vector3, width: float, radius: float, body: Color, cap: Color) -> void:
+static func _axle(
+	mb: MeshBuilder, center: Vector3, width: float, radius: float, body: Color, cap: Color
+) -> void:
 	mb.xform = Transform3D(Basis(Vector3.FORWARD, PI * 0.5), center - Vector3.RIGHT * width * 0.5)
 	mb.cylinder(Vector3.ZERO, radius, radius, width, 12, body, cap, 0, true)
 	mb.xform = Transform3D.IDENTITY
 
 
-static func _strut(mb: MeshBuilder, a: Vector3, b: Vector3, width: float, depth: float, col: Color) -> void:
+static func _strut(
+	mb: MeshBuilder, a: Vector3, b: Vector3, width: float, depth: float, col: Color
+) -> void:
 	var axis := b - a
 	# Lift linkage and cab pillars run in a longitudinal plane.
 	mb.xform = Transform3D(Basis(Vector3.RIGHT, atan2(-axis.y, axis.z)), (a + b) * 0.5)
@@ -84,8 +88,22 @@ static func _build_loader() -> ArrayMesh:
 			_axle(mb, Vector3(side * 1.39, 0.88, z), 0.07, 0.48, OCHRE, YELLOW)
 			_axle(mb, Vector3(side * 1.44, 0.88, z), 0.05, 0.21, STEEL, OCHRE)
 	# Rounded counterweight, raised engine cover and exhaust behind the cab.
-	mb.extrude(PackedVector2Array([Vector2(-1.2, -2.96), Vector2(-0.85, -3.36), Vector2(0.85, -3.36),
-		Vector2(1.2, -2.96), Vector2(1.2, -0.07), Vector2(-1.2, -0.07)]), 1.04, 1.88, OCHRE, YELLOW)
+	mb.extrude(
+		PackedVector2Array(
+			[
+				Vector2(-1.2, -2.96),
+				Vector2(-0.85, -3.36),
+				Vector2(0.85, -3.36),
+				Vector2(1.2, -2.96),
+				Vector2(1.2, -0.07),
+				Vector2(-1.2, -0.07)
+			]
+		),
+		1.04,
+		1.88,
+		OCHRE,
+		YELLOW
+	)
 	mb.box(Vector3(0, 2.04, -2.35), Vector3(1.84, 0.44, 1.53), YELLOW)
 	for z: float in [-2.78, -2.50, -2.22]:
 		mb.box(Vector3(0, 2.27, z), Vector3(1.15, 0.04, 0.12), STEEL)
@@ -122,7 +140,9 @@ static func _build_boom() -> ArrayMesh:
 	for x: float in [-1.5, 1.5]:
 		var shift := Vector3.RIGHT * (x + 1.55)
 		mb.tri(lip + shift, heel + shift, left + shift, OCHRE, Vector3.RIGHT * signf(x))
-		mb.tri(lip + shift, heel + shift, left + shift, OCHRE.darkened(0.15), Vector3.LEFT * signf(x))
+		mb.tri(
+			lip + shift, heel + shift, left + shift, OCHRE.darkened(0.15), Vector3.LEFT * signf(x)
+		)
 	mb.box(left + right * 0.5, Vector3(3.1, 0.1, 0.15), Color("#929895"))
 	mb.box(lip + right * 0.5, Vector3(3.1, 0.11, 0.14), YELLOW)
 	return mb.commit()
@@ -134,7 +154,14 @@ static func _build_roller() -> ArrayMesh:
 		_axle(mb, Vector3(0, 0.82, z), 2.1, 0.82, Color("#818a8b"), STEEL)
 		for side: float in [-1.0, 1.0]:
 			_axle(mb, Vector3(side * 1.08, 0.82, z), 0.10, 0.34, OCHRE, YELLOW)
-			_strut(mb, Vector3(side * 1.14, 0.84, z), Vector3(side * 1.14, 1.36, z * 0.5), 0.19, 0.31, YELLOW)
+			_strut(
+				mb,
+				Vector3(side * 1.14, 0.84, z),
+				Vector3(side * 1.14, 1.36, z * 0.5),
+				0.19,
+				0.31,
+				YELLOW
+			)
 		mb.box(Vector3(0, 0.98, signf(z) * 2.47), Vector3(2.12, 0.2, 0.13), STEEL)
 	mb.box(Vector3(0, 1.22, 0), Vector3(1.84, 0.54, 2.1), OCHRE)
 	mb.box(Vector3(0, 1.81, -0.93), Vector3(1.87, 0.54, 1.67), YELLOW)
@@ -150,13 +177,23 @@ static func _build_roller() -> ArrayMesh:
 static func _build_materials() -> ArrayMesh:
 	var mb := MeshBuilder.new()
 	# Angular aggregate heap with a short ridge and a flatter worked face.
-	var edge := PackedVector3Array([Vector3(-1.72, 0, -2.93), Vector3(0.33, 0, -3.31),
-		Vector3(1.74, 0, -2.44), Vector3(1.85, 0, -0.65), Vector3(0.95, 0, 0.87),
-		Vector3(-1.12, 0, 1.00), Vector3(-1.86, 0, -0.39)])
+	var edge := PackedVector3Array(
+		[
+			Vector3(-1.72, 0, -2.93),
+			Vector3(0.33, 0, -3.31),
+			Vector3(1.74, 0, -2.44),
+			Vector3(1.85, 0, -0.65),
+			Vector3(0.95, 0, 0.87),
+			Vector3(-1.12, 0, 1.00),
+			Vector3(-1.86, 0, -0.39)
+		]
+	)
 	var top := Vector3(-0.13, 1.42, -1.32)
 	var gravel := Color("#938d82")
 	for i in edge.size():
-		mb.tri(edge[i], edge[(i + 1) % edge.size()], top, gravel.darkened(0.035 * (i % 3)), Vector3.UP)
+		mb.tri(
+			edge[i], edge[(i + 1) % edge.size()], top, gravel.darkened(0.035 * (i % 3)), Vector3.UP
+		)
 	# Two strapped rolls of road fabric on timber sleepers.
 	for x: float in [-0.82, 0.82]:
 		mb.box(Vector3(x, 0.10, 2.3), Vector3(0.28, 0.2, 2.07), Color("#946d45"))
@@ -176,5 +213,12 @@ static func _build_barricade() -> ArrayMesh:
 	for face: float in [-1.0, 1.0]:
 		var z := face * 0.087
 		for x: float in [-1.07, -0.48, 0.11, 0.70]:
-			mb.quad(Vector3(x, 0.595, z), Vector3(x + 0.25, 0.595, z), Vector3(x + 0.47, 1.065, z), Vector3(x + 0.22, 1.065, z), ORANGE, Vector3.BACK * face)
+			mb.quad(
+				Vector3(x, 0.595, z),
+				Vector3(x + 0.25, 0.595, z),
+				Vector3(x + 0.47, 1.065, z),
+				Vector3(x + 0.22, 1.065, z),
+				ORANGE,
+				Vector3.BACK * face
+			)
 	return mb.commit()

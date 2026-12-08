@@ -2,7 +2,6 @@ class_name VesselAppearance
 extends RefCounted
 ## Resolves a marine hull family to its geometry in the current art style.
 
-
 static var _art := {}
 
 

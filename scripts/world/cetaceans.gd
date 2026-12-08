@@ -28,23 +28,23 @@ const SPRAY := Color(0.95, 0.97, 1.0, 0.8)
 class Kind:
 	var id := ""
 	var mesh: ArrayMesh
-	var scale := 1.0                    # drawn this much bigger than life
-	var breaths := Vector2i(2, 5)       # breaths between dives
-	var gap := Vector2(2.5, 5.0)        # under between breaths
+	var scale := 1.0  # drawn this much bigger than life
+	var breaths := Vector2i(2, 5)  # breaths between dives
+	var gap := Vector2(2.5, 5.0)  # under between breaths
 	var dive := Vector2(14.0, 30.0)
-	var together := true                # the group breathes and dives as one
-	var breach := 0.06                  # chance a breath is a breach
+	var together := true  # the group breathes and dives as one
+	var breach := 0.06  # chance a breath is a breach
 	var spyhop := 0.035
-	var fluke := 0.0                    # chance the last breath before a dive shows the flukes
+	var fluke := 0.0  # chance the last breath before a dive shows the flukes
 	var blow := Vector3(1.0, 3.2, 1.0)  # size of the blow, per 8 m of animal (zero: none to see)
 	var blow_life := 1.6
-	var heart := false                  # a gray whale's V-shaped blow, from both blowholes
-	var roll := Vector2(1.6, 0.12)      # a breath's roll takes x + y * length
-	var spread := Vector2(11.0, 14.0)   # how far about the group's centre they swim
-	var spacing := 7.0                  # and kept apart
-	var fin := 0.12                     # dorsal fin height (body lengths), as cetacean.gdshader takes it
+	var heart := false  # a gray whale's V-shaped blow, from both blowholes
+	var roll := Vector2(1.6, 0.12)  # a breath's roll takes x + y * length
+	var spread := Vector2(11.0, 14.0)  # how far about the group's centre they swim
+	var spacing := 7.0  # and kept apart
+	var fin := 0.12  # dorsal fin height (body lengths), as cetacean.gdshader takes it
 	var sweep := 1.0
-	var tail := 0.035                   # tail beat (body lengths)
+	var tail := 0.035  # tail beat (body lengths)
 	var spray := false
 	var mud := false
 	var mm: MultiMesh
@@ -61,30 +61,30 @@ class Animal:
 	var visit: Wildlife.Visit
 	var kind: Kind
 	var mother: Animal
-	var length := 6.0           # metres, as drawn
-	var fin := 0.12             # dorsal fin height, body lengths
-	var sweep := 1.0            # 0 upright .. 1 curved back
+	var length := 6.0  # metres, as drawn
+	var fin := 0.12  # dorsal fin height, body lengths
+	var sweep := 1.0  # 0 upright .. 1 curved back
 	var offset := Vector3.ZERO  # slot in the group's frame (calves: in the mother's)
-	var pos := Vector3.ZERO     # x, z used; height in `y`
+	var pos := Vector3.ZERO  # x, z used; height in `y`
 	var vel := Vector3.ZERO
 	var y := DIVE_Y
-	var y0 := 0.0               # height when the current move began
+	var y0 := 0.0  # height when the current move began
 	var yaw := 0.0
 	var pitch := 0.0
 	var bank := 0.0
-	var side := 1.0             # which way it rolls when breaching
+	var side := 1.0  # which way it rolls when breaching
 	var state := State.UNDER
 	var t := 0.0
 	var dur := 1.0
-	var wait := 0.0             # under: until the next breath
+	var wait := 0.0  # under: until the next breath
 	var breaths := 0
-	var down := 0.0             # on its own dive (kinds that don't dive together)
+	var down := 0.0  # on its own dive (kinds that don't dive together)
 	var blown := false
 	var tail := 0.0
 	var tail_amp := 0.035
-	var markings := 0.0         # 0..1: picks this animal's own markings (cetacean.gdshader)
+	var markings := 0.0  # 0..1: picks this animal's own markings (cetacean.gdshader)
 	var spray_t := 0.0
-	var shown_ms := -100000     # last time any of it was above water
+	var shown_ms := -100000  # last time any of it was above water
 
 
 class Pod:
@@ -93,15 +93,15 @@ class Pod:
 	var visit: Wildlife.Visit
 	var kind: Kind
 	var animals: Array[Animal] = []
-	var dive := 0.5             # > 0: everyone's down, for this long
-	var gone := 0.0             # after the visit ends
+	var dive := 0.5  # > 0: everyone's down, for this long
+	var gone := 0.0  # after the visit ends
 
 
 class Puff:
 	var pos := Vector3.ZERO
 	var size := Vector3.ONE
 	var color := Color.WHITE
-	var flat := false           # a patch on the water (mud), not a plume
+	var flat := false  # a patch on the water (mud), not a plume
 	var t := 0.0
 	var life := 1.4
 
@@ -109,8 +109,8 @@ class Puff:
 var wildlife: Wildlife
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
-var _marks := RandomNumberGenerator.new()   # its own stream, so the pods' moves don't change
-var kinds := {}                 # species id -> Kind
+var kinds := {}  # species id -> Kind
+var _marks := RandomNumberGenerator.new()  # its own stream, so the pods' moves don't change
 var _pods: Array[Pod] = []
 var _puffs: Array[Puff] = []
 var _blows: Blows
@@ -134,23 +134,89 @@ func setup(w: Wildlife, t: Terrain) -> void:
 	# Bigger than life (orcas and porpoises) so they read next to the ferries.
 	for k: Kind in [
 		Kind.new("orca", Models.orca(), {"scale": 1.3}),
-		Kind.new("humpback", Models.humpback(), {"breaths": Vector2i(3, 6), "gap": Vector2(4.0, 7.0),
-			"dive": Vector2(25.0, 45.0), "breach": 0.03, "spyhop": 0.0, "fluke": 0.75,
-			"blow": Vector3(2.0, 3.4, 2.0), "blow_life": 2.4, "roll": Vector2(2.4, 0.16),
-			"spread": Vector2(22.0, 26.0), "spacing": 18.0, "fin": 0.025, "sweep": 0.3, "tail": 0.025}),
-		Kind.new("gray", Models.gray_whale(), {"breaths": Vector2i(3, 5), "gap": Vector2(3.0, 5.0),
-			"dive": Vector2(18.0, 32.0), "breach": 0.01, "spyhop": 0.02, "fluke": 0.35,
-			"blow": Vector3(0.7, 2.3, 0.7), "blow_life": 2.0, "heart": true, "roll": Vector2(2.2, 0.15),
-			"spread": Vector2(18.0, 20.0), "spacing": 16.0, "fin": 0.012, "sweep": 0.3, "tail": 0.025,
-			"mud": true}),
-		Kind.new("dalls_porpoise", Models.dalls_porpoise(), {"scale": 1.4, "breaths": Vector2i(3, 6),
-			"gap": Vector2(0.7, 1.4), "dive": Vector2(5.0, 12.0), "together": false, "breach": 0.0,
-			"spyhop": 0.0, "blow": Vector3.ZERO, "roll": Vector2(0.55, 0.08), "spread": Vector2(4.0, 5.0),
-			"spacing": 2.5, "fin": 0.09, "sweep": 0.25, "tail": 0.05, "spray": true}),
-		Kind.new("harbor_porpoise", Models.harbor_porpoise(), {"scale": 1.5, "breaths": Vector2i(2, 4),
-			"gap": Vector2(1.4, 2.8), "dive": Vector2(8.0, 20.0), "together": false, "breach": 0.0,
-			"spyhop": 0.0, "blow": Vector3.ZERO, "roll": Vector2(0.9, 0.14), "spread": Vector2(9.0, 10.0),
-			"spacing": 4.0, "fin": 0.06, "sweep": 0.15, "tail": 0.04}),
+		Kind.new(
+			"humpback",
+			Models.humpback(),
+			{
+				"breaths": Vector2i(3, 6),
+				"gap": Vector2(4.0, 7.0),
+				"dive": Vector2(25.0, 45.0),
+				"breach": 0.03,
+				"spyhop": 0.0,
+				"fluke": 0.75,
+				"blow": Vector3(2.0, 3.4, 2.0),
+				"blow_life": 2.4,
+				"roll": Vector2(2.4, 0.16),
+				"spread": Vector2(22.0, 26.0),
+				"spacing": 18.0,
+				"fin": 0.025,
+				"sweep": 0.3,
+				"tail": 0.025
+			}
+		),
+		Kind.new(
+			"gray",
+			Models.gray_whale(),
+			{
+				"breaths": Vector2i(3, 5),
+				"gap": Vector2(3.0, 5.0),
+				"dive": Vector2(18.0, 32.0),
+				"breach": 0.01,
+				"spyhop": 0.02,
+				"fluke": 0.35,
+				"blow": Vector3(0.7, 2.3, 0.7),
+				"blow_life": 2.0,
+				"heart": true,
+				"roll": Vector2(2.2, 0.15),
+				"spread": Vector2(18.0, 20.0),
+				"spacing": 16.0,
+				"fin": 0.012,
+				"sweep": 0.3,
+				"tail": 0.025,
+				"mud": true
+			}
+		),
+		Kind.new(
+			"dalls_porpoise",
+			Models.dalls_porpoise(),
+			{
+				"scale": 1.4,
+				"breaths": Vector2i(3, 6),
+				"gap": Vector2(0.7, 1.4),
+				"dive": Vector2(5.0, 12.0),
+				"together": false,
+				"breach": 0.0,
+				"spyhop": 0.0,
+				"blow": Vector3.ZERO,
+				"roll": Vector2(0.55, 0.08),
+				"spread": Vector2(4.0, 5.0),
+				"spacing": 2.5,
+				"fin": 0.09,
+				"sweep": 0.25,
+				"tail": 0.05,
+				"spray": true
+			}
+		),
+		Kind.new(
+			"harbor_porpoise",
+			Models.harbor_porpoise(),
+			{
+				"scale": 1.5,
+				"breaths": Vector2i(2, 4),
+				"gap": Vector2(1.4, 2.8),
+				"dive": Vector2(8.0, 20.0),
+				"together": false,
+				"breach": 0.0,
+				"spyhop": 0.0,
+				"blow": Vector3.ZERO,
+				"roll": Vector2(0.9, 0.14),
+				"spread": Vector2(9.0, 10.0),
+				"spacing": 4.0,
+				"fin": 0.06,
+				"sweep": 0.15,
+				"tail": 0.04
+			}
+		),
 	]:
 		kinds[k.id] = k
 		k.mm = MultiMesh.new()
@@ -220,12 +286,18 @@ func _on_visit(v: Wildlife.Visit) -> void:
 		if m.mother >= 0 and m.mother < p.animals.size():
 			o.mother = p.animals[m.mother]
 			var f := o.mother.length / 7.5
-			o.offset = Vector3(o.side * rng.randf_range(2.2, 3.2) * f, 0.0, rng.randf_range(-1.8, 0.0) * f)
+			o.offset = Vector3(
+				o.side * rng.randf_range(2.2, 3.2) * f, 0.0, rng.randf_range(-1.8, 0.0) * f
+			)
 		else:
 			# Spread out, but not on top of one another; a bull often off to one side.
 			var spread := k.spread.x * (1.6 if m.role == Wildlife.Role.BULL else 1.0)
 			for attempt in 12:
-				o.offset = Vector3(rng.randf_range(-spread, spread), 0.0, rng.randf_range(-k.spread.y, k.spread.y * 0.7))
+				o.offset = Vector3(
+					rng.randf_range(-spread, spread),
+					0.0,
+					rng.randf_range(-k.spread.y, k.spread.y * 0.7)
+				)
 				var ok := true
 				for u in used:
 					if u.distance_to(o.offset) < k.spacing:
@@ -300,7 +372,13 @@ func _tick_pod(p: Pod, dt: float) -> bool:
 				o.wait = rng.randf_range(0.0, 3.5)
 				# Up from feeding on the bottom, in a cloud of mud.
 				if k.mud and p.visit.phase == Wildlife.Phase.FORAGE and rng.randf() < 0.7:
-					_puff(o.pos, Vector3(0.55, 0.02, 0.55) * o.length, rng.randf_range(25.0, 40.0), MUD, true)
+					_puff(
+						o.pos,
+						Vector3(0.55, 0.02, 0.55) * o.length,
+						rng.randf_range(25.0, 40.0),
+						MUD,
+						true
+					)
 	else:
 		var done := true
 		for o in p.animals:
@@ -321,8 +399,11 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 	var under_y := maxf(-0.42 * L, DIVE_Y + 1.2)
 	# Swim: hold the slot, nudged back toward the group's track if the shallows are ahead.
 	var fwd := Vector3(sin(v.heading), 0.0, cos(v.heading))
-	var slot := (o.mother.pos + Basis(Vector3.UP, o.mother.yaw) * o.offset) if o.mother \
+	var slot := (
+		(o.mother.pos + Basis(Vector3.UP, o.mother.yaw) * o.offset)
+		if o.mother
 		else v.pos + Basis(Vector3.UP, v.heading) * o.offset
+	)
 	# Close up toward the middle of the group (which keeps to water deep enough)
 	# where the slot is in the shallows.
 	for i in 5:
@@ -346,7 +427,9 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 		var vel := o.vel
 		o.vel = Vector3.ZERO
 		for i in range(1, 13):
-			var turned := Basis(Vector3.UP, (1.0 if i % 2 == 0 else -1.0) * ceili(i / 2.0) * 0.45) * vel
+			var turned := (
+				Basis(Vector3.UP, (1.0 if i % 2 == 0 else -1.0) * ceili(i / 2.0) * 0.45) * vel
+			)
 			if not _shoaling(o, turned, dt):
 				o.vel = turned * (1.0 - i * 0.05)
 				break
@@ -536,7 +619,14 @@ func _render() -> void:
 		for o in p.animals:
 			if n >= MAX_PER_KIND:
 				break
-			var b := (Basis(Vector3.UP, o.yaw) * Basis(Vector3.RIGHT, -o.pitch) * Basis(Vector3.BACK, o.bank)).scaled(Vector3.ONE * o.length)
+			var b := (
+				(
+					Basis(Vector3.UP, o.yaw)
+					* Basis(Vector3.RIGHT, -o.pitch)
+					* Basis(Vector3.BACK, o.bank)
+				)
+				. scaled(Vector3.ONE * o.length)
+			)
 			var buf := kd.buf
 			var i := n * 16
 			buf[i] = b.x.x
@@ -567,8 +657,11 @@ func _render() -> void:
 	var k := 0
 	for pf in _puffs:
 		var s := pf.t / pf.life
-		var grow := Vector3(0.6 + s * 0.7, 1.0, 0.6 + s * 0.7) * pf.size if pf.flat \
+		var grow := (
+			Vector3(0.6 + s * 0.7, 1.0, 0.6 + s * 0.7) * pf.size
+			if pf.flat
 			else Vector3(0.5 + s * 0.8, sqrt(s) * 1.1 + 0.1, 0.5 + s * 0.8) * pf.size
+		)
 		var i := k * 16
 		_puff_buf[i] = grow.x
 		_puff_buf[i + 1] = 0.0

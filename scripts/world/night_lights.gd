@@ -20,11 +20,11 @@ var day_cycle: DayCycle
 var static_lights: MeshInstance3D
 
 var _car_mat: ShaderMaterial
-var _cars := {}            # Vehicle.model -> MultiMesh of its lights
+var _cars := {}  # Vehicle.model -> MultiMesh of its lights
 var _car_mmis: Array[MultiMeshInstance3D] = []
-var _ferry_lights := {}    # Ferry -> her navigation lights
+var _ferry_lights := {}  # Ferry -> her navigation lights
 var _deck_lights: Array[OmniLight3D] = []
-var _bufs := {}            # Vehicle.model -> its MultiMesh's buffer
+var _bufs := {}  # Vehicle.model -> its MultiMesh's buffer
 var _on := true
 
 
@@ -87,7 +87,9 @@ func _light_ferry(f: Ferry) -> void:
 
 func _unlight_ferry(f: Ferry) -> void:
 	_ferry_lights.erase(f)
-	_deck_lights.assign(_deck_lights.filter(func(l): return is_instance_valid(l) and l.get_parent() != f))
+	_deck_lights.assign(
+		_deck_lights.filter(func(l): return is_instance_valid(l) and l.get_parent() != f)
+	)
 
 
 ## The multimesh drawing the lights of every car of `model`, made the first time one turns up.

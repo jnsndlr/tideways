@@ -114,7 +114,9 @@ static func painted_live(node: MeshInstance3D) -> ArrayMesh:
 
 static func _paint(node: MeshInstance3D, surface: int) -> Color:
 	var mat := node.get_active_material(surface)
-	return (mat as BaseMaterial3D).albedo_color if mat is BaseMaterial3D else Color(0.94, 0.95, 0.94)
+	return (
+		(mat as BaseMaterial3D).albedo_color if mat is BaseMaterial3D else Color(0.94, 0.95, 0.94)
+	)
 
 
 ## The animated wildlife shaders need the original indices, UVs and smooth normals.
@@ -146,12 +148,18 @@ static func _append_triangles(builder: MeshBuilder, mesh: Mesh) -> void:
 
 ## One surface's triangles; vertices without colours take `fallback` (alpha -1 marks
 ## them for `baked` to paint).
-static func _append_surface(builder: MeshBuilder, mesh: Mesh, surface: int, fallback := Color(0, 0, 0, -1)) -> void:
+static func _append_surface(
+	builder: MeshBuilder, mesh: Mesh, surface: int, fallback := Color(0, 0, 0, -1)
+) -> void:
 	var arrays := mesh.surface_get_arrays(surface)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var colors: PackedColorArray = (
+		arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+	)
+	var indices: PackedInt32Array = (
+		arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	)
 	var count := indices.size() if not indices.is_empty() else vertices.size()
 	for k in count:
 		var i := indices[k] if not indices.is_empty() else k

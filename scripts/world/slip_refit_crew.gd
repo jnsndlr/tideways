@@ -14,35 +14,35 @@ extends Node3D
 ## alongside the tow, circles the site while the crane works and goes out with her.
 
 const SCENE := "res://scenes/slip_refit_crew.scn"
-const TOW_GAP := 20.38          # the scow's origin ahead of the pusher's (as scenes/pusher_gravel_tow.tscn)
-const OFFSHORE := 420.0         # how far out along the slip she comes from and goes back to
-const WORK_U := 90.0            # where the scow lies while the crew works
+const TOW_GAP := 20.38  # the scow's origin ahead of the pusher's (as scenes/pusher_gravel_tow.tscn)
+const OFFSHORE := 420.0  # how far out along the slip she comes from and goes back to
+const WORK_U := 90.0  # where the scow lies while the crew works
 
 # The crane, in the scow's frame. The boom is fixed, so the hook works on a circle
 # round the slew bearing; the stack lies just inside it, so she picks each pile near
 # its head end.
-const PICK_ORDER := [3, 4, 0, 1, 2]                  # top tier first
-const PLACE_SLEW := [80.0, 280.0, 105.0, 255.0, 130.0]   # where each goes in (degrees)
-const SLING := 1.6              # choker from the hook's throat to the pile
-const THROAT := 1.15            # the hook's throat below its origin (the cable attachment)
-const HOOK_HIGH := 9.6          # hook origin height (scow frame) swinging empty
-const FOOT_CLEAR := 2.7         # a hanging pile's foot above the scow's origin as it swings
-const FOOT_IN := -5.0           # its foot when she lets go of it
-const START := 0.04             # work progress when the first pile's cycle starts
-const CYCLE := 0.165            # work progress per pile
-const DRIVE := 0.11             # work progress to drive a pile out of sight
-const BLOWS := 9                # hammer blows to drive it
+const PICK_ORDER := [3, 4, 0, 1, 2]  # top tier first
+const PLACE_SLEW := [80.0, 280.0, 105.0, 255.0, 130.0]  # where each goes in (degrees)
+const SLING := 1.6  # choker from the hook's throat to the pile
+const THROAT := 1.15  # the hook's throat below its origin (the cable attachment)
+const HOOK_HIGH := 9.6  # hook origin height (scow frame) swinging empty
+const FOOT_CLEAR := 2.7  # a hanging pile's foot above the scow's origin as it swings
+const FOOT_IN := -5.0  # its foot when she lets go of it
+const START := 0.04  # work progress when the first pile's cycle starts
+const CYCLE := 0.165  # work progress per pile
+const DRIVE := 0.11  # work progress to drive a pile out of sight
+const BLOWS := 9  # hammer blows to drive it
 
 # The skiff: alongside the pusher coming and going, and meanwhile a loop out beyond
 # her and the slips' outer dolphins, clear of everything standing in the water.
-const SKIFF_ALONGSIDE := Vector2(9.0, 22.0)   # across from the slip's centre, out from the scow
-const SKIFF_LOOP := Vector2(17.0, 11.0)   # half-widths across and along the slip
-const SKIFF_CLEAR := 9.0                  # its near side off the dolphins and the pusher's stern
+const SKIFF_ALONGSIDE := Vector2(9.0, 22.0)  # across from the slip's centre, out from the scow
+const SKIFF_LOOP := Vector2(17.0, 11.0)  # half-widths across and along the slip
+const SKIFF_CLEAR := 9.0  # its near side off the dolphins and the pusher's stern
 const SKIFF_LAPS := 4.0
-const SKIFF_BLEND := 0.07                 # work progress to run off into the loop and back
-const SKIFF_FREEBOARD := 0.16             # how far she rides above her modelled waterline
-const SWELL_HEIGHT := 0.2                 # water.gdshader's swell_height
-const UNIT := 3.0                         # water.gdshader's UNIT
+const SKIFF_BLEND := 0.07  # work progress to run off into the loop and back
+const SKIFF_FREEBOARD := 0.16  # how far she rides above her modelled waterline
+const SWELL_HEIGHT := 0.2  # water.gdshader's swell_height
+const UNIT := 3.0  # water.gdshader's UNIT
 
 @export var _tow: Node3D
 @export var _scow: Node3D
@@ -123,7 +123,10 @@ func setup(t: Terminal, water_mat: ShaderMaterial = null) -> void:
 
 func _process(delta: float) -> void:
 	var stage := terminal.refit_stage
-	var on := stage in [Terminal.RefitStage.ARRIVING, Terminal.RefitStage.WORKING, Terminal.RefitStage.LEAVING]
+	var on := (
+		stage
+		in [Terminal.RefitStage.ARRIVING, Terminal.RefitStage.WORKING, Terminal.RefitStage.LEAVING]
+	)
 	visible = on
 	if not on:
 		_skiff_prev = Vector3.INF
@@ -133,7 +136,7 @@ func _process(delta: float) -> void:
 		return
 	var t := terminal.refit_progress()
 	var eased := smoothstep(0.0, 1.0, t)
-	var work := WORK_U + TOW_GAP   # the pusher's u, the scow ahead of her towards the shore
+	var work := WORK_U + TOW_GAP  # the pusher's u, the scow ahead of her towards the shore
 	var u := work
 	match stage:
 		Terminal.RefitStage.ARRIVING:
@@ -144,7 +147,10 @@ func _process(delta: float) -> void:
 	var v := terminal.town.slip_offset(terminal.refit_slip)
 	# Heading in towards the shore (-u) the whole time: she backs out to leave.
 	var tow_at := Vector3(v, 0, u)
-	_tow.transform = Transform3D(Basis(Vector3.UP, PI), tow_at + Vector3(0, swell(to_global(tow_at)) + sin(_bob * 1.1) * 0.12, 0))
+	_tow.transform = Transform3D(
+		Basis(Vector3.UP, PI),
+		tow_at + Vector3(0, swell(to_global(tow_at)) + sin(_bob * 1.1) * 0.12, 0)
+	)
 	_tow_wake.position = Vector3(v, 0, u - _tow_mid)
 	_tow_wake.step(delta, 20.0, stage != Terminal.RefitStage.WORKING)
 	_pose_crane(stage, t)
@@ -156,10 +162,15 @@ func _process(delta: float) -> void:
 
 # --- The crane -------------------------------------------------------------------
 
+
 ## Slew angle and hook origin height (scow frame) at this point of the work, and how
 ## each pile lies.
 func _pose_crane(stage: int, t: float) -> void:
-	var p := t if stage == Terminal.RefitStage.WORKING else (0.0 if stage == Terminal.RefitStage.ARRIVING else 1.0)
+	var p := (
+		t
+		if stage == Terminal.RefitStage.WORKING
+		else (0.0 if stage == Terminal.RefitStage.ARRIVING else 1.0)
+	)
 	var slew := _slew_rest
 	var hook_y := _slew_y + _hook_rest
 	var carrying := -1
@@ -229,17 +240,21 @@ func _cycle(k: int, c: float) -> Vector2:
 		[0.00, prev_slew, prev_hook],
 		[0.18, pick, HOOK_HIGH],
 		[0.28, pick, _pick_hook_y(i)],
-		[0.34, pick, _pick_hook_y(i)],      # slinging her
-		[0.52, pick, top],                  # tipped up and hanging clear of the deck
+		[0.34, pick, _pick_hook_y(i)],  # slinging her
+		[0.52, pick, top],  # tipped up and hanging clear of the deck
 		[0.72, place, top],
 		[0.86, place, _hanging_hook_y(i, FOOT_IN)],
-		[0.90, place, _hanging_hook_y(i, FOOT_IN)],   # let go
+		[0.90, place, _hanging_hook_y(i, FOOT_IN)],  # let go
 		[1.00, place, HOOK_HIGH],
 	]
 	for j in range(1, keys.size()):
 		if c <= keys[j][0] or j == keys.size() - 1:
-			var f := smoothstep(0.0, 1.0, clampf((c - keys[j - 1][0]) / (keys[j][0] - keys[j - 1][0]), 0.0, 1.0))
-			return Vector2(lerp_angle(keys[j - 1][1], keys[j][1], f), lerpf(keys[j - 1][2], keys[j][2], f))
+			var f := smoothstep(
+				0.0, 1.0, clampf((c - keys[j - 1][0]) / (keys[j][0] - keys[j - 1][0]), 0.0, 1.0)
+			)
+			return Vector2(
+				lerp_angle(keys[j - 1][1], keys[j][1], f), lerpf(keys[j - 1][2], keys[j][2], f)
+			)
 	return Vector2(prev_slew, prev_hook)
 
 
@@ -249,7 +264,7 @@ func _pose_carried(i: int, k: int, slew: float, hook_y: float, c: float) -> void
 	var rest := _pile_rest[i]
 	var pick := _pick_slew(i)
 	var zp := _pick_z(i)
-	var tail := _pile_half[i] - zp          # choker to foot
+	var tail := _pile_half[i] - zp  # choker to foot
 	if c < 0.28 or c > 0.90:
 		# Not slung yet, or let go: on the deck or where she let it go.
 		if c < 0.28:
@@ -276,16 +291,19 @@ func _pose_driven(i: int, k: int, d: float) -> void:
 	var at := _hook_at(place)
 	var basis := Basis(Vector3.UP, place - _pick_slew(i)) * Basis(Vector3.RIGHT, PI / 2)
 	var zp := _pick_z(i)
-	var start := FOOT_IN + _pile_half[i] - zp   # choker height at release
-	var end := -0.6 - (_pile_half[i] + zp)   # head 0.6 below the water
+	var start := FOOT_IN + _pile_half[i] - zp  # choker height at release
+	var end := -0.6 - (_pile_half[i] + zp)  # head 0.6 below the water
 	var blows := clampf(d, 0.0, 1.0) * BLOWS
-	var sunk := (floorf(blows) + smoothstep(0.0, 0.25, fmod(blows, 1.0))) / BLOWS if d < 1.0 else 1.0
+	var sunk := (
+		(floorf(blows) + smoothstep(0.0, 0.25, fmod(blows, 1.0))) / BLOWS if d < 1.0 else 1.0
+	)
 	var choke := Vector3(at.x, lerpf(start, end, sunk), at.z)
 	_piles[i].transform = Transform3D(basis, choke - basis * Vector3(0, 0, zp))
 	_piles[i].visible = d < 1.0
 
 
 # --- The skiff -------------------------------------------------------------------
+
 
 func _drive_skiff(stage: int, t: float, v: float, scow_u: float, delta: float) -> void:
 	if not _skiff.is_inside_tree():
@@ -321,8 +339,13 @@ func _drive_skiff(stage: int, t: float, v: float, scow_u: float, delta: float) -
 	var roll := clampf(_skiff_turn * 0.1, -0.08, 0.08)
 	var bob := SKIFF_FREEBOARD + swell(to_global(pos)) + sin(_bob * 2.3) * 0.03
 	_skiff.transform = Transform3D(
-		Basis(Vector3.UP, _skiff_heading) * Basis(Vector3.RIGHT, pitch + sin(_bob * 1.7) * 0.015) * Basis(Vector3.BACK, roll),
-		pos + Vector3(0, bob, 0))
+		(
+			Basis(Vector3.UP, _skiff_heading)
+			* Basis(Vector3.RIGHT, pitch + sin(_bob * 1.7) * 0.015)
+			* Basis(Vector3.BACK, roll)
+		),
+		pos + Vector3(0, bob, 0)
+	)
 	for o in _outboards:
 		o.rotation.y = clampf(-_skiff_turn * 0.5, -0.5, 0.5)
 
@@ -343,12 +366,16 @@ func _skiff_loop(v: float, t: float) -> Vector3:
 
 # --- Riding the water --------------------------------------------------------------
 
+
 ## The water shader's swell height at world point `p`, so small boats ride it rather
 ## than the swell washing over their decks (water.gdshader's swell()).
 func swell(p: Vector3) -> float:
 	var q := Vector2(p.x, p.z) / UNIT
 	var t := float(_water_mat.get_shader_parameter("wave_time")) if _water_mat else 0.0
-	var h := _gnoise(q * 0.011 + Vector2(0.05, 0.02) * t) + 0.5 * _gnoise(q * 0.027 - Vector2(0.03, 0.07) * t + Vector2(7, 7))
+	var h := (
+		_gnoise(q * 0.011 + Vector2(0.05, 0.02) * t)
+		+ 0.5 * _gnoise(q * 0.027 - Vector2(0.03, 0.07) * t + Vector2(7, 7))
+	)
 	return h * SWELL_HEIGHT * UNIT
 
 
@@ -380,8 +407,15 @@ class WakeSource:
 	var _shape: Vector4
 	var _last := Vector3.INF
 
-	func _init(half_length: float, half_beam: float, wash: float, kelvin: float, shape: Vector4,
-			spacing: float, life: float) -> void:
+	func _init(
+		half_length: float,
+		half_beam: float,
+		wash: float,
+		kelvin: float,
+		shape: Vector4,
+		spacing: float,
+		life: float
+	) -> void:
 		wake = WakeTrail.new(half_length, spacing, life, 44)
 		_hull = Vector4(half_beam, half_length * 2.0, wash, kelvin)
 		_shape = shape
@@ -397,8 +431,14 @@ class WakeSource:
 		var travel := moved.length()
 		var speed := travel / maxf(delta, 1e-4)
 		var going := under_way and speed > 0.4
-		wake.update(delta, at, moved / travel if going else Vector3.ZERO, travel if going else 0.0,
-				clampf(speed / cruise, 0.0, 1.0) if going else 0.0, going)
+		wake.update(
+			delta,
+			at,
+			moved / travel if going else Vector3.ZERO,
+			travel if going else 0.0,
+			clampf(speed / cruise, 0.0, 1.0) if going else 0.0,
+			going
+		)
 
 	func wake_hull() -> Vector4:
 		return _hull

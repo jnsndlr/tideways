@@ -30,5 +30,7 @@ func refresh() -> void:
 	var alongside := _boat.state == FishingBoat.State.ALONGSIDE
 	_navigation.visible = not alongside
 	_steaming.visible = not alongside and not _boat.fishing()
-	_working.visible = _boat.fishing() or (alongside and _boat.minutes_since_landing() < FishingBoat.LANDING.y)
+	_working.visible = (
+		_boat.fishing() or (alongside and _boat.minutes_since_landing() < FishingBoat.LANDING.y)
+	)
 	_warps.visible = _boat.net_out()

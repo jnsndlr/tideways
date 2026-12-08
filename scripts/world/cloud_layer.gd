@@ -7,7 +7,7 @@ extends Node3D
 ## The deck sits high, just under the camera at full zoom-out, so the play view
 ## looks down through clear air and only the widest views look over the cloud tops.
 
-const ALTITUDE := 2700.0 # keep in sync with CLOUD_ALTITUDE in clouds.gdshaderinc
+const ALTITUDE := 2700.0  # keep in sync with CLOUD_ALTITUDE in clouds.gdshaderinc
 ## Near the map, puffs wrap round a square this wide, centred on the map. It's wider
 ## than the ring's fade, so the wrap is never seen.
 const TILE := 10400.0
@@ -18,7 +18,8 @@ const FAR_TILE := 28000.0
 const FAR_SPACING := 260.0
 ## Wide, so the switch to the bigger outer puffs never reads as a line.
 const RING_FADE := Vector2(3000.0, 4900.0)
-const FAR_FADE := Vector2(10500.0, 13500.0) # keep in sync with backdrop.gdshader, tree_card.gdshader
+# Keep in sync with backdrop.gdshader and tree_card.gdshader.
+const FAR_FADE := Vector2(10500.0, 13500.0)
 const VISUAL_LAYER := 2
 var visual_mat: ShaderMaterial
 var far_mat: ShaderMaterial
@@ -80,12 +81,16 @@ func _process(_delta: float) -> void:
 func _publish() -> void:
 	if weather == null:
 		return
-	RenderingServer.global_shader_parameter_set("cloud_coverage", weather.coverage if shown else 0.0)
+	RenderingServer.global_shader_parameter_set(
+		"cloud_coverage", weather.coverage if shown else 0.0
+	)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_strength", weather.shadow_strength())
 	RenderingServer.global_shader_parameter_set("horizon_clouds", weather.horizon)
 	RenderingServer.global_shader_parameter_set("cloud_storm", weather.storm)
 	# Overcast skies leave the roads damp; storms soak them.
-	RenderingServer.global_shader_parameter_set("road_wet", smoothstep(0.05, 0.8, weather.storm) if shown else 0.0)
+	RenderingServer.global_shader_parameter_set(
+		"road_wet", smoothstep(0.05, 0.8, weather.storm) if shown else 0.0
+	)
 	visual_mat.set_shader_parameter("opacity", weather.cloud_opacity())
 	far_mat.set_shader_parameter("opacity", weather.cloud_opacity())
 
@@ -94,7 +99,9 @@ func _publish() -> void:
 ## (wrapping round a tile larger than the visible deck) and each sizes itself from the
 ## shared cloud field where it is, so heaps form, grow and dissolve where the field
 ## (and so the ground shadows) say they should. One MultiMesh, one draw per ring.
-func _build_puffs(label: String, mat: ShaderMaterial, tile: float, spacing: float, seed: int, sort_offset: float) -> void:
+func _build_puffs(
+	label: String, mat: ShaderMaterial, tile: float, spacing: float, seed: int, sort_offset: float
+) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var half := tile * 0.5
@@ -113,9 +120,14 @@ func _build_puffs(label: String, mat: ShaderMaterial, tile: float, spacing: floa
 			var z := -half + (gz + rng.randf()) * spacing
 			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(x, ALTITUDE, z)))
 			# r: size, g: height jitter, b: texture offset, a: spare
-			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+			mm.set_instance_custom_data(
+				i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())
+			)
 			i += 1
-	mm.custom_aabb = AABB(Vector3(-half - 1000.0, ALTITUDE - 500.0, -half - 1000.0), Vector3(tile + 2000.0, 1500.0, tile + 2000.0))
+	mm.custom_aabb = AABB(
+		Vector3(-half - 1000.0, ALTITUDE - 500.0, -half - 1000.0),
+		Vector3(tile + 2000.0, 1500.0, tile + 2000.0)
+	)
 
 	mat.set_shader_parameter("tile", tile)
 

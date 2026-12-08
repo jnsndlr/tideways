@@ -2,6 +2,7 @@ class_name PilotLadder
 extends MeshInstance3D
 ## The ship's boarding ladder, drawn in the pilot boat hull's local frame.
 
+
 func _init(boat: PilotBoat) -> void:
 	hide()
 	boat.transfer_started.connect(_deploy.bind(VesselAppearance.model_scale(boat.spec)))

@@ -26,8 +26,16 @@ func setup(site: Terminal) -> void:
 	terminal = site
 	var work_x := terminal.extension_offset()
 	# Inside an unfinished lot the crew stages on the unpaved ground further out.
-	var lane_x := terminal.staging_lanes[0].v if not terminal.staging_lanes.is_empty() else work_x + signf(work_x) * Layout.LANE_WIDTH
-	var maneuver_x := terminal.staging_lanes.back().v as float if not terminal.staging_lanes.is_empty() else lane_x
+	var lane_x := (
+		terminal.staging_lanes[0].v
+		if not terminal.staging_lanes.is_empty()
+		else work_x + signf(work_x) * Layout.LANE_WIDTH
+	)
+	var maneuver_x := (
+		terminal.staging_lanes.back().v as float
+		if not terminal.staging_lanes.is_empty()
+		else lane_x
+	)
 	loader_park = Vector3(maneuver_x, FLOOR_Y, -58)
 	roller_park = Vector3(work_x, FLOOR_Y, -68)
 	pickup = Vector3(lane_x, FLOOR_Y, -40)
@@ -76,7 +84,10 @@ func setup(site: Terminal) -> void:
 	# Pull off before the closed bay. Keep room behind the loader for the roller.
 	var pull_off := entrance[entrance.size() - 3]
 	loader_wait = loader_route.get_closest_offset(pull_off) / loader_route.get_baked_length()
-	roller_wait = maxf(0.0, roller_route.get_closest_offset(pull_off) - 12.0) / roller_route.get_baked_length()
+	roller_wait = (
+		maxf(0.0, roller_route.get_closest_offset(pull_off) - 12.0)
+		/ roller_route.get_baked_length()
+	)
 	var asphalt := MeshBuilder.new()
 	asphalt.box(Vector3(0, 0, 0.5), Vector3(Layout.LANE_WIDTH, 0.04, 1), WorldBuilder.ASPHALT)
 	mat_strip.mesh = asphalt.commit()
@@ -96,7 +107,11 @@ func _curve(points: PackedVector3Array) -> Curve3D:
 		var before := points[maxi(i - 1, 0)]
 		var after := points[mini(i + 1, points.size() - 1)]
 		var tangent := (after - before).normalized()
-		curve.add_point(point, -tangent * point.distance_to(before) * 0.2, tangent * point.distance_to(after) * 0.2)
+		curve.add_point(
+			point,
+			-tangent * point.distance_to(before) * 0.2,
+			tangent * point.distance_to(after) * 0.2
+		)
 	return curve
 
 
@@ -104,7 +119,9 @@ func _drive(machine: Node3D, route: Curve3D, progress: float, reverse: bool) -> 
 	var length := route.get_baked_length()
 	var d := clampf(progress, 0, 1) * length
 	machine.position = route.sample_baked(d)
-	var direction := route.sample_baked(minf(d + 0.35, length)) - route.sample_baked(maxf(d - 0.35, 0))
+	var direction := (
+		route.sample_baked(minf(d + 0.35, length)) - route.sample_baked(maxf(d - 0.35, 0))
+	)
 	machine.rotation.y = atan2(direction.x, direction.z)
 	if reverse:
 		# Back out of the narrow work site and turn to face town on the wider approach.
@@ -132,7 +149,12 @@ func update_pose() -> void:
 		Terminal.WorkStage.ARRIVING:
 			_drive(loader, loader_route, lerpf(loader_start, 1.0, clampf(t / 0.78, 0, 1)), false)
 			roller.visible = approach_seconds > 4.0 or t >= 0.24
-			_drive(roller, roller_route, lerpf(roller_start, 1.0, clampf((t - 0.24) / 0.76, 0, 1)), false)
+			_drive(
+				roller,
+				roller_route,
+				lerpf(roller_start, 1.0, clampf((t - 0.24) / 0.76, 0, 1)),
+				false
+			)
 			delivered = smoothstep(0.55, 1.0, t)
 			safety.visible = t > 0.5
 		Terminal.WorkStage.PAVING:
@@ -148,7 +170,9 @@ func update_pose() -> void:
 			loader.get_node("Boom").rotation.x = -0.35 * reach
 			delivered = 1.0 - loading * 0.85
 			var rolling := clampf((t - 0.54) / 0.46, 0.0, 1.0)
-			roller.position = roller_park.lerp(Vector3(roller_park.x, FLOOR_Y, -12), sin(PI * rolling))
+			roller.position = roller_park.lerp(
+				Vector3(roller_park.x, FLOOR_Y, -12), sin(PI * rolling)
+			)
 			roller.rotation.y = 0.0
 			paved = sin(PI * minf(rolling, 0.5))
 		Terminal.WorkStage.LEAVING:

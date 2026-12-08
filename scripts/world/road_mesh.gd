@@ -34,7 +34,9 @@ static func strip(
 	var s := 0.0
 	for i in points.size():
 		if i > 0:
-			var seg := Vector2(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z).length()
+			var seg := (
+				Vector2(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z).length()
+			)
 			if seg < 0.01:
 				continue
 			if s < start and s + seg > start:
@@ -66,16 +68,44 @@ static func strip(
 		var d0 := Vector2(show.call(along[i]), style)
 		var d1 := Vector2(show.call(along[i + 1]), style)
 		for k in 3:
-			_quad(mb, row0[k], row0[k + 1], row1[k + 1], row1[k],
-				Vector2(xs[k], along[i]), Vector2(xs[k + 1], along[i]), Vector2(xs[k + 1], along[i + 1]), Vector2(xs[k], along[i + 1]),
-				d0, d0, d1, d1, col, Vector3.UP)
+			_quad(
+				mb,
+				row0[k],
+				row0[k + 1],
+				row1[k + 1],
+				row1[k],
+				Vector2(xs[k], along[i]),
+				Vector2(xs[k + 1], along[i]),
+				Vector2(xs[k + 1], along[i + 1]),
+				Vector2(xs[k], along[i + 1]),
+				d0,
+				d0,
+				d1,
+				d1,
+				col,
+				Vector3.UP
+			)
 		# Skirts down the outer edges.
 		var down := Vector3(0, -SKIRT, 0)
 		for k: int in [0, 3]:
 			var out := rights[i] * signf(xs[k])
-			_quad(mb, row0[k], row1[k], row1[k] + down, row0[k] + down,
-				Vector2(xs[k], along[i]), Vector2(xs[k], along[i + 1]), Vector2(xs[k] * 1.02, along[i + 1]), Vector2(xs[k] * 1.02, along[i]),
-				d0, d1, d1, d0, col, out)
+			_quad(
+				mb,
+				row0[k],
+				row1[k],
+				row1[k] + down,
+				row0[k] + down,
+				Vector2(xs[k], along[i]),
+				Vector2(xs[k], along[i + 1]),
+				Vector2(xs[k] * 1.02, along[i + 1]),
+				Vector2(xs[k] * 1.02, along[i]),
+				d0,
+				d1,
+				d1,
+				d0,
+				col,
+				out
+			)
 	# And across the far end, where a street stops.
 	var last := centres.size() - 1
 	var end_d := Vector2(0.0, style)
@@ -84,21 +114,61 @@ static func strip(
 	for k in 3:
 		var a := centres[last] + rights[last] * xs[k] + Vector3(0, -drops[k], 0)
 		var b := centres[last] + rights[last] * xs[k + 1] + Vector3(0, -drops[k + 1], 0)
-		_quad(mb, a, b, b + down, a + down,
-			Vector2(xs[k], along[last]), Vector2(xs[k + 1], along[last]), Vector2(xs[k + 1], along[last] + 0.4), Vector2(xs[k], along[last] + 0.4),
-			end_d, end_d, end_d, end_d, col, fwd)
+		_quad(
+			mb,
+			a,
+			b,
+			b + down,
+			a + down,
+			Vector2(xs[k], along[last]),
+			Vector2(xs[k + 1], along[last]),
+			Vector2(xs[k + 1], along[last] + 0.4),
+			Vector2(xs[k], along[last] + 0.4),
+			end_d,
+			end_d,
+			end_d,
+			end_d,
+			col,
+			fwd
+		)
 
 
-static func _quad(mb: MeshBuilder, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2,
-		va: Vector2, vb: Vector2, vc: Vector2, vd: Vector2, col: Color, outward: Vector3) -> void:
+static func _quad(
+	mb: MeshBuilder,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	d: Vector3,
+	ua: Vector2,
+	ub: Vector2,
+	uc: Vector2,
+	ud: Vector2,
+	va: Vector2,
+	vb: Vector2,
+	vc: Vector2,
+	vd: Vector2,
+	col: Color,
+	outward: Vector3
+) -> void:
 	_tri(mb, a, b, c, ua, ub, uc, va, vb, vc, col, outward)
 	_tri(mb, a, c, d, ua, uc, ud, va, vc, vd, col, outward)
 
 
 ## As MeshBuilder.tri (untransformed), with both UV sets.
-static func _tri(mb: MeshBuilder, a: Vector3, b: Vector3, c: Vector3, ua: Vector2, ub: Vector2, uc: Vector2,
-		va: Vector2, vb: Vector2, vc: Vector2, col: Color, outward: Vector3) -> void:
+static func _tri(
+	mb: MeshBuilder,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	ua: Vector2,
+	ub: Vector2,
+	uc: Vector2,
+	va: Vector2,
+	vb: Vector2,
+	vc: Vector2,
+	col: Color,
+	outward: Vector3
+) -> void:
 	var n := (b - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		return

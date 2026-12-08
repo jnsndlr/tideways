@@ -11,6 +11,7 @@ const LEGACY_SCALE := 3.0
 const BUOY_LAMP_Y := 4.95
 const BUOY_LANTERN := 3.3
 
+
 static func rock_material() -> ShaderMaterial:
 	return ModelMaterials.rock_material()
 
@@ -83,6 +84,7 @@ const ROCK_STONE := Color(0.64, 0.53, 0.43)
 const ROCK_STONE_LIGHT := Color(0.8, 0.68, 0.55)
 const ROCK_MOSS := Color(0.5, 0.58, 0.24)
 
+
 ## Shoreline rock kit: chunky, faceted pieces about 1 m across (scale them up) with
 ## the origin at the ground line. "cliff" pieces are blocky with a grassy cap, for
 ## stacking along steep shores; "boulder" pieces are bare and rounder, for the
@@ -107,13 +109,23 @@ static func _rock_piece(kind: String, v: int) -> ArrayMesh:
 	var planes: Array[Vector4] = []
 	var cuts := 7 if cliff else 9
 	for i in cuts:
-		var n := Vector3(r.randf_range(-1, 1), r.randf_range(-0.55, 0.75), r.randf_range(-1, 1)).normalized()
+		var n := (
+			Vector3(r.randf_range(-1, 1), r.randf_range(-0.55, 0.75), r.randf_range(-1, 1))
+			. normalized()
+		)
 		planes.append(Vector4(n.x, n.y, n.z, r.randf_range(0.72, 0.95)))
 	# A flat-ish top, tipped a little.
 	var top := Vector3(r.randf_range(-0.15, 0.15), 1.0, r.randf_range(-0.15, 0.15)).normalized()
-	planes.append(Vector4(top.x, top.y, top.z, r.randf_range(0.55, 0.7) if cliff else r.randf_range(0.7, 0.85)))
-	var stretch := Vector3(r.randf_range(1.1, 1.5), r.randf_range(0.8, 1.1), r.randf_range(0.8, 1.0)) if cliff \
+	planes.append(
+		Vector4(
+			top.x, top.y, top.z, r.randf_range(0.55, 0.7) if cliff else r.randf_range(0.7, 0.85)
+		)
+	)
+	var stretch := (
+		Vector3(r.randf_range(1.1, 1.5), r.randf_range(0.8, 1.1), r.randf_range(0.8, 1.0))
+		if cliff
 		else Vector3(r.randf_range(1.0, 1.3), r.randf_range(0.6, 0.85), r.randf_range(0.85, 1.05))
+	)
 	var seg := 10
 	var rings := 7
 	var grid: Array[Vector3] = []
@@ -148,7 +160,11 @@ static func _rock_piece(kind: String, v: int) -> ArrayMesh:
 			if pd > best_d:
 				best_d = pd
 				best = pi
-		var shade := fposmod(sin(float(best) * 12.9898 + v * 78.233) * 43758.5453, 1.0) if best >= 0 else 0.35
+		var shade := (
+			fposmod(sin(float(best) * 12.9898 + v * 78.233) * 43758.5453, 1.0)
+			if best >= 0
+			else 0.35
+		)
 		var col := ROCK_STONE.lerp(ROCK_STONE_LIGHT, shade)
 		# Undersides and overhangs go dark; the cap goes green on the cliff pieces.
 		col = col.darkened(clampf(-n.y, 0.0, 1.0) * 0.3)
@@ -229,14 +245,22 @@ const KIT_HOUSES_DIR := "res://assets/models/coastal_houses/"
 ## The coastal house kit (docs/coastal-house-kit.md), at scale 1, origin at ground
 ## level, +Z to the street.
 const KIT_HOUSES := [
-	"cottage_braced_stoop", "cottage_rain_porch",
-	"craftsman_gable_porch", "craftsman_veranda",
-	"craftsman_two_story_gable_porch", "craftsman_two_story_veranda",
-	"cabin_lookout_deck", "cabin_mudroom",
-	"contemporary_single_shed_view_terrace", "contemporary_single_shed_screened_entry",
-	"contemporary_butterfly_view_terrace", "contemporary_butterfly_screened_entry",
-	"contemporary_offset_gable_view_terrace", "contemporary_offset_gable_screened_entry",
-	"contemporary_raised_clerestory_view_terrace", "contemporary_raised_clerestory_screened_entry",
+	"cottage_braced_stoop",
+	"cottage_rain_porch",
+	"craftsman_gable_porch",
+	"craftsman_veranda",
+	"craftsman_two_story_gable_porch",
+	"craftsman_two_story_veranda",
+	"cabin_lookout_deck",
+	"cabin_mudroom",
+	"contemporary_single_shed_view_terrace",
+	"contemporary_single_shed_screened_entry",
+	"contemporary_butterfly_view_terrace",
+	"contemporary_butterfly_screened_entry",
+	"contemporary_offset_gable_view_terrace",
+	"contemporary_offset_gable_screened_entry",
+	"contemporary_raised_clerestory_view_terrace",
+	"contemporary_raised_clerestory_screened_entry",
 ]
 const KIT_FOUNDATION := Color(0.46, 0.45, 0.42)
 # How far the foundation runs below the floor, so houses on slopes never float.
@@ -317,6 +341,7 @@ static func kit_marker(name: String, marker: String) -> Vector3:
 		root.free()
 	return _kit_markers[key]
 
+
 static var _kit_markers := {}
 
 
@@ -328,6 +353,7 @@ static func kit_footprint(name: String) -> Rect2:
 		_cache_kit_placement(name, root)
 		root.free()
 	return _kit_footprints[name]
+
 
 static var _kit_footprints := {}
 
@@ -349,8 +375,13 @@ static func _cache_kit_placement(name: String, root: Node) -> void:
 
 ## One slope of a gable roof, eave to ridge (both at -z), running to +z and
 ## `thick` deep below its top face.
-static func _roof_slope(mb: MeshBuilder, eave: Vector3, ridge: Vector3, hz: float, col: Color, thick := 0.15) -> void:
-	var n := Vector3(eave.x - ridge.x, 0, 0).normalized() * (ridge.y - eave.y) + Vector3(0, absf(eave.x - ridge.x), 0)
+static func _roof_slope(
+	mb: MeshBuilder, eave: Vector3, ridge: Vector3, hz: float, col: Color, thick := 0.15
+) -> void:
+	var n := (
+		Vector3(eave.x - ridge.x, 0, 0).normalized() * (ridge.y - eave.y)
+		+ Vector3(0, absf(eave.x - ridge.x), 0)
+	)
 	n = n.normalized()
 	var z := Vector3(0, 0, hz * 2.0)
 	var e := eave - n * thick
@@ -559,8 +590,13 @@ static func cargo_ship_lights(mid := CargoShipModel.authored_container) -> Array
 
 ## Appends `part` to `mb` moved by `xf` (rigid, or uniformly scaled), its colours multiplied by
 ## `tint`, or all painted `paint` if that is given.
-static func _append_part(mb: MeshBuilder, part: MeshBuilder, xf: Transform3D, tint := Color.WHITE,
-		paint := Color(-1, 0, 0)) -> void:
+static func _append_part(
+	mb: MeshBuilder,
+	part: MeshBuilder,
+	xf: Transform3D,
+	tint := Color.WHITE,
+	paint := Color(-1, 0, 0)
+) -> void:
 	mb.append_part(part, xf, tint, paint)
 
 
@@ -603,9 +639,21 @@ const CUSHION := Color(0.88, 0.85, 0.77)
 
 
 static func _yacht_outline(grow := 0.0) -> PackedVector2Array:
-	var pts := PackedVector2Array([Vector2(-0.82, -2.75), Vector2(0.82, -2.75), Vector2(0.9, -1.8), Vector2(0.9, 0.4),
-		Vector2(0.78, 1.5), Vector2(0.45, 2.3), Vector2(0, 2.75), Vector2(-0.45, 2.3), Vector2(-0.78, 1.5),
-		Vector2(-0.9, 0.4), Vector2(-0.9, -1.8)])
+	var pts := PackedVector2Array(
+		[
+			Vector2(-0.82, -2.75),
+			Vector2(0.82, -2.75),
+			Vector2(0.9, -1.8),
+			Vector2(0.9, 0.4),
+			Vector2(0.78, 1.5),
+			Vector2(0.45, 2.3),
+			Vector2(0, 2.75),
+			Vector2(-0.45, 2.3),
+			Vector2(-0.78, 1.5),
+			Vector2(-0.9, 0.4),
+			Vector2(-0.9, -1.8)
+		]
+	)
 	if grow != 0.0:
 		for i in pts.size():
 			pts[i] = pts[i] * Vector2((0.9 + grow) / 0.9, (2.75 + grow) / 2.75)
@@ -847,7 +895,9 @@ const LIGHTHOUSE_RAIL_RADIUS := 3.07
 static func add_lighthouse(mb: MeshBuilder, base: Vector3, variant := 0, yaw := 0.0) -> Transform3D:
 	var lib := ModelParts.library(LIGHTHOUSE_KIT)
 	var tower: String = LIGHTHOUSE_TOWERS[variant % LIGHTHOUSE_TOWERS.size()]
-	var roof: String = LIGHTHOUSE_ROOFS[(variant / LIGHTHOUSE_TOWERS.size()) % LIGHTHOUSE_ROOFS.size()]
+	var roof: String = LIGHTHOUSE_ROOFS[
+		(variant / LIGHTHOUSE_TOWERS.size()) % LIGHTHOUSE_ROOFS.size()
+	]
 	var foot := Transform3D(Basis(Vector3.UP, yaw), base)
 	var shaft: MeshBuilder = lib[tower]
 	_append_part(mb, shaft, foot)
@@ -871,7 +921,9 @@ static func _lighthouse_gallery_height(shaft: MeshBuilder) -> float:
 
 ## A channel buoy with its flashing lantern on a short post at the top (see
 ## buoy_glow_at for where its glow goes).
-static func add_buoy(mb: MeshBuilder, base: Vector3, col: Color, light: Color, blink_phase: float) -> void:
+static func add_buoy(
+	mb: MeshBuilder, base: Vector3, col: Color, light: Color, blink_phase: float
+) -> void:
 	mb.cylinder(base + Vector3(0, -1.5, 0), 1.5, 1.35, 3.9, 6, col)
 	mb.cylinder(base + Vector3(0, 2.4, 0), 0.9, 0.0, 2.1, 6, col.darkened(0.2))
 	mb.cylinder(base + Vector3(0, 3.6, 0), 0.18, 0.18, 1.35, 6, ModelPalette.LAMP_DARK)
@@ -882,6 +934,5 @@ static func add_buoy(mb: MeshBuilder, base: Vector3, col: Color, light: Color, b
 
 static func buoy_glow_at(base: Vector3) -> Vector3:
 	return ModelLights.cage_lantern_glow_at(base + Vector3(0, BUOY_LAMP_Y, 0), BUOY_LANTERN)
-
 
 # --- Lamp fixtures --------------------------------------------------------------------
