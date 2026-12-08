@@ -42,7 +42,9 @@ static func build(wb: WorldBuilder) -> void:
 		var xf := Transform3D(Basis(Vector3.UP, b[3]), _ground(wb, b[1], b[2]))
 		wb._add_mesh(_model(KIT % b[0]), "Coast Guard " + str(b[0])).transform = xf
 		var front: float = b[4]
-		wb._entry_light(xf, Vector3(0.0, 3.2, front + 0.2), Vector3(0.0, 0.1, front + 1.2), false)
+		wb.glows.entry_light(
+			xf, Vector3(0.0, 3.2, front + 0.2), Vector3(0.0, 0.1, front + 1.2), false
+		)
 		_clear(wb, Vector2(b[1], b[2]), 14.0)
 	_docks(wb)
 	for s: Vector2 in SHEDS:

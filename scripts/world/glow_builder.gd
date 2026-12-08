@@ -36,6 +36,22 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 
+## A lamp by the door and the light it throws on the path.
+func entry_light(xf: Transform3D, lamp: Vector3, entry: Vector3, waterfront: bool) -> void:
+	xform = xf
+	glow(
+		lamp + Vector3(0, 0, 0.08),
+		WARM,
+		0.22,
+		3.5,
+		waterfront,
+		0.0,
+		Vector3(0, 0, 1),
+		ModelLights.LAMP_ON_AT
+	)
+	pool(Vector3(lamp.x, entry.y + 0.05, entry.z - 0.6), WARM, 4.5, 0.3)
+
+
 ## A point light of world radius `size`. `on_at` is the night_lights level it
 ## switches on at (< 0 picks one at random); `blink` is a flash period in whole
 ## seconds plus the flash's phase as its fraction (ModelLights.blink_of);
