@@ -4,7 +4,9 @@ extends RefCounted
 
 ## Chamfer distance (in metres) from every cell of an `n` × `n` grid of `cell`-metre
 ## cells to the nearest land cell. Returns an empty array if `should_stop` says so.
-static func compute(land: PackedByteArray, n: int, cell: float, should_stop := Callable()) -> PackedFloat32Array:
+static func compute(
+	land: PackedByteArray, n: int, cell: float, should_stop := Callable()
+) -> PackedFloat32Array:
 	var d := PackedFloat32Array()
 	d.resize(n * n)
 	for k in n * n:

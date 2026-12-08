@@ -13,6 +13,19 @@ const DREDGE_MAX_HEIGHT := 1.5
 ## Lowest an inland valley comes with Lakes at 0 (m above the sea).
 const LAKE_FLOOR := 2.5
 
+## owner_grid's mark for ground the mainland shaped (not an island's stamp).
+const MAINLAND := -2
+## Island stamps sink away over this far in from the grid's edge, so only the
+## mainland crosses it and the Backdrop has nothing else to carry on.
+const EDGE_FADE := 150.0
+## How far the mainland's coastline wanders either side of its line (m).
+const MAINLAND_RAGGED := 170.0
+const WARP_STEP := 2
+## How far below its road the ground is graded, so the road never fights it.
+const ROAD_DROP := 0.20
+## Side slopes run out at least this far, and at most ROAD_SLOPE_MAX.
+const ROAD_SLOPE_MAX := 12.0
+
 
 ## One island's footprint in the elevation grid. Its coastline and hills are
 ## sampled from the shared noise at `offset` plus the point's position relative
@@ -22,12 +35,12 @@ class Stamp:
 	var center := Vector2.ZERO
 	var radius := 100.0
 	var strength := 1.0
-	var stretch := 1.0     # long axis over the radius (area kept the same)
-	var angle := 0.0       # radians, of the long axis
-	var roughness := 1.0   # how ragged the coastline is
-	var hills := 1.0       # scales the inland relief
-	var peak := 0.0        # a mountain rising over the island's middle
-	var lakes := 1.0       # 1: valleys may dip under the sea; 0: they ease off above it
+	var stretch := 1.0  # long axis over the radius (area kept the same)
+	var angle := 0.0  # radians, of the long axis
+	var roughness := 1.0  # how ragged the coastline is
+	var hills := 1.0  # scales the inland relief
+	var peak := 0.0  # a mountain rising over the island's middle
+	var lakes := 1.0  # 1: valleys may dip under the sea; 0: they ease off above it
 	var offset := Vector2.ZERO
 	var ax := Vector2.RIGHT
 	var ay := Vector2.DOWN
@@ -60,18 +73,17 @@ var pinned := PackedByteArray()  # per h_grid cell: under a building's levelled 
 var road_cap := PackedFloat32Array()
 ## The land past the grid's edge (heights there come from it, see outer_height).
 var mainland: Mainland
-## owner_grid's mark for ground the mainland shaped (not an island's stamp).
-const MAINLAND := -2
-## Island stamps sink away over this far in from the grid's edge, so only the
-## mainland crosses it and the Backdrop has nothing else to carry on.
-const EDGE_FADE := 150.0
-## How far the mainland's coastline wanders either side of its line (m).
-const MAINLAND_RAGGED := 170.0
+## Dredging (a slip bought where the water is shallow, Terminal): the ground over
+## the rect `u0..u1` along `dir` and `-half..half` across it from `origin` cut down
+## to `depth`, easing back to the seabed round it over `blend`, never raised.
+## Returns the cubic metres that takes; with `apply` it is cut, and `touched` is the
+## grid rect it changed (for WorldBuilder.rebuild_terrain).
+var touched := Rect2i()
+
 # Samples the noise where it stands, for the mainland's own elevation.
 var _world_stamp := Stamp.new()
 # Grid rects stamped since the last finalize().
 var _dirty: Array[Rect2i] = []
-const WARP_STEP := 2
 
 
 func _init(map_seed: int, half: float) -> void:
@@ -159,7 +171,9 @@ func stamp_rect(s: Stamp) -> Rect2i:
 	var reach := s.reach()
 	var i0 := _index_of(s.center.x - reach)
 	var j0 := _index_of(s.center.y - reach)
-	return Rect2i(i0, j0, _index_of(s.center.x + reach) - i0 + 1, _index_of(s.center.y + reach) - j0 + 1)
+	return Rect2i(
+		i0, j0, _index_of(s.center.x + reach) - i0 + 1, _index_of(s.center.y + reach) - j0 + 1
+	)
 
 
 ## Swaps stamp `idx` for `s` (an island reshaped or moved in the editor) and
@@ -204,7 +218,9 @@ func _stamp_into(idx: int, clip: Rect2i, should_stop := Callable()) -> void:
 			return
 		var z := -half_size + (j0 + cj * WARP_STEP) * CELL - s.center.y + s.offset.y
 		for ci in cw:
-			coarse[cj * cw + ci] = warp.get_noise_2d(-half_size + (i0 + ci * WARP_STEP) * CELL - s.center.x + s.offset.x, z)
+			coarse[cj * cw + ci] = warp.get_noise_2d(
+				-half_size + (i0 + ci * WARP_STEP) * CELL - s.center.x + s.offset.x, z
+			)
 	var amp := 0.55 * s.roughness
 	var inv := 1.0 / WARP_STEP
 	# Each row only needs the span inside the ellipse the warp can reach: solve
@@ -239,7 +255,11 @@ func _stamp_into(idx: int, clip: Rect2i, should_stop := Callable()) -> void:
 			var ci := int(fi)
 			var ti := fi - ci
 			var c0 := cj * cw + ci
-			var wv := lerpf(lerpf(coarse[c0], coarse[c0 + 1], ti), lerpf(coarse[c0 + cw], coarse[c0 + cw + 1], ti), tj)
+			var wv := lerpf(
+				lerpf(coarse[c0], coarse[c0 + 1], ti),
+				lerpf(coarse[c0 + cw], coarse[c0 + cw + 1], ti),
+				tj
+			)
 			var e := clampf(1.0 - base - wv * amp, 0.0, 1.0) * s.strength
 			var edge := half_size - maxf(absf(px + s.center.x), absf(pz + s.center.y))
 			if edge < EDGE_FADE:
@@ -261,7 +281,14 @@ func mainland_e(x: float, z: float) -> Vector2:
 ## Stamps the mainland's shores into the grid inside `r` (vertex indices): the
 ## strips along the channel's sides where they come in past the edge.
 func _mainland_into(r: Rect2i, should_stop := Callable()) -> void:
-	var reach := half_size - Mainland.INSET - Mainland.INSET_VARY - MAINLAND_RAGGED - Mainland.SHORE_E / Mainland.SHORE_SLOPE - 40.0
+	var reach := (
+		half_size
+		- Mainland.INSET
+		- Mainland.INSET_VARY
+		- MAINLAND_RAGGED
+		- Mainland.SHORE_E / Mainland.SHORE_SLOPE
+		- 40.0
+	)
 	for j in range(r.position.y, r.end.y):
 		if should_stop.is_valid() and should_stop.call():
 			return
@@ -323,7 +350,9 @@ func _height_of(e: float, x: float, z: float, s: Stamp) -> float:
 		# mountain follows the island's own shape; the hill noise breaks up its flanks.
 		var t := clampf(e / maxf(s.strength, 0.01), 0.0, 1.0)
 		var mount := smoothstep(0.15, 1.0, t)
-		ground += s.peak * 150.0 * mount * mount * (0.8 + 0.35 * hills.get_noise_2d(nx * 1.7, nz * 1.7))
+		ground += (
+			s.peak * 150.0 * mount * mount * (0.8 + 0.35 * hills.get_noise_2d(nx * 1.7, nz * 1.7))
+		)
 	if relief < 0.0 and s.lakes < 1.0:
 		# Valleys ease off as they near the sea instead of cutting under it.
 		var room := maxf(ground - LAKE_FLOOR, 0.01)
@@ -374,9 +403,30 @@ func add_flat(
 ## Keeps the ground under a trestle clear of its deck: within `u0..u1` along `dir` and
 ## `v0..v1` across it from `origin`, never higher than `under.call(u)`, easing back
 ## to the ground over `blend`. Only ever cuts down. Kept in `flats`, after the lot's.
-func add_cut(origin: Vector3, dir: Vector3, u0: float, u1: float, v0: float, v1: float, under: Callable, blend: float) -> void:
-	flats.append({"o": origin, "n": dir, "t": Vector3.UP.cross(dir), "u0": u0, "u1": u1,
-		"v0": v0, "v1": v1, "h": 0.0, "blend": blend, "under": under})
+func add_cut(
+	origin: Vector3,
+	dir: Vector3,
+	u0: float,
+	u1: float,
+	v0: float,
+	v1: float,
+	under: Callable,
+	blend: float
+) -> void:
+	flats.append(
+		{
+			"o": origin,
+			"n": dir,
+			"t": Vector3.UP.cross(dir),
+			"u0": u0,
+			"u1": u1,
+			"v0": v0,
+			"v1": v1,
+			"h": 0.0,
+			"blend": blend,
+			"under": under
+		}
+	)
 
 
 func apply_flats() -> void:
@@ -386,11 +436,6 @@ func apply_flats() -> void:
 		else:
 			_apply_flat(f)
 
-
-## How far below its road the ground is graded, so the road never fights it.
-const ROAD_DROP := 0.20
-## Side slopes run out at least this far, and at most ROAD_SLOPE_MAX.
-const ROAD_SLOPE_MAX := 12.0
 
 ## Grades the ground to a town's roads (centrelines at road height, together so
 ## that where they meet each cell follows its nearest road): level just under the
@@ -523,8 +568,6 @@ func level_now(
 	)
 
 
-
-
 func _apply_flat(f: Dictionary) -> void:
 	height_revision += 1
 	var o: Vector3 = f.o
@@ -574,15 +617,16 @@ func _apply_flat(f: Dictionary) -> void:
 				pinned[k] = 1
 
 
-## Dredging (a slip bought where the water is shallow, Terminal): the ground over
-## the rect `u0..u1` along `dir` and `-half..half` across it from `origin` cut down
-## to `depth`, easing back to the seabed round it over `blend`, never raised.
-## Returns the cubic metres that takes; with `apply` it is cut, and `touched` is the
-## grid rect it changed (for WorldBuilder.rebuild_terrain).
-var touched := Rect2i()
-
-
-func dredge(origin: Vector3, dir: Vector3, u0: float, u1: float, half: float, depth: float, blend: float, apply := false) -> float:
+func dredge(
+	origin: Vector3,
+	dir: Vector3,
+	u0: float,
+	u1: float,
+	half: float,
+	depth: float,
+	blend: float,
+	apply := false
+) -> float:
 	var td := Vector3.UP.cross(dir)
 	var reach := maxf(absf(u0), absf(u1)) + half + blend
 	var i0 := _index_of(origin.x - reach)
@@ -682,7 +726,9 @@ func _box_blur(g: PackedFloat32Array, w: int, h: int, along_x: bool) -> PackedFl
 			out[l * w + t if along_x else t * w + l] = sum / (2 * r + 1)
 			var add := clampi(t + r + 1, 0, span - 1)
 			var sub := clampi(t - r, 0, span - 1)
-			sum += (g[l * w + add] - g[l * w + sub]) if along_x else (g[add * w + l] - g[sub * w + l])
+			sum += (
+				(g[l * w + add] - g[l * w + sub]) if along_x else (g[add * w + l] - g[sub * w + l])
+			)
 	return out
 
 
@@ -690,8 +736,16 @@ func _box_blur(g: PackedFloat32Array, w: int, h: int, along_x: bool) -> PackedFl
 ## along `dir`) into a gentle valley: the ground rises from `low` at the shore at
 ## `grade` inland for `length`, across `v0..v1`, easing back to the hills around over
 ## `fade`. Only ever cuts down, so lower ground stays as it is.
-func carve_landing(origin: Vector3, dir: Vector3, v0: float, v1: float, length: float, low: float,
-		grade: float, fade: float) -> void:
+func carve_landing(
+	origin: Vector3,
+	dir: Vector3,
+	v0: float,
+	v1: float,
+	length: float,
+	low: float,
+	grade: float,
+	fade: float
+) -> void:
 	height_revision += 1
 	var td := Vector3.UP.cross(dir)
 	var reach := length + maxf(absf(v0), absf(v1)) + fade
@@ -727,8 +781,11 @@ func carve_beach(origin: Vector3, dir: Vector3, half_w: float, back: float, fron
 			if across >= 1.0:
 				continue
 			var u_back := -back * (1.0 - 0.45 * across * across)
-			var w := (1.0 - smoothstep(0.55, 1.0, across)) * smoothstep(u_back - 12.0, u_back, u) \
+			var w := (
+				(1.0 - smoothstep(0.55, 1.0, across))
+				* smoothstep(u_back - 12.0, u_back, u)
 				* (1.0 - smoothstep(front - 9.0, front + 9.0, u))
+			)
 			if w <= 0.0:
 				continue
 			var s := clampf((u - u_back) / (front - u_back), 0.0, 1.0)

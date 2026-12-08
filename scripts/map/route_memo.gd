@@ -42,7 +42,11 @@ func remember(route: String, points: Array) -> void:
 
 
 func save() -> void:
-	if _path.is_empty() or not _dirty or not (OS.has_feature("editor") or _path.begins_with("user://")):
+	if (
+		_path.is_empty()
+		or not _dirty
+		or not (OS.has_feature("editor") or _path.begins_with("user://"))
+	):
 		return
 	var target := ProjectSettings.globalize_path(_path)
 	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
