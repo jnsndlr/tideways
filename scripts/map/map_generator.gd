@@ -3,28 +3,9 @@ extends RefCounted
 ## Procedurally lays out an archipelago: a mainland rim, inhabited islands, ferry
 ## terminals and routes between them, small islets, and town roads.
 
-const NAMES := [
-	"Pinehurst",
-	"Northpoint",
-	"Driftwood",
-	"Harborview",
-	"Seaglass Isle",
-	"Lumber Bay",
-	"Cedar Island",
-	"Westcove",
-	"Southgate",
-	"Sunset Point",
-	"Orca Point",
-	"Madrona",
-	"Kelp Harbor",
-	"Heron Key",
-	"Fox Island",
-	"Bramble Bay",
-	"Stillwater",
-	"Gull Rock",
-	"Alder Cove",
-	"Tern Island"
-]
+const NAMES := ["Pinehurst", "Northpoint", "Driftwood", "Harborview", "Seaglass Isle", "Lumber Bay",
+	"Cedar Island", "Westcove", "Southgate", "Sunset Point", "Orca Point", "Madrona", "Kelp Harbor",
+	"Heron Key", "Fox Island", "Bramble Bay", "Stillwater", "Gull Rock", "Alder Cove", "Tern Island"]
 
 ## A small-boat marina for every town: the fitting stretch of its island's shore
 ## nearest the town (land behind, deep water out past the T-head and its approach,
@@ -61,16 +42,40 @@ const FRONT_TURN := 4.0
 ## Lanes leave the front street about this far apart, and climb up to LANE_MAX.
 const LANE_EVERY := 64.0
 const LANE_MAX := 140.0
+## Set only for a matching authored layout and terminal plan.
+var terrain_base_key := ""
+var rng := RandomNumberGenerator.new()
+var terrain: Terrain
+var map: MapData
 const RouteSampleGrid := preload("res://scripts/map/route_sample_grid.gd")
-const DOCK_MIN_ANGLE := deg_to_rad(35.0)  # no two docks face within this of each other
+## Baked town lots for this layout (MapData.town_lots_cache_path).
+var town_lots_cache_path := ""
+var _route_samples := PackedVector3Array()
+var _shore_routes: RouteSampleGrid
+var _slip_zones: Array = []   # [shore, dock_dir, lateral, slip offset, route ids, lateral min, lateral max]
+## When set, terminals and links come from it instead of being planned.
+var _plan: RegionPlan
+## The layout's docks are locked by hand (MapLayout.locked_docks): terminals go
+## only at those, never at a spot picked to face the links.
+var _locked := false
+## Where routes planned for this layout and scenario are kept (empty: plan every
+## time). Planning round islands is slow, and the authored map never changes
+## unless its islands are moved, so Play loads its routes from here; a stale or
+## missing file is planned afresh and rewritten on a desktop run.
+var route_cache_path := ""
+var _planner: RoutePlanner
+var _memo := preload("res://scripts/map/route_memo.gd").new()
+var _cancel_mutex := Mutex.new()
+var _cancelled := false
+
+const DOCK_MIN_ANGLE := deg_to_rad(35.0)   # no two docks face within this of each other
 const ISLAND_GAP := 360.0
-# Islands rise this many metres per RELIEF_RADIUS of stamp, whatever their size.
-const RELIEF_RADIUS := 175.0
-const QUAY_DEPTH := -8.7  # the shallowest water a fish quay's boats come and go through
+const RELIEF_RADIUS := 175.0  # islands rise this many metres per RELIEF_RADIUS of stamp, whatever their size
+const QUAY_DEPTH := -8.7      # the shallowest water a fish quay's boats come and go through
 const MAX_SPREAD := deg_to_rad(160.0)  # widest arc of neighbours one terminal serves
-const MIN_CROSSING := 270.0  # dock to dock, so a ferry has room to line up both ends
-const MAX_DETOUR := 1.6  # route length over the dock-to-dock distance
-const MAX_TURN := deg_to_rad(200.0)  # total heading change along a route
+const MIN_CROSSING := 270.0    # dock to dock, so a ferry has room to line up both ends
+const MAX_DETOUR := 1.6       # route length over the dock-to-dock distance
+const MAX_TURN := deg_to_rad(200.0)    # total heading change along a route
 ## How far a route keeps off land in open water (150 m; 0.3 mi was wider than
 ## the authored map's channels). Near a terminal it
 ## tapers in: none extra out to CLEARANCE_TAPER_FROM from the dock, then
@@ -83,67 +88,6 @@ const CLEARANCE_SLOPE := 1.0
 const CLEARANCE_STEPS := [1.0, 0.6, 0.3]
 ## Bump when the planner changes, so saved routes are planned again.
 const ROUTE_PLANNER_VERSION := 4
-# Ferries leave and enter each slip on a straight run along its centreline, long
-# enough (long_run_in) that the longest hull is wholly out past the channel buoys
-# before she starts to turn, so her far end can't swing into the dolphins, and turn
-# no tighter than TURN_RADIUS in between. Where the coast or other slips leave no
-# room, the old run-in for a 90 m hull, then a shorter one and a tighter turn are
-# tried, and a wide sweep only as a last resort.
-const RUN_IN := 90.0
-const SHORT_RUN_IN := 66.0
-const TURN_RADIUS := 96.0
-const TIGHT_RADIUS := 66.0
-const WIDE_RADIUS := 135.0
-# Each slip's pier, guide walls and dolphins are off limits to other routes' hulls.
-const ZONE_U := Layout.DOLPHIN_OUTER.x + 4.0
-const HULL_HALF_BEAM := 13.5
-# Half the Issaquah's hull. (The Jumbo's berth, out to ~238 m, is not kept clear:
-# sizing these for her cost about a third of the links on generated maps.)
-const HULL_HALF_LENGTH := 57.0
-# Lateral reach of a terminal's outermost dolphins from its end slips, plus a
-# little sea room.
-const OUTER_DOLPHIN_CLEAR := Layout.DOLPHIN_OUTER.y + Layout.DOLPHIN_OUTER.z + 6.0
-## How far into the ground a lot may be cut to keep its trestle short, and how gently
-## the ground eases back from the lot and from under the trestle.
-const LOT_CUT := 6.0
-const LOT_BLEND := 33.0
-const TRESTLE_BLEND := 12.0
-const TRESTLE_CLEAR := 1.5  # ground kept under the deck's slab
-## Most landings (every mainland port, and about two in three island towns) come
-## ashore where the land behind is low: a gentle valley carved back from the shore,
-## so the lot sits on a short trestle. The rest stand on higher ground and keep a long
-## pier. Decided by the island's key, so a town keeps its landing as the map changes.
-const LANDING_LOW := 3.3
-const LANDING_GRADE := 0.035
-const LANDING_LENGTH := 230.0
-const LANDING_FADE := 70.0
-
-## Set only for a matching authored layout and terminal plan.
-var terrain_base_key := ""
-var rng := RandomNumberGenerator.new()
-var terrain: Terrain
-var map: MapData
-## Baked town lots for this layout (MapData.town_lots_cache_path).
-var town_lots_cache_path := ""
-## Where routes planned for this layout and scenario are kept (empty: plan every
-## time). Planning round islands is slow, and the authored map never changes
-## unless its islands are moved, so Play loads its routes from here; a stale or
-## missing file is planned afresh and rewritten on a desktop run.
-var route_cache_path := ""
-
-var _route_samples := PackedVector3Array()
-var _shore_routes: RouteSampleGrid
-# Each zone holds shore, dock_dir, lateral, slip offset, route ids and lateral bounds.
-var _slip_zones: Array = []
-## When set, terminals and links come from it instead of being planned.
-var _plan: RegionPlan
-## The layout's docks are locked by hand (MapLayout.locked_docks): terminals go
-## only at those, never at a spot picked to face the links.
-var _locked := false
-var _planner: RoutePlanner
-var _memo := preload("res://scripts/map/route_memo.gd").new()
-var _cancel_mutex := Mutex.new()
-var _cancelled := false
 
 
 ## Called by the scene before joining its worker. A cancelled generator is discarded.
@@ -195,9 +139,7 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	_locked = layout.locked_docks()
 	_planner = null
 	_route_samples.clear()
-	_memo.load_for(
-		route_cache_path, "" if route_cache_path.is_empty() else _route_cache_key(layout, plan)
-	)
+	_memo.load_for(route_cache_path, "" if route_cache_path.is_empty() else _route_cache_key(layout, plan))
 	var map_seed := layout.world_seed
 	rng.seed = map_seed
 	map = MapData.new()
@@ -253,9 +195,7 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	_shore_routes = null
 
 
-func _new_island(
-	center: Vector2, radius: float, strength: float, inhabited: bool
-) -> MapData.Island:
+func _new_island(center: Vector2, radius: float, strength: float, inhabited: bool) -> MapData.Island:
 	var isl := MapData.Island.new()
 	isl.id = map.islands.size()
 	isl.key = "island-%d" % isl.id
@@ -365,7 +305,6 @@ func _place_mainland() -> void:
 
 # --- Rolling layouts --------------------------------------------------------------------
 
-
 ## A whole random layout: 8-11 islands (-1), one per name (-2) or `count`, named
 ## from `names` shuffled.
 static func roll_layout(world_seed: int, names: Array, count := -1) -> MapLayout:
@@ -415,9 +354,8 @@ static func roll_shape(spec: MapLayout.IslandSpec, r: RandomNumberGenerator) -> 
 
 ## Somewhere for `spec` clear of the mainland and every island in `lay` but itself
 ## (and any in `ignore`). False, leaving it where it was, if there's no room.
-static func roll_position(
-	lay: MapLayout, spec: MapLayout.IslandSpec, r: RandomNumberGenerator, ignore: Array = []
-) -> bool:
+static func roll_position(lay: MapLayout, spec: MapLayout.IslandSpec, r: RandomNumberGenerator,
+		ignore: Array = []) -> bool:
 	var half := MapData.new().half_size
 	var limit := half - 1090.0
 	var masses := mainland_masses(lay.world_seed, half)
@@ -436,14 +374,8 @@ static func roll_position(
 ## A place against the map's edge on one of the mainland's shores, reaching past
 ## the edge, where it runs into the mainland's shore, clear of
 ## every island.
-static func _roll_coast(
-	lay: MapLayout,
-	spec: MapLayout.IslandSpec,
-	r: RandomNumberGenerator,
-	ignore: Array,
-	masses: Array[Vector3],
-	reach: float
-) -> bool:
+static func _roll_coast(lay: MapLayout, spec: MapLayout.IslandSpec, r: RandomNumberGenerator,
+		ignore: Array, masses: Array[Vector3], reach: float) -> bool:
 	var half := MapData.new().half_size
 	var ml := Mainland.new(lay.world_seed, half)
 	var v := half - reach * 0.3
@@ -461,24 +393,12 @@ static func _roll_coast(
 ## Whether `spec` sits clear of everything where it is now.
 static func fits(lay: MapLayout, spec: MapLayout.IslandSpec) -> bool:
 	var half := MapData.new().half_size
-	return _fits(
-		lay,
-		spec,
-		Vector2(spec.x, spec.z),
-		spec.radius * maxf(spec.stretch, 1.0),
-		mainland_masses(lay.world_seed, half),
-		[]
-	)
+	return _fits(lay, spec, Vector2(spec.x, spec.z), spec.radius * maxf(spec.stretch, 1.0),
+		mainland_masses(lay.world_seed, half), [])
 
 
-static func _fits(
-	lay: MapLayout,
-	spec: MapLayout.IslandSpec,
-	c: Vector2,
-	reach: float,
-	masses: Array[Vector3],
-	ignore: Array
-) -> bool:
+static func _fits(lay: MapLayout, spec: MapLayout.IslandSpec, c: Vector2, reach: float,
+		masses: Array[Vector3], ignore: Array) -> bool:
 	for m in masses:
 		if spec.mainland:
 			break
@@ -579,9 +499,7 @@ func _plan_routes() -> void:
 			if t.has_dock:
 				mains.append(t)
 			elif _plan and _plan.terminals.has(t.key):
-				push_warning(
-					"%s (%s) has no dock placed in the layout, so no terminal" % [t.name, t.key]
-				)
+				push_warning("%s (%s) has no dock placed in the layout, so no terminal" % [t.name, t.key])
 		elif _owned(t) and (t.has_dock or not _locked):
 			mains.append(t)
 	var banned := {}
@@ -634,7 +552,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 	var chosen: Array = []
 	if _plan:
 		_planned_links(mains, banned, chosen)
-	for e in edges if _plan == null else []:
+	for e in (edges if _plan == null else []):
 		var a: int = e[1]
 		var b: int = e[2]
 		if degree[a] >= 3 or degree[b] >= 3 or not _fits_terminal(mains, bearings, a, b):
@@ -644,16 +562,10 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 		if ra != rb:
 			parent[ra] = rb
 			_link(mains, bearings, degree, chosen, e)
-	for e in edges if _plan == null else []:
+	for e in (edges if _plan == null else []):
 		var a: int = e[1]
 		var b: int = e[2]
-		if (
-			chosen.has(e)
-			or e[0] > 1900.0
-			or degree[a] >= 2
-			or degree[b] >= 2
-			or not _fits_terminal(mains, bearings, a, b)
-		):
+		if chosen.has(e) or e[0] > 1900.0 or degree[a] >= 2 or degree[b] >= 2 or not _fits_terminal(mains, bearings, a, b):
 			continue
 		if rng.randf() < 0.6:
 			_link(mains, bearings, degree, chosen, e)
@@ -662,7 +574,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 	var desired := {}
 	for e in chosen:
 		if e.size() > 3:
-			continue  # a candidate route for the schedule editor: docks don't face it
+			continue   # a candidate route for the schedule editor: docks don't face it
 		for pair in [[e[1], e[2]], [e[2], e[1]]]:
 			var me: MapData.Town = mains[pair[0]]
 			var other: MapData.Town = mains[pair[1]]
@@ -674,16 +586,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 			if not desired.has(isl.id):
 				var near: MapData.Town = null
 				for o in mains:
-					if (
-						o != isl
-						and (
-							near == null
-							or (
-								o.center.distance_to(isl.center)
-								< near.center.distance_to(isl.center)
-							)
-						)
-					):
+					if o != isl and (near == null or o.center.distance_to(isl.center) < near.center.distance_to(isl.center)):
 						near = o
 				desired[isl.id] = (near.center - isl.center).normalized() if near else Vector2.ZERO
 	# Locked by hand (has_dock already): exactly where placed, whatever the links.
@@ -699,7 +602,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 
 	var bad: Array = []
 	var link := {}
-	var calls := {}  # island id -> the routes calling there
+	var calls := {}    # island id -> the routes calling there
 	for isl in mains:
 		var none: Array[int] = []
 		calls[isl.id] = none
@@ -714,16 +617,7 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 			continue
 		# Locked docks don't turn to face their links, so the final pass below
 		# is the only test their routes need (and the only one worth saving).
-		var test: Curve3D = (
-			null
-			if _locked
-			else _route_curve(
-				a.shore + a.dock_dir * Layout.DOCK_U,
-				a.dock_dir,
-				b.shore + b.dock_dir * Layout.DOCK_U,
-				b.dock_dir
-			)
-		)
+		var test: Curve3D = null if _locked else _route_curve(a.shore + a.dock_dir * Layout.DOCK_U, a.dock_dir, b.shore + b.dock_dir * Layout.DOCK_U, b.dock_dir)
 		if not _locked and (test == null or not _route_sensible(test)):
 			bad.append(Vector2i(e[1], e[2]))
 			continue
@@ -747,15 +641,11 @@ func _try_routes(mains: Array[MapData.Town], banned: Dictionary) -> Array:
 			isl.has_dock = false
 			continue
 		var lat := isl.lateral()
-		here.sort_custom(
-			func(ra, rb): return _departure_lateral(isl, ra, lat) < _departure_lateral(isl, rb, lat)
-		)
+		here.sort_custom(func(ra, rb): return _departure_lateral(isl, ra, lat) < _departure_lateral(isl, rb, lat))
 		_assign_slips(isl, here)
 		isl.lane_extension_price = MapData.HOLDING_LANE_PRICE if not here.is_empty() else 0
 		isl.construction_staging_lanes = 2 if isl.working_slips() > 1 else 1
-		isl.lot_half_width = maxf(
-			36.0, (isl.working_slips() - 1) * Layout.SLIP_SPACING * 0.5 + 15.0
-		)
+		isl.lot_half_width = maxf(36.0, (isl.working_slips() - 1) * Layout.SLIP_SPACING * 0.5 + 15.0)
 		_add_slip_zones(isl)
 
 	for r in map.routes:
@@ -808,9 +698,7 @@ func _planned_links(mains: Array[MapData.Town], banned: Dictionary, chosen: Arra
 			linked[Vector2i(mini(index[pair[0]], index[pair[1]]), maxi(index[pair[0]], index[pair[1]]))] = true
 	for pair in _plan.links:
 		if not (index.has(pair[0]) and index.has(pair[1])):
-			push_warning(
-				"Scenario links %s and %s, which are not both its terminals" % [pair[0], pair[1]]
-			)
+			push_warning("Scenario links %s and %s, which are not both its terminals" % [pair[0], pair[1]])
 			continue
 		var i: int = mini(index[pair[0]], index[pair[1]])
 		var j: int = maxi(index[pair[0]], index[pair[1]])
@@ -824,9 +712,7 @@ func _planned_links(mains: Array[MapData.Town], banned: Dictionary, chosen: Arra
 				chosen.append([mains[i].center.distance_to(mains[j].center), i, j, true])
 
 
-func _link(
-	mains: Array[MapData.Town], bearings: Array, degree: PackedInt32Array, chosen: Array, e: Array
-) -> void:
+func _link(mains: Array[MapData.Town], bearings: Array, degree: PackedInt32Array, chosen: Array, e: Array) -> void:
 	var a: int = e[1]
 	var b: int = e[2]
 	var ab := mains[b].center - mains[a].center
@@ -843,10 +729,7 @@ func _link(
 ## between opposite shores and sending ferries off the wrong way.
 func _fits_terminal(mains: Array[MapData.Town], bearings: Array, a: int, b: int) -> bool:
 	var ab := mains[b].center - mains[a].center
-	return (
-		_spread(bearings[a], ab.angle()) <= MAX_SPREAD
-		and _spread(bearings[b], (-ab).angle()) <= MAX_SPREAD
-	)
+	return _spread(bearings[a], ab.angle()) <= MAX_SPREAD and _spread(bearings[b], (-ab).angle()) <= MAX_SPREAD
 
 
 ## The narrowest arc holding all of `angles` plus `extra`.
@@ -955,10 +838,8 @@ static func snap_shore(t: Terrain, at: Vector2, dir: Vector2) -> Vector3:
 ## The way out to sea at `at`: straight downhill, from the ground's slope.
 static func seaward(t: Terrain, at: Vector2) -> Vector2:
 	var e := 30.0
-	var g := Vector2(
-		t.height_at(at.x + e, at.y) - t.height_at(at.x - e, at.y),
-		t.height_at(at.x, at.y + e) - t.height_at(at.x, at.y - e)
-	)
+	var g := Vector2(t.height_at(at.x + e, at.y) - t.height_at(at.x - e, at.y),
+		t.height_at(at.x, at.y + e) - t.height_at(at.x, at.y - e))
 	return -g.normalized() if g.length() > 0.001 else Vector2.RIGHT
 
 
@@ -977,16 +858,33 @@ func _dock_fits(s3: Vector3, n3: Vector3) -> bool:
 	return true
 
 
+# Ferries leave and enter each slip on a straight run along its centreline, long
+# enough (long_run_in) that the longest hull is wholly out past the channel buoys
+# before she starts to turn, so her far end can't swing into the dolphins, and turn
+# no tighter than TURN_RADIUS in between. Where the coast or other slips leave no
+# room, the old run-in for a 90 m hull, then a shorter one and a tighter turn are
+# tried, and a wide sweep only as a last resort.
+const RUN_IN := 90.0
+const SHORT_RUN_IN := 66.0
+const TURN_RADIUS := 96.0
+const TIGHT_RADIUS := 66.0
+const WIDE_RADIUS := 135.0
+# Each slip's pier, guide walls and dolphins are off limits to other routes' hulls.
+const ZONE_U := Layout.DOLPHIN_OUTER.x + 4.0
+const HULL_HALF_BEAM := 13.5
+# Half the Issaquah's hull. (The Jumbo's berth, out to ~238 m, is not kept clear:
+# sizing these for her cost about a third of the links on generated maps.)
+const HULL_HALF_LENGTH := 57.0
+# Lateral reach of a terminal's outermost dolphins from its end slips, plus a
+# little sea room.
+const OUTER_DOLPHIN_CLEAR := Layout.DOLPHIN_OUTER.y + Layout.DOLPHIN_OUTER.z + 6.0
+
+
 ## The straight run out of a slip before the turn: the longest hull's centre runs out
 ## from the route's end (a 90 m hull's docked centre) until her far end clears the
 ## channel buoys, plus the ferry's eased helm starting the turn early.
 static func long_run_in() -> float:
-	return (
-		Layout.CHANNEL_BUOY_U
-		+ FerryHullDimensions.MAX_HALF_LENGTH
-		+ MapData.Route.YAW_EASE_METRES
-		- Layout.DOCK_U
-	)
+	return Layout.CHANNEL_BUOY_U + FerryHullDimensions.MAX_HALF_LENGTH + MapData.Route.YAW_EASE_METRES - Layout.DOCK_U
 
 
 ## Route from dock centre `pa` (facing out along `na`) to dock centre `pb`, or null
@@ -997,10 +895,7 @@ static func long_run_in() -> float:
 ## then the old rule. Results are remembered (route_cache_path). A generated
 ## network with no scenario takes only the direct route, with no clearance.
 func _route_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id := -1) -> Curve3D:
-	var key := (
-		"%.1f,%.1f,%.3f,%.3f|%.1f,%.1f,%.3f,%.3f|%d"
-		% [pa.x, pa.z, na.x, na.z, pb.x, pb.z, nb.x, nb.z, route_id]
-	)
+	var key := "%.1f,%.1f,%.3f,%.3f|%.1f,%.1f,%.3f,%.3f|%d" % [pa.x, pa.z, na.x, na.z, pb.x, pb.z, nb.x, nb.z, route_id]
 	if _memo.routes.has(key):
 		return _curve_of(_memo.routes[key])
 	if _plan == null and not _locked:
@@ -1052,9 +947,7 @@ static func _thin(pts: PackedVector2Array, tolerance: float) -> PackedVector2Arr
 		var worst := -1
 		var worst_d := tolerance
 		for i in range(span.x + 1, span.y):
-			var d := pts[i].distance_to(
-				Geometry2D.get_closest_point_to_segment(pts[i], pts[span.x], pts[span.y])
-			)
+			var d := pts[i].distance_to(Geometry2D.get_closest_point_to_segment(pts[i], pts[span.x], pts[span.y]))
 			if d > worst_d:
 				worst_d = d
 				worst = i
@@ -1092,9 +985,7 @@ func _keeps_clear(c: Curve3D, fraction: float) -> bool:
 	var b := Vector2(pts[pts.size() - 1].x, pts[pts.size() - 1].z)
 	for i in range(0, pts.size(), 4):
 		var p := Vector2(pts[i].x, pts[i].z)
-		var need := RoutePlanner.need_at(
-			p, a, b, LAND_CLEARANCE * fraction, CLEARANCE_TAPER_FROM, CLEARANCE_SLOPE
-		)
+		var need := RoutePlanner.need_at(p, a, b, LAND_CLEARANCE * fraction, CLEARANCE_TAPER_FROM, CLEARANCE_SLOPE)
 		if _planner.clearance_at(p) + RoutePlanner.CELL * 0.75 < need:
 			return false
 	return true
@@ -1104,9 +995,7 @@ func _keeps_clear(c: Curve3D, fraction: float) -> bool:
 ## straight legs keeping `fraction` of the clearance. Each corner is passed on the
 ## heading halfway between its legs, and each leg is the shortest
 ## turn–straight–turn path at TURN_RADIUS from one corner to the next.
-func _round_land_curve(
-	pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id: int, fraction: float
-) -> Curve3D:
+func _round_land_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id: int, fraction: float) -> Curve3D:
 	if _planner == null:
 		_planner = RoutePlanner.new(terrain, map.half_size, is_cancelled)
 	if is_cancelled():
@@ -1120,26 +1009,15 @@ func _round_land_curve(
 			s, g, LAND_CLEARANCE * fraction, CLEARANCE_TAPER_FROM, CLEARANCE_SLOPE, is_cancelled
 		)
 		if corners.size() < 3:
-			continue  # no land in the way: the direct route already had its chance
+			continue   # no land in the way: the direct route already had its chance
 		var headings: Array[Vector2] = [h0]
 		for i in range(1, corners.size() - 1):
-			var mid := (
-				(corners[i] - corners[i - 1]).normalized()
-				+ (corners[i + 1] - corners[i]).normalized()
-			)
-			headings.append(
-				(
-					mid.normalized()
-					if mid.length() > 0.01
-					else (corners[i + 1] - corners[i]).normalized()
-				)
-			)
+			var mid := (corners[i] - corners[i - 1]).normalized() + (corners[i + 1] - corners[i]).normalized()
+			headings.append(mid.normalized() if mid.length() > 0.01 else (corners[i + 1] - corners[i]).normalized())
 		headings.append(h1)
 		var pts := PackedVector2Array()
 		for i in corners.size() - 1:
-			var paths := _turn_paths(
-				corners[i], headings[i], corners[i + 1], headings[i + 1], TURN_RADIUS
-			)
+			var paths := _turn_paths(corners[i], headings[i], corners[i + 1], headings[i + 1], TURN_RADIUS)
 			if paths.is_empty():
 				pts.clear()
 				break
@@ -1148,12 +1026,7 @@ func _round_land_curve(
 		if pts.is_empty():
 			continue
 		var c := _curve_from(pa, pts, pb, run)
-		if (
-			_route_clear(c)
-			and (_locked or _route_sensible(c))
-			and _keeps_clear(c, fraction)
-			and (route_id < 0 or _clear_of_slips(c, route_id))
-		):
+		if _route_clear(c) and (_locked or _route_sensible(c)) and _keeps_clear(c, fraction) and (route_id < 0 or _clear_of_slips(c, route_id)):
 			return c
 	return null
 
@@ -1162,9 +1035,7 @@ func _round_land_curve(
 ## a turn, straight into `pb`) clear of land and keeping `fraction` of the
 ## clearance; with none of that, longer runs and wider turns that at least keep
 ## out of other slips (only when `fraction` is 0).
-func _direct_curve(
-	pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id: int, fraction: float
-) -> Curve3D:
+func _direct_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id: int, fraction: float) -> Curve3D:
 	var h0 := Vector2(na.x, na.z).normalized()
 	var h1 := -Vector2(nb.x, nb.z).normalized()
 	# Every path for every option, scored by length plus a penalty for each
@@ -1173,14 +1044,10 @@ func _direct_curve(
 	# The long run-in wins unless it costs more than about a loop round (2 pi
 	# TURN_RADIUS, ~600 m) less 200: then the 90 m one is taken, as on short hops.
 	var long := long_run_in()
-	for option: Vector3 in [
-		Vector3(long, TURN_RADIUS, 0.0),
-		Vector3(RUN_IN, TURN_RADIUS, 400.0),
-		Vector3(SHORT_RUN_IN, TURN_RADIUS, 475.0),
-		Vector3(RUN_IN, TIGHT_RADIUS, 520.0),
-		Vector3(SHORT_RUN_IN, TIGHT_RADIUS, 610.0),
-		Vector3(RUN_IN, WIDE_RADIUS, 760.0)
-	]:
+	for option: Vector3 in [Vector3(long, TURN_RADIUS, 0.0), Vector3(RUN_IN, TURN_RADIUS, 400.0),
+			Vector3(SHORT_RUN_IN, TURN_RADIUS, 475.0),
+			Vector3(RUN_IN, TIGHT_RADIUS, 520.0), Vector3(SHORT_RUN_IN, TIGHT_RADIUS, 610.0),
+			Vector3(RUN_IN, WIDE_RADIUS, 760.0)]:
 		var p0 := Vector2(pa.x, pa.z) + h0 * option.x
 		var p1 := Vector2(pb.x, pb.z) - h1 * option.x
 		for path in _turn_paths(p0, h0, p1, h1, option.y):
@@ -1192,12 +1059,7 @@ func _direct_curve(
 		var c := _curve_from(pa, cand[1], pb, cand[2])
 		# Not one that strays too far or turns too much (a long run-in can, where
 		# the slips face away from each other): a shorter run-in will do instead.
-		if (
-			_route_clear(c)
-			and (_locked or _route_sensible(c))
-			and _keeps_clear(c, fraction)
-			and (route_id < 0 or _clear_of_slips(c, route_id))
-		):
+		if _route_clear(c) and (_locked or _route_sensible(c)) and _keeps_clear(c, fraction) and (route_id < 0 or _clear_of_slips(c, route_id)):
 			return c
 	# Nothing standard keeps out of every other slip: try longer straight runs out
 	# of either end and wider turns before giving up on the link.
@@ -1257,9 +1119,7 @@ static func _turn_paths(p0: Vector2, h0: Vector2, p1: Vector2, h1: Vector2, radi
 	return out
 
 
-static func _arc(
-	pts: PackedVector2Array, c: Vector2, h: Vector2, sgn: float, radius: float, angle: float
-) -> void:
+static func _arc(pts: PackedVector2Array, c: Vector2, h: Vector2, sgn: float, radius: float, angle: float) -> void:
 	var steps := ceili(radius * angle / 6.0)
 	for i in steps:
 		var hh := h.rotated(sgn * angle * i / steps)
@@ -1268,9 +1128,7 @@ static func _arc(
 
 ## Straight out of `pa` for `run_in`, along `mid`, and straight into `pb` for
 ## `run_out` (the same as `run_in` if not given).
-func _curve_from(
-	pa: Vector3, mid: PackedVector2Array, pb: Vector3, run_in: float, run_out := -1.0
-) -> Curve3D:
+func _curve_from(pa: Vector3, mid: PackedVector2Array, pb: Vector3, run_in: float, run_out := -1.0) -> Curve3D:
 	var c := Curve3D.new()
 	c.bake_interval = 3.0
 	var a2 := Vector2(pa.x, pa.z)
@@ -1311,9 +1169,7 @@ func _add_slip_zones(isl: MapData.Town) -> void:
 		# outer dolphins.
 		var lo := -(OUTER_DOLPHIN_CLEAR if i == 0 else Layout.SLIP_SPACING * 0.5)
 		var hi := OUTER_DOLPHIN_CLEAR if i == last else Layout.SLIP_SPACING * 0.5
-		_slip_zones.append(
-			[isl.shore, isl.dock_dir, lat, isl.slip_offset(i), isl.slips[i].routes, lo, hi]
-		)
+		_slip_zones.append([isl.shore, isl.dock_dir, lat, isl.slip_offset(i), isl.slips[i].routes, lo, hi])
 
 
 ## True if the hull, swept along `c`, never enters another route's slip.
@@ -1333,19 +1189,9 @@ func _clear_of_slips(c: Curve3D, route_id: int) -> bool:
 			# Cheap reject: nowhere near this terminal.
 			var u: float = rel.dot(z[1])
 			var reach := HULL_HALF_LENGTH + 6.0
-			if (
-				u > ZONE_U + reach
-				or u < Layout.LOT_FRONT - reach
-				or absf(rel.dot(z[2]) - z[3]) > Layout.SLIP_SPACING + reach
-			):
+			if u > ZONE_U + reach or u < Layout.LOT_FRONT - reach or absf(rel.dot(z[2]) - z[3]) > Layout.SLIP_SPACING + reach:
 				continue
-			for along: float in [
-				-HULL_HALF_LENGTH,
-				-HULL_HALF_LENGTH * 0.5,
-				0.0,
-				HULL_HALF_LENGTH * 0.5,
-				HULL_HALF_LENGTH
-			]:
+			for along: float in [-HULL_HALF_LENGTH, -HULL_HALF_LENGTH * 0.5, 0.0, HULL_HALF_LENGTH * 0.5, HULL_HALF_LENGTH]:
 				for across: float in [-HULL_HALF_BEAM, 0.0, HULL_HALF_BEAM]:
 					var q := rel + t * along + side * across
 					var qu: float = q.dot(z[1])
@@ -1388,6 +1234,8 @@ func _place_islets() -> void:
 			var isl := _new_island(c, r, rng.randf_range(0.85, 1.0), false)
 			terrain.stamp_island(isl.center, isl.radius, isl.strength, isl.id)
 			placed += 1
+
+
 
 
 func _place_marinas(map_seed: int) -> void:
@@ -1545,10 +1393,7 @@ func _quay_site(isl: MapData.Island, n3: Vector3, marina_gap := 180.0) -> Varian
 			if s3.distance_to(sp[0]) < 180.0 or reach.distance_to(sp[0] + sp[1] * 120.0) < 195.0:
 				return null
 	for m in map.marinas:
-		if (
-			s3.distance_to(m.shore) < marina_gap
-			or reach.distance_to(m.at(Layout.MARINA_APPROACH_U, 0.0)) < marina_gap - 15.0
-		):
+		if s3.distance_to(m.shore) < marina_gap or reach.distance_to(m.at(Layout.MARINA_APPROACH_U, 0.0)) < marina_gap - 15.0:
 			return null
 	for q in map.wharves():
 		if s3.distance_to(q.shore) < 480.0:
@@ -1586,14 +1431,8 @@ func _place_station(map_seed: int) -> void:
 				var reach: Vector3 = site[0] + site[1] * Layout.QUAY_LANE_U
 				# Out towards an edge, looking out to sea.
 				var out := maxf(absf(reach.x), absf(reach.z))
-				var score := (
-					out
-					+ (
-						360.0
-						* Vector2(site[1].x, site[1].z).dot(Vector2(reach.x, reach.z).normalized())
-					)
-					+ r.randf() * 120.0
-				)
+				var score := out + 360.0 * Vector2(site[1].x, site[1].z).dot(Vector2(reach.x, reach.z).normalized()) \
+						+ r.randf() * 120.0
 				if score > best_score:
 					best_score = score
 					best = [isl, site]
@@ -1606,6 +1445,14 @@ func _place_station(map_seed: int) -> void:
 	st.dir = best[1][1]
 	st.side = 1.0 if r.randf() < 0.5 else -1.0
 	map.stations.append(st)
+
+
+## How far into the ground a lot may be cut to keep its trestle short, and how gently
+## the ground eases back from the lot and from under the trestle.
+const LOT_CUT := 6.0
+const LOT_BLEND := 33.0
+const TRESTLE_BLEND := 12.0
+const TRESTLE_CLEAR := 1.5   # ground kept under the deck's slab
 
 
 ## Fits each terminal's approach to the ground: its lot stands about as high as the
@@ -1634,6 +1481,16 @@ func _fit_approaches() -> void:
 			isl.lot_y = clampf(ground, Layout.LOT_Y, top)
 			if ground - LOT_CUT <= top:
 				break
+
+
+## Most landings (every mainland port, and about two in three island towns) come
+## ashore where the land behind is low: a gentle valley carved back from the shore,
+## so the lot sits on a short trestle. The rest stand on higher ground and keep a long
+## pier. Decided by the island's key, so a town keeps its landing as the map changes.
+const LANDING_LOW := 3.3
+const LANDING_GRADE := 0.035
+const LANDING_LENGTH := 230.0
+const LANDING_FADE := 70.0
 
 
 static func low_landing(isl: MapData.Island) -> bool:
@@ -1716,36 +1573,18 @@ func _flatten_terminals() -> void:
 			continue
 		var hw := isl.lot_half_width
 		var lot := isl.shore - isl.dock_dir * isl.lot_shift()
-		terrain.add_flat(
-			lot,
-			isl.dock_dir,
-			Layout.LOT_BACK - 6.0,
-			Layout.LOT_FRONT + 3.0,
-			-hw - Layout.LANE_WIDTH - 4.5,
-			hw + 33.0,
-			isl.lot_y - 0.15,
-			LOT_BLEND
-		)
+		terrain.add_flat(lot, isl.dock_dir, Layout.LOT_BACK - 6.0, Layout.LOT_FRONT + 3.0,
+			-hw - Layout.LANE_WIDTH - 4.5, hw + 33.0, isl.lot_y - 0.15, LOT_BLEND)
 	# Then the ground under each pier, clear of its deck (they may cross the lot's blend).
 	for isl in map.towns:
 		if not isl.has_dock:
 			continue
-		var under := func(u: float) -> float:
-			return isl.road_y(u) - Layout.TRESTLE_SLAB - TRESTLE_CLEAR
+		var under := func(u: float) -> float: return isl.road_y(u) - Layout.TRESTLE_SLAB - TRESTLE_CLEAR
 		for i in isl.slips.size():
 			var o := isl.shore + isl.lateral() * isl.slip_offset(i)
 			var w0 := -2.4 if isl.slips[i].tie_up else Layout.TRESTLE_V_WALK - 1.0
 			var w1 := 2.4 if isl.slips[i].tie_up else Layout.TRESTLE_V_OUT + 1.0
-			terrain.add_cut(
-				o,
-				isl.dock_dir,
-				isl.lot_front_u() + 1.5,
-				Layout.PIER_END,
-				w0,
-				w1,
-				under,
-				TRESTLE_BLEND
-			)
+			terrain.add_cut(o, isl.dock_dir, isl.lot_front_u() + 1.5, Layout.PIER_END, w0, w1, under, TRESTLE_BLEND)
 	terrain.apply_flats()
 
 
@@ -1784,9 +1623,7 @@ func _place_beaches(map_seed: int) -> void:
 			continue
 		var side := 1.0 if r.randf() < 0.5 else -1.0
 		var half_w := r.randf_range(33.0, 45.0)
-		_try_beach(
-			m.at(0.0, side * (Layout.MARINA_HEAD_HALF + 36.0 + half_w)), m.dir, half_w, r, cut, true
-		)
+		_try_beach(m.at(0.0, side * (Layout.MARINA_HEAD_HALF + 36.0 + half_w)), m.dir, half_w, r, cut, true)
 	for isl in _main_islands():
 		var want := r.randi_range(1, 3)
 		var a0 := r.randf() * TAU
@@ -1803,14 +1640,8 @@ func _place_beaches(map_seed: int) -> void:
 ## Cuts a beach near `at` facing about `out` if the shore there will take one: land
 ## behind it that isn't a tall cliff, and clear of the harbours and the other
 ## beaches. `beside`: placed on purpose next to a lot or marina, so it may be closer.
-func _try_beach(
-	at: Vector3,
-	out: Vector3,
-	half_w: float,
-	r: RandomNumberGenerator,
-	cut: Array[Vector3],
-	beside: bool
-) -> bool:
+func _try_beach(at: Vector3, out: Vector3, half_w: float, r: RandomNumberGenerator,
+		cut: Array[Vector3], beside: bool) -> bool:
 	var s3 := snap_shore(terrain, Vector2(at.x, at.z), Vector2(out.x, out.z))
 	var sw := seaward(terrain, Vector2(s3.x, s3.z))
 	var n3 := Vector3(sw.x, 0.0, sw.y)
@@ -1901,11 +1732,8 @@ func _place_haul_outs(map_seed: int) -> void:
 			if shore < 9.0:
 				continue
 			var s3 := c + n3 * shore
-			var g := Vector3(
-				_h(s3 + Vector3.RIGHT) - _h(s3 - Vector3.RIGHT),
-				0.0,
-				_h(s3 + Vector3.BACK) - _h(s3 - Vector3.BACK)
-			)
+			var g := Vector3(_h(s3 + Vector3.RIGHT) - _h(s3 - Vector3.RIGHT), 0.0,
+				_h(s3 + Vector3.BACK) - _h(s3 - Vector3.BACK))
 			var out := -g.normalized() if g.length_squared() > 1e-4 else n3
 			if out.dot(n3) < 0.5 or not _haul_clear(s3, 210.0):
 				continue
@@ -1960,10 +1788,7 @@ func _haul_clear(p: Vector3, gap: float) -> bool:
 			if p.distance_to(sp[0]) < 270.0:
 				return false
 	for m in map.marinas:
-		if (
-			p.distance_to(m.shore) < 135.0
-			or p.distance_to(m.at(Layout.MARINA_APPROACH_U, 0.0)) < 120.0
-		):
+		if p.distance_to(m.shore) < 135.0 or p.distance_to(m.at(Layout.MARINA_APPROACH_U, 0.0)) < 120.0:
 			return false
 	for q in map.wharves():
 		if p.distance_to(q.shore) < 180.0 or p.distance_to(q.at(Layout.QUAY_LANE_U, 0.0)) < 210.0:
@@ -1982,9 +1807,7 @@ func _haul_clear(p: Vector3, gap: float) -> bool:
 	return true
 
 
-func _new_haul_out(
-	kind: MapData.HaulOut.Kind, isl: MapData.Island, at: Vector3, out: Vector3
-) -> MapData.HaulOut:
+func _new_haul_out(kind: MapData.HaulOut.Kind, isl: MapData.Island, at: Vector3, out: Vector3) -> MapData.HaulOut:
 	var h := MapData.HaulOut.new()
 	h.id = map.haul_outs.size()
 	h.kind = kind
@@ -2017,9 +1840,7 @@ func _beach_site(isl: MapData.Island, s3: Vector3, out: Vector3, r: RandomNumber
 		var edge := line + out * e
 		for row in 3:
 			# Rows staggered, so those going further up pass between the ones below.
-			var at := (
-				edge - out * (1.6 + row * 2.1) + lat * ((row % 2) * 1.15 + r.randf_range(-0.3, 0.3))
-			)
+			var at := edge - out * (1.6 + row * 2.1) + lat * ((row % 2) * 1.15 + r.randf_range(-0.3, 0.3))
 			var y := _h(at)
 			if y < 0.1 or y > 1.3:
 				continue
@@ -2048,11 +1869,7 @@ func _rock_site(isl: MapData.Island, s3: Vector3, out: Vector3, r: RandomNumberG
 	var x := -size.x * 0.5 + 1.1
 	while x <= size.x * 0.5 - 1.0:
 		for z: float in [size.z * 0.5 - 1.3, size.z * 0.5 - 3.0]:
-			var at := (
-				c
-				+ lat * (x + (0.0 if z > size.z * 0.5 - 2.0 else 0.95) + r.randf_range(-0.2, 0.2))
-				+ out * z
-			)
+			var at := c + lat * (x + (0.0 if z > size.z * 0.5 - 2.0 else 0.95) + r.randf_range(-0.2, 0.2)) + out * z
 			if _h(at) > h.top - 0.1:
 				continue
 			var sp := MapData.HaulSpot.new()
@@ -2084,9 +1901,7 @@ func _dock_site(m: MapData.Marina) -> void:
 		h.water = m.at(hu + 3.0, side * (hh + 18.0))
 		h.water.y = 0.0
 		# Innermost first, so those coming after needn't climb over the ones lying there.
-		for uv: Vector2 in [
-			Vector2(-0.45, hh - 4.3), Vector2(0.45, hh - 2.9), Vector2(-0.45, hh - 1.5)
-		]:
+		for uv: Vector2 in [Vector2(-0.45, hh - 4.3), Vector2(0.45, hh - 2.9), Vector2(-0.45, hh - 1.5)]:
 			var sp := MapData.HaulSpot.new()
 			sp.at = m.at(hu + uv.x, side * uv.y)
 			sp.at.y = h.top
@@ -2120,9 +1935,7 @@ func _layout_towns() -> void:
 			var c := map.islands[isl.island].center
 			var best := Vector3(c.x, 0.0, c.y)
 			for k in 24:
-				var p := Vector3(
-					c.x + rng.randf_range(-150, 150), 0.0, c.y + rng.randf_range(-150, 150)
-				)
+				var p := Vector3(c.x + rng.randf_range(-150, 150), 0.0, c.y + rng.randf_range(-150, 150))
 				if _h(p) > _h(best):
 					best = p
 			isl.town_center = best
@@ -2134,16 +1947,8 @@ func _layout_towns() -> void:
 	# Keep the booth islands level where the ticket lanes meet the raised lot.
 	for isl in map.towns:
 		if isl.has_dock:
-			terrain.add_flat(
-				isl.lot_xform().origin,
-				isl.dock_dir,
-				Layout.LOT_BACK - Layout.TICKET_FAN_LENGTH,
-				Layout.LOT_BACK,
-				-18.5,
-				5.5,
-				isl.lot_y - 0.15,
-				12.0
-			)
+			terrain.add_flat(isl.lot_xform().origin, isl.dock_dir, Layout.LOT_BACK - Layout.TICKET_FAN_LENGTH,
+				Layout.LOT_BACK, -18.5, 5.5, isl.lot_y - 0.15, 12.0)
 	terrain.apply_flats()  # the ferry lots stay exactly level
 	for isl in map.towns:
 		if isl.has_dock:
@@ -2227,6 +2032,8 @@ func _layout_towns() -> void:
 		isl.label_pos = isl.town_center + Vector3(0, 48, 0)
 
 
+
+
 ## How far inland of the lot's entrance the town centre sits: 48 m if the road can
 ## climb there, otherwise as far as it takes (up to 168 m) for the road to make the
 ## climb at ROAD_GRADE. Where a hill rises straight behind the lot, the furthest in
@@ -2257,9 +2064,7 @@ func _town_distance(isl: MapData.Town, e: Vector3) -> float:
 ## `pinned` starts it at a.y (the lot, or the junction it leaves). A side street
 ## (`may_stop`) ends early rather than cut deep into a hill or bank high over a dip;
 ## it can come back empty.
-func _road_line(
-	a: Vector3, b: Vector3, pinned: bool, may_stop: bool, steepest := ROAD_GRADE
-) -> PackedVector3Array:
+func _road_line(a: Vector3, b: Vector3, pinned: bool, may_stop: bool, steepest := ROAD_GRADE) -> PackedVector3Array:
 	var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	var count := maxi(1, ceili(flat.length() / ROAD_STEP))
 	var pts := PackedVector3Array()
@@ -2678,23 +2483,6 @@ static func _hold_grade(y: PackedFloat32Array, rise: float, pinned: bool) -> Pac
 
 ## All geometry and scenario inputs that affect the saved route curves.
 static func _route_cache_key(layout: MapLayout, plan: RegionPlan) -> String:
-	var plan_key := (
-		[]
-		if plan == null
-		else [
-			plan.terminals,
-			plan.slips,
-			plan.tie_ups,
-			Array(plan.links).map(func(l): return Array(l))
-		]
-	)
-	var inputs := [
-		ROUTE_PLANNER_VERSION,
-		LAND_CLEARANCE,
-		CLEARANCE_TAPER_FROM,
-		CLEARANCE_SLOPE,
-		CLEARANCE_STEPS,
-		layout.to_json(),
-		plan_key
-	]
+	var plan_key := [] if plan == null else [plan.terminals, plan.slips, plan.tie_ups, Array(plan.links).map(func(l): return Array(l))]
+	var inputs := [ROUTE_PLANNER_VERSION, LAND_CLEARANCE, CLEARANCE_TAPER_FROM, CLEARANCE_SLOPE, CLEARANCE_STEPS, layout.to_json(), plan_key]
 	return str(hash(JSON.stringify(inputs)))
