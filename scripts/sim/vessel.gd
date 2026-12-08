@@ -23,11 +23,11 @@ const STUCK_GO := 10.0
 const DODGE_SLOPE := 0.3  # metres across per metre run while sidestepping
 const DODGE_CRAB := 0.7  # m/s across when barely moving (thrusters)
 var vessel_name := ""
-var spec: VesselSpec      # its type (ferries don't have one)
+var spec: VesselSpec  # its type (ferries don't have one)
 var speed := 0.0
 var cruise := 3.0
-var yield_decel := 3.0    # braking used to stop short of a conflict
-var rank := 0             # higher ranks keep their course; lower ones give way
+var yield_decel := 3.0  # braking used to stop short of a conflict
+var rank := 0  # higher ranks keep their course; lower ones give way
 var half_seg := 3.0:
 	set(value):
 		half_seg = value
@@ -38,13 +38,13 @@ var hull_radius := 3.0:
 		hull_radius = value
 		if neighborhood:
 			neighborhood.include_reach(self)
-var claim_step := 6.0     # spacing of the points MarineTraffic samples ahead
-var hold := INF           # how far it means to go for now (short of a channel or berth it is waiting for)
+var claim_step := 6.0  # spacing of the points MarineTraffic samples ahead
+var hold := INF  # how far it means to go for now (short of a channel or berth it is waiting for)
 var model_variant := 0
-var room_seed := 0.0            # stable pattern of lit rooms as the vessel moves
-var wake: WakeTrail       # its trail on the water, if it leaves one
-var free_nav := false     # steering its own way (a Helm), not along a fixed path
-var consort: Vessel = null   # the ship it is working alongside, if any (their hulls don't count against each other)
+var room_seed := 0.0  # stable pattern of lit rooms as the vessel moves
+var wake: WakeTrail  # its trail on the water, if it leaves one
+var free_nav := false  # steering its own way (a Helm), not along a fixed path
+var consort: Vessel = null  # Ignore hull conflicts with the ship we work alongside.
 
 # Set by MarineTraffic each frame.
 var clear := INF
@@ -191,7 +191,9 @@ func self_look() -> float:
 ## but no further than it may actually go now (so a vessel that is itself held
 ## up doesn't hold up the one it is waiting for).
 func shown_look() -> float:
-	var look := maxf(speed * 6.0 + speed * speed / (2.0 * yield_decel) + half_seg + 9.0, self_look())
+	var look := maxf(
+		speed * 6.0 + speed * speed / (2.0 * yield_decel) + half_seg + 9.0, self_look()
+	)
 	return minf(look, minf(clear, hold))
 
 
@@ -330,6 +332,7 @@ func stern_push() -> float:
 
 
 # --- Helm hooks (for vessels steering their own way; see Helm) ---------------------
+
 
 func helm_yaw() -> float:
 	var h := heading2()

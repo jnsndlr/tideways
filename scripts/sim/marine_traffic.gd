@@ -132,9 +132,27 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 	_spawn_cargo(true)
 	_cargo_timer = rng.randf_range(CARGO_GAP.x, CARGO_GAP.y) * 0.5
 	_convoy_timer = rng.randf_range(CONVOY_GAP.x, CONVOY_GAP.y) * 0.3
-	print("Marine traffic: %d marinas, %d sailboats, %d motor yachts, %d fish quays, %d fishing grounds, %d fishing boats, %d pilot boats, %d tugs, %d cargo ships (%d ms)" % [
-		s.map.marinas.size(), sailboats.size(), motor_yachts.size(), s.map.quays.size(), grounds.size(), fishing_boats.size(),
-		pilotage.pilot_boats.size(), pilotage.tugs.size(), cargo_ships.size(), Time.get_ticks_msec() - t0])
+	print(
+		(
+			(
+				"Marine traffic: %d marinas, %d sailboats, %d motor yachts, %d fish quays, "
+				+ "%d fishing grounds, %d fishing boats, %d pilot boats, "
+				+ "%d tugs, %d cargo ships (%d ms)"
+			)
+			% [
+				s.map.marinas.size(),
+				sailboats.size(),
+				motor_yachts.size(),
+				s.map.quays.size(),
+				grounds.size(),
+				fishing_boats.size(),
+				pilotage.pilot_boats.size(),
+				pilotage.tugs.size(),
+				cargo_ships.size(),
+				Time.get_ticks_msec() - t0
+			]
+		)
+	)
 
 
 func register(v: Vessel, base_rank: int) -> void:

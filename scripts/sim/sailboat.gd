@@ -21,18 +21,20 @@ enum State { MOORED, LEAVING, SAILING, WAITING, ARRIVING }
 
 const HEMMED_AFTER := 3.0
 const MOTOR_CLEAR := 30.0
-const COAST := 0.54          # slowing with no drive from the sails
-const DWELL := Vector2(60.0, 260.0)   # game minutes moored between trips
+const COAST := 0.54  # slowing with no drive from the sails
+const DWELL := Vector2(60.0, 260.0)  # game minutes moored between trips
 const LEAVE_HOURS := Vector2(6.5, 19.5)
 const GOAL_R := 42.0
-const DOUSE_R := 135.0          # sails come down this far from the marina
-const CLEAR_OF_MARINA := 75.0  # past the back-out point, where it lets go of the lock and hoists sail
-const HOLD_R := 24.0            # waiting, it holds station this near its waiting spot
+const DOUSE_R := 135.0  # sails come down this far from the marina
+const CLEAR_OF_MARINA := 75.0  # Release the lock and hoist sail beyond the back-out point.
+const HOLD_R := 24.0  # waiting, it holds station this near its waiting spot
 # Points of sail: none at all within NO_GO of the wind; close-hauled it sails
 # CLOSE_HAULED off it. Speed (as a share of its cruise) by angle off the wind.
 const NO_GO := 0.7
 const CLOSE_HAULED := 0.78
-const POLAR := [[0.7, 0.55], [0.8, 0.7], [1.05, 0.88], [1.57, 1.0], [2.3, 1.02], [2.7, 0.92], [PI, 0.78]]
+const POLAR := [
+	[0.7, 0.55], [0.8, 0.7], [1.05, 0.88], [1.57, 1.0], [2.3, 1.02], [2.7, 0.92], [PI, 0.78]
+]
 const MIN_TACK := 8.0
 
 var state := State.MOORED:
@@ -42,17 +44,19 @@ var state := State.MOORED:
 		state = next
 var dwell := 0.0
 var motoring := true
+var sheet_angle := NAN  # signed radians to port; unset until the first trim
 var _goals: Array[Vector2] = []
-var _tack := 0                 # which side of the wind it is beating on (+1 / -1), 0 if not beating
+var _tack := 0  # which side of the wind it is beating on (+1 / -1), 0 if not beating
 var _tack_time := 0.0
 var _leg_max := 60.0
-var sheet_angle := NAN         # signed radians to port; unset until the first trim
 var _heel := 0.0
 var _hemmed := 0.0  # how long it has lain stopped against another hull under sail
 var _motor_for := 0.0  # (s) left motoring clear of one, sails down
 
 
-func setup(t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: int, first_dwell: float) -> void:
+func setup(
+	t: MarineTraffic, nm: String, sp: VesselSpec, m: MapData.Marina, b: int, first_dwell: float
+) -> void:
 	traffic = t
 	vessel_name = nm
 	name = nm
@@ -91,8 +95,14 @@ func _tick_individual(delta: float) -> void:
 			_berth_in(delta)
 	var under_way := state != State.MOORED and not (state == State.LEAVING)
 	var d := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	wake.update(delta, global_position, d, speed * delta if under_way else 0.0,
-			speed / cruise if under_way else 0.0, under_way and speed > 0.1)
+	wake.update(
+		delta,
+		global_position,
+		d,
+		speed * delta if under_way else 0.0,
+		speed / cruise if under_way else 0.0,
+		under_way and speed > 0.1
+	)
 
 
 func _moor() -> void:
@@ -172,7 +182,12 @@ func _waypoint(from: Vector2) -> Vector2:
 	for k in 16:
 		var a := traffic.rng.randf() * TAU
 		var p := from + Vector2(cos(a), sin(a)) * traffic.rng.randf_range(240.0, 660.0)
-		if absf(p.x) < lim and absf(p.y) < lim and nav.open_at(p, false) and not nav.find_path(from, p, false).is_empty():
+		if (
+			absf(p.x) < lim
+			and absf(p.y) < lim
+			and nav.open_at(p, false)
+			and not nav.find_path(from, p, false).is_empty()
+		):
 			return p
 	return Vector2.INF
 
@@ -196,6 +211,7 @@ func _place_part_way(goals: Array[Vector2], progress: float) -> bool:
 
 
 # --- In and out of the marina, under engine ----------------------------------------
+
 
 func _moored() -> bool:
 	return state == State.MOORED
@@ -224,6 +240,7 @@ func _start_sailing(sails_up: bool) -> void:
 
 
 # --- Out on the water ---------------------------------------------------------------
+
 
 func _navigate(delta: float) -> void:
 	if _clear_of_marina(CLEAR_OF_MARINA):
@@ -335,7 +352,7 @@ static func polar(off: float) -> float:
 func _pose(delta: float) -> void:
 	var w := traffic.sim.wind_from()
 	var right := Vector2(-cos(_yaw), sin(_yaw))
-	var lee := 1.0 if w.dot(right) > 0.0 else -1.0     # +1: leeward is to port
+	var lee := 1.0 if w.dot(right) > 0.0 else -1.0  # +1: leeward is to port
 	var off := absf(angle_difference(_yaw, traffic.sim.wind_yaw()))
 	var sails := not motoring and state != State.MOORED
 	var sheet := clampf((off - 0.6) * 0.55, 0.12, 1.35) * lee if sails else 0.0
@@ -343,12 +360,17 @@ func _pose(delta: float) -> void:
 	if angle != sheet_angle:
 		sheet_angle = angle
 		sheet_changed.emit(angle)
-	var heel := -0.13 * lee * clampf(speed / cruise, 0.0, 1.0) * clampf(sin(off) * 1.3, 0.3, 1.0) if sails else 0.0
+	var heel := (
+		-0.13 * lee * clampf(speed / cruise, 0.0, 1.0) * clampf(sin(off) * 1.3, 0.3, 1.0)
+		if sails
+		else 0.0
+	)
 	_heel = move_toward(_heel, heel, 0.15 * delta)
 	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.BACK, _heel + sin(_bob * 1.2) * 0.03)
 
 
 # --- Helm hooks ---------------------------------------------------------------------
+
 
 ## Coming about, the sails stop driving it as it turns through the wind, but it
 ## carries its way through the tack, slowing only gradually.
@@ -415,6 +437,7 @@ func _tack_side() -> int:
 
 # --- Vessel ---------------------------------------------------------------------------
 
+
 func wake_hull() -> Vector4:
 	# Under engine, a little prop wash.
 	var h := spec.wake_hull()
@@ -436,6 +459,10 @@ func status_text() -> String:
 			return "Waiting to berth at " + marina_name(dest)
 		State.ARRIVING:
 			return "Berthing at " + marina_name(dest)
+	return _sailing_status_text()
+
+
+func _sailing_status_text() -> String:
 	if helm and helm.give_way_why != "":
 		return helm.give_way_why
 	if _leaving:
@@ -453,5 +480,7 @@ func status_text() -> String:
 		point = "beam reach"
 	elif off < 2.6:
 		point = "broad reach"
-	var where := "Day sail" if dest == marina and _goals.size() > 1 else "Sailing to " + marina_name(dest)
+	var where := (
+		"Day sail" if dest == marina and _goals.size() > 1 else "Sailing to " + marina_name(dest)
+	)
 	return "%s · %s" % [where, point]

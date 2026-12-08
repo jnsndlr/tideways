@@ -13,27 +13,29 @@ extends Vessel
 
 const STUCK_REPLAN := 10.0
 const HELD_REPLAN := 30.0
-const BOARD_SPEED := 7.8       # with the pilot boat alongside
-const INSIDE := 210.0           # the boarding and landing grounds lie this far inside the map
-const SLOW_FOR := 120.0        # (s) it eases down for the pilot boat at most this long before it is alongside
+const BOARD_SPEED := 7.8  # with the pilot boat alongside
+const INSIDE := 210.0  # the boarding and landing grounds lie this far inside the map
+const SLOW_FOR := 120.0  # Maximum seconds spent slowing for an approaching pilot.
 
 var traffic: MarineTraffic
 var path: NavPath
 var s := 0.0
 var pilot_aboard := false
-var pilot_boat: PilotBoat      # the pilot boat bound for it, or alongside
-var escort: Tug                # its escort, if it is a tanker
-var board_s := 0.0             # where along its path it takes its pilot aboard,
-var land_s := INF              # and drops the pilot
-var escorted := false          # (it has had its escort; once is enough)
+var pilot_boat: PilotBoat  # the pilot boat bound for it, or alongside
+var escort: Tug  # its escort, if it is a tanker
+var board_s := 0.0  # where along its path it takes its pilot aboard,
+var land_s := INF  # and drops the pilot
+var escorted := false  # (it has had its escort; once is enough)
 var pilot_landed := false
-var land_here := true          # (whether the pilot station fetches the pilot off, or it stays aboard to the next port)
+var land_here := true  # Fetch the pilot here or carry them to the next port.
 var _bob := 0.0
 var _stuck := 0.0
-var _slowed := 0.0             # how long it has been easing down for a pilot boat not yet alongside
+var _slowed := 0.0  # how long it has been easing down for a pilot boat not yet alongside
 
 
-func setup(t: MarineTraffic, nm: String, sp: VesselSpec, p: NavPath, start: float, variant: int) -> void:
+func setup(
+	t: MarineTraffic, nm: String, sp: VesselSpec, p: NavPath, start: float, variant: int
+) -> void:
 	traffic = t
 	vessel_name = nm
 	name = nm
@@ -51,7 +53,11 @@ func setup(t: MarineTraffic, nm: String, sp: VesselSpec, p: NavPath, start: floa
 func _process(delta: float) -> void:
 	_bob += delta
 	var pilot := _pilot_speed()
-	_slowed = _slowed + delta if pilot < INF and not (is_instance_valid(pilot_boat) and pilot_boat.working()) else 0.0
+	_slowed = (
+		_slowed + delta
+		if pilot < INF and not (is_instance_valid(pilot_boat) and pilot_boat.working())
+		else 0.0
+	)
 	var want := minf(cruise, pilot)
 	speed = move_toward(speed, want, (spec.accel if want > speed else spec.decel) * delta)
 	speed = minf(speed, yield_speed())
@@ -63,7 +69,9 @@ func _process(delta: float) -> void:
 		return
 	_place()
 	var h := heading2()
-	wake.update(delta, global_position, Vector3(h.x, 0.0, h.y), speed * delta, speed / cruise, speed > 0.3)
+	wake.update(
+		delta, global_position, Vector3(h.x, 0.0, h.y), speed * delta, speed / cruise, speed > 0.3
+	)
 	_check_stuck(delta)
 
 
@@ -77,7 +85,8 @@ func _place() -> void:
 
 ## Held up by a hull that is waiting on it in turn, or that isn't going anywhere
 ## (a boat at anchor, say): plans from where it is round the vessel in its way
-## (and the way that one is heading) back to its old path, inside the map; the run out stays as it was.
+## (and the way that one is heading) back to its old path inside the map.
+## The run out stays as it was.
 ## Each pose along the new way is checked like any other, so it only swings
 ## onto it if that is clear.
 func _check_stuck(delta: float) -> void:
@@ -94,7 +103,9 @@ func _check_stuck(delta: float) -> void:
 	var rejoin_s := path.length - 480.0
 	if rejoin_s - s < 360.0:
 		return
-	var main := traffic.nav.find_path(pos2(), path.sample(rejoin_s), true, traffic.avoid_circles(blocker, 30.0))
+	var main := traffic.nav.find_path(
+		pos2(), path.sample(rejoin_s), true, traffic.avoid_circles(blocker, 30.0)
+	)
 	if main.size() < 2:
 		return
 	main = traffic.nav.finish(main, 30.0, 42.0, 3, spec.half_beam + 6.0)

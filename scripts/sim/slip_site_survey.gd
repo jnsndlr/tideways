@@ -22,8 +22,16 @@ func _invalidate() -> void:
 
 func dredge(v: float, working: bool) -> Rect2i:
 	var reach := reach_for(working)
-	sim.terrain.dredge(position_at(v, 0.0), town.dock_dir, Layout.PIER_END + 4.0, reach.x + 10.0, reach.y + 7.0,
-		DREDGE_DEPTH, DREDGE_BLEND, true)
+	sim.terrain.dredge(
+		position_at(v, 0.0),
+		town.dock_dir,
+		Layout.PIER_END + 4.0,
+		reach.x + 10.0,
+		reach.y + 7.0,
+		DREDGE_DEPTH,
+		DREDGE_BLEND,
+		true
+	)
 	return sim.terrain.touched
 
 
@@ -38,7 +46,7 @@ func sites(tie_up: bool) -> Array[Vector2]:
 		return out
 	var lo := INF
 	var hi := -INF
-	var sums := [0.0, 0.0]     # working, tie-up
+	var sums := [0.0, 0.0]  # working, tie-up
 	var counts := [0, 0]
 	for i in town.slips.size():
 		var v := town.slip_offset(i)
@@ -91,10 +99,8 @@ func volume_at(v: float, working: bool) -> float:
 
 func _survey_site(v: float, working: bool) -> float:
 	var terrain := sim.terrain
-	if terrain == null:
-		return -1.0   # (a bare test terminal: no shore to build along)
-	# Its pier meets the shore about where the lot's does.
-	if terrain.height_v(position_at(v, Layout.LOT_FRONT)) < -6.0:
+	# A bare terminal has no shore. Otherwise the pier meets it at the lot front.
+	if terrain == null or terrain.height_v(position_at(v, Layout.LOT_FRONT)) < -6.0:
 		return -1.0
 	var berth := position_at(v, Layout.DOCK_U)
 	for t in sim.map.dock_towns():
@@ -117,8 +123,15 @@ func _survey_site(v: float, working: bool) -> float:
 		u += 9.0
 	if deep:
 		return 0.0
-	return terrain.dredge(position_at(v, 0.0), town.dock_dir, Layout.PIER_END + 4.0, reach.x + 10.0, reach.y + 7.0,
-		DREDGE_DEPTH, DREDGE_BLEND)
+	return terrain.dredge(
+		position_at(v, 0.0),
+		town.dock_dir,
+		Layout.PIER_END + 4.0,
+		reach.x + 10.0,
+		reach.y + 7.0,
+		DREDGE_DEPTH,
+		DREDGE_BLEND
+	)
 
 
 ## Point (v, u) of the terminal frame in the world, at sea level.
