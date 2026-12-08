@@ -6,7 +6,13 @@ extends PanelContainer
 
 signal ferry_selected(ferry: Ferry)
 
-const LINES := [["fares", "Fares"], ["sales", "Boats sold"], ["fuel", "Fuel"], ["crew", "Crew"], ["purchases", "Purchases"]]
+const LINES := [
+	["fares", "Fares"],
+	["sales", "Boats sold"],
+	["fuel", "Fuel"],
+	["crew", "Crew"],
+	["purchases", "Purchases"]
+]
 const LOSS := Color(0.95, 0.5, 0.45)
 const VEHICLE_STEP := 1.0
 const PASSENGER_STEP := 1.0
@@ -148,7 +154,9 @@ func _rebuild_routes(routes: Array[MapData.Route]) -> void:
 		}
 
 
-func _add_row(key: String, name_text: String, a: String, b: String, size: int, color: Color) -> void:
+func _add_row(
+	key: String, name_text: String, a: String, b: String, size: int, color: Color
+) -> void:
 	var is_bold := key == "net"
 	var n: Label = _make_label.call(
 		name_text, size, HudStyle.MUTED if key != "net" else HudStyle.TEXT, is_bold

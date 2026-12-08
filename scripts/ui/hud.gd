@@ -38,9 +38,10 @@ var map_controls: MapControls
 var selected_town: MapData.Town
 ## The selected town's island.
 var selected_island: MapData.Island:
-	get: return map.island_of(selected_town) if selected_town else null
+	get:
+		return map.island_of(selected_town) if selected_town else null
 var selected_ferry: Ferry
-var selected_vessel: Vessel   # anything afloat but a ferry
+var selected_vessel: Vessel  # anything afloat but a ferry
 
 var root: Control
 var font: SystemFont
@@ -78,7 +79,7 @@ var _terminal_bar: TerminalBar
 var _port_conditions := Label.new()
 var _fleet_panel: FleetPanel
 var _finance_panel: FinancePanel
-var _cost_tags: Array = []      # [label, ferry, real seconds shown]
+var _cost_tags: Array = []  # [label, ferry, real seconds shown]
 var _wild_panel: WildlifePanel
 var _toast: PanelContainer
 var _toast_title: Label
@@ -190,6 +191,7 @@ func show_mission(mission: Mission) -> void:
 
 # --- Theme & helpers ----------------------------------------------------------------
 
+
 func _build_theme() -> void:
 	var names := PackedStringArray(["Avenir Next", "Helvetica Neue", "Segoe UI", "Arial"])
 	font = SystemFont.new()
@@ -254,6 +256,7 @@ func _label(text: String, size := 14, color := HudStyle.TEXT, is_bold := false) 
 
 # --- Top bar, sidebar, help ---------------------------------------------------------
 
+
 func _build_top_bar() -> void:
 	var panel := PanelContainer.new()
 	panel.position = Vector2(20, 16)
@@ -263,8 +266,14 @@ func _build_top_bar() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	panel.add_child(row)
-	for item in [["cash", "CASH"], ["revenue", "FARES TODAY"], ["vessels", "VESSELS"], ["routes", "ROUTES"],
-			["sat", "SATISFACTION"], ["queue", "CARS WAITING"]]:
+	for item in [
+		["cash", "CASH"],
+		["revenue", "FARES TODAY"],
+		["vessels", "VESSELS"],
+		["routes", "ROUTES"],
+		["sat", "SATISFACTION"],
+		["queue", "CARS WAITING"]
+	]:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", -2)
 		var v := _label("-", 22, HudStyle.TEXT, true)
@@ -449,10 +458,13 @@ func set_speed(i: int) -> void:
 
 # --- Island labels ------------------------------------------------------------------
 
+
 func _build_labels() -> void:
 	for isl in map.towns:
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.09, 0.11, 0.86), 6, 10, 5))
+		p.add_theme_stylebox_override(
+			"panel", _panel_style(Color(0.06, 0.09, 0.11, 0.86), 6, 10, 5)
+		)
 		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", -3)
@@ -493,7 +505,11 @@ func _update_labels() -> void:
 		if not _labels.has(isl.id):
 			continue
 		var p: PanelContainer = _labels[isl.id]
-		var off := not named or cam.is_position_behind(isl.label_pos) or (rig.distance < 135.0 and isl != selected_town)
+		var off := (
+			not named
+			or cam.is_position_behind(isl.label_pos)
+			or (rig.distance < 135.0 and isl != selected_town)
+		)
 		p.visible = not off
 		if off:
 			continue
@@ -505,6 +521,7 @@ func _update_labels() -> void:
 
 
 # --- Selection ----------------------------------------------------------------------
+
 
 func _on_ground_clicked(screen_pos: Vector2) -> void:
 	map_controls.dismiss()
@@ -684,15 +701,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_toast("WEATHER", "Weather changes on its own again.", 3.0)
 	elif event.is_action(&"hud_weather_cycle"):
 		sim.weather.set_kind(sim.weather.next_kind(), 10.0)
-		show_toast("WEATHER", "Pinned to %s. Shift+V lets it change on its own." % sim.weather.kind, 3.0)
+		show_toast(
+			"WEATHER", "Pinned to %s. Shift+V lets it change on its own." % sim.weather.kind, 3.0
+		)
 
 
 func _step_light_hour(step: float) -> void:
 	_session.day_cycle.set_hour(roundf(_session.day_cycle.hour()) + step)
-	show_toast("TIME OF DAY", "Lighting pinned to %s. Press T to follow the clock." % sim.clock_text(_session.day_cycle.hour() * 60.0), 3.0)
+	show_toast(
+		"TIME OF DAY",
+		(
+			"Lighting pinned to %s. Press T to follow the clock."
+			% sim.clock_text(_session.day_cycle.hour() * 60.0)
+		),
+		3.0
+	)
 
 
 # --- Info panel (top right) ---------------------------------------------------------
+
 
 func _build_info_panel() -> void:
 	_info_panel = PanelContainer.new()
@@ -806,7 +833,14 @@ func _on_captain_chosen(c: Captain) -> void:
 func _timetable_text(f: Ferry) -> String:
 	if f.timetable.is_empty():
 		return "As loading allows"
-	var text := "%d sailing%s from %s" % [f.timetable.size(), "" if f.timetable.size() == 1 else "s", Timetable.text(f.timetable[0])]
+	var text := (
+		"%d sailing%s from %s"
+		% [
+			f.timetable.size(),
+			"" if f.timetable.size() == 1 else "s",
+			Timetable.text(f.timetable[0])
+		]
+	)
 	var late := f.late_sailings().count(true)
 	if late > 0:
 		text += " · %d late at this pace" % late
@@ -814,7 +848,6 @@ func _timetable_text(f: Ferry) -> String:
 	if not cost.is_empty():
 		text += " · ~%s a day" % HudStyle.fmt_money(cost.fuel + cost.crew)
 	return text
-
 
 
 func _invalidate_slip_clashes() -> void:
@@ -844,7 +877,12 @@ func _buy_upgrade(terminal: Terminal, u: TerminalUpgrade) -> void:
 	if u.kind == TerminalUpgrade.Kind.LANE:
 		rig.focus_on(terminal.lot_point(terminal.extension_offset(), -40), 180.0)
 	else:
-		rig.focus_on(terminal.to_global(Vector3(selected_town.slip_offset(terminal.refit_slip), 0.0, RefitCrew.WORK_U)), 260.0)
+		rig.focus_on(
+			terminal.to_global(
+				Vector3(selected_town.slip_offset(terminal.refit_slip), 0.0, RefitCrew.WORK_U)
+			),
+			260.0
+		)
 	_refresh_panels()
 
 
@@ -853,7 +891,14 @@ func _buy_dock() -> void:
 	if selected_town == null or not _offers_dock_sites:
 		return
 	if sim.buy_dock(selected_town):
-		show_toast("NEW TERMINAL", "Building %s's terminal. It opens in %d hours." % [selected_town.name, int(Simulation.DOCK_BUILD_MINUTES / 60.0)], 4.0)
+		show_toast(
+			"NEW TERMINAL",
+			(
+				"Building %s's terminal. It opens in %d hours."
+				% [selected_town.name, int(Simulation.DOCK_BUILD_MINUTES / 60.0)]
+			),
+			4.0
+		)
 	_refresh_panels()
 
 
@@ -936,11 +981,24 @@ func _refresh_panels() -> void:
 			f, rig.follow == f, _timetable_text(f), _slip_clash_text(f), HudStyle.hours_text
 		)
 		if f.trips != _crossings_seen:
-			if _crossings_seen >= 0 and f.last_crossing >= 0.0 and f.last_crossing_captain == f.captain:
-				var body := "%d min under Captain %s." % [roundi(f.last_crossing), f.captain.surname()]
+			if (
+				_crossings_seen >= 0
+				and f.last_crossing >= 0.0
+				and f.last_crossing_captain == f.captain
+			):
+				var body := (
+					"%d min under Captain %s." % [roundi(f.last_crossing), f.captain.surname()]
+				)
 				if f.previous_crossing >= 0.0 and f.previous_crossing_captain != f.captain:
-					body += "\nThe crossing before took %d min under Captain %s." % [roundi(f.previous_crossing), f.previous_crossing_captain.surname()]
-				show_toast("%s DOCKED AT %s" % [f.ferry_name.to_upper(), f.here().town.name.to_upper()], body, 8.0)
+					body += (
+						"\nThe crossing before took %d min under Captain %s."
+						% [roundi(f.previous_crossing), f.previous_crossing_captain.surname()]
+					)
+				show_toast(
+					"%s DOCKED AT %s" % [f.ferry_name.to_upper(), f.here().town.name.to_upper()],
+					body,
+					8.0
+				)
 			_crossings_seen = f.trips
 	elif selected_vessel:
 		var info := VesselInspectorRows.new(selected_vessel, rig.follow == selected_vessel)
@@ -993,7 +1051,13 @@ func _refresh_panels() -> void:
 	_upgrades_box.visible = offer_upgrades
 	_dock_button.visible = offer_dock
 	if _offers_dock_sites:
-		dock_site_selected.emit(selected_town if selected_town and selected_town.has_dock and not selected_town.built else null)
+		dock_site_selected.emit(
+			(
+				selected_town
+				if selected_town and selected_town.has_dock and not selected_town.built
+				else null
+			)
+		)
 
 
 func _on_port_page_changed() -> void:
@@ -1019,6 +1083,7 @@ func _refresh_port_conditions() -> void:
 
 # --- Fleet list ---------------------------------------------------------------------
 
+
 func _build_finance_panel() -> void:
 	_finance_panel = FinancePanel.new()
 	_finance_panel.name = "Finances"
@@ -1041,7 +1106,11 @@ func _buy_ferry(size: int) -> void:
 	var f := sim.buy_ferry(size)
 	if f == null:
 		var reason := sim.purchase_problem(size)
-		show_toast("COULDN'T BUY HER", reason if reason != "" else "No safe towing route to the berth.", 5.0)
+		show_toast(
+			"COULDN'T BUY HER",
+			reason if reason != "" else "No safe towing route to the berth.",
+			5.0
+		)
 		return
 	var term := f.here()
 	select_ferry(f)
@@ -1061,8 +1130,14 @@ func _buy_ferry(size: int) -> void:
 
 
 func _on_ferry_delivered(f: Ferry) -> void:
-	show_toast("%s DELIVERED" % f.ferry_name.to_upper(),
-		"She lies laid up at %s. Give her stops with Edit stops to put her in service." % f.here().town.name, 8.0)
+	show_toast(
+		"%s DELIVERED" % f.ferry_name.to_upper(),
+		(
+			"She lies laid up at %s. Give her stops with Edit stops to put her in service."
+			% f.here().town.name
+		),
+		8.0
+	)
 
 
 func _on_ferry_removed(f: Ferry) -> void:
@@ -1091,6 +1166,7 @@ func _sell_selected() -> void:
 
 
 # --- Floating running costs ----------------------------------------------------------
+
 
 ## A trip's fuel and wages, floated up off the boat as she docks (a Settings option).
 func _on_running_costs(ferry: Ferry, fuel: float, crew: float, trip: bool) -> void:
@@ -1123,7 +1199,9 @@ func _float_cost_tags(real_dt: float) -> void:
 			continue
 		var above := ferry.global_position + Vector3(0.0, 24.0, 0.0)
 		tag.visible = not cam.is_position_behind(above)
-		tag.position = cam.unproject_position(above) - Vector2(tag.size.x * 0.5, tag.size.y + age * 22.0)
+		tag.position = (
+			cam.unproject_position(above) - Vector2(tag.size.x * 0.5, tag.size.y + age * 22.0)
+		)
 		tag.modulate.a = clampf((COST_TAG_SECONDS - age) / 0.8, 0.0, 1.0)
 
 
@@ -1138,6 +1216,7 @@ func follow_visit(v: Wildlife.Visit) -> void:
 
 
 # --- Toast --------------------------------------------------------------------------
+
 
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
@@ -1197,20 +1276,27 @@ func _place_toast() -> void:
 
 # --- Map controls (screen edge) ----------------------------------------------------
 
+
 func _build_map_controls() -> void:
 	map_controls = MapControls.new()
 	map_controls.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 4, 4))
 	root.add_child(map_controls)
 	map_controls.setup(sim, _session.day_cycle, font)
 	map_controls.weather_toggled.connect(_on_weather_toggled)
-	map_controls.pin_save_failed.connect(func(err: Error) -> void:
-		show_toast("WEATHER PIN", "Couldn’t save the pin (%s). Try again." % error_string(err)))
+	map_controls.pin_save_failed.connect(
+		func(err: Error) -> void:
+			show_toast("WEATHER PIN", "Couldn’t save the pin (%s). Try again." % error_string(err))
+	)
 
 
 ## Hides the cloud deck and its shadows. The weather itself carries on.
 func _on_weather_toggled(shown: bool) -> void:
 	_session.clouds.set_shown(shown)
-	show_toast("WEATHER", "Map weather shown." if shown else "Map weather hidden. Conditions keep changing.", 2.5)
+	show_toast(
+		"WEATHER",
+		"Map weather shown." if shown else "Map weather hidden. Conditions keep changing.",
+		2.5
+	)
 
 
 ## The inspector and the minimap share the right edge: the inspector stops a gap
@@ -1293,6 +1379,7 @@ func _usable_rect(flush_to_edge := false) -> Rect2:
 
 
 # --- Per frame ----------------------------------------------------------------------
+
 
 func _process(delta: float) -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
