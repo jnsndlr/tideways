@@ -35,12 +35,16 @@ func run() -> void:
 		escort.clear = 0.0
 		lead._process(0.1)
 		check(lead.speed == 0.0, "A blocked flank slows the formation")
-		check(lead.waits_for(cargo), "The crossing ship can see that the formation yields to it")
+		check(
+			lead.yielding.waits_for(cargo),
+			"The crossing ship can see that the formation yields to it"
+		)
 		escort.blocker = null
 		escort.clear = INF
 		lead._process(0.1)
 		check(
-			lead.speed > 0.0 and not lead.waits_for(cargo), "A cleared flank releases the formation"
+			lead.speed > 0.0 and not lead.yielding.waits_for(cargo),
+			"A cleared flank releases the formation"
 		)
 		traffic.convoy.erase(escort)
 		escort.free()

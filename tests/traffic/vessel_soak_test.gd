@@ -44,7 +44,7 @@ var tender_loiter := 0.0     # pilot boats / tugs under way while standing by or
 static func stall_limit_seconds(vessel: Vessel) -> float:
 	if vessel is Ferry:
 		return STALL_SECONDS * 4.0 if vessel.channel_blocker() != null else STALL_SECONDS
-	if vessel.waiting_for_berth() and not vessel.holding_for_clearance():
+	if vessel.waiting_for_berth() and not vessel.yielding.holding_for_clearance():
 		return STALL_SECONDS * 4.0
 	return STALL_SECONDS
 
@@ -91,7 +91,7 @@ func _process(delta: float) -> bool:
 				closest = minf(closest, gap)
 			if a is FishingBoat or b is FishingBoat:
 				fish_closest = minf(fish_closest, gap)
-			if (a is MotorYacht or b is MotorYacht) and not Vessel.paired(a, b):
+			if (a is MotorYacht or b is MotorYacht) and not VesselYield.paired(a, b):
 				yacht_closest = minf(yacht_closest, gap)
 			var key := a.vessel_name + " / " + b.vessel_name
 			if gap < 0.0 and not overlaps.has(key):

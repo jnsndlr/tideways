@@ -120,7 +120,7 @@ static func _service(f: Ferry) -> FerryStatus:
 		var owner := f.channel_blocker()
 		if owner:
 			return FerryStatus.new(Reason.CHANNEL, "", owner)
-	if f.holding_for_clearance():
+	if f.yielding.holding_for_clearance():
 		return FerryStatus.new(Reason.CLEARANCE, "", f.blocker)
 	match f.state:
 		Ferry.State.UNLOADING:

@@ -71,7 +71,7 @@ func hull_gap(
 		var r := look + o.half_seg + o.hull_radius
 		if absf(q.x - p.x) > r or absf(q.y - p.y) > r:
 			continue
-		if Vessel.paired(v, o):
+		if VesselYield.paired(v, o):
 			continue
 		var oh := o.heading2() * o.half_seg
 		best = minf(best, segment_distance(a, b, q - oh, q + oh) - v.hull_radius - o.hull_radius)
@@ -160,7 +160,7 @@ func _prepare_roster(vessels: Array[Vessel]) -> void:
 			v.cpa_cap = INF
 			v.blocker = null
 			v.blocked_by_hull = false
-			v.stuck_t = 0.0
+			v.yielding.stuck_t = 0.0
 		else:
 			_working.append(v)
 	_roster_ready = true
@@ -267,10 +267,10 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 		v.blocker = null
 		v.blocked_by_hull = false
 		if not v is Ferry:
-			v.advance_yield_timer(dt)
+			v.yielding.advance_timer(dt)
 		if not own.has(v):
 			continue
-		var asserting := v.go_t > 0.0
+		var asserting := v.yielding.go_t > 0.0
 		var mine: Claim = own[v]
 		# The helm and the stuck breaker check only current hulls. Path-followers
 		# still need every mover for their separate path and CPA horizons.
@@ -288,7 +288,7 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 			)
 			others = movers + _still_in(mine.box.grow(v.hull_radius + _still_reach + MARGIN))
 		for o: Vessel in others:
-			if o == v or Vessel.paired(v, o):
+			if o == v or VesselYield.paired(v, o):
 				continue
 			var margin := MARGIN
 			if v is MarinaBoat and o is MarinaBoat and v.entering_finger_beside(o):
@@ -318,18 +318,19 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 				if (
 					not reach.grow(1.5).intersects(theirs.box)
 					or _touches(mine.a[0], mine.b[0], theirs, thr)
-					or o.waits_for(v)
+					or o.yielding.waits_for(v)
 				):
 					continue
 				for j in theirs.size():
 					var k2 := _first_hit(mine, theirs.a[j], theirs.b[j], thr + 1.5, false)
 					if k2 > 0:
 						_limit(v, o, mine.ds[k2 - 1], false)
-		_contact_breaker(v, dt)
+		if v is RailVessel:
+			_contact_breaker(v, dt)
 
 
 ## Jammed against a hull: sidestep away from it, as far as clears both hulls.
-func _contact_breaker(v: Vessel, dt: float) -> void:
+func _contact_breaker(v: RailVessel, dt: float) -> void:
 	if not (v.speed < 0.3 and v.clear < 4.0 and is_instance_valid(v.blocker)):
 		v.contact_t = 0.0
 		return
@@ -341,7 +342,7 @@ func _contact_breaker(v: Vessel, dt: float) -> void:
 	var t := (v.ahead(1.0) - v.pos2()).normalized()
 	if t == Vector2.ZERO:
 		t = v.heading2()
-	var side := signf(Vessel.starboard(t).dot(o.pos2() - v.pos2()))
+	var side := signf(RailVessel.starboard(t).dot(o.pos2() - v.pos2()))
 	var need := v.hull_radius + o.hull_radius + o.half_seg + MARGIN + 6.0
 	for want: float in [-side * need, side * need, -side * need * 2.0]:
 		var off := v.dodge + want
@@ -452,10 +453,10 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 	var vq := _vel(o, maxf(o.speed, o.cruise * 0.4))
 	var base := maxf(v.speed, v.cruise * 0.6)
 	var now := cpa(p, _vel(v, base), q, vq)
-	if now.y >= need or now.x <= 0.0 or o.waits_for(v):
+	if now.y >= need or now.x <= 0.0 or o.yielding.waits_for(v):
 		return
 	var abeam := DODGE_KEEP + v.hull_radius + o.hull_radius
-	if v.can_dodge() and _dodge_clear(v, p, base, q, vq, abeam):
+	if v is RailVessel and v.can_dodge() and _dodge_clear(v, p, base, q, vq, abeam):
 		return
 	for f: float in CPA_FACTORS:
 		var c := cpa(p, _vel(v, base * f), q, vq)
@@ -471,9 +472,11 @@ func _cpa_give_way(v: Vessel, o: Vessel) -> void:
 
 ## Sidesteps `v` (starboard first) at speed `base` far enough to keep the CPA
 ## with `o` open, if there is water for it; true if it did.
-func _dodge_clear(v: Vessel, p: Vector2, base: float, q: Vector2, vq: Vector2, need: float) -> bool:
+func _dodge_clear(
+	v: RailVessel, p: Vector2, base: float, q: Vector2, vq: Vector2, need: float
+) -> bool:
 	var t := _vel(v, 1.0)
-	var right := Vessel.starboard(t)
+	var right := RailVessel.starboard(t)
 	# Already sidestepping this way and still clear: keep it.
 	var tries: Array = [v.dodge_want] if absf(v.dodge_want) > 0.1 else []
 	tries.append_array(DODGE_OFFSETS)

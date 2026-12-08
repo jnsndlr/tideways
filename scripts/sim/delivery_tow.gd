@@ -564,7 +564,7 @@ func kind_text() -> String:
 
 
 func status_text() -> String:
-	var holding := holding_text()
+	var holding := yielding.holding_text()
 	if holding != "":
 		return holding
 	if not is_instance_valid(ferry) or phase == Phase.LEAVING:

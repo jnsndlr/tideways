@@ -60,8 +60,8 @@ func _process(_delta: float) -> bool:
 						b.s,
 						b.path.length,
 						b.speed,
-						b.yield_speed(),
-						b.holding_text()
+						b.yielding.safe_speed(),
+						b.yielding.holding_text()
 					]
 				)
 			)

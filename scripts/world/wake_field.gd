@@ -59,7 +59,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# Vessels, plus anything else that leaves a wake (the slip refit crew's tow and
 	# skiff): nodes in WAKE_GROUP with the same wake methods as a Vessel.
-	var fleet: Array[Node3D] = []
+	var fleet: Array[WaterborneBody] = []
 	for f in sim.ferries:
 		if not f.wake.is_empty():
 			fleet.append(f)
@@ -67,7 +67,7 @@ func _process(_delta: float) -> void:
 		if is_instance_valid(v) and v.wake and not v.wake.is_empty():
 			fleet.append(v)
 	for n in get_tree().get_nodes_in_group(WAKE_GROUP):
-		if n.wake and not n.wake.is_empty():
+		if n is WaterborneBody and n.wake and not n.wake.is_empty():
 			fleet.append(n)
 	# There are more vessels than the shader has slots (and moored or docked ones
 	# keep their trail for a while), so the nearest to the camera get them first.
@@ -76,7 +76,7 @@ func _process(_delta: float) -> void:
 		var c := Vector2(cam.global_position.x, cam.global_position.z)
 		var distances := {}
 		for vessel in fleet:
-			var pos: Vector2 = vessel.call(&"pos2")
+			var pos: Vector2 = vessel.pos2()
 			distances[vessel] = pos.distance_squared_to(c)
 		fleet.sort_custom(func(a: Node3D, b: Node3D): return distances[a] < distances[b])
 	# The one-shot minimap shares the water material on its initial draw.
@@ -86,12 +86,12 @@ func _process(_delta: float) -> void:
 	var eligible := 0
 	var count := 0
 	var repeat_mask := 0
-	var previous: Node3D
+	var previous: WaterborneBody
 	for v in fleet:
 		if eligible >= MAX_SLOTS:
 			break
-		var tr: WakeTrail = v.get(&"wake")
-		var hull: Vector4 = v.call(&"wake_hull")
+		var tr: WakeTrail = v.wake
+		var hull: Vector4 = v.wake_hull()
 		var at := count * MAX_POINTS
 		var n := tr.pack(v.global_position, _pts, _spd, at, MAX_POINTS)
 		if n < 2:
@@ -106,8 +106,8 @@ func _process(_delta: float) -> void:
 			var r := wk * 1.1 + 12.0
 			lo = lo.min(Vector2(p.x - r, p.y - r))
 			hi = hi.max(Vector2(p.x + r, p.y + r))
-		var thrust: float = v.call(&"front_thrust")
-		var push: float = v.call(&"stern_push")
+		var thrust: float = v.front_thrust()
+		var push: float = v.stern_push()
 		if thrust > 0.0 or push > 0.0:
 			# Room for the reverse-thrust wash thrown out ahead of the bow, or the
 			# holding wash astern (the shader's wake_info.w: negative for that).
@@ -130,7 +130,7 @@ func _process(_delta: float) -> void:
 		_hull[count] = Vector4(hull.x / UNIT, hull.y / UNIT, hull.z, hull.w)
 		# The waterline: where it starts and how long it is, how far back from its stem
 		# the bow fills out (to 97% of its widest) and its half-width at the stem.
-		var wl: PackedFloat32Array = v.call(&"wake_waterline")
+		var wl: PackedFloat32Array = v.wake_waterline()
 		_pack_waterline(count, wl)
 		for i in n:
 			var q := _pts[at + i]

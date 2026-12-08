@@ -200,7 +200,7 @@ func _check_ambient_yield() -> void:
 	sim.marine.register(craft, 0)
 	for tick in 160:
 		await physics_frame
-		if target.blocker == craft and target.speed < 0.4 and target.yield_speed() < 0.4:
+		if target.blocker == craft and target.speed < 0.4 and target.yielding.safe_speed() < 0.4:
 			print("Ambient yield: ", target.vessel_name, " stopped for the stationary craft")
 			return
 	failure = "The sailing ferry did not yield to the stationary craft"

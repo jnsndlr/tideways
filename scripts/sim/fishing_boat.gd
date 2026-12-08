@@ -372,7 +372,7 @@ func resting() -> bool:
 
 
 func status_text() -> String:
-	var holding := holding_text()
+	var holding := yielding.holding_text()
 	if holding != "":
 		return holding
 	match state:

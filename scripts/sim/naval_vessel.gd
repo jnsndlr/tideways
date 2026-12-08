@@ -1,5 +1,5 @@
 class_name NavalVessel
-extends Vessel
+extends RailVessel
 ## A navy vessel passing through the channel in a little convoy: a nuclear
 ## submarine leading, a navy tug flanking it on each side (now and then the
 ## Nautilus in place of the submarine). The lead keeps the path and gives way like a cargo ship; the
@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 		s = s_new
 	else:
 		speed = move_toward(speed, cruise, (spec.accel if cruise > speed else spec.decel) * delta)
-		speed = minf(speed, yield_speed())
+		speed = minf(speed, yielding.safe_speed())
 		# The escorts follow this vessel's progress along the shared route.
 		# A clearance limit on either flank must therefore slow the formation.
 		_formation_blocker = null
@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 				continue
 			if obstacle is NavalVessel and obstacle.lead == self:
 				continue
-			var cap := escort.yield_speed()
+			var cap := escort.yielding.safe_speed()
 			if cap < speed:
 				speed = cap
 				_formation_blocker = obstacle
@@ -248,7 +248,7 @@ func path_left() -> float:
 
 
 func status_text() -> String:
-	var holding := holding_text()
+	var holding := yielding.holding_text()
 	if holding != "":
 		return holding
 	return "Passing through in convoy" if lead == null else "Holding station on " + lead.vessel_name

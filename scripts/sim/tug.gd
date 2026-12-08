@@ -114,7 +114,7 @@ func restricted_text() -> String:
 
 
 func status_text() -> String:
-	var holding := holding_text()
+	var holding := yielding.holding_text()
 	if holding != "":
 		return holding
 	var who := ship.vessel_name if ship != null and is_instance_valid(ship) else ""

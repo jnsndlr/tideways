@@ -1,5 +1,5 @@
 class_name CargoShip
-extends Vessel
+extends RailVessel
 ## A cargo ship passing through the archipelago: in from beyond one edge of the
 ## map, out past another, keeping to the deep channels and to the right. It gives
 ## way to ferries, and sailboats find their way round it. Held nose to nose with
@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 	)
 	var want := minf(cruise, pilot)
 	speed = move_toward(speed, want, (spec.accel if want > speed else spec.decel) * delta)
-	speed = minf(speed, yield_speed())
+	speed = minf(speed, yielding.safe_speed())
 	s += speed * delta
 	step_dodge(delta)
 	if s >= path.length:
@@ -93,7 +93,7 @@ func _check_stuck(delta: float) -> void:
 	# (One that wants to get going but can't work its way out from under the bow
 	# holds it as surely, only less obviously: it plans round that too, later.)
 	if speed < 0.15 and clear < 3.0 and blocked_by_hull and is_instance_valid(blocker):
-		var waiting := blocker.waits_for(self) or not blocker.wants_to_move()
+		var waiting := blocker.yielding.waits_for(self) or not blocker.wants_to_move()
 		_stuck += delta * (1.0 if waiting else STUCK_REPLAN / HELD_REPLAN)
 	else:
 		_stuck = 0.0
@@ -191,7 +191,7 @@ func path_left() -> float:
 
 
 func status_text() -> String:
-	var holding := holding_text()
+	var holding := yielding.holding_text()
 	if holding != "":
 		return holding
 	if pilot_boat != null and is_instance_valid(pilot_boat) and pilot_boat.ship == self:

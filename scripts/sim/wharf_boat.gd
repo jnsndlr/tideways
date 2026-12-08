@@ -131,7 +131,7 @@ func _follow_path(delta: float) -> void:
 	# the open water.
 	if _crab or _coming_in or not _legs.is_empty():
 		target = minf(top, 0.45 + sqrt(2.0 * 0.6 * left))
-	target = minf(target, yield_speed())
+	target = minf(target, yielding.safe_speed())
 	speed = move_toward(speed, target, (spec.accel if target > speed else spec.decel) * delta)
 	s = minf(s + speed * delta, path.length)
 	if not _crab:

@@ -389,7 +389,7 @@ func _keep_station(delta: float) -> void:
 		if off.length() < 18.0:
 			want_yaw = lerp_angle(ship_yaw, want_yaw, clampf(off.length() / 18.0, 0.0, 1.0))
 		# (Braking for any other hull in its way.)
-		var target := minf(minf(want, cruise), yield_speed())
+		var target := minf(minf(want, cruise), yielding.safe_speed())
 		# Land in the way of the straight run in: round it under the helm, then
 		# try again.
 		if not _water_line(pos2(), pos2() + Vector2(sin(want_yaw), cos(want_yaw)) * (24.0 + speed * 4.0)):

@@ -183,7 +183,7 @@ func _back_out(delta: float) -> void:
 		return
 	var left := path.length - s
 	var target := minf(REVERSE_SPEED, 0.6 + sqrt(2.0 * 1.2 * left))
-	target = minf(target, yield_speed())
+	target = minf(target, yielding.safe_speed())
 	speed = minf(target, speed + spec.accel * delta)
 	s = minf(s + speed * delta, path.length)
 	var p := path.sample(s)
@@ -204,7 +204,7 @@ func _back_out(delta: float) -> void:
 
 
 func _motor_out(delta: float) -> void:
-	var target := minf(spec.motor_speed * 0.6, yield_speed())
+	var target := minf(spec.motor_speed * 0.6, yielding.safe_speed())
 	speed = minf(target, speed + spec.accel * delta)
 	var t := path.tangent(s)
 	_yaw = rotate_toward(_yaw, atan2(t.x, t.y), spec.motor_turn * delta)
@@ -297,7 +297,7 @@ func _berth_in(delta: float) -> void:
 		_start_final_approach()
 	var left := path.length - s
 	var target := minf(spec.motor_speed * 0.6, 0.9 + sqrt(2.0 * 0.9 * left))
-	target = minf(target, yield_speed())
+	target = minf(target, yielding.safe_speed())
 	speed = minf(target, speed + spec.accel * delta)
 	var t := path.tangent(s)
 	_yaw = rotate_toward(_yaw, atan2(t.x, t.y), spec.motor_turn * delta)
