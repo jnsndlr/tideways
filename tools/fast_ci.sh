@@ -136,6 +136,7 @@ compare_service opening --opening
 compare_service triangle --triangle
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
+check airfield-access-road test --script tests/world/airfield_access_road_test.gd
 check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd
 check marina-dock-construction test --script tests/world/marina_dock_construction_test.gd
 check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd

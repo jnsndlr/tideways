@@ -7,6 +7,9 @@ extends RefCounted
 
 enum Style { NONE, DASHED, DASHED_EDGES, DOUBLE_EDGES, CORE_WALK, LANE }
 
+const ASPHALT_COLOR := Color(0.3, 0.31, 0.33)
+const SHADER_PATH := "res://shaders/road.gdshader"
+
 ## Half the asphalt's width (must match RD_ASPHALT_HALF in road_detail.gdshaderinc),
 ## and half the whole road's, shoulders and all.
 const ASPHALT_HALF := 3.7
