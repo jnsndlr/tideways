@@ -11,7 +11,7 @@ const INNER_REACH := 0.55
 # Each wing wall stands this far clear of the landed end of the widest hull the slip
 # takes, so a landing off the centre of the slip rides it.
 const WALL_CLEAR := 0.6
-const WALL_ANGLES := Vector2i(14, 60)   # the splays (degrees off the centreline) a wall may take
+const WALL_ANGLES := Vector2i(14, 60)  # the splays (degrees off the centreline) a wall may take
 # Its corner stands just off the apron's side (6.55 m out), so the bow nestles in.
 const WALL_V_MIN := 6.9
 # How quickly the parts ease to their targets (per second).
@@ -26,15 +26,15 @@ const OUTER_FENDERS: Array[float] = [-3.3, -1.1, 1.1, 3.3]
 
 class Fender:
 	var side := 1.0
-	var u := 0.0          # along the slip, at the fender's middle
-	var face := 0.0       # lateral offset of its face from the slip's centreline (|v|)
+	var u := 0.0  # along the slip, at the fender's middle
+	var face := 0.0  # lateral offset of its face from the slip's centreline (|v|)
 	var target := 0.0
 	var squish := 0.0
 
 
 class Wall:
 	var side := 1.0
-	var a := Vector3.ZERO   # ends of its fendered face (slip frame, y = 0)
+	var a := Vector3.ZERO  # ends of its fendered face (slip frame, y = 0)
 	var b := Vector3.ZERO
 	var target := 0.0
 	var squish := 0.0
@@ -159,13 +159,15 @@ static func _wall_line(fc: FerryClass) -> Array[Vector2]:
 		if hw > 0.0:
 			hull.append(Vector2(end_u + k, hw))
 		k += 0.5
-	var best: Array[Vector2] = [Vector2(u0, (Layout.WING_WALL[0] as Vector2).y), Layout.WING_WALL[1]]
+	var best: Array[Vector2] = [
+		Vector2(u0, (Layout.WING_WALL[0] as Vector2).y), Layout.WING_WALL[1]
+	]
 	var snuggest := INF
 	var nearest_v0 := INF
 	for deg in range(WALL_ANGLES.x, WALL_ANGLES.y + 1):
 		var a := deg_to_rad(deg)
 		var dir := Vector2(cos(a), sin(a))
-		var n := Vector2(sin(a), -cos(a))     # towards the centreline
+		var n := Vector2(sin(a), -cos(a))  # towards the centreline
 		var span: Array[Vector2] = []
 		for q in hull:
 			if q.x >= u0 and q.x <= u0 + length * dir.x:

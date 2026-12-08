@@ -35,10 +35,24 @@ static func windows(f: Ferry, ids: Array[int], times: Array[int], p: int) -> Arr
 			if tie >= 0:
 				# Between sailings she lies at a tie-up (FerryLayUp.GAP_TIE_UP), and the slip
 				# is free from when she has moved off it until she is back.
-				var move := f.shift_minutes(SlipShiftPath.estimated_length(absf(isl.slip_offset(tie) - isl.slip_offset(slip))))
-				out.append({"island": ids[i], "slip": slip, "start": start, "end": start + f.planned_unload() + move * 0.5, "sailing": k})
+				var move := f.shift_minutes(
+					SlipShiftPath.estimated_length(
+						absf(isl.slip_offset(tie) - isl.slip_offset(slip))
+					)
+				)
+				out.append(
+					{
+						"island": ids[i],
+						"slip": slip,
+						"start": start,
+						"end": start + f.planned_unload() + move * 0.5,
+						"sailing": k
+					}
+				)
 				start = t - f.dwell.maximum_loading - FerryLayUp.GAP_MARGIN - move * 0.5
-			out.append({"island": ids[i], "slip": slip, "start": start, "end": t + o[i], "sailing": k})
+			out.append(
+				{"island": ids[i], "slip": slip, "start": start, "end": t + o[i], "sailing": k}
+			)
 	return out
 
 
@@ -91,10 +105,16 @@ static func check(f: Ferry, ids: Array[int], times: Array[int], p: int) -> Dicti
 			for i in plan.ids.size():
 				var r := f.sim.route_between(plan.ids[i], plan.ids[(i + 1) % plan.ids.size()])
 				var isl := f.sim.map.towns[plan.ids[i]]
-				if r != null and my_slips.has("%d:%d" % [plan.ids[i], isl.slip_index(r.id)]) and other not in out.untimed:
+				if (
+					r != null
+					and my_slips.has("%d:%d" % [plan.ids[i], isl.slip_index(r.id)])
+					and other not in out.untimed
+				):
 					out.untimed.append(other)
 			continue
-		_append_calls(calls, other, windows(other, plan.ids, plan.times, plan.pace), plan.times.size())
+		_append_calls(
+			calls, other, windows(other, plan.ids, plan.times, plan.pace), plan.times.size()
+		)
 	_assign_calls(f, calls, out.clashes)
 	return out
 
@@ -103,12 +123,25 @@ static func check(f: Ferry, ids: Array[int], times: Array[int], p: int) -> Dicti
 static func _append_calls(calls: Array, ferry: Ferry, scheduled: Array, sailings: int) -> void:
 	for w in scheduled:
 		for shift: int in [-Timetable.DAY, 0, Timetable.DAY]:
-			calls.append({"boat": ferry, "town": w.island, "slip": w.slip, "sailing": w.sailing,
-				"sailings": sailings, "start": w.start + shift, "end": w.end + shift, "shift": shift})
+			calls.append(
+				{
+					"boat": ferry,
+					"town": w.island,
+					"slip": w.slip,
+					"sailing": w.sailing,
+					"sailings": sailings,
+					"start": w.start + shift,
+					"end": w.end + shift,
+					"shift": shift
+				}
+			)
 
 
 static func _assign_calls(f: Ferry, calls: Array, clashes: Array) -> void:
-	calls.sort_custom(func(a, b): return a.start < b.start if a.start != b.start else a.boat.fleet_key < b.boat.fleet_key)
+	calls.sort_custom(
+		func(a, b):
+			return a.start < b.start if a.start != b.start else a.boat.fleet_key < b.boat.fleet_key
+	)
 	var occupied := {}
 	for call in calls:
 		var term: Terminal = f.sim.terminals.get(call.town)
@@ -116,7 +149,9 @@ static func _assign_calls(f: Ferry, calls: Array, clashes: Array) -> void:
 			continue
 		var berths: Dictionary = occupied.get_or_add(call.town, {})
 		var busy := func(i: int):
-			return berths.has(i) and berths[i].boat != call.boat and berths[i].end + CLEAR > call.start
+			return (
+				berths.has(i) and berths[i].boat != call.boat and berths[i].end + CLEAR > call.start
+			)
 		var berth := term.arrival_slip(call.slip, call.boat.fc.size, busy)
 		if busy.call(berth):
 			var previous: Dictionary = berths[berth]
@@ -124,9 +159,18 @@ static func _assign_calls(f: Ferry, calls: Array, clashes: Array) -> void:
 			var mine: Dictionary = call if she_holds else previous
 			if mine.boat == f and mine.shift == 0:
 				var other: Dictionary = previous if she_holds else call
-				clashes.append({"other": other.boat, "island": call.town, "sailing": mine.sailing,
-					"other_sailing": other.sailing, "at": call.start, "hold": previous.end + CLEAR - call.start,
-					"she_holds": she_holds, "other_sailings": other.sailings})
+				clashes.append(
+					{
+						"other": other.boat,
+						"island": call.town,
+						"sailing": mine.sailing,
+						"other_sailing": other.sailing,
+						"at": call.start,
+						"hold": previous.end + CLEAR - call.start,
+						"she_holds": she_holds,
+						"other_sailings": other.sailings
+					}
+				)
 		if not berths.has(berth) or berths[berth].end <= call.end:
 			berths[berth] = call
 

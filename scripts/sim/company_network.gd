@@ -3,6 +3,7 @@ extends RefCounted
 ## The identity slice of a generated company's save. Geometry comes from the
 ## region. Records may move in the file; the order of slips within a lot matters.
 
+
 class Assignment:
 	var key: String
 	var route: MapData.Route
@@ -19,9 +20,19 @@ static func _town_record(map: MapData, town: MapData.Town, legacy := false) -> D
 	for slip in town.slips:
 		var keys: PackedStringArray = []
 		for route_id in slip.routes:
-			keys.append(_route_record(map, map.routes[route_id], true).key if legacy else map.routes[route_id].key)
+			keys.append(
+				(
+					_route_record(map, map.routes[route_id], true).key
+					if legacy
+					else map.routes[route_id].key
+				)
+			)
 		slips.append("+".join(keys) if not keys.is_empty() else "idle")
-	return {"key": map.island_of(town).key if legacy else town.key, "terminal": town.built, "slips": slips}
+	return {
+		"key": map.island_of(town).key if legacy else town.key,
+		"terminal": town.built,
+		"slips": slips
+	}
 
 
 static func _route_record(map: MapData, route: MapData.Route, legacy := false) -> Dictionary:
@@ -133,7 +144,9 @@ static func _valid_key(value: Variant) -> bool:
 	return value is String and not value.is_empty()
 
 
-static func _match_records(records: Variant, expected: Dictionary, count: int, kind: String) -> String:
+static func _match_records(
+	records: Variant, expected: Dictionary, count: int, kind: String
+) -> String:
 	if expected.size() != count or expected.has(""):
 		return "Missing or duplicate %s key in region" % kind
 	if not records is Array or records.size() != count:
@@ -151,6 +164,8 @@ static func _match_records(records: Variant, expected: Dictionary, count: int, k
 		# Comparing topology also rejects a known key attached to another endpoint
 		# or a terminal whose saved slip order no longer fits the physical lot.
 		if record != expected[record.key]:
-			return "Saved %s %s differs from region topology: expected %s, got %s" % [
-				kind, record.key, expected[record.key], record]
+			return (
+				"Saved %s %s differs from region topology: expected %s, got %s"
+				% [kind, record.key, expected[record.key], record]
+			)
 	return ""

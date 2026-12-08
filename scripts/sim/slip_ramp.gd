@@ -9,9 +9,9 @@ signal pose_changed(span_fraction: float, apron_fraction: float)
 # Dimensions, as art/slip_mid.py has them.
 const SPAN_L := 26.5
 const APRON_L := 7.0
-const APRON_T := 0.12                   # the plate's thickness past its deep heel
+const APRON_T := 0.12  # the plate's thickness past its deep heel
 const APRON_HEEL := 1.0
-const LAND := 0.35                      # height of the lowered span tip above the car deck
+const LAND := 0.35  # height of the lowered span tip above the car deck
 # Seconds to lower (or raise) the span, and the apron.
 const SPAN_TIME := 5.0
 const APRON_TIME := 3.0
@@ -21,8 +21,8 @@ static var LAND_DIP := asin((LAND - APRON_T - 0.01) / APRON_L)
 static var TIP_U := Layout.RAMP_HINGE_U + sqrt(SPAN_L * SPAN_L - LAND * LAND)
 static var TOE_U := TIP_U + APRON_L * cos(LAND_DIP)
 
-var span_fraction := 1.0     # 0 down at the deck .. 1 raised
-var apron_fraction := 1.0    # 0 lying on the deck .. 1 folded up
+var span_fraction := 1.0  # 0 down at the deck .. 1 raised
+var apron_fraction := 1.0  # 0 lying on the deck .. 1 folded up
 var _span_down := false
 var _apron_down := false
 
@@ -46,8 +46,12 @@ static func lift_at(u: float) -> float:
 ## The crossing between the lot and the span's tip at lateral offset `dv`, shore end first
 ## (terminal frame).
 func crossing(dv: float) -> PackedVector3Array:
-	return PackedVector3Array([Vector3(position.x + dv, Layout.LOT_Y, Layout.RAMP_HINGE_U),
-		Vector3(position.x + dv, Layout.LOT_Y + LAND, TIP_U)])
+	return PackedVector3Array(
+		[
+			Vector3(position.x + dv, Layout.LOT_Y, Layout.RAMP_HINGE_U),
+			Vector3(position.x + dv, Layout.LOT_Y + LAND, TIP_U)
+		]
+	)
 
 
 func _init(v: float) -> void:

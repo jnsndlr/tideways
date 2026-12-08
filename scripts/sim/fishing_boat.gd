@@ -15,15 +15,15 @@ extends WharfBoat
 enum State { ALONGSIDE, LEAVING, STEAMING, FISHING, HOMEWARD, WAITING, ARRIVING }
 enum Work { SHOOTING, TOWING, HAULING }
 
-const SAIL_HOURS := Vector2(2.5, 4.5)       # when it casts off (hours of the day)
-const HOME_BY := Vector2(13.0, 16.0)        # heads home by then even with room in the hold
-const DAY_OFF := 0.12                       # chance it stays in harbour on a given day
-const LANDING := Vector2(35.0, 60.0)        # game minutes landing the catch
+const SAIL_HOURS := Vector2(2.5, 4.5)  # when it casts off (hours of the day)
+const HOME_BY := Vector2(13.0, 16.0)  # heads home by then even with room in the hold
+const DAY_OFF := 0.12  # chance it stays in harbour on a given day
+const LANDING := Vector2(35.0, 60.0)  # game minutes landing the catch
 const TOW_SPEED := 4.2
 const SHOOT_SPEED := 2.7
-const HAUL_TIME := Vector2(40.0, 70.0)      # game minutes
+const HAUL_TIME := Vector2(40.0, 70.0)  # game minutes
 const SHOOT_TIME := Vector2(10.0, 20.0)
-const CATCH := Vector2(0.24, 0.4)           # of a full hold, per haul (on an average ground)
+const CATCH := Vector2(0.24, 0.4)  # of a full hold, per haul (on an average ground)
 const GOAL_R := 48.0
 const HOLD_R := 36.0
 const SWELL_ROLL := 0.025
@@ -32,18 +32,20 @@ var state := State.ALONGSIDE
 var work := Work.TOWING
 var quay: MapData.FishQuay
 var ground: FishingGround
-var fish_hold := 0.0                # how full its hold is, 0..1
+var fish_hold := 0.0  # how full its hold is, 0..1
 var trips := 0
 var hauls := 0
-var _sail_at := 0.0            # when it next casts off (game minutes since day 0)
+var _sail_at := 0.0  # when it next casts off (game minutes since day 0)
 var _home_by := 15.0
 var _landed_at := -INF
-var _timer := 0.0              # in a haul or shooting the net: game minutes left
-var _tow_end := 1.0            # the end of the ground it is towing towards (-1 / +1)
+var _timer := 0.0  # in a haul or shooting the net: game minutes left
+var _tow_end := 1.0  # the end of the ground it is towing towards (-1 / +1)
 var _tow_across := 0.0
 
 
-func setup(t: MarineTraffic, nm: String, sp: VesselSpec, q: MapData.FishQuay, b: int, variant: int) -> void:
+func setup(
+	t: MarineTraffic, nm: String, sp: VesselSpec, q: MapData.FishQuay, b: int, variant: int
+) -> void:
 	traffic = t
 	vessel_name = nm
 	name = nm
@@ -69,8 +71,14 @@ func _process(delta: float) -> void:
 			_navigate(delta)
 	var under_way := state != State.ALONGSIDE
 	var d := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	wake.update(delta, global_position, d, speed * delta if under_way else 0.0, _load() if under_way else 0.0,
-			under_way and speed > 0.3)
+	wake.update(
+		delta,
+		global_position,
+		d,
+		speed * delta if under_way else 0.0,
+		_load() if under_way else 0.0,
+		under_way and speed > 0.3
+	)
 
 
 func _now() -> float:
@@ -167,6 +175,7 @@ func start_at_sea() -> bool:
 
 # --- In and out of the quay ---------------------------------------------------------
 
+
 func _alongside() -> bool:
 	return state == State.ALONGSIDE
 
@@ -199,6 +208,7 @@ func _begin_arriving() -> void:
 
 
 # --- Out on the water ---------------------------------------------------------------
+
 
 ## Where it is towing to now: the far end of the ground, on this tow's line.
 func _tow_target() -> Vector2:
@@ -265,7 +275,9 @@ func _work(delta: float) -> void:
 		Work.TOWING:
 			if helm.distance_left() < GOAL_R:
 				_tow_end = -_tow_end
-				_tow_across = traffic.rng.randf_range(-FishingGround.HALF_WIDTH, FishingGround.HALF_WIDTH)
+				_tow_across = traffic.rng.randf_range(
+					-FishingGround.HALF_WIDTH, FishingGround.HALF_WIDTH
+				)
 				helm.set_goal(_tow_target())
 				work = Work.HAULING
 				_timer = traffic.rng.randf_range(HAUL_TIME.x, HAUL_TIME.y)
@@ -274,7 +286,9 @@ func _work(delta: float) -> void:
 				_timer -= Units.game_minutes(delta)
 			if _timer <= 0.0:
 				hauls += 1
-				fish_hold = minf(fish_hold + traffic.rng.randf_range(CATCH.x, CATCH.y) * ground.richness, 1.0)
+				fish_hold = minf(
+					fish_hold + traffic.rng.randf_range(CATCH.x, CATCH.y) * ground.richness, 1.0
+				)
 				if fish_hold >= 0.95 or traffic.sim.hour() >= _home_by:
 					_head_home()
 				else:
@@ -307,11 +321,15 @@ func _head_home() -> void:
 ## A slow roll in the swell; towing, it sits down a little by the stern.
 func _pose(_delta: float) -> void:
 	var squat := 0.012 if net_out() else 0.0
-	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -squat + sin(_bob * 0.7) * 0.008) \
-			* Basis(Vector3.BACK, sin(_bob * 0.83) * SWELL_ROLL)
+	basis = (
+		Basis(Vector3.UP, _yaw)
+		* Basis(Vector3.RIGHT, -squat + sin(_bob * 0.7) * 0.008)
+		* Basis(Vector3.BACK, sin(_bob * 0.83) * SWELL_ROLL)
+	)
 
 
 # --- Helm hooks ---------------------------------------------------------------------
+
 
 func helm_speed(_yaw_to: float) -> float:
 	if state == State.FISHING:
@@ -335,6 +353,7 @@ func road() -> Road:
 
 
 # --- Vessel ---------------------------------------------------------------------------
+
 
 func wake_hull() -> Vector4:
 	var h := spec.wake_hull()

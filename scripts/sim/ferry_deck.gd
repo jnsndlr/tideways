@@ -3,7 +3,7 @@ extends RefCounted
 ## Slot reservations for one crossing. A booking occupies consecutive rows in one lane.
 
 var layout: FerryClass
-var occupants := PackedInt64Array() # Vehicle instance IDs; zero marks an empty slot.
+var occupants := PackedInt64Array()  # Vehicle instance IDs; zero marks an empty slot.
 
 
 func _init(ferry_class: FerryClass) -> void:

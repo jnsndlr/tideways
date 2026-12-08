@@ -18,7 +18,9 @@ var length := 0.0
 ## then swings her stern out away from the other slip as she slows to a stop, comes
 ## ahead round in an arc to line up well out, and runs straight in, the way a boat
 ## handles. Geometry is independent of the ferry's live movement state.
-static func build(from: Vector3, to: Vector3, town: MapData.Town, half_length: float) -> SlipShiftPath:
+static func build(
+	from: Vector3, to: Vector3, town: MapData.Town, half_length: float
+) -> SlipShiftPath:
 	var result := SlipShiftPath.new()
 	if from.distance_to(to) < 1.0:
 		result.points = PackedVector3Array([from, to])
@@ -30,13 +32,15 @@ static func build(from: Vector3, to: Vector3, town: MapData.Town, half_length: f
 	side = side.normalized() if gap > 0.01 else town.lateral().normalized()
 	# Out until her seaward half is past the channel buoys, so as her stern swings
 	# away it swings beyond them, and her inshore end is clear of the outer dolphins.
-	var clear_u := maxf(Layout.CHANNEL_BUOY_U - SHIFT_MARGIN, Layout.DOLPHIN_OUTER.x + half_length + 5.0)
+	var clear_u := maxf(
+		Layout.CHANNEL_BUOY_U - SHIFT_MARGIN, Layout.DOLPHIN_OUTER.x + half_length + 5.0
+	)
 	var straight := maxf(clear_u - Layout.DOCK_U, 20.0)
 	var p1 := from + out * straight
 	var q1 := to + out * straight
 	var r := SHIFT_OUT
 	var apex := p1 + out * r * 0.9 - side * r * 0.7
-	var back := (out * 0.5 - side).normalized()   # her way astern as she stops
+	var back := (out * 0.5 - side).normalized()  # her way astern as she stops
 	var path := PackedVector3Array()
 	_append_line(path, from, p1)
 	var c1 := [p1, p1 + out * r * 0.45, apex - back * r * 0.4, apex]

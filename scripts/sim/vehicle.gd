@@ -38,38 +38,38 @@ var path := PackedVector3Array()
 var speed := 24.0
 var delay := 0.0
 var is_truck := false
-var is_tall := false       # wants a ferry lane with headroom: trucks and high-roof vans
-var model := ""            # VehicleData key ("" for the code-built car and truck)
-var lane_v := 0.0          # lateral lane position while queued at a terminal
+var is_tall := false  # wants a ferry lane with headroom: trucks and high-roof vans
+var model := ""  # VehicleData key ("" for the code-built car and truck)
+var lane_v := 0.0  # lateral lane position while queued at a terminal
 ## Absolute game minute when this vehicle joined the queue.
 var lot_arrival := 0.0
 ## True while driving from the road to a reserved holding lane.
 var entering_lot := false
-var length := 0.0          # bumper to bumper, rig included (game units)
-var slots := 1             # queue / deck slots it takes
-var dest := -1             # island id it is travelling to (-1: not set)
-var center_offset := 0.0   # where the middle of the whole rig lies along its own z
-var trailer: Node3D        # pivots at the fifth wheel (null for anything else)
+var length := 0.0  # bumper to bumper, rig included (game units)
+var slots := 1  # queue / deck slots it takes
+var dest := -1  # island id it is travelling to (-1: not set)
+var center_offset := 0.0  # where the middle of the whole rig lies along its own z
+var trailer: Node3D  # pivots at the fifth wheel (null for anything else)
 ## Palette choices made when this vehicle was built, including fixed-color trailers
 ## that can share their mesh across several paint indices.
 var body_paint := -1
 var trailer_paint := -1
 var trailer_model := ""
-var _hitch := Vector3.ZERO     # the fifth wheel, in the tractor's frame (model units)
+var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
-var _trailer_reach := 0.0          # fifth wheel to that, in the parent's space
+var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
 var _on_arrive := Callable()
-var _body: Node3D              # visual body, pitched to follow the ramp grade
+var _body: Node3D  # visual body, pitched to follow the ramp grade
 var _parking_yaw := NAN
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
 var _listed := false
-var _g_front := Vector3.ZERO   # global bumper, tail and heading as of its last move
+var _g_front := Vector3.ZERO  # global bumper, tail and heading as of its last move
 var _g_tail := Vector3.ZERO
 var _g_fwd := Vector3.FORWARD
-var _held := 0.0               # seconds held up behind traffic
-var _creep := 0.0              # seconds left edging on regardless
+var _held := 0.0  # seconds held up behind traffic
+var _creep := 0.0  # seconds left edging on regardless
 
 
 func _init() -> void:

@@ -13,15 +13,15 @@ const CRAB_SPEED := 1.8
 
 var wharf: MapData.Wharf
 var berth := 0
-var path: NavPath              # the leg it is following in or out of its berth
+var path: NavPath  # the leg it is following in or out of its berth
 var s := 0.0
-var _legs: Array = []          # [[NavPath, crab], ...] the legs still to follow after this one
-var _crab := false             # moving sideways along `path`, not ahead
-var _coming_in := false        # (rather than leaving)
+var _legs: Array = []  # [[NavPath, crab], ...] the legs still to follow after this one
+var _crab := false  # moving sideways along `path`, not ahead
+var _coming_in := false  # (rather than leaving)
 var crab_speed := CRAB_SPEED
 
-
 # --- Hooks ----------------------------------------------------------------------------
+
 
 ## Lying at its berth.
 func _alongside() -> bool:
@@ -44,6 +44,7 @@ func _pose(_delta: float) -> void:
 
 
 # --- Alongside ------------------------------------------------------------------------
+
 
 func wharf_name() -> String:
 	return wharf.title(traffic.sim.map)
@@ -78,17 +79,23 @@ func _lie_alongside() -> void:
 func _pose_alongside() -> void:
 	var p := _berth_pos(berth)
 	position = Vector3(p.x, sin(_bob * 1.1) * 0.15, p.y)
-	basis = Basis(Vector3.UP, _yaw + sin(_bob * 0.29) * 0.008) * Basis(Vector3.BACK, sin(_bob * 0.9) * 0.012)
+	basis = (
+		Basis(Vector3.UP, _yaw + sin(_bob * 0.29) * 0.008)
+		* Basis(Vector3.BACK, sin(_bob * 0.9) * 0.012)
+	)
 
 
 # --- In and out -----------------------------------------------------------------------
+
 
 ## Crabs out of its berth into the lane, then runs ahead along it (the caller
 ## holds the wharf's lock).
 func _leave() -> void:
 	_coming_in = false
 	var out := _lane_pos(wharf.berth_v(berth))
-	_legs = [[NavPath.new(PackedVector2Array([out, _lane_pos(wharf.side * Layout.QUAY_RUN)])), false]]
+	_legs = [
+		[NavPath.new(PackedVector2Array([out, _lane_pos(wharf.side * Layout.QUAY_RUN)])), false]
+	]
 	_start_leg(NavPath.new(PackedVector2Array([_berth_pos(berth), out])), true)
 
 
@@ -148,6 +155,7 @@ func _follow_path(delta: float) -> void:
 
 
 # --- Vessel ---------------------------------------------------------------------------
+
 
 func waiting_on() -> Array[Vessel]:
 	var out := super()

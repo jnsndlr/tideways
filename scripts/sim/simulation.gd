@@ -79,15 +79,21 @@ var marine: MarineTraffic
 var town_growth := TownGrowth.new()
 var ledger := CompanyLedger.new()
 var dwell := FerryDwell.new(ProjectSettings.get_setting(FerryDwell.SETTING, {}))
-var operating_costs := FerryOperatingCosts.new(ProjectSettings.get_setting(FerryOperatingCosts.SETTING, {}))
+var operating_costs := FerryOperatingCosts.new(
+	ProjectSettings.get_setting(FerryOperatingCosts.SETTING, {})
+)
 var available_cash: float:
-	get: return ledger.cash
+	get:
+		return ledger.cash
 var revenue_today: float:
-	get: return ledger.revenue_today
+	get:
+		return ledger.revenue_today
 var revenue_total: float:
-	get: return ledger.revenue_total
+	get:
+		return ledger.revenue_total
 var cars_today: int:
-	get: return ledger.cars_today
+	get:
+		return ledger.cars_today
 var passengers_today: int:
 	get:
 		return ledger.passengers_today
@@ -124,7 +130,13 @@ func _init(
 
 
 ## Starts from `sc`, or with no scenario puts a boat on every route of the map.
-func setup(m: MapData, t: Terrain, sc: Scenario = null, charts: MarineCharts = null, frames: BuildFrameBudget = null) -> void:
+func setup(
+	m: MapData,
+	t: Terrain,
+	sc: Scenario = null,
+	charts: MarineCharts = null,
+	frames: BuildFrameBudget = null
+) -> void:
 	scenario = sc
 	await _start(m, t, null, charts, frames if frames else BuildFrameBudget.new())
 
@@ -142,7 +154,9 @@ func setup_from_network(m: MapData, t: Terrain, saved_json: String) -> String:
 	return ""
 
 
-func _start(m: MapData, t: Terrain, network: CompanyNetwork, charts: MarineCharts, frames: BuildFrameBudget) -> void:
+func _start(
+	m: MapData, t: Terrain, network: CompanyNetwork, charts: MarineCharts, frames: BuildFrameBudget
+) -> void:
 	map = m
 	terrain = t
 	rng.seed = m.map_seed + 99
@@ -238,7 +252,9 @@ func _spawn_scheduled() -> void:
 		var n := schedule.stops.size()
 		var leg_routes: Array[MapData.Route] = []
 		for i in n:
-			var leg: MapData.Route = route_by_pair.get("%s|%s" % [schedule.stops[i], schedule.stops[(i + 1) % n]])
+			var leg: MapData.Route = route_by_pair.get(
+				"%s|%s" % [schedule.stops[i], schedule.stops[(i + 1) % n]]
+			)
 			if leg != null:
 				leg_routes.append(leg)
 		if boat == null or n < 2 or leg_routes.size() != n:
@@ -493,7 +509,12 @@ func _schedule_fits(boat: Scenario.Boat, legs: Array[MapData.Route]) -> bool:
 			var island := map.towns[id]
 			var berth := island.slip_index(route.id)
 			if berth < 0 or not island.slips[berth].fits(boat.size):
-				push_warning("Cannot schedule %s (size %d) at %s: no suitable slip for this leg" % [boat.name, boat.size, island.name])
+				push_warning(
+					(
+						"Cannot schedule %s (size %d) at %s: no suitable slip for this leg"
+						% [boat.name, boat.size, island.name]
+					)
+				)
 				return false
 	return true
 
@@ -535,7 +556,12 @@ func _tie_up_laid_up() -> void:
 			continue
 		var term: Terminal = f.term_a if f.term_a.town.key == f.schedule.stops[0] else f.term_b
 		if not f.start_tied_up(term):
-			push_warning("%s starts laid up but %s has no free tie-up slip for her" % [f.ferry_name, term.town.name])
+			push_warning(
+				(
+					"%s starts laid up but %s has no free tie-up slip for her"
+					% [f.ferry_name, term.town.name]
+				)
+			)
 
 
 func delivery_slip(size: int) -> Array:

@@ -7,12 +7,12 @@ extends Vessel
 ## holds it up for long, and the rules of the road (helm_role).
 
 const STUCK_REPLAN := 4.0
-const CREEP := 1.05             # m/s, working its way out from against another hull
-const TAIL_SHOAL := -2.7        # its trailing end never swings over water shallower than this
+const CREEP := 1.05  # m/s, working its way out from against another hull
+const TAIL_SHOAL := -2.7  # its trailing end never swings over water shallower than this
 
 var traffic: MarineTraffic
 var helm: Helm
-var brake_time := 0.0          # (for the soak test) time the hull check has held it back under way
+var brake_time := 0.0  # (for the soak test) time the hull check has held it back under way
 var _yaw := 0.0
 var _bob := 0.0
 var _stuck := 0.0
@@ -170,6 +170,7 @@ func helm_yaw() -> float:
 
 # --- The rules of the road ----------------------------------------------------------
 
+
 ## Why it must keep clear of `o` (a Vessel or a Wildlife.Visit), or "" if it is
 ## the stand-on vessel. Simplified from the collision regulations: everyone keeps
 ## clear of ships, of anything manoeuvring in or out of a berth and of anything
@@ -203,7 +204,10 @@ func helm_role(o: Variant) -> String:
 	if mine != theirs:
 		if mine > theirs:
 			return ""
-		return "Giving way to %s, %s" % [v.vessel_name, "fishing" if v.road() == Road.FISHING else "under sail"]
+		return (
+			"Giving way to %s, %s"
+			% [v.vessel_name, "fishing" if v.road() == Road.FISHING else "under sail"]
+		)
 	return _same_kind(v)
 
 

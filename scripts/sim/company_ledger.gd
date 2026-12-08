@@ -38,7 +38,8 @@ var passengers_yesterday := 0
 var passengers_total := 0
 
 var revenue_today: float:
-	get: return today["fares"]
+	get:
+		return today["fares"]
 
 var _fares := FareSchedule.new(ProjectSettings.get_setting(FareSchedule.SETTING, {}))
 

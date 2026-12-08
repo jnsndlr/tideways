@@ -8,32 +8,34 @@ extends RefCounted
 ## only says where a boat lies ("Anchored in a cove on Fox Island").
 
 const COUNT := 7
-const STEP := 24.0              # sampling grid for candidates (m)
-const DEPTH := Vector2(-33.0, -7.8)   # seabed range a boat anchors in
-const NEAR_LAND := 144.0        # how close in under the land a cove's water lies
+const STEP := 24.0  # sampling grid for candidates (m)
+const DEPTH := Vector2(-33.0, -7.8)  # seabed range a boat anchors in
+const NEAR_LAND := 144.0  # how close in under the land a cove's water lies
 const RAYS := 16
 const RAY_REACH := 450.0
-const SHELTER := 0.56          # share of the horizon closed by land
-const SPOT_GAP := 45.0         # between spots (room to swing)
+const SHELTER := 0.56  # share of the horizon closed by land
+const SPOT_GAP := 45.0  # between spots (room to swing)
 const SPOTS := 4
-const SPREAD := 102.0           # spots lie within this of the cove's centre
+const SPREAD := 102.0  # spots lie within this of the cove's centre
 const KEEP_FROM_COVES := 360.0
 const KEEP_FROM_ROUTES := 180.0
 const KEEP_FROM_HARBOURS := 270.0
-const KEEP_FROM_HAUL_OUTS := 135.0   # seals' beaches and rocks: don't anchor off them
+const KEEP_FROM_HAUL_OUTS := 135.0  # seals' beaches and rocks: don't anchor off them
 const KEEP_FROM_SHIPS := 54.0  # from water the ships can use (their hulls, and a boat swinging at anchor)
+
 
 # A spot carries its cove's description, not the cove itself: the cove owns its
 # spots, and a reference back would keep both alive after the map is gone.
 class Spot:
 	var pos := Vector2.ZERO
 	var taken_by: Vessel = null
-	var place := ""              # its cove's (Anchorage.place)
+	var place := ""  # its cove's (Anchorage.place)
+
 
 var center := Vector2.ZERO
 var shelter := 0.0
 var spots: Array[Spot] = []
-var place := ""                # "in a cove on Fox Island"
+var place := ""  # "in a cove on Fox Island"
 
 
 ## Finds the map's coves. Deterministic for a map (no RNG).
@@ -57,7 +59,9 @@ static func find_all(charts: MarineCharts) -> Array[Anchorage]:
 			land[j * n + i] = 1 if h > -1.2 else 0
 	var avoid: Array[Vector2] = []
 	for isl in map.dock_towns():
-		avoid.append(Vector2(isl.shore.x, isl.shore.z) + Vector2(isl.dock_dir.x, isl.dock_dir.z) * 90.0)
+		avoid.append(
+			Vector2(isl.shore.x, isl.shore.z) + Vector2(isl.dock_dir.x, isl.dock_dir.z) * 90.0
+		)
 	for m in map.marinas:
 		var a := m.at(Layout.MARINA_APPROACH_U, 0.0)
 		avoid.append(Vector2(a.x, a.z))
@@ -96,8 +100,11 @@ static func find_all(charts: MarineCharts) -> Array[Anchorage]:
 			var sh := _shelter(land, n, i, j)
 			if sh < SHELTER:
 				continue
-			if _near_any(p, avoid, KEEP_FROM_HARBOURS) or _near_points(p, route_pts, KEEP_FROM_ROUTES) \
-					or _near_any(p, seals, KEEP_FROM_HAUL_OUTS):
+			if (
+				_near_any(p, avoid, KEEP_FROM_HARBOURS)
+				or _near_points(p, route_pts, KEEP_FROM_ROUTES)
+				or _near_any(p, seals, KEEP_FROM_HAUL_OUTS)
+			):
 				continue
 			if _near_ship_water(nav, p):
 				continue

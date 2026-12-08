@@ -6,17 +6,17 @@ extends RefCounted
 
 const COUNT := 6
 const HALF_LENGTH := Vector2(255.0, 360.0)
-const HALF_WIDTH := 48.0        # how far either side of its line the tows are spread
-const OFFSHORE := Vector2(120.0, 225.0)   # its line from the shore
-const DEPTH := -10.8             # the shallowest water anywhere on it
+const HALF_WIDTH := 48.0  # how far either side of its line the tows are spread
+const OFFSHORE := Vector2(120.0, 225.0)  # its line from the shore
+const DEPTH := -10.8  # the shallowest water anywhere on it
 const KEEP_FROM_ROUTES := 165.0
-const KEEP_FROM_HARBOURS := 225.0   # (their approaches, and the ferry terminals)
+const KEEP_FROM_HARBOURS := 225.0  # (their approaches, and the ferry terminals)
 const KEEP_FROM_GROUNDS := 510.0
 
 var center := Vector2.ZERO
-var axis := Vector2.RIGHT       # along its line (unit)
+var axis := Vector2.RIGHT  # along its line (unit)
 var half_length := 300.0
-var richness := 1.0             # how well the fishing goes here
+var richness := 1.0  # how well the fishing goes here
 var worked_by: Vessel = null
 
 
@@ -76,7 +76,12 @@ static func find_all(charts: MarineCharts) -> Array[FishingGround]:
 	return out
 
 
-func _fits(charts: MarineCharts, others: Array[FishingGround], avoid: Array[Vector2], route_pts: PackedVector2Array) -> bool:
+func _fits(
+	charts: MarineCharts,
+	others: Array[FishingGround],
+	avoid: Array[Vector2],
+	route_pts: PackedVector2Array
+) -> bool:
 	var lim := charts.map.half_size - 90.0
 	for o in others:
 		if o.center.distance_to(center) < KEEP_FROM_GROUNDS:

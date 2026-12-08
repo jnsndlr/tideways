@@ -12,12 +12,12 @@ var life := 24.0
 var max_crumbs := 46
 var odometer := 0.0
 var heading := Vector3.FORWARD
-var speed_frac := 0.0   # how hard it is churning now, as a fraction of cruise
+var speed_frac := 0.0  # how hard it is churning now, as a fraction of cruise
 # Lying still but pushing on her props (alongside): kept drawn with no trail behind her.
 var hold := false
 
 var _clock := 0.0
-var _crumbs: Array[Vector4] = []   # (x, z, odometer, time dropped), newest first
+var _crumbs: Array[Vector4] = []  # (x, z, odometer, time dropped), newest first
 var _crumb_speed: Array[float] = []
 var _crumb_heading := Vector3.FORWARD
 var _stern := Vector3.INF
@@ -38,13 +38,19 @@ func _init(half_len: float, gap: float, secs: float, crumbs: int) -> void:
 ## moves, and the trail has to keep up with it there. Otherwise the stretch from
 ## the last crumb to the stern would sweep round with the hull, dragging the
 ## freshest foam with it.
-func update(delta: float, pos: Vector3, dir: Vector3, travel: float, frac: float, dropping: bool) -> void:
+func update(
+	delta: float, pos: Vector3, dir: Vector3, travel: float, frac: float, dropping: bool
+) -> void:
 	_clock += delta
 	if dir.length_squared() > 1e-8:
 		heading = dir
 	speed_frac = frac
 	var stern_now := pos - heading * half_length
-	var swept := 0.0 if _stern == Vector3.INF else Vector2(stern_now.x - _stern.x, stern_now.z - _stern.z).length()
+	var swept := (
+		0.0
+		if _stern == Vector3.INF
+		else Vector2(stern_now.x - _stern.x, stern_now.z - _stern.z).length()
+	)
 	_stern = stern_now
 	# (A double-ended ferry's stern jumps a hull length when it reverses.)
 	odometer += maxf(travel, swept) if dropping and swept < half_length else travel
@@ -96,7 +102,9 @@ func _thin_crumbs() -> void:
 ## and back along the breadcrumbs, with speed fractions in `spd`, writing at most
 ## `room` points. `pos` is the vessel's centre. Returns the number of points
 ## written (0 when there is no wake).
-func pack(pos: Vector3, pts: PackedVector4Array, spd: PackedFloat32Array, at: int, room: int) -> int:
+func pack(
+	pos: Vector3, pts: PackedVector4Array, spd: PackedFloat32Array, at: int, room: int
+) -> int:
 	if is_empty():
 		return 0
 	var bow := pos + heading * half_length
