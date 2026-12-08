@@ -23,7 +23,6 @@ const SLIDER_SPEEDS := [
 ]
 const SPEEDS := [0.0, 1.0, 8.0, 16.0, 32.0, Units.REAL_TIME_SCALE, 4.0]
 const SPEED_LABELS := ["Paused", "1x", "8x", "16x", "32x", "Real time", "4x"]
-const WILD := Color(0.98, 0.78, 0.42)
 
 const COST_TAG_SECONDS := 2.6
 var selected_plane: AirTraffic.Craft
@@ -88,13 +87,9 @@ var _toast: PanelContainer
 var _toast_title: Label
 var _toast_body: Label
 var _toast_time := 0.0
-var _minimap_rect: TextureRect
-var _minimap_panel: PanelContainer
+var _minimap_panel: HudMinimap
 var _top_bar: PanelContainer
 var _help: Label
-var _minimap_overlay: Control
-var _minimap_markers: Control
-var _marker_refresh := 0.0
 var _refresh := 0.0
 var _last_hour := -1.0
 
@@ -145,7 +140,11 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_build_fleet_panel()
 	_build_finance_panel()
 	_build_wildlife_panel()
-	_build_minimap(session.env)
+	_minimap_panel = HudMinimap.new()
+	_minimap_panel.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 6, 6))
+	root.add_child(_minimap_panel)
+	_minimap_panel.setup(map, sim, rig, session.env)
+	_minimap_panel.location_chosen.connect(func(point: Vector3) -> void: rig.focus_on(point))
 	_build_help()
 	_build_toast()
 	_build_map_controls()
@@ -1177,7 +1176,7 @@ func _rebuild_wildlife() -> void:
 			seen = "seen from " + ", ".join(names)
 		b.text = "%s%s · %s%s\n%s · %s" % ["• " if v.active() else "", v.title(), v.target.name,
 			"  · photo" if v.photographed else "", when, seen]
-		b.add_theme_color_override("font_color", WILD if v.active() else HudStyle.TEXT)
+		b.add_theme_color_override("font_color", HudStyle.WILD if v.active() else HudStyle.TEXT)
 		b.set_meta("visit", v)
 	var lines := PackedStringArray()
 	var ranked: Array = []
@@ -1410,134 +1409,12 @@ func _usable_rect(flush_to_edge := false) -> Rect2:
 	return inset if inset.size.x > 200.0 and inset.size.y > 200.0 else usable
 
 
-# --- Minimap ------------------------------------------------------------------------
-
-func _build_minimap(env: Environment) -> void:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(440, 440)
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(vp)
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = map.half_size * 2.0
-	cam.near = 3.0
-	cam.far = 3000.0
-	cam.position = Vector3(0, 1200, 0)
-	cam.rotation_degrees = Vector3(-90, 0, 0)
-	cam.cull_mask = 1 # skip the visible cloud layer
-	var mini_env := env.duplicate() as Environment
-	mini_env.fog_enabled = false
-	mini_env.ssao_enabled = false
-	mini_env.volumetric_fog_enabled = false
-	# Rendered once, so give it flat daylight regardless of the time of day it starts at.
-	mini_env.ambient_light_color = Color(0.85, 0.9, 1.0)
-	mini_env.ambient_light_energy = 1.0
-	mini_env.tonemap_exposure = 1.0
-	cam.environment = mini_env
-	vp.add_child(cam)
-
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style(HudStyle.PANEL_BG, 10, 6, 6))
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_left = -242
-	panel.offset_top = -242
-	panel.offset_right = -20
-	panel.offset_bottom = -20
-	root.add_child(panel)
-	_minimap_panel = panel
-	panel.name = "Minimap"
-	_minimap_rect = TextureRect.new()
-	_minimap_rect.name = "MinimapMap"
-	_minimap_rect.texture = vp.get_texture()
-	_minimap_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_minimap_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_minimap_rect.custom_minimum_size = Vector2(210, 210)
-	_minimap_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_minimap_rect.gui_input.connect(_on_minimap_input)
-	panel.add_child(_minimap_rect)
-	_minimap_overlay = Control.new()
-	_minimap_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_minimap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap_overlay.draw.connect(_draw_minimap)
-	_minimap_rect.add_child(_minimap_overlay)
-	_minimap_markers = Control.new()
-	_minimap_markers.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_minimap_markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap_markers.draw.connect(_draw_minimap_markers)
-	_minimap_overlay.add_child(_minimap_markers)
-
-
-func _to_minimap(p: Vector3) -> Vector2:
-	var hs := map.half_size
-	var sz := _minimap_overlay.size
-	return Vector2((p.x + hs) / (2.0 * hs) * sz.x, (p.z + hs) / (2.0 * hs) * sz.y)
-
-
-func _draw_minimap() -> void:
-	var o := _minimap_overlay
-	var vr := get_viewport().get_visible_rect().size
-	var pts := PackedVector2Array()
-	for c: Vector2 in [Vector2.ZERO, Vector2(vr.x, 0), vr, Vector2(0, vr.y)]:
-		var g: Variant = rig.ground_at(c)
-		if g == null:
-			pts.clear()
-			break
-		pts.append(_to_minimap(g).clamp(Vector2.ZERO, o.size))
-	if pts.size() == 4:
-		pts.append(pts[0])
-		o.draw_polyline(pts, Color(1, 1, 1, 0.9), 1.5)
-	o.draw_circle(_to_minimap(rig.position), 2.5, Color(1, 1, 1, 0.9))
-
-
-func _draw_minimap_markers() -> void:
-	var o := _minimap_markers
-	for v in sim.marine.vessels:
-		if v is Ferry:
-			continue
-		# Small craft lying at a berth or at anchor are left off.
-		var small := v.spec != null and v.spec.half_length < 10.5
-		if small and not v.wants_to_move() and v != selected_vessel:
-			continue
-		var at := _to_minimap(v.global_position)
-		# Ships entering or leaving the map sail beyond its edge.
-		if not Rect2(Vector2.ZERO, o.size).has_point(at):
-			continue
-		var vc := (
-			HudStyle.ACCENT
-			if v == selected_vessel
-			else (Color(0.85, 0.9, 0.95, 0.8) if small else Color(0.95, 0.6, 0.35))
-		)
-		var r := 1.5 if small else (2.2 if v.spec and v.spec.half_length < 36.0 else 3.0)
-		o.draw_circle(at, r, vc)
-	for f in sim.ferries:
-		var col := HudStyle.ACCENT if f == selected_ferry else Color(1, 1, 1)
-		o.draw_circle(_to_minimap(f.global_position), 3.5, Color(0, 0, 0, 0.5))
-		o.draw_circle(_to_minimap(f.global_position), 2.5, col)
-	for v in wildlife.active_visits():
-		var at := _to_minimap(v.pos)
-		o.draw_circle(at, 4.0, Color(0.05, 0.06, 0.07, 0.9))
-		o.draw_arc(at, 5.5, 0, TAU, 16, WILD, 1.5)
-	if selected_town:
-		o.draw_arc(_to_minimap(selected_town.town_center), 9.0, 0, TAU, 24, HudStyle.ACCENT, 1.5)
-
-
-func _on_minimap_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var p: Vector2 = event.position / _minimap_rect.size
-		var hs := map.half_size
-		rig.focus_on(Vector3(p.x * 2.0 * hs - hs, 0, p.y * 2.0 * hs - hs))
-
-
 # --- Per frame ----------------------------------------------------------------------
 
 func _process(delta: float) -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_order_preview.refresh(selected_ferry)
 	_update_labels()
-	_minimap_overlay.queue_redraw()
 	if route_overlay:
 		route_overlay.visible = MapControls.shows("routes")
 	if area_overlay:
@@ -1548,11 +1425,7 @@ func _process(delta: float) -> void:
 		_place_map_controls()
 
 	var real_dt := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale > 0.0 else 1.0 / 60.0
-	# The camera footprint follows every frame. Fleet dots cross the regional chart slowly.
-	_marker_refresh -= real_dt
-	if _marker_refresh <= 0.0:
-		_marker_refresh = 0.1
-		_minimap_markers.queue_redraw()
+	_minimap_panel.refresh(selected_ferry, selected_vessel, selected_town, real_dt)
 	if _toast.visible:
 		_place_toast()
 		_toast_time -= real_dt
