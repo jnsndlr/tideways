@@ -362,7 +362,7 @@ func _swim_y(o: Animal) -> float:
 func _swim(o: Animal, p: Pod, dt: float, leaving: bool) -> void:
 	var v := o.visit
 	var k := o.kind
-	var L := o.length
+	var body_length := o.length
 	# Hold a slot about the group (a pup at its mother's side), milling about
 	# when the group's waiting off the haul-out.
 	var mill := v.phase == Wildlife.Phase.HAULED
@@ -371,7 +371,8 @@ func _swim(o: Animal, p: Pod, dt: float, leaving: bool) -> void:
 	var slot := v.pos + Basis(Vector3.UP, v.heading) * o.offset
 	if o.mother and o.mother.state != State.REST:
 		slot = (
-			o.mother.pos + Vector3(sin(o.mother.yaw + 1.6), 0.0, cos(o.mother.yaw + 1.6)) * L * 0.6
+			o.mother.pos
+			+ Vector3(sin(o.mother.yaw + 1.6), 0.0, cos(o.mother.yaw + 1.6)) * body_length * 0.6
 		)
 	if terrain.height_at(slot.x, slot.z) > -2.7:
 		slot = v.pos
@@ -397,7 +398,7 @@ func _swim(o: Animal, p: Pod, dt: float, leaving: bool) -> void:
 	if not v.active():
 		o.under = true
 		o.state = State.SWIM
-	var target_y := -0.9 * L if o.under else _swim_y(o)
+	var target_y := -0.9 * body_length if o.under else _swim_y(o)
 	var head := 0.7
 	var pitch := 0.0
 	var roll := 0.0
@@ -408,12 +409,12 @@ func _swim(o: Animal, p: Pod, dt: float, leaving: bool) -> void:
 			# Bottling: upright, asleep with just its nose out.
 			pitch = 1.25
 			head = 0.15
-			target_y = -0.49 * L
+			target_y = -0.49 * body_length
 		else:
 			# Jughandling: on its side, a fore flipper and the hind flippers up out of the water.
 			roll = 1.35
 			head = 0.25
-			target_y = -0.13 * L
+			target_y = -0.13 * body_length
 		if o.timer <= 0.0 or leaving or mill == false:
 			o.state = State.SWIM
 			o.timer = rng.randf_range(10.0, 40.0)
@@ -513,7 +514,7 @@ func _leave(o: Animal, p: Pod, hurry: bool) -> void:
 func _follow_path(o: Animal, p: Pod, dt: float) -> void:
 	var site := o.visit.site
 	var k := o.kind
-	var L := o.length
+	var body_length := o.length
 	var flat := site.kind != MapData.HaulOut.Kind.BEACH
 	var out := o.state == State.LEAVE
 	var leg_to: Vector3 = o.path[mini(o.leg, o.path.size() - 1)]
@@ -535,12 +536,15 @@ func _follow_path(o: Animal, p: Pod, dt: float) -> void:
 		o.pos = p0.lerp(p1, smoothstep(0.0, 1.0, s))
 		if out:
 			o.y = (
-				lerpf(top, _swim_y(o) - 0.3 * L, smoothstep(0.0, 1.0, s))
-				+ 0.18 * L * sin(PI * s * 0.6)
+				lerpf(top, _swim_y(o) - 0.3 * body_length, smoothstep(0.0, 1.0, s))
+				+ 0.18 * body_length * sin(PI * s * 0.6)
 			)
 			o.pitch = -0.7 * sin(PI * s)
 		else:
-			o.y = lerpf(_swim_y(o) - 0.1 * L, top, smoothstep(0.1, 0.8, s)) + 0.12 * L * sin(PI * s)
+			o.y = (
+				lerpf(_swim_y(o) - 0.1 * body_length, top, smoothstep(0.1, 0.8, s))
+				+ 0.12 * body_length * sin(PI * s)
+			)
 			o.pitch = 0.6 * sin(PI * minf(s * 1.3, 1.0))
 		o.yaw = lerp_angle(o.yaw, atan2(p1.x - p0.x, p1.z - p0.z), 1.0 - exp(-dt * 6.0))
 		o.head = move_toward(o.head, 0.4, dt * 2.0)
@@ -548,7 +552,10 @@ func _follow_path(o: Animal, p: Pod, dt: float) -> void:
 		o.sway = 0.0
 		if (s > 0.3 and not out) or (s > 0.75 and out):
 			if o.timer > -100.0:
-				_splash(Vector3(p0.x if not out else p1.x, 0.0, p0.z if not out else p1.z), L * 0.5)
+				_splash(
+					Vector3(p0.x if not out else p1.x, 0.0, p0.z if not out else p1.z),
+					body_length * 0.5
+				)
 				o.timer = -1000.0
 		if s >= 1.0:
 			o.hop = -1.0
@@ -568,7 +575,7 @@ func _follow_path(o: Animal, p: Pod, dt: float) -> void:
 		o.pos += to / d * minf(speed * dt, d)
 	o.phase += dt * (6.0 if not in_water else 3.0) * (1.6 if o.hurry else 1.0)
 	var ground := site.top if flat else terrain.height_at(o.pos.x, o.pos.z)
-	if in_water or (not flat and ground < _swim_y(o) + 0.1 * L):
+	if in_water or (not flat and ground < _swim_y(o) + 0.1 * body_length):
 		o.y = move_toward(o.y, maxf(_swim_y(o), ground) if not in_water else _swim_y(o), dt * 1.5)
 		o.sway = 0.035
 		o.head = move_toward(o.head, 0.45, dt)
@@ -579,8 +586,10 @@ func _follow_path(o: Animal, p: Pod, dt: float) -> void:
 		o.head = move_toward(o.head, 0.3, dt)
 		o.tail = move_toward(o.tail, 0.15, dt)
 		if not flat:
-			var f := Vector3(sin(o.yaw), 0.0, cos(o.yaw)) * L * 0.4
-			o.pitch = atan2(terrain.height_v(o.pos + f) - terrain.height_v(o.pos - f), L * 0.8)
+			var f := Vector3(sin(o.yaw), 0.0, cos(o.yaw)) * body_length * 0.4
+			o.pitch = atan2(
+				terrain.height_v(o.pos + f) - terrain.height_v(o.pos - f), body_length * 0.8
+			)
 		else:
 			o.pitch = move_toward(o.pitch, 0.0, dt * 2.0)
 	o.roll = move_toward(o.roll, 0.0, dt * 2.0)
@@ -644,7 +653,7 @@ func _rest(o: Animal, p: Pod, dt: float) -> void:
 	var k := o.kind
 	var site := o.visit.site
 	var sp := site.spots[o.spot]
-	var L := o.length
+	var body_length := o.length
 	var pose := o.pose
 	if p.disturbed < k.alert:
 		pose = Pose.LOOK
@@ -685,10 +694,16 @@ func _rest(o: Animal, p: Pod, dt: float) -> void:
 		site.top if site.kind != MapData.HaulOut.Kind.BEACH else terrain.height_at(o.pos.x, o.pos.z)
 	)
 	# Propped up on its fore flippers, the hips stay on the ground.
-	o.y = ground + 0.25 * L * sin(maxf(o.pitch, 0.0)) + 0.05 * L * absf(sin(o.roll))
+	o.y = (
+		ground
+		+ 0.25 * body_length * sin(maxf(o.pitch, 0.0))
+		+ 0.05 * body_length * absf(sin(o.roll))
+	)
 	if site.kind == MapData.HaulOut.Kind.BEACH and pose != Pose.SIT:
-		var f := Vector3(sin(o.yaw), 0.0, cos(o.yaw)) * L * 0.4
-		o.pitch = atan2(terrain.height_v(o.pos + f) - terrain.height_v(o.pos - f), L * 0.8)
+		var f := Vector3(sin(o.yaw), 0.0, cos(o.yaw)) * body_length * 0.4
+		o.pitch = atan2(
+			terrain.height_v(o.pos + f) - terrain.height_v(o.pos - f), body_length * 0.8
+		)
 
 
 func _splash(at: Vector3, size: float) -> void:

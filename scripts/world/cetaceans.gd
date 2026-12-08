@@ -395,8 +395,8 @@ func _tick_pod(p: Pod, dt: float) -> bool:
 func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 	var v := o.visit
 	var k := o.kind
-	var L := o.length
-	var under_y := maxf(-0.42 * L, DIVE_Y + 1.2)
+	var body_length := o.length
+	var under_y := maxf(-0.42 * body_length, DIVE_Y + 1.2)
 	# Swim: hold the slot, nudged back toward the group's track if the shallows are ahead.
 	var fwd := Vector3(sin(v.heading), 0.0, cos(v.heading))
 	var slot := (
@@ -413,7 +413,7 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 	var want := fwd * v.speed + (slot - o.pos) * 0.35
 	want.y = 0.0
 	if want.length_squared() > 0.01:
-		var ahead := o.pos + want.normalized() * maxf(18.0, L * 0.6)
+		var ahead := o.pos + want.normalized() * maxf(18.0, body_length * 0.6)
 		if terrain.height_at(ahead.x, ahead.z) > v.species.depth + 1.8:
 			var back := v.pos - o.pos
 			back.y = 0.0
@@ -441,13 +441,13 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 		o.yaw = lerp_angle(o.yaw, ny, 1.0 - exp(-dt * 2.0))
 		if o.state == State.UNDER or o.state == State.ROLL:
 			o.bank = lerpf(o.bank, clampf(-turn * 0.8, -0.4, 0.4), 1.0 - exp(-dt * 2.0))
-	o.tail += dt * TAU * (0.45 + spd * 0.04) * (8.0 / maxf(L, 2.0)) ** 0.5
+	o.tail += dt * TAU * (0.45 + spd * 0.04) * (8.0 / maxf(body_length, 2.0)) ** 0.5
 	o.tail_amp = move_toward(o.tail_amp, 0.0 if o.state == State.FLUKE else k.tail, dt * 0.1)
 
 	match o.state:
 		State.UNDER:
 			var down := ending or (p.dive > 0.0 if k.together else o.down > 0.0)
-			var target := minf(DIVE_Y, -0.55 * L) if down else under_y
+			var target := minf(DIVE_Y, -0.55 * body_length) if down else under_y
 			o.y = move_toward(o.y, target, dt * (1.2 if down else 2.0))
 			o.pitch = move_toward(o.pitch, -0.25 if o.y > target + 0.2 else 0.0, dt * 0.8)
 			o.bank = move_toward(o.bank, 0.0, dt * 1.5)
@@ -457,7 +457,7 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 					_surface(o)
 		State.ROLL:
 			var s := _advance(o, dt)
-			o.y = lerpf(o.y0 if s < 0.5 else under_y, -0.04 * L, sin(PI * s))
+			o.y = lerpf(o.y0 if s < 0.5 else under_y, -0.04 * body_length, sin(PI * s))
 			o.pitch = 0.35 * sin(TAU * s)
 			if not o.blown and s > 0.3:
 				o.blown = true
@@ -468,7 +468,9 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 			# A last breath, the back arching over, then the flukes up and straight down.
 			var s := _advance(o, dt)
 			var rise := smoothstep(0.0, 0.2, s)
-			o.y = lerpf(lerpf(o.y0, -0.04 * L, rise), -0.55 * L, smoothstep(0.3, 1.0, s))
+			o.y = lerpf(
+				lerpf(o.y0, -0.04 * body_length, rise), -0.55 * body_length, smoothstep(0.3, 1.0, s)
+			)
 			o.pitch = 0.15 * sin(PI * clampf(s / 0.3, 0.0, 1.0)) - 1.35 * smoothstep(0.3, 0.9, s)
 			o.bank = move_toward(o.bank, 0.0, dt * 1.5)
 			if not o.blown and s > 0.12:
@@ -479,31 +481,31 @@ func _tick_animal(o: Animal, p: Pod, dt: float, ending: bool) -> void:
 				o.breaths = 0
 		State.BREACH:
 			var s := _advance(o, dt)
-			o.y = lerpf(o.y0 if s < 0.5 else under_y, 0.5 * L, sin(PI * s))
+			o.y = lerpf(o.y0 if s < 0.5 else under_y, 0.5 * body_length, sin(PI * s))
 			o.pitch = 1.2 * cos(PI * s)
 			o.bank = o.side * 1.7 * smoothstep(0.3, 0.9, s)
 			if not o.blown and s > 0.82:
 				o.blown = true
-				_puff(o.pos, Vector3(3.0, 1.6, 3.0) * L / 8.0, 1.2 + L * 0.05)
+				_puff(o.pos, Vector3(3.0, 1.6, 3.0) * body_length / 8.0, 1.2 + body_length * 0.05)
 			if s >= 1.0:
 				_breathed(o, under_y)
 		State.SPYHOP:
 			var s := _advance(o, dt)
 			var up := smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.75, 1.0, s))
 			o.pitch = 1.45 * up
-			o.y = lerpf(o.y0 if s < 0.5 else under_y, -0.27 * L, up)
+			o.y = lerpf(o.y0 if s < 0.5 else under_y, -0.27 * body_length, up)
 			o.yaw += 0.25 * dt * o.side
 			if s >= 1.0:
 				_breathed(o, under_y)
 	# A rooster tail of spray off a porpoise going flat out at the surface.
-	if k.spray and spd > 18.0 and o.y > -0.15 * L:
+	if k.spray and spd > 18.0 and o.y > -0.15 * body_length:
 		o.spray_t -= dt
 		if o.spray_t <= 0.0:
 			o.spray_t = 0.18
-			var back := Vector3(sin(o.yaw), 0.0, cos(o.yaw)) * -L * 0.25
-			_puff(o.pos + back, Vector3(0.5, 1.1, 0.5) * L * 0.5, 0.6, SPRAY)
+			var back := Vector3(sin(o.yaw), 0.0, cos(o.yaw)) * -body_length * 0.25
+			_puff(o.pos + back, Vector3(0.5, 1.1, 0.5) * body_length * 0.5, 0.6, SPRAY)
 	# Anything showing above the surface (fin, back or more)?
-	if o.y + (0.09 + o.fin) * L > 0.0 or o.state != State.UNDER:
+	if o.y + (0.09 + o.fin) * body_length > 0.0 or o.state != State.UNDER:
 		o.shown_ms = Time.get_ticks_msec()
 
 

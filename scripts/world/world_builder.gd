@@ -41,7 +41,7 @@ const ROOFS := [
 	Color(0.45, 0.3, 0.22),
 	Color(0.2, 0.45, 0.42)
 ]
-# Alternatives: water_gem.gdshader, water_sharp.gdshader, water_fold.gdshader, water_reference.gdshader.
+# Water shader alternatives: water_gem, water_sharp, water_fold and water_reference.
 const WATER_SHADER := "res://shaders/water.gdshader"
 const TERRAIN_SHADER := "res://shaders/terrain.gdshader"
 const ROAD_SHADER := "res://shaders/road.gdshader"
