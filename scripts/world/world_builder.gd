@@ -254,9 +254,7 @@ var lift_side := 0
 ## Marina id -> where its cliff stair's top deck meets the clifftop (marina frame).
 var _marina_stair_tops := {}
 
-var _lots_cache := {}  # TownLots key -> baked lots (map.town_lots_cache_path)
-var _lots_cache_dirty := false
-var _lots_used: Array[String] = []
+var _lots_cache: TownLotCache
 var _lane_glows: Array[MeshInstance3D] = []
 var _road_cells := {}  # blocked cells that only a road blocks
 
@@ -2164,7 +2162,7 @@ func _build_towns() -> void:
 		var list: Array[Transform3D] = []
 		per_variant.append(list)
 
-	_load_lots_cache()
+	_lots_cache = TownLotCache.new(map.town_lots_cache_path)
 	var town_rng := RandomNumberGenerator.new()
 	town_rng.seed = map.map_seed * 41 + 19
 	var survey := TownSiteSurvey.new(terrain, _frames, town_rng)
@@ -2377,7 +2375,11 @@ func _build_towns() -> void:
 		isl.initial_houses = residential.initial_count
 		isl.initial_commercial = commercial.initial_count
 
-	_save_lots_cache()
+	var err := _lots_cache.save()
+	if err != OK:
+		push_warning(
+			"Couldn't save town lots to %s: %s" % [map.town_lots_cache_path, error_string(err)]
+		)
 	for isl in map.towns:
 		refresh_streets(isl)
 	_add_mesh(yards.commit(), "Yards")
@@ -2452,51 +2454,11 @@ func _count_street(isl: MapData.Town, c: Dictionary, built: bool) -> int:
 	return e
 
 
-## Baked lots for the authored map: towns whose plan and ground haven't changed skip
-## TownLots' raster. Written from the editor only, like the route caches.
-func _load_lots_cache() -> void:
-	_lots_cache = {}
-	_lots_cache_dirty = false
-	_lots_used.clear()
-	var path := map.town_lots_cache_path
-	if path.is_empty() or not FileAccess.file_exists(path):
-		return
-	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	var data = f.get_var() if f else null
-	if data is Dictionary:
-		_lots_cache = data
-
-
-func _save_lots_cache() -> void:
-	var path := map.town_lots_cache_path
-	if path.is_empty() or not _lots_cache_dirty or not OS.has_feature("editor"):
-		return
-	# Keep only this build's towns, so stale plans don't pile up in the file.
-	var keep := {}
-	for k in _lots_used:
-		keep[k] = _lots_cache[k]
-	var target := ProjectSettings.globalize_path(path)
-	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
-	var f := FileAccess.open_compressed(target, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
-	if f == null:
-		push_warning("Couldn't save town lots to " + path)
-		return
-	f.store_var(keep)
-	_lots_cache_dirty = false
-
-
 ## One candidate per TownLots lot, set back from its street, facing it; sort_r is the
 ## lot's reveal rank so towns fill out in rank order.
 func _plan_lot_candidates(isl: MapData.Town) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var tl: TownLots
-	if map.town_lots_cache_path.is_empty():
-		tl = TownLots.build(isl.street_plan, terrain, isl.street_plan._sq)
-	else:
-		var got := TownLots.build_cached(isl.street_plan, terrain, isl.street_plan._sq, _lots_cache)
-		tl = got[0]
-		_lots_used.append(got[1])
-		_lots_cache_dirty = _lots_cache_dirty or got[2]
+	var tl := _lots_cache.lots_for(isl.street_plan, terrain, isl.street_plan._sq)
 	isl.town_lots = tl
 	for lot in tl.lots:
 		var facing: Vector2 = lot.facing
