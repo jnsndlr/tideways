@@ -3,7 +3,8 @@ extends Node
 ## Debug args (after `--` on the command line):
 ##   --seed=N  --cam=x,z,dist,yaw_deg,pitch_deg  --select=K (Kth terminal island)
 ##   --speed=ID (0 pause, 1 normal, 2–4 faster speeds, 5 real time, 6 fourfold)
-##   --follow=K (Kth ferry)  --time=H (pin time of day, e.g. 19.5)  --shot=path.png  --shot-delay=seconds
+##   --follow=K (Kth ferry)  --time=H (pin time of day, e.g. 19.5)
+##   --shot=path.png  --shot-delay=seconds
 ##   --bench=seconds (print frame/GPU time and render stats, then quit)
 ##   --orcas (start an orca visit now and follow it)  --wildlife=ID (the same for any species:
 ##     humpback, gray, sea_lion, dalls_porpoise, harbor_porpoise, harbor_seal)
@@ -14,6 +15,7 @@ extends Node
 var _session: WorldSession
 var _demo_ferry: Ferry
 var _demo_wait := 0.0
+
 
 ## --shift-demo: the ferry that starts laid up keeps moving between her tie-up and
 ## her working slip: back to service a few seconds after tying up, and laid up
@@ -53,7 +55,9 @@ func _apply(options: Dictionary[String, String]) -> void:
 	if options.has("aa"):
 		var aa := str(options["aa"])
 		get_viewport().msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
-		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa == "smaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+		get_viewport().screen_space_aa = (
+			Viewport.SCREEN_SPACE_AA_SMAA if aa == "smaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+		)
 	if options.has("time"):
 		_session.day_cycle.set_hour(float(options["time"]))
 		_session.day_cycle.apply(_session.day_cycle.hour())
@@ -72,7 +76,9 @@ func _apply(options: Dictionary[String, String]) -> void:
 		var k := int(options["select"])
 		var terms: Array = _session.sim.terminals.values()
 		if k < terms.size():
-			_session.hud.select_island(_session.sim.map.island_of((terms[k] as Terminal).town), true)
+			_session.hud.select_island(
+				_session.sim.map.island_of((terms[k] as Terminal).town), true
+			)
 			_session.rig.snap()
 	if options.has("follow"):
 		var k := int(options["follow"])
@@ -125,12 +131,19 @@ func _bench(seconds: float) -> void:
 		frames += 1
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 	var rs := RenderingServer
-	print("BENCH frame %.2f ms | gpu %.2f ms | draws %d | primitives %d | objects %d | nodes %d" % [
-		(Time.get_ticks_usec() - t0) / 1000.0 / frames, gpu / frames,
-		rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
-		rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
-		Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	print(
+		(
+			"BENCH frame %.2f ms | gpu %.2f ms | draws %d | primitives %d | objects %d | nodes %d"
+			% [
+				(Time.get_ticks_usec() - t0) / 1000.0 / frames,
+				gpu / frames,
+				rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+				Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+			]
+		)
+	)
 	get_tree().quit()
 
 

@@ -5,7 +5,6 @@ const MENU := "res://scenes/menu.tscn"
 const MAIN_MAP := "res://scenes/main_map.tscn"
 const SANDBOX := "res://scenes/sandbox.tscn"
 
-
 ## Shared by menu entry and direct scene launches, including synchronous tools.
 static var launch_options := SessionLaunchOptions.new(OS.get_cmdline_user_args())
 
