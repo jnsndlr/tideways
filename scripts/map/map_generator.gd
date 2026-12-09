@@ -42,40 +42,16 @@ const FRONT_TURN := 4.0
 ## Lanes leave the front street about this far apart, and climb up to LANE_MAX.
 const LANE_EVERY := 64.0
 const LANE_MAX := 140.0
-## Set only for a matching authored layout and terminal plan.
-var terrain_base_key := ""
-var rng := RandomNumberGenerator.new()
-var terrain: Terrain
-var map: MapData
 const RouteSampleGrid := preload("res://scripts/map/route_sample_grid.gd")
-## Baked town lots for this layout (MapData.town_lots_cache_path).
-var town_lots_cache_path := ""
-var _route_samples := PackedVector3Array()
-var _shore_routes: RouteSampleGrid
-var _slip_zones: Array = []   # [shore, dock_dir, lateral, slip offset, route ids, lateral min, lateral max]
-## When set, terminals and links come from it instead of being planned.
-var _plan: RegionPlan
-## The layout's docks are locked by hand (MapLayout.locked_docks): terminals go
-## only at those, never at a spot picked to face the links.
-var _locked := false
-## Where routes planned for this layout and scenario are kept (empty: plan every
-## time). Planning round islands is slow, and the authored map never changes
-## unless its islands are moved, so Play loads its routes from here; a stale or
-## missing file is planned afresh and rewritten on a desktop run.
-var route_cache_path := ""
-var _planner: RoutePlanner
-var _memo := preload("res://scripts/map/route_memo.gd").new()
-var _cancel_mutex := Mutex.new()
-var _cancelled := false
-
-const DOCK_MIN_ANGLE := deg_to_rad(35.0)   # no two docks face within this of each other
+const DOCK_MIN_ANGLE := deg_to_rad(35.0)  # no two docks face within this of each other
 const ISLAND_GAP := 360.0
-const RELIEF_RADIUS := 175.0  # islands rise this many metres per RELIEF_RADIUS of stamp, whatever their size
-const QUAY_DEPTH := -8.7      # the shallowest water a fish quay's boats come and go through
+# Island relief rises with stamp size at this scale.
+const RELIEF_RADIUS := 175.0
+const QUAY_DEPTH := -8.7  # the shallowest water a fish quay's boats come and go through
 const MAX_SPREAD := deg_to_rad(160.0)  # widest arc of neighbours one terminal serves
-const MIN_CROSSING := 270.0    # dock to dock, so a ferry has room to line up both ends
-const MAX_DETOUR := 1.6       # route length over the dock-to-dock distance
-const MAX_TURN := deg_to_rad(200.0)    # total heading change along a route
+const MIN_CROSSING := 270.0  # dock to dock, so a ferry has room to line up both ends
+const MAX_DETOUR := 1.6  # route length over the dock-to-dock distance
+const MAX_TURN := deg_to_rad(200.0)  # total heading change along a route
 ## How far a route keeps off land in open water (150 m; 0.3 mi was wider than
 ## the authored map's channels). Near a terminal it
 ## tapers in: none extra out to CLEARANCE_TAPER_FROM from the dock, then
@@ -88,6 +64,66 @@ const CLEARANCE_SLOPE := 1.0
 const CLEARANCE_STEPS := [1.0, 0.6, 0.3]
 ## Bump when the planner changes, so saved routes are planned again.
 const ROUTE_PLANNER_VERSION := 4
+# Ferries leave and enter each slip on a straight run along its centreline, long
+# enough (long_run_in) that the longest hull is wholly out past the channel buoys
+# before she starts to turn, so her far end can't swing into the dolphins, and turn
+# no tighter than TURN_RADIUS in between. Where the coast or other slips leave no
+# room, the old run-in for a 90 m hull, then a shorter one and a tighter turn are
+# tried, and a wide sweep only as a last resort.
+const RUN_IN := 90.0
+const SHORT_RUN_IN := 66.0
+const TURN_RADIUS := 96.0
+const TIGHT_RADIUS := 66.0
+const WIDE_RADIUS := 135.0
+# Each slip's pier, guide walls and dolphins are off limits to other routes' hulls.
+const ZONE_U := Layout.DOLPHIN_OUTER.x + 4.0
+const HULL_HALF_BEAM := 13.5
+# Half the Issaquah's hull. (The Jumbo's berth, out to ~238 m, is not kept clear:
+# sizing these for her cost about a third of the links on generated maps.)
+const HULL_HALF_LENGTH := 57.0
+# Lateral reach of a terminal's outermost dolphins from its end slips, plus a
+# little sea room.
+const OUTER_DOLPHIN_CLEAR := Layout.DOLPHIN_OUTER.y + Layout.DOLPHIN_OUTER.z + 6.0
+## How far into the ground a lot may be cut to keep its trestle short, and how gently
+## the ground eases back from the lot and from under the trestle.
+const LOT_CUT := 6.0
+const LOT_BLEND := 33.0
+const TRESTLE_BLEND := 12.0
+const TRESTLE_CLEAR := 1.5  # ground kept under the deck's slab
+## Most landings (every mainland port, and about two in three island towns) come
+## ashore where the land behind is low: a gentle valley carved back from the shore,
+## so the lot sits on a short trestle. The rest stand on higher ground and keep a long
+## pier. Decided by the island's key, so a town keeps its landing as the map changes.
+const LANDING_LOW := 3.3
+const LANDING_GRADE := 0.035
+const LANDING_LENGTH := 230.0
+const LANDING_FADE := 70.0
+
+## Set only for a matching authored layout and terminal plan.
+var terrain_base_key := ""
+var rng := RandomNumberGenerator.new()
+var terrain: Terrain
+var map: MapData
+## Baked town lots for this layout (MapData.town_lots_cache_path).
+var town_lots_cache_path := ""
+## Where routes planned for this layout and scenario are kept (empty: plan every
+## time). Planning round islands is slow, and the authored map never changes
+## unless its islands are moved, so Play loads its routes from here; a stale or
+## missing file is planned afresh and rewritten on a desktop run.
+var route_cache_path := ""
+var _route_samples := PackedVector3Array()
+var _shore_routes: RouteSampleGrid
+# [shore, dock_dir, lateral, slip offset, route ids, lateral min, lateral max]
+var _slip_zones: Array = []
+## When set, terminals and links come from it instead of being planned.
+var _plan: RegionPlan
+## The layout's docks are locked by hand (MapLayout.locked_docks): terminals go
+## only at those, never at a spot picked to face the links.
+var _locked := false
+var _planner: RoutePlanner
+var _memo := preload("res://scripts/map/route_memo.gd").new()
+var _cancel_mutex := Mutex.new()
+var _cancelled := false
 
 
 ## Called by the scene before joining its worker. A cancelled generator is discarded.
@@ -695,7 +731,9 @@ func _planned_links(mains: Array[MapData.Town], banned: Dictionary, chosen: Arra
 	var linked := {}
 	for pair in _plan.links:
 		if index.has(pair[0]) and index.has(pair[1]):
-			linked[Vector2i(mini(index[pair[0]], index[pair[1]]), maxi(index[pair[0]], index[pair[1]]))] = true
+			var first: int = index[pair[0]]
+			var second: int = index[pair[1]]
+			linked[Vector2i(mini(first, second), maxi(first, second))] = true
 	for pair in _plan.links:
 		if not (index.has(pair[0]) and index.has(pair[1])):
 			push_warning("Scenario links %s and %s, which are not both its terminals" % [pair[0], pair[1]])
@@ -856,28 +894,6 @@ func _dock_fits(s3: Vector3, n3: Vector3) -> bool:
 			if terrain.height_v(s3 + n3 * float(u) + lat * v) > -3.0:
 				return false
 	return true
-
-
-# Ferries leave and enter each slip on a straight run along its centreline, long
-# enough (long_run_in) that the longest hull is wholly out past the channel buoys
-# before she starts to turn, so her far end can't swing into the dolphins, and turn
-# no tighter than TURN_RADIUS in between. Where the coast or other slips leave no
-# room, the old run-in for a 90 m hull, then a shorter one and a tighter turn are
-# tried, and a wide sweep only as a last resort.
-const RUN_IN := 90.0
-const SHORT_RUN_IN := 66.0
-const TURN_RADIUS := 96.0
-const TIGHT_RADIUS := 66.0
-const WIDE_RADIUS := 135.0
-# Each slip's pier, guide walls and dolphins are off limits to other routes' hulls.
-const ZONE_U := Layout.DOLPHIN_OUTER.x + 4.0
-const HULL_HALF_BEAM := 13.5
-# Half the Issaquah's hull. (The Jumbo's berth, out to ~238 m, is not kept clear:
-# sizing these for her cost about a third of the links on generated maps.)
-const HULL_HALF_LENGTH := 57.0
-# Lateral reach of a terminal's outermost dolphins from its end slips, plus a
-# little sea room.
-const OUTER_DOLPHIN_CLEAR := Layout.DOLPHIN_OUTER.y + Layout.DOLPHIN_OUTER.z + 6.0
 
 
 ## The straight run out of a slip before the turn: the longest hull's centre runs out
@@ -1447,14 +1463,6 @@ func _place_station(map_seed: int) -> void:
 	map.stations.append(st)
 
 
-## How far into the ground a lot may be cut to keep its trestle short, and how gently
-## the ground eases back from the lot and from under the trestle.
-const LOT_CUT := 6.0
-const LOT_BLEND := 33.0
-const TRESTLE_BLEND := 12.0
-const TRESTLE_CLEAR := 1.5   # ground kept under the deck's slab
-
-
 ## Fits each terminal's approach to the ground: its lot stands about as high as the
 ## ground it covers (cut in by up to LOT_CUT), on the shortest trestle that can come
 ## down from there to the span's hinge at TRESTLE_MAX_GRADE.
@@ -1481,16 +1489,6 @@ func _fit_approaches() -> void:
 			isl.lot_y = clampf(ground, Layout.LOT_Y, top)
 			if ground - LOT_CUT <= top:
 				break
-
-
-## Most landings (every mainland port, and about two in three island towns) come
-## ashore where the land behind is low: a gentle valley carved back from the shore,
-## so the lot sits on a short trestle. The rest stand on higher ground and keep a long
-## pier. Decided by the island's key, so a town keeps its landing as the map changes.
-const LANDING_LOW := 3.3
-const LANDING_GRADE := 0.035
-const LANDING_LENGTH := 230.0
-const LANDING_FADE := 70.0
 
 
 static func low_landing(isl: MapData.Island) -> bool:

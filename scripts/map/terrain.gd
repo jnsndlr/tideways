@@ -694,7 +694,7 @@ func smooth_town(center: Vector3, radius: float, fade: float) -> void:
 		for i in w:
 			src[j * w + i] = h_grid[(j0 + j) * (n + 1) + i0 + i]
 	var blur := src.duplicate()
-	for pass_ in 2:
+	for _pass_index in 2:
 		blur = _box_blur(blur, w, hgt, true)
 		blur = _box_blur(blur, w, hgt, false)
 	for j in hgt:
