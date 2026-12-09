@@ -15,10 +15,10 @@ var wharf: MapData.Wharf
 var berth := 0
 var path: NavPath  # the leg it is following in or out of its berth
 var s := 0.0
+var crab_speed := CRAB_SPEED
 var _legs: Array = []  # [[NavPath, crab], ...] the legs still to follow after this one
 var _crab := false  # moving sideways along `path`, not ahead
 var _coming_in := false  # (rather than leaving)
-var crab_speed := CRAB_SPEED
 
 # --- Hooks ----------------------------------------------------------------------------
 

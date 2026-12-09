@@ -4,8 +4,8 @@ extends Node3D
 ## in the lanes for their destination, and board a ferry that serves it.
 ## The lot's lanes divide among the destinations its boats serve from here. When a
 ## destination's lanes are full, its cars may queue in another destination's lane
-## if the next boat to load that lane serves both; otherwise they are turned away. Arriving cars drive
-## off the pier, out through the exit lane and back into town.
+## if the next boat to load that lane serves both; otherwise they are turned away. Arriving cars
+## drive off the pier, out through the exit lane and back into town.
 ## The node's transform is the terminal frame (see Layout).
 
 signal queue_changed
@@ -83,7 +83,6 @@ class QueueSummary:
 
 ## How many berths existed when this terminal opened in the rebuilt region.
 var original_slip_count := 0
-var _queue_summary: QueueSummary
 var sim: Simulation
 var town: MapData.Town
 var lanes := {}        # destination town id -> Array[Lane] (MapData.NO_ROUTE when idle)
@@ -96,7 +95,6 @@ var slip_guides: Array[SlipGuides] = [] # by slip index: its wing walls and dolp
 ## the forecourt until its last vehicle has passed the boarding approaches.
 var unloading_ferry: Ferry
 
-var _refit := TerminalRefit.new()
 var refit_slip: int:
 	get: return _refit.slip
 var refit_stage: TerminalRefit.Stage:
@@ -109,10 +107,6 @@ var refit_work: float:
 	get: return _refit.work
 var refit_new: bool:
 	get: return _refit.new_slip
-## Routes waiting to move to another working slip (route id -> slip index) once no
-## boat on them is under way or alongside here (spread_routes).
-var _assignments: RouteBerthAssignments
-var _survey: SlipSiteSurvey
 var site_survey: SlipSiteSurvey:
 	get:
 		if _survey == null:
@@ -123,8 +117,6 @@ var site_survey: SlipSiteSurvey:
 var flood_side := 1.0
 var work_stage := WorkStage.IDLE
 var staging_lanes: Array[Lane] = []
-# Cars dispatched from the terminal may still be driving through their old lane.
-var _boarding_from: Dictionary[int, Lane] = {}
 var build_remaining := 0.0
 var extra_lane: Lane
 ## Lot positions not paved yet, in the order they will be (empty once the lot is full).
@@ -136,6 +128,14 @@ var slots_per_lane := Layout.slots_per_lane()
 var avg_wait := 6.0    # minutes, moving average
 var turned_recent := 0.0
 var served_today := 0
+var _queue_summary: QueueSummary
+var _refit := TerminalRefit.new()
+## Routes waiting to move to another working slip (route id -> slip index) once no
+## boat on them is under way or alongside here (spread_routes).
+var _assignments: RouteBerthAssignments
+var _survey: SlipSiteSurvey
+# Cars dispatched from the terminal may still be driving through their old lane.
+var _boarding_from: Dictionary[int, Lane] = {}
 var _inbound: Array[PackedVector3Array] = []
 var _outbound: Array[PackedVector3Array] = []
 var _streets_open := -1  # open streets when the road paths were last built
