@@ -103,7 +103,10 @@ func _refresh_buy() -> void:
 		b.set_pressed_no_signal(i + 1 == _size)
 	_confirm.visible = _size != 0
 	if _size == 0:
-		_where_title.text = "Pick a class. A tug tows her in to a free tie-up, or an open slip if there's none, where she lies laid up until you give her stops."
+		_where_title.text = (
+			"Pick a class. A tug tows her in to a free tie-up, or an open slip if there's none, "
+			+ "where she lies laid up until you give her stops."
+		)
 		return
 	var where := sim.delivery_slip(_size)
 	var why := sim.fleet_market.offer_problem(_size, where)

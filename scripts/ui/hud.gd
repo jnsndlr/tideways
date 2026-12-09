@@ -396,14 +396,9 @@ func _return_to_menu() -> void:
 
 
 func _build_help() -> void:
-	var text := (
-		"Drag: pan · Right-drag / Q E: rotate & tilt · Wheel / pinch: zoom · "
-		+ "Click: select (or photograph wildlife)\n"
-		+ "Space: pause · 1-4: speed · 5: 4x · Tab: next ferry · Esc: deselect · "
-		+ "G: new map · [ ]: time of day · T: follow clock · V: weather"
-	)
+	var text := HudStyle.DESKTOP_HELP
 	if DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"):
-		text = "Drag: pan · Two fingers: pinch to zoom, twist to rotate · Three fingers up/down: tilt · Tap: select"
+		text = HudStyle.TOUCH_HELP
 	var l := _label(text, 12, Color(1, 1, 1, 0.75))
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	l.add_theme_constant_override("shadow_offset_y", 1)
