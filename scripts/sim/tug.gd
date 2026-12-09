@@ -113,30 +113,14 @@ func restricted_text() -> String:
 	)
 
 
-func status_text() -> String:
-	var holding := yielding.holding_text()
-	if holding != "":
-		return holding
-	var who := ship.vessel_name if ship != null and is_instance_valid(ship) else ""
+func _job_status(who: String) -> String:
 	match state:
-		State.ALONGSIDE:
-			return "Alongside at " + wharf_name()
-		State.LEAVING:
-			return "Leaving " + wharf_name()
 		State.OUTBOUND:
 			return "Heading out to meet " + who
-		State.STANDING_BY:
-			return "Standing by for " + who
 		State.CLOSING:
 			return "Taking station on " + who
 		State.WORKING:
 			return "Escorting " + who
 		State.SHEERING:
 			return "Escort done · leaving " + who
-		State.WAITING:
-			return "Waiting to come alongside at " + wharf_name()
-		State.ARRIVING:
-			return "Coming alongside at " + wharf_name()
-	if helm and helm.give_way_why != "":
-		return helm.give_way_why
-	return "Returning to " + wharf_name()
+	return ""
