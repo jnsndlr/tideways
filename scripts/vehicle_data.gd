@@ -5,62 +5,373 @@ extends RefCounted
 ## Per variant (glb part prefix): size (width, height, length, m) and the centres of
 ## the right-hand head and tail lamps (+Z front; mirror x for the left).
 const VARIANTS := {
-	"sedan_modern": {"size": Vector3(1.840, 1.490, 4.850), "head": Vector3(0.570, 0.665, 2.425), "tail": Vector3(0.595, 0.855, -2.425)},
-	"sedan_sport": {"size": Vector3(1.800, 1.480, 4.600), "head": Vector3(0.600, 0.655, 2.300), "tail": Vector3(0.615, 0.855, -2.300)},
-	"sedan_boxy": {"size": Vector3(1.700, 1.400, 4.620), "head": Vector3(0.580, 0.660, 2.310), "tail": Vector3(0.590, 0.750, -2.310)},
-	"sedan_nineties": {"size": Vector3(1.780, 1.450, 4.800), "head": Vector3(0.560, 0.650, 2.400), "tail": Vector3(0.580, 0.835, -2.400)},
-	"sedan_luxury": {"size": Vector3(1.950, 1.490, 5.350), "head": Vector3(0.650, 0.700, 2.675), "tail": Vector3(0.700, 0.780, -2.675)},
-	"sedan_ev": {"size": Vector3(1.860, 1.470, 4.720), "head": Vector3(0.610, 0.570, 2.360), "tail": Vector3(0.700, 0.905, -2.360)},
-	"sedan_compact": {"size": Vector3(1.720, 1.520, 4.420), "head": Vector3(0.540, 0.645, 2.210), "tail": Vector3(0.555, 0.875, -2.210)},
-	"sedan_exec": {"size": Vector3(1.740, 1.450, 4.750), "head": Vector3(0.530, 0.680, 2.375), "tail": Vector3(0.590, 0.760, -2.375)},
-	"suv_crossover": {"size": Vector3(1.860, 1.801, 4.600), "head": Vector3(0.600, 0.865, 2.300), "tail": Vector3(0.660, 0.995, -2.300)},
-	"suv_threerow": {"size": Vector3(1.930, 1.851, 4.950), "head": Vector3(0.690, 0.885, 2.475), "tail": Vector3(0.652, 1.020, -2.475)},
-	"suv_luxury": {"size": Vector3(2.060, 2.040, 5.400), "head": Vector3(0.730, 1.075, 2.700), "tail": Vector3(0.780, 1.055, -2.700)},
-	"suv_coupe": {"size": Vector3(2.000, 1.690, 5.100), "head": Vector3(0.690, 0.900, 2.550), "tail": Vector3(0.790, 1.065, -2.550)},
-	"suv_ev": {"size": Vector3(1.980, 1.800, 4.950), "head": Vector3(0.750, 0.935, 2.475), "tail": Vector3(0.820, 1.120, -2.475)},
-	"suv_cherokee": {"size": Vector3(1.760, 1.776, 4.250), "head": Vector3(0.640, 0.860, 2.125), "tail": Vector3(0.760, 0.800, -2.125)},
-	"suv_offroad": {"size": Vector3(1.900, 1.998, 4.620), "head": Vector3(0.590, 0.990, 2.310), "tail": Vector3(0.820, 0.870, -2.310)},
-	"suv_nineties": {"size": Vector3(1.750, 1.818, 4.600), "head": Vector3(0.630, 0.840, 2.300), "tail": Vector3(0.743, 0.850, -2.300)},
-	"minivan_family": {"size": Vector3(1.960, 1.852, 5.100), "head": Vector3(0.630, 0.780, 2.550), "tail": Vector3(0.745, 0.945, -2.550)},
-	"minivan_nineties": {"size": Vector3(1.900, 1.755, 4.950), "head": Vector3(0.650, 0.740, 2.475), "tail": Vector3(0.770, 0.820, -2.475)},
-	"minivan_modern": {"size": Vector3(1.960, 1.852, 5.100), "head": Vector3(0.630, 0.770, 2.550), "tail": Vector3(0.745, 0.945, -2.550)},
-	"minivan_bold": {"size": Vector3(1.990, 1.810, 5.170), "head": Vector3(0.685, 0.800, 2.585), "tail": Vector3(0.752, 0.945, -2.585)},
-	"minivan_compact": {"size": Vector3(1.750, 1.700, 4.500), "head": Vector3(0.550, 0.720, 2.250), "tail": Vector3(0.623, 0.865, -2.250)},
-	"minivan_ev": {"size": Vector3(1.980, 1.790, 5.150), "head": Vector3(0.740, 0.780, 2.575), "tail": Vector3(0.780, 0.965, -2.575)},
-	"minivan_boxy": {"size": Vector3(1.880, 1.820, 4.850), "head": Vector3(0.650, 0.780, 2.425), "tail": Vector3(0.790, 0.820, -2.425)},
-	"minivan_suvish": {"size": Vector3(1.990, 1.860, 5.150), "head": Vector3(0.700, 0.850, 2.575), "tail": Vector3(0.752, 0.945, -2.575)},
-	"van_cargo": {"size": Vector3(2.050, 2.540, 5.550), "head": Vector3(0.770, 0.950, 2.775), "tail": Vector3(0.902, 0.960, -2.775)},
-	"van_passenger": {"size": Vector3(2.010, 2.130, 5.750), "head": Vector3(0.680, 0.915, 2.875), "tail": Vector3(0.882, 0.910, -2.875)},
-	"van_hightop": {"size": Vector3(2.020, 2.790, 5.900), "head": Vector3(0.730, 0.940, 2.950), "tail": Vector3(0.895, 0.960, -2.950)},
-	"van_retro": {"size": Vector3(2.000, 2.100, 5.400), "head": Vector3(0.650, 0.885, 2.700), "tail": Vector3(0.880, 0.880, -2.700)},
-	"van_camper": {"size": Vector3(2.000, 2.552, 5.300), "head": Vector3(0.750, 0.880, 2.650), "tail": Vector3(0.890, 0.960, -2.650)},
-	"van_shuttle": {"size": Vector3(2.020, 2.760, 5.900), "head": Vector3(0.730, 0.940, 2.950), "tail": Vector3(0.895, 0.960, -2.950)},
-	"van_compact": {"size": Vector3(1.840, 1.900, 4.750), "head": Vector3(0.630, 0.780, 2.375), "tail": Vector3(0.800, 0.800, -2.375)},
-	"van_overland": {"size": Vector3(2.050, 2.830, 5.550), "head": Vector3(0.770, 1.030, 2.775), "tail": Vector3(0.902, 1.030, -2.775)},
-	"pickup_fullsize": {"size": Vector3(2.030, 1.970, 5.880), "head": Vector3(0.725, 1.080, 2.940), "tail": Vector3(0.913, 1.085, -2.940)},
-	"pickup_midsize": {"size": Vector3(1.860, 1.800, 5.300), "head": Vector3(0.630, 0.920, 2.650), "tail": Vector3(0.840, 0.960, -2.650)},
-	"pickup_squarebody": {"size": Vector3(2.000, 1.810, 5.600), "head": Vector3(0.740, 0.950, 2.800), "tail": Vector3(0.895, 0.950, -2.800)},
-	"pickup_trail": {"size": Vector3(1.940, 1.880, 5.400), "head": Vector3(0.660, 0.950, 2.700), "tail": Vector3(0.870, 1.005, -2.700)},
-	"pickup_dually": {"size": Vector3(2.430, 2.020, 5.900), "head": Vector3(0.760, 1.130, 2.950), "tail": Vector3(0.913, 1.130, -2.950)},
-	"pickup_rock": {"size": Vector3(2.000, 2.230, 5.500), "head": Vector3(0.680, 1.050, 2.750), "tail": Vector3(0.895, 1.120, -2.750)},
-	"pickup_sport": {"size": Vector3(1.960, 1.670, 5.350), "head": Vector3(0.660, 0.830, 2.675), "tail": Vector3(0.875, 0.910, -2.675)},
-	"pickup_compact": {"size": Vector3(1.760, 1.680, 5.100), "head": Vector3(0.640, 0.860, 2.550), "tail": Vector3(0.785, 0.880, -2.550)},
-	"pickup_princess": {"size": Vector3(2.430, 2.720, 5.900), "head": Vector3(0.760, 1.490, 2.950), "tail": Vector3(0.913, 1.490, -2.950)},
-	"truck_box": {"size": Vector3(2.500, 3.600, 10.300), "head": Vector3(0.813, 0.845, 4.956), "tail": Vector3(1.020, 1.105, -5.150)},
-	"truck_reefer": {"size": Vector3(2.500, 3.700, 9.300), "head": Vector3(0.813, 0.845, 4.456), "tail": Vector3(1.020, 1.105, -4.650)},
-	"truck_tank": {"size": Vector3(2.500, 3.000, 9.400), "head": Vector3(0.805, 1.000, 4.440), "tail": Vector3(0.980, 0.825, -4.650)},
-	"truck_step": {"size": Vector3(2.360, 3.000, 7.200), "head": Vector3(0.735, 0.995, 3.400), "tail": Vector3(1.065, 1.075, -3.430)},
-	"tractor_aero": {"size": Vector3(2.500, 4.000, 9.200), "head": Vector3(0.832, 1.100, 4.340), "tail": Vector3(0.920, 0.850, -4.600), "hitch": Vector3(0.000, 1.220, -2.700)},
-	"tractor_midroof": {"size": Vector3(2.500, 3.450, 8.800), "head": Vector3(0.832, 1.100, 4.140), "tail": Vector3(0.920, 0.850, -4.400), "hitch": Vector3(0.000, 1.220, -2.500)},
-	"tractor_day": {"size": Vector3(2.500, 3.040, 6.900), "head": Vector3(0.832, 1.100, 3.190), "tail": Vector3(0.920, 0.850, -3.450), "hitch": Vector3(0.000, 1.220, -2.050)},
-	"tractor_longnose": {"size": Vector3(2.500, 3.900, 7.900), "head": Vector3(0.850, 1.120, 3.190), "tail": Vector3(0.920, 0.850, -3.950), "hitch": Vector3(0.000, 1.220, -2.300)},
-	"tractor_classic": {"size": Vector3(2.500, 3.900, 9.400), "head": Vector3(0.850, 1.120, 3.940), "tail": Vector3(0.920, 0.850, -4.700), "hitch": Vector3(0.000, 1.220, -2.750)},
-	"trailer_van": {"size": Vector3(2.600, 4.100, 16.150), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.070, 1.225, -8.075), "pin": Vector3(0.000, 1.220, 7.175), "axle": Vector3(0.000, 0.000, -6.475)},
-	"trailer_reefer": {"size": Vector3(2.600, 4.100, 16.150), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.070, 1.225, -8.075), "pin": Vector3(0.000, 1.220, 7.175), "axle": Vector3(0.000, 0.000, -6.475)},
-	"trailer_container": {"size": Vector3(2.600, 3.925, 12.500), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.030, 1.215, -6.350), "pin": Vector3(0.000, 1.220, 5.350), "axle": Vector3(0.000, 0.000, -4.850)},
-	"trailer_flatbed": {"size": Vector3(2.600, 1.600, 14.600), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.070, 1.285, -7.300), "pin": Vector3(0.000, 1.220, 6.400), "axle": Vector3(0.000, 0.000, -5.800)},
-	"trailer_logs": {"size": Vector3(2.600, 3.400, 13.000), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(0.870, 1.155, -6.200), "pin": Vector3(0.000, 1.220, 5.600), "axle": Vector3(0.000, 0.000, -4.100)},
-	"trailer_tank": {"size": Vector3(2.600, 3.470, 13.000), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.030, 0.825, -6.400), "pin": Vector3(0.000, 1.220, 5.600), "axle": Vector3(0.000, 0.000, -5.000)},
-	"trailer_dump": {"size": Vector3(2.600, 3.620, 11.000), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.030, 1.255, -5.500), "pin": Vector3(0.000, 1.220, 4.600), "axle": Vector3(0.000, 0.000, -4.100)},
-	"trailer_carhauler": {"size": Vector3(2.600, 3.950, 16.000), "head": Vector3(0.000, 0.000, 0.000), "tail": Vector3(1.010, 0.955, -8.000), "pin": Vector3(0.000, 1.220, 7.100), "axle": Vector3(0.000, 0.000, -6.700)},
+	"sedan_modern":
+	{
+		"size": Vector3(1.840, 1.490, 4.850),
+		"head": Vector3(0.570, 0.665, 2.425),
+		"tail": Vector3(0.595, 0.855, -2.425)
+	},
+	"sedan_sport":
+	{
+		"size": Vector3(1.800, 1.480, 4.600),
+		"head": Vector3(0.600, 0.655, 2.300),
+		"tail": Vector3(0.615, 0.855, -2.300)
+	},
+	"sedan_boxy":
+	{
+		"size": Vector3(1.700, 1.400, 4.620),
+		"head": Vector3(0.580, 0.660, 2.310),
+		"tail": Vector3(0.590, 0.750, -2.310)
+	},
+	"sedan_nineties":
+	{
+		"size": Vector3(1.780, 1.450, 4.800),
+		"head": Vector3(0.560, 0.650, 2.400),
+		"tail": Vector3(0.580, 0.835, -2.400)
+	},
+	"sedan_luxury":
+	{
+		"size": Vector3(1.950, 1.490, 5.350),
+		"head": Vector3(0.650, 0.700, 2.675),
+		"tail": Vector3(0.700, 0.780, -2.675)
+	},
+	"sedan_ev":
+	{
+		"size": Vector3(1.860, 1.470, 4.720),
+		"head": Vector3(0.610, 0.570, 2.360),
+		"tail": Vector3(0.700, 0.905, -2.360)
+	},
+	"sedan_compact":
+	{
+		"size": Vector3(1.720, 1.520, 4.420),
+		"head": Vector3(0.540, 0.645, 2.210),
+		"tail": Vector3(0.555, 0.875, -2.210)
+	},
+	"sedan_exec":
+	{
+		"size": Vector3(1.740, 1.450, 4.750),
+		"head": Vector3(0.530, 0.680, 2.375),
+		"tail": Vector3(0.590, 0.760, -2.375)
+	},
+	"suv_crossover":
+	{
+		"size": Vector3(1.860, 1.801, 4.600),
+		"head": Vector3(0.600, 0.865, 2.300),
+		"tail": Vector3(0.660, 0.995, -2.300)
+	},
+	"suv_threerow":
+	{
+		"size": Vector3(1.930, 1.851, 4.950),
+		"head": Vector3(0.690, 0.885, 2.475),
+		"tail": Vector3(0.652, 1.020, -2.475)
+	},
+	"suv_luxury":
+	{
+		"size": Vector3(2.060, 2.040, 5.400),
+		"head": Vector3(0.730, 1.075, 2.700),
+		"tail": Vector3(0.780, 1.055, -2.700)
+	},
+	"suv_coupe":
+	{
+		"size": Vector3(2.000, 1.690, 5.100),
+		"head": Vector3(0.690, 0.900, 2.550),
+		"tail": Vector3(0.790, 1.065, -2.550)
+	},
+	"suv_ev":
+	{
+		"size": Vector3(1.980, 1.800, 4.950),
+		"head": Vector3(0.750, 0.935, 2.475),
+		"tail": Vector3(0.820, 1.120, -2.475)
+	},
+	"suv_cherokee":
+	{
+		"size": Vector3(1.760, 1.776, 4.250),
+		"head": Vector3(0.640, 0.860, 2.125),
+		"tail": Vector3(0.760, 0.800, -2.125)
+	},
+	"suv_offroad":
+	{
+		"size": Vector3(1.900, 1.998, 4.620),
+		"head": Vector3(0.590, 0.990, 2.310),
+		"tail": Vector3(0.820, 0.870, -2.310)
+	},
+	"suv_nineties":
+	{
+		"size": Vector3(1.750, 1.818, 4.600),
+		"head": Vector3(0.630, 0.840, 2.300),
+		"tail": Vector3(0.743, 0.850, -2.300)
+	},
+	"minivan_family":
+	{
+		"size": Vector3(1.960, 1.852, 5.100),
+		"head": Vector3(0.630, 0.780, 2.550),
+		"tail": Vector3(0.745, 0.945, -2.550)
+	},
+	"minivan_nineties":
+	{
+		"size": Vector3(1.900, 1.755, 4.950),
+		"head": Vector3(0.650, 0.740, 2.475),
+		"tail": Vector3(0.770, 0.820, -2.475)
+	},
+	"minivan_modern":
+	{
+		"size": Vector3(1.960, 1.852, 5.100),
+		"head": Vector3(0.630, 0.770, 2.550),
+		"tail": Vector3(0.745, 0.945, -2.550)
+	},
+	"minivan_bold":
+	{
+		"size": Vector3(1.990, 1.810, 5.170),
+		"head": Vector3(0.685, 0.800, 2.585),
+		"tail": Vector3(0.752, 0.945, -2.585)
+	},
+	"minivan_compact":
+	{
+		"size": Vector3(1.750, 1.700, 4.500),
+		"head": Vector3(0.550, 0.720, 2.250),
+		"tail": Vector3(0.623, 0.865, -2.250)
+	},
+	"minivan_ev":
+	{
+		"size": Vector3(1.980, 1.790, 5.150),
+		"head": Vector3(0.740, 0.780, 2.575),
+		"tail": Vector3(0.780, 0.965, -2.575)
+	},
+	"minivan_boxy":
+	{
+		"size": Vector3(1.880, 1.820, 4.850),
+		"head": Vector3(0.650, 0.780, 2.425),
+		"tail": Vector3(0.790, 0.820, -2.425)
+	},
+	"minivan_suvish":
+	{
+		"size": Vector3(1.990, 1.860, 5.150),
+		"head": Vector3(0.700, 0.850, 2.575),
+		"tail": Vector3(0.752, 0.945, -2.575)
+	},
+	"van_cargo":
+	{
+		"size": Vector3(2.050, 2.540, 5.550),
+		"head": Vector3(0.770, 0.950, 2.775),
+		"tail": Vector3(0.902, 0.960, -2.775)
+	},
+	"van_passenger":
+	{
+		"size": Vector3(2.010, 2.130, 5.750),
+		"head": Vector3(0.680, 0.915, 2.875),
+		"tail": Vector3(0.882, 0.910, -2.875)
+	},
+	"van_hightop":
+	{
+		"size": Vector3(2.020, 2.790, 5.900),
+		"head": Vector3(0.730, 0.940, 2.950),
+		"tail": Vector3(0.895, 0.960, -2.950)
+	},
+	"van_retro":
+	{
+		"size": Vector3(2.000, 2.100, 5.400),
+		"head": Vector3(0.650, 0.885, 2.700),
+		"tail": Vector3(0.880, 0.880, -2.700)
+	},
+	"van_camper":
+	{
+		"size": Vector3(2.000, 2.552, 5.300),
+		"head": Vector3(0.750, 0.880, 2.650),
+		"tail": Vector3(0.890, 0.960, -2.650)
+	},
+	"van_shuttle":
+	{
+		"size": Vector3(2.020, 2.760, 5.900),
+		"head": Vector3(0.730, 0.940, 2.950),
+		"tail": Vector3(0.895, 0.960, -2.950)
+	},
+	"van_compact":
+	{
+		"size": Vector3(1.840, 1.900, 4.750),
+		"head": Vector3(0.630, 0.780, 2.375),
+		"tail": Vector3(0.800, 0.800, -2.375)
+	},
+	"van_overland":
+	{
+		"size": Vector3(2.050, 2.830, 5.550),
+		"head": Vector3(0.770, 1.030, 2.775),
+		"tail": Vector3(0.902, 1.030, -2.775)
+	},
+	"pickup_fullsize":
+	{
+		"size": Vector3(2.030, 1.970, 5.880),
+		"head": Vector3(0.725, 1.080, 2.940),
+		"tail": Vector3(0.913, 1.085, -2.940)
+	},
+	"pickup_midsize":
+	{
+		"size": Vector3(1.860, 1.800, 5.300),
+		"head": Vector3(0.630, 0.920, 2.650),
+		"tail": Vector3(0.840, 0.960, -2.650)
+	},
+	"pickup_squarebody":
+	{
+		"size": Vector3(2.000, 1.810, 5.600),
+		"head": Vector3(0.740, 0.950, 2.800),
+		"tail": Vector3(0.895, 0.950, -2.800)
+	},
+	"pickup_trail":
+	{
+		"size": Vector3(1.940, 1.880, 5.400),
+		"head": Vector3(0.660, 0.950, 2.700),
+		"tail": Vector3(0.870, 1.005, -2.700)
+	},
+	"pickup_dually":
+	{
+		"size": Vector3(2.430, 2.020, 5.900),
+		"head": Vector3(0.760, 1.130, 2.950),
+		"tail": Vector3(0.913, 1.130, -2.950)
+	},
+	"pickup_rock":
+	{
+		"size": Vector3(2.000, 2.230, 5.500),
+		"head": Vector3(0.680, 1.050, 2.750),
+		"tail": Vector3(0.895, 1.120, -2.750)
+	},
+	"pickup_sport":
+	{
+		"size": Vector3(1.960, 1.670, 5.350),
+		"head": Vector3(0.660, 0.830, 2.675),
+		"tail": Vector3(0.875, 0.910, -2.675)
+	},
+	"pickup_compact":
+	{
+		"size": Vector3(1.760, 1.680, 5.100),
+		"head": Vector3(0.640, 0.860, 2.550),
+		"tail": Vector3(0.785, 0.880, -2.550)
+	},
+	"pickup_princess":
+	{
+		"size": Vector3(2.430, 2.720, 5.900),
+		"head": Vector3(0.760, 1.490, 2.950),
+		"tail": Vector3(0.913, 1.490, -2.950)
+	},
+	"truck_box":
+	{
+		"size": Vector3(2.500, 3.600, 10.300),
+		"head": Vector3(0.813, 0.845, 4.956),
+		"tail": Vector3(1.020, 1.105, -5.150)
+	},
+	"truck_reefer":
+	{
+		"size": Vector3(2.500, 3.700, 9.300),
+		"head": Vector3(0.813, 0.845, 4.456),
+		"tail": Vector3(1.020, 1.105, -4.650)
+	},
+	"truck_tank":
+	{
+		"size": Vector3(2.500, 3.000, 9.400),
+		"head": Vector3(0.805, 1.000, 4.440),
+		"tail": Vector3(0.980, 0.825, -4.650)
+	},
+	"truck_step":
+	{
+		"size": Vector3(2.360, 3.000, 7.200),
+		"head": Vector3(0.735, 0.995, 3.400),
+		"tail": Vector3(1.065, 1.075, -3.430)
+	},
+	"tractor_aero":
+	{
+		"size": Vector3(2.500, 4.000, 9.200),
+		"head": Vector3(0.832, 1.100, 4.340),
+		"tail": Vector3(0.920, 0.850, -4.600),
+		"hitch": Vector3(0.000, 1.220, -2.700)
+	},
+	"tractor_midroof":
+	{
+		"size": Vector3(2.500, 3.450, 8.800),
+		"head": Vector3(0.832, 1.100, 4.140),
+		"tail": Vector3(0.920, 0.850, -4.400),
+		"hitch": Vector3(0.000, 1.220, -2.500)
+	},
+	"tractor_day":
+	{
+		"size": Vector3(2.500, 3.040, 6.900),
+		"head": Vector3(0.832, 1.100, 3.190),
+		"tail": Vector3(0.920, 0.850, -3.450),
+		"hitch": Vector3(0.000, 1.220, -2.050)
+	},
+	"tractor_longnose":
+	{
+		"size": Vector3(2.500, 3.900, 7.900),
+		"head": Vector3(0.850, 1.120, 3.190),
+		"tail": Vector3(0.920, 0.850, -3.950),
+		"hitch": Vector3(0.000, 1.220, -2.300)
+	},
+	"tractor_classic":
+	{
+		"size": Vector3(2.500, 3.900, 9.400),
+		"head": Vector3(0.850, 1.120, 3.940),
+		"tail": Vector3(0.920, 0.850, -4.700),
+		"hitch": Vector3(0.000, 1.220, -2.750)
+	},
+	"trailer_van":
+	{
+		"size": Vector3(2.600, 4.100, 16.150),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.070, 1.225, -8.075),
+		"pin": Vector3(0.000, 1.220, 7.175),
+		"axle": Vector3(0.000, 0.000, -6.475)
+	},
+	"trailer_reefer":
+	{
+		"size": Vector3(2.600, 4.100, 16.150),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.070, 1.225, -8.075),
+		"pin": Vector3(0.000, 1.220, 7.175),
+		"axle": Vector3(0.000, 0.000, -6.475)
+	},
+	"trailer_container":
+	{
+		"size": Vector3(2.600, 3.925, 12.500),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.030, 1.215, -6.350),
+		"pin": Vector3(0.000, 1.220, 5.350),
+		"axle": Vector3(0.000, 0.000, -4.850)
+	},
+	"trailer_flatbed":
+	{
+		"size": Vector3(2.600, 1.600, 14.600),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.070, 1.285, -7.300),
+		"pin": Vector3(0.000, 1.220, 6.400),
+		"axle": Vector3(0.000, 0.000, -5.800)
+	},
+	"trailer_logs":
+	{
+		"size": Vector3(2.600, 3.400, 13.000),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(0.870, 1.155, -6.200),
+		"pin": Vector3(0.000, 1.220, 5.600),
+		"axle": Vector3(0.000, 0.000, -4.100)
+	},
+	"trailer_tank":
+	{
+		"size": Vector3(2.600, 3.470, 13.000),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.030, 0.825, -6.400),
+		"pin": Vector3(0.000, 1.220, 5.600),
+		"axle": Vector3(0.000, 0.000, -5.000)
+	},
+	"trailer_dump":
+	{
+		"size": Vector3(2.600, 3.620, 11.000),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.030, 1.255, -5.500),
+		"pin": Vector3(0.000, 1.220, 4.600),
+		"axle": Vector3(0.000, 0.000, -4.100)
+	},
+	"trailer_carhauler":
+	{
+		"size": Vector3(2.600, 3.950, 16.000),
+		"head": Vector3(0.000, 0.000, 0.000),
+		"tail": Vector3(1.010, 0.955, -8.000),
+		"pin": Vector3(0.000, 1.220, 7.100),
+		"axle": Vector3(0.000, 0.000, -6.700)
+	},
 }

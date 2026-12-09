@@ -1,7 +1,8 @@
 class_name SettingsPanel
 extends Control
 ## Settings overlay, opened from the title screen or the in-game sidebar.
-## Sound: Master, Music, Radio calls, Interface sounds and Environment sounds volume. Changes apply and save as the sliders move.
+## Sound: Master, Music, Radio calls, Interface sounds and Environment sounds volume.
+## Changes apply and save as the sliders move.
 ## Display: on/off options (GameSettings.FLAGS).
 
 const PANEL_BG := Color(0.07, 0.11, 0.13, 0.96)

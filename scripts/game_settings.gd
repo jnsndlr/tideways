@@ -9,6 +9,15 @@ const PATH := "user://settings.cfg"
 ## Bus name -> default volume.
 const VOLUMES := {"Master": 0.8, "Music": 0.7, "Radio": 0.8, "Effects": 0.7, "Ambience": 0.7}
 
+## On/off options under [display].
+const FLAGS := {
+	"floating_costs": false,
+	"show_routes": true,
+	"show_names": true,
+	"show_areas": true,
+	"weather_pinned": true
+}
+
 static var _cfg: ConfigFile
 static var _path := PATH
 
@@ -42,11 +51,6 @@ static func set_volume(bus: String, v: float) -> Error:
 	if err == OK:
 		_apply(bus)
 	return err
-
-
-## On/off options under [display].
-const FLAGS := {"floating_costs": false, "show_routes": true, "show_names": true,
-	"show_areas": true, "weather_pinned": true}
 
 
 static func flag(key: String) -> bool:

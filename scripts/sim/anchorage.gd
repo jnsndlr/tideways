@@ -21,7 +21,8 @@ const KEEP_FROM_COVES := 360.0
 const KEEP_FROM_ROUTES := 180.0
 const KEEP_FROM_HARBOURS := 270.0
 const KEEP_FROM_HAUL_OUTS := 135.0  # seals' beaches and rocks: don't anchor off them
-const KEEP_FROM_SHIPS := 54.0  # from water the ships can use (their hulls, and a boat swinging at anchor)
+## Allow for the ship hull and a boat swinging at anchor.
+const KEEP_FROM_SHIPS := 54.0
 
 
 # A spot carries its cove's description, not the cove itself: the cove owns its

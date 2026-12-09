@@ -190,7 +190,8 @@ func _refresh_wildlife() -> void:
 		_update("Wildlife appeal", _appeal_text(appeal))
 
 
-## Keep exact half-tenths distinct so the formatter decides ties; retain the sign of a displayed zero.
+## Keep exact half-tenths distinct so the formatter decides ties.
+## Retain the sign of a displayed zero.
 static func _tenth_key(value: float) -> float:
 	var magnitude := absf(value) * 10.0
 	var rounded := roundf(magnitude)

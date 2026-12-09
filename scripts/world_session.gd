@@ -1,5 +1,4 @@
-@abstract
-class_name WorldSession
+@abstract class_name WorldSession
 extends Node3D
 ## Owns construction, live presentation and cancellation of one region.
 
@@ -9,19 +8,22 @@ const GENERATION_END := 0.30
 const WORLD_END := 0.71
 const SCENERY_BATCHES := 4
 const AUTOSAVE_SECONDS := 120.0
+## Frame caps: the sim is slow-paced, so 60 fps is plenty, and nobody is watching
+## when the window is in the background. Headless runs (soak tests) stay uncapped.
+const MAX_FPS := 60
+# By path, so the editor resolves it even before its class list catches up.
+const RefitCrew := preload("res://scripts/world/slip_refit_crew.gd")
+const BACKGROUND_FPS := 15
 
 ## The stage being built runs from build_from to build_to (0..1 of the whole
 ## build); the loading screen sails the ferry between them.
 var build_from := 0.0
 var build_to := 0.0
-
 ## A generated region has no scenario path. Only the authored entry supplies one.
 var save_scenario := ""
 var map: MapData
 var terrain: Terrain
-var _building_backdrop: Backdrop
 var builder: WorldBuilder
-var _slip_guide_parts := SlipGuidesView.MeshParts.new()
 var sim: Simulation
 ## How the company starts (null: a boat on every planned route).
 var scenario: Scenario
@@ -33,7 +35,6 @@ var sky_mat: ShaderMaterial
 var day_cycle: DayCycle
 var clouds: CloudLayer
 var water_mat: ShaderMaterial
-var _wave_time := 0.0
 var route_overlay: MeshInstance3D
 ## Optional layer for regions that draw named water zones.
 var area_overlay: Node3D
@@ -42,37 +43,32 @@ var pinnipeds: Pinnipeds
 var eagles: Eagles
 var cam_attr: CameraAttributesPractical
 var tree_shadows: Array[MultiMeshInstance3D] = []
+## Benchmarks render flat out regardless of focus.
+var uncapped := false
+## Set by LoadingScreen before the scene enters the tree: build the world over
+## several frames, the heavy parts on a worker thread, so the loading screen keeps
+## animating. Left off, startup builds everything at once (tools rely on that).
+var async_build := false
+## The world is fully built.
+var built := false
+
+var _building_backdrop: Backdrop
+var _slip_guide_parts := SlipGuidesView.MeshParts.new()
+var _wave_time := 0.0
 var _tree_shadow_reach := -1.0
 var _ipad_render_scale: IpadRenderScale
 var _previous_max_fps: int
 var _previous_frame_usec := 0
 var _previous_3d_scale := 1.0
 var _previous_aa := Viewport.SCREEN_SPACE_AA_DISABLED
-
-## Frame caps: the sim is slow-paced, so 60 fps is plenty, and nobody is watching
-## when the window is in the background. Headless runs (soak tests) stay uncapped.
-const MAX_FPS := 60
-# By path, so the editor resolves it even before its class list catches up.
-const RefitCrew := preload("res://scripts/world/slip_refit_crew.gd")
-const BACKGROUND_FPS := 15
-## Benchmarks render flat out regardless of focus.
-var uncapped := false
-
-## Set by LoadingScreen before the scene enters the tree: build the world over
-## several frames, the heavy parts on a worker thread, so the loading screen keeps
-## animating. Left off, startup builds everything at once (tools rely on that).
-var async_build := false
 ## Data workers are joined before the scene releases their inputs.
 var _data_thread: Thread
 var _generating: MapGenerator
 var _building_charts: MarineCharts
 var _setup_frames := BuildFrameBudget.new()
-## The world is fully built.
-var built := false
 var _save_game := SaveGame.new()
 var _autosave_timer: Timer
 var _resume_data: Dictionary = {}
-
 
 @abstract func intro(islands: int) -> Array[String]
 @abstract func regenerate() -> void
@@ -162,7 +158,12 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	tree_shadows = builder.tree_shadows
 	water_mat = builder.water_material
 	await _attach_scenery(world, backdrop)
-	print("Map %d built in %d ms: %d islands, %d routes" % [map.map_seed, Time.get_ticks_msec() - t0, map.islands.size(), map.routes.size()])
+	print(
+		(
+			"Map %d built in %d ms: %d islands, %d routes"
+			% [map.map_seed, Time.get_ticks_msec() - t0, map.islands.size(), map.routes.size()]
+		)
+	)
 
 	await _finish_data_work()
 	_building_charts = null
@@ -707,7 +708,9 @@ func _process(delta: float) -> void:
 	# ranges behind.
 	env.fog_depth_begin = rig.distance + 4000.0
 	env.fog_depth_end = rig.distance + 18000.0
-	RenderingServer.global_shader_parameter_set("fog_range", Vector2(env.fog_depth_begin, env.fog_depth_end))
+	RenderingServer.global_shader_parameter_set(
+		"fog_range", Vector2(env.fog_depth_begin, env.fog_depth_end)
+	)
 	env.volumetric_fog_length = clampf(rig.distance * 2.4, 750.0, 4800.0)
 	_update_dof()
 
@@ -802,7 +805,17 @@ func _watch_dredging(terminal: Terminal) -> void:
 func _on_slip_built(i: int, terminal: Terminal) -> void:
 	_dress_slip(terminal, i)
 	builder.build_bought_slip(terminal.town, i)
-	hud.show_toast("SLIP OPEN", "%s's new %s is in use." % [terminal.town.name, "tie-up slip" if terminal.town.slips[i].tie_up else "working slip"], 5.0)
+	hud.show_toast(
+		"SLIP OPEN",
+		(
+			"%s's new %s is in use."
+			% [
+				terminal.town.name,
+				"tie-up slip" if terminal.town.slips[i].tie_up else "working slip"
+			]
+		),
+		5.0
+	)
 
 
 func _dress_slip(terminal: Terminal, i: int) -> void:
@@ -821,4 +834,8 @@ func _on_terminal_opened(terminal: Terminal) -> void:
 	builder.show_terminal(terminal.town)
 	_dress_terminal(terminal)
 	hud.refresh_labels()
-	hud.show_toast("TERMINAL OPEN", "%s's terminal is open. Edit a boat's stops to call there." % terminal.town.name, 6.0)
+	hud.show_toast(
+		"TERMINAL OPEN",
+		"%s's terminal is open. Edit a boat's stops to call there." % terminal.town.name,
+		6.0
+	)

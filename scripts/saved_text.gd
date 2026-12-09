@@ -2,6 +2,7 @@ class_name SavedText
 extends RefCounted
 ## Replace a small text file only after its complete contents are on disk.
 
+
 static func replace(path: String, contents: String) -> Error:
 	if path.begins_with("res://") and not OS.has_feature("editor"):
 		return ERR_FILE_CANT_WRITE

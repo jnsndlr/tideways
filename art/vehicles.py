@@ -655,8 +655,10 @@ with open(_gd, "w") as f:
     f.write("## the right-hand head and tail lamps (+Z front; mirror x for the left).\n")
     f.write("const VARIANTS := {\n")
     for name, d in data.items():
-        extra = "".join(', "%s": %s' % (k, v3(d[k])) for k in ("hitch", "pin", "axle") if k in d)
-        f.write('\t"%s": {"size": %s, "head": %s, "tail": %s%s},\n' % (name, v3(d["size"]), v3(d["head"]), v3(d["tail"]), extra))
+        f.write(f'\t"{name}":\n\t{{\n')
+        fields = [f'\t\t"{key}": {v3(value)}' for key, value in d.items()]
+        f.write(",\n".join(fields))
+        f.write("\n\t},\n")
     f.write("}\n")
 result = tris
 
