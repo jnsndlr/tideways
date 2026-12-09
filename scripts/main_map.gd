@@ -6,17 +6,30 @@ extends WorldSession
 ## --full-network, --scenario=NAME (maps/NAME.json) and --pick=NAME (select an island).
 
 ## The starter islands. If the layout file is missing, a fresh one is rolled with these.
-const ISLAND_NAMES := ["Port Rosario", "Madrona Island", "Cypress Island", "Juniper Island",
-	"Bracken Island", "Kestrel Island", "Gullrock Island", "San Vela Island", "Cordero Landing",
-	"Eagle Island"]
+const ISLAND_NAMES := [
+	"Port Rosario",
+	"Madrona Island",
+	"Cypress Island",
+	"Juniper Island",
+	"Bracken Island",
+	"Kestrel Island",
+	"Gullrock Island",
+	"San Vela Island",
+	"Cordero Landing",
+	"Eagle Island"
+]
 
 ## The editor reads and updates the working layout across rebuilds.
 var layout: MapLayout:
-	get: return RegionEntryState.layout
-	set(value): RegionEntryState.layout = value
+	get:
+		return RegionEntryState.layout
+	set(value):
+		RegionEntryState.layout = value
 var unsaved: bool:
-	get: return RegionEntryState.unsaved
-	set(value): RegionEntryState.unsaved = value
+	get:
+		return RegionEntryState.unsaved
+	set(value):
+		RegionEntryState.unsaved = value
 
 var editor: IslandEditor
 var _played_scenario := ""
@@ -136,7 +149,6 @@ func show_dock_sites(town: MapData.Town) -> void:
 	)
 
 
-
 ## Builds the whole map again from the working layout.
 func rebuild() -> void:
 	RegionEntryState.editor_restore = {
@@ -150,8 +162,18 @@ func rebuild() -> void:
 
 
 func intro(islands: int) -> Array[String]:
-	return ["MAIN MAP", "%d islands · %d route%s%s.\nPress I to edit the islands." % [
-		islands, map.routes.size(), "" if map.routes.size() == 1 else "s", " · unsaved layout" if unsaved else ""]]
+	return [
+		"MAIN MAP",
+		(
+			"%d islands · %d route%s%s.\nPress I to edit the islands."
+			% [
+				islands,
+				map.routes.size(),
+				"" if map.routes.size() == 1 else "s",
+				" · unsaved layout" if unsaved else ""
+			]
+		)
+	]
 
 
 ## G makes a new map in the sandbox; here the layout is authored.
