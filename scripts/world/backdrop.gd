@@ -494,12 +494,12 @@ func _build_trees() -> void:
 			mm.use_colors = true
 			mm.mesh = levels[l][0]
 			mm.instance_count = idx.size()
-			WorldBuilder.fill_multimesh(mm, _trees, _tree_cols, idx)
+			mm.buffer = MultiMeshTile.pack_instances(_trees, _tree_cols, idx)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			# Dense forest hides its own floor; their shadows aren't worth the cascades.
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var slack := WorldBuilder.tile_slack(levels[l][0], idx, _trees)
+			var slack := MultiMeshTile.visibility_slack(levels[l][0], idx, _trees)
 			TreeLod.dither_lod(
 				mmi,
 				levels[l][0],
