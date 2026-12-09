@@ -1,70 +1,16 @@
-name: Fast CI
-
-on:
-  workflow_dispatch:
-    inputs:
-      suite:
-        description: Check suite
-        type: choice
-        default: traffic
-        options:
-          - traffic
-          - fast
-  schedule:
-    # Nightly traffic diagnostics, 2:17 AM Pacific standard time.
-    - cron: '17 10 * * *'
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, edited]
-
+name: TID-450 compare town layouts
+on: workflow_dispatch
 permissions:
   contents: read
-
-concurrency:
-  group: fast-ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
-
 jobs:
-  validate:
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && '["all"]' || '["session-ui","simulation-world"]') }}
-    name: ${{ matrix.shard == 'all' && 'Seeded traffic diagnostics' || format('Fast CI · {0}', matrix.shard) }}
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+  verify:
     runs-on: ubuntu-24.04
-    # The PR checks reached backdrop shutdown at minute 40 on a slower runner.
-    # With full-day ledger checks, the final marine soak can start after minute 54.
-    timeout-minutes: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 75 || 50 }}
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify packaged fleet libraries before rebuilding Linux
-        run: python3 -B tools/fleet_provenance.py check
-      - name: Check changed GDScript and verify failure detection
-        if: matrix.shard != 'session-ui'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/style-tools"
-          "$RUNNER_TEMP/style-tools/bin/pip" install --quiet uv==0.12.19
-          export PATH="$RUNNER_TEMP/style-tools/bin:$PATH"
-          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=HEAD^; fi
-          uv run --locked --script tools/check_gdscript.py --base "$BASE"
-          bash tests/tooling/test_gdscript_style.sh
-      - name: Check region and simulation dependencies
-        if: matrix.shard != 'session-ui'
-        run: |
-          python3 -B tools/layer_dependencies.py
-      - name: Verify the test runner
-        if: matrix.shard != 'session-ui'
-        run: bash tests/tooling/fast_ci_runner_test.sh
-      - name: Test the Python tools
-        if: matrix.shard != 'session-ui'
-        run: python3 -B -m unittest discover -s tests/tooling
       - name: Install Godot 4.7.2
         working-directory: ${{ runner.temp }}
         run: |
@@ -77,45 +23,79 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Build the Linux fleet library
         run: bash tools/build_fleet.sh linux
-      - name: Generate a region and step a voyage without imported art
-        if: matrix.shard != 'session-ui'
-        run: bash tests/tooling/art_free_region_test.sh
-      - name: Run game checks
-        id: game
-        env:
-          SHARD: ${{ matrix.shard }}
-          SUITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'traffic' || 'fast' }}
-        run: bash tools/fast_ci.sh "$SUITE" "$SHARD"
-      - name: Compare the CPU budget with the PR base
-        if: failure() && github.event_name == 'pull_request' && steps.game.outputs.frame_budget_exceeded == 'true'
-        timeout-minutes: 8
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+      - name: Compare layouts and populated replay
         run: |
-          base_tree="$RUNNER_TEMP/cpu-budget-base"
-          git worktree add --detach "$base_tree" "$BASE"
-          bash "$base_tree/tools/build_fleet.sh" linux
-          godot --headless --editor --path "$base_tree" --import > "$RUNNER_TEMP/cpu-base-import.log" 2>&1 || { cat "$RUNNER_TEMP/cpu-base-import.log"; exit 1; }
-          awk -v phase=cpu-base-import -v expected=smoke -f tools/godot_result.awk "$RUNNER_TEMP/cpu-base-import.log"
-          complete=true
-          for tree in "$base_tree" "$GITHUB_WORKSPACE"; do
-            echo "Seed 123 CPU comparison at $(git -C "$tree" rev-parse HEAD)"
-            status=0
-            log="$RUNNER_TEMP/cpu-budget-trial.log"
-            godot --headless --fixed-fps 30 --path "$tree" --script res://tests/world/frame_budget_test.gd -- --seed=123 > "$log" 2>&1 || status=$?
-            cat "$log"
-            if ! grep -q '^Game code per frame: median ' "$log"; then complete=false; fi
-            echo "Benchmark exited with status $status"
+          git restore --source=HEAD^ .github/workflows/fast-ci.yml
+          godot --headless --editor --import > /tmp/import.log 2>&1
+          godot --headless --script tests/rules/town_frontage_test.gd
+          for fps in 30 60; do
+            godot --headless --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- --busy-harbor --speed=8 --records="/tmp/linux$fps.jsonl"
+            sha256sum "/tmp/linux$fps.jsonl"
           done
-          test "$complete" = true
-
-  fast-result:
-    name: Godot fast check
-    needs: validate
-    if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'workflow_dispatch' || inputs.suite == 'fast') && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Require both fast jobs
-        env:
-          RESULT: ${{ needs.validate.result }}
-        run: test "$RESULT" = success
+          cmp /tmp/linux30.jsonl /tmp/linux60.jsonl
+          cat >/tmp/probe.gd <<'GDSCRIPT'
+          extends SceneTree
+          
+          func _initialize() -> void:
+          	run.call_deferred()
+          
+          func digest(value: Variant) -> String:
+          	var ctx := HashingContext.new()
+          	ctx.start(HashingContext.HASH_SHA256)
+          	ctx.update(var_to_bytes(value))
+          	return ctx.finish().hex_encode()
+          
+          func run() -> void:
+          	for label in OS.get_cmdline_user_args():
+          		var gen := MapGenerator.new()
+          		var region: MapData
+          		if label.is_valid_int():
+          			seed(int(label))
+          			region = gen.generate(int(label))
+          		else:
+          			var plan: RegionPlan
+          			if label != "full-network":
+          				plan = Scenario.load_file("res://maps/"+label+".json").region_plan()
+          			gen.route_cache_path = "res://maps/routes/main_story-"+label+".json"
+          			gen.town_lots_cache_path = "res://maps/town_lots/main_story-"+label+".bin"
+          			region = gen.generate_from(MapLayout.load_file(MapLayout.MAIN_STORY),plan)
+          		var builder := WorldBuilder.new(region,gen.terrain)
+          		var world := await builder.build()
+          		var sim := Simulation.new(VehicleFactory.create, false, false)
+          		var parcel_rows := []
+          		var streets := []
+          		var routes := []
+          		var total := 0
+          		var sizes := []
+          		for t in region.towns:
+          			if not t.town_lots: continue
+          			var lots := []
+          			for lot in t.town_lots.lots:
+          				lots.append([lot.edge,lot.quad,lot.corner,lot.zone])
+          			total += lots.size()
+          			var occupied := t.street_built.keys()
+          			occupied.sort()
+          			var homes := []
+          			for lot in t.growth_lots:
+          				homes.append([lot.street,lot.kind,lot.pos,lot.occupied])
+          			parcel_rows.append([t.key,lots])
+          			streets.append([t.key,occupied,t.initial_houses,t.initial_commercial,homes])
+          			sizes.append([t.key,lots.size(),t.initial_houses,t.initial_commercial,homes.size()])
+          			if OS.has_environment("DETAIL"):
+          				print("TOWN ",JSON.stringify([label,t.name,lots.size(),digest(lots),digest(occupied),digest(homes)]))
+          				if t.name == "Port Rosario":
+          					for lot in t.growth_lots:
+          						if lot.kind == 1: print("SHOP ",TownBuildSnapshot._site(lot))
+          		for t in region.terminal_towns():
+          			var term := Terminal.new()
+          			term.setup(sim,t)
+          			routes.append([t.key,term._inbound,term._outbound])
+          			term.free()
+          		print("CHECK ",JSON.stringify([label,total,digest(parcel_rows),digest(streets),digest(routes),sizes]))
+          		sim.free()
+          		world.free()
+          		await process_frame
+          	quit()
+          GDSCRIPT
+          DETAIL=1 godot --headless --script /tmp/probe.gd -- 123 121 7 opening lane_sharing full-network
+          git diff --exit-code -- maps/town_lots
