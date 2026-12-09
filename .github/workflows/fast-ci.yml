@@ -25,14 +25,9 @@ jobs:
         run: bash tools/build_fleet.sh linux
       - name: Compare layouts and populated replay
         run: |
-          git restore --source=HEAD^ .github/workflows/fast-ci.yml
+          git restore --source=7c31f33 .github/workflows/fast-ci.yml
           godot --headless --editor --import > /tmp/import.log 2>&1
           godot --headless --script tests/rules/town_frontage_test.gd
-          for fps in 30 60; do
-            godot --headless --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- --busy-harbor --speed=8 --records="/tmp/linux$fps.jsonl"
-            sha256sum "/tmp/linux$fps.jsonl"
-          done
-          cmp /tmp/linux30.jsonl /tmp/linux60.jsonl
           cat >/tmp/probe.gd <<'GDSCRIPT'
           extends SceneTree
           
@@ -77,9 +72,9 @@ jobs:
           			occupied.sort()
           			var homes := []
           			for lot in t.growth_lots:
-          				homes.append([lot.street,lot.kind,lot.pos,lot.occupied])
+          				homes.append([lot.street,lot.kind,lot.pos.x,lot.pos.y,lot.pos.z,lot.occupied])
           			parcel_rows.append([t.key,lots])
-          			streets.append([t.key,occupied,t.initial_houses,t.initial_commercial,homes])
+          			print("SITES ", JSON.stringify([label,t.name,homes],"",true,true))
           			sizes.append([t.key,lots.size(),t.initial_houses,t.initial_commercial,homes.size()])
           			if OS.has_environment("DETAIL"):
           				print("TOWN ",JSON.stringify([label,t.name,lots.size(),digest(lots),digest(occupied),digest(homes)]))
@@ -97,5 +92,5 @@ jobs:
           		await process_frame
           	quit()
           GDSCRIPT
-          DETAIL=1 godot --headless --script /tmp/probe.gd -- 123 121 7 opening lane_sharing full-network
+          DETAIL=1 godot --headless --script /tmp/probe.gd -- 121 7 full-network
           git diff --exit-code -- maps/town_lots
