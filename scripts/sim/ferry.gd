@@ -139,20 +139,16 @@ var stranded_refunds: float:
 
 var sim: Simulation
 var free_sail := false
-var _operating_costs: FerryOperatingCosts
 var dwell: FerryDwell
 var fc: FerryClass
 var route: MapData.Route
 var fleet_key := ""                 # follows the hull through renames and route changes
 var schedule: Scenario.Schedule     # the stops she runs (null when restored from a save)
-var _offsets: Array[float] = []  # plan_offsets(stops), cached
 var late_by := 0.0           # minutes late she left her last stop
-var _yaw_cache := {}  # route id -> _yaws for it
 var ferry_name := ""
 var term_a: Terminal
 var term_b: Terminal
 # Compatibility properties expose one owner to traffic, UI and setup callers.
-var _right_of_way := FerryRightOfWay.new(self)
 var voyage := FerryVoyage.new()
 var state: FerryVoyage.State:
 	get: return voyage.state
@@ -169,7 +165,6 @@ var traveled: float:      # how far the hull's centre has come, dock to dock
 var trips: int:
 	get: return voyage.trips
 	set(value): voyage.trips = value
-var _pace := FerryPace.new()
 var pace: int:
 	get: return _pace.selected
 var captain: Captain:
@@ -190,7 +185,6 @@ var previous_crossing: float:
 var previous_crossing_captain: Captain:
 	get:
 		return captain_assignment.previous_crossing_captain
-var _forecasts := {}              # captain id -> unhindered crossing minutes on this route
 var aboard: Array[Vehicle] = []
 ## In service at her working slip, or laid up: moving to, lying at, or coming
 ## back from a tie-up slip at the terminal she is at (`here()`).
@@ -209,7 +203,6 @@ var condition := 1.0
 ## only a placeholder (the route she was delivered on) and draw no service.
 var assigned := true
 var tow: DeliveryTow             # bringing her in (or, sold, away) while berth is DELIVERING
-var _occupied_slip_blocker: Ferry
 var lay_up_requested: bool:
 	get:
 		return lay_up.lay_up_requested
@@ -219,6 +212,13 @@ var return_requested: bool:
 var tie_up: int:
 	get:
 		return lay_up.tie_up
+var _operating_costs: FerryOperatingCosts
+var _offsets: Array[float] = []  # plan_offsets(stops), cached
+var _yaw_cache := {}  # route id -> _yaws for it
+var _right_of_way := FerryRightOfWay.new(self)
+var _pace := FerryPace.new()
+var _forecasts := {}  # captain id -> unhindered crossing minutes on this route
+var _occupied_slip_blocker: Ferry
 var _turn_t: float:
 	get:
 		return manual_orders._turn_t

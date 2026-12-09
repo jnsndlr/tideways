@@ -15,33 +15,44 @@ extends WharfBoat
 ## the boat keeps clear of the ship itself, its helm steering round it until it
 ## is working with it, and never moving any nearer its hull than it is.
 
-enum State { ALONGSIDE, LEAVING, OUTBOUND, STANDING_BY, CLOSING, WORKING, SHEERING, RETURNING, WAITING, ARRIVING }
+enum State {
+	ALONGSIDE,
+	LEAVING,
+	OUTBOUND,
+	STANDING_BY,
+	CLOSING,
+	WORKING,
+	SHEERING,
+	RETURNING,
+	WAITING,
+	ARRIVING
+}
 
 const GOAL_R := 42.0
 const HOLD_R := 30.0
-const STANDOFF := 120.0         # off the ship's track, standing by
-const CLOSE_FROM := 510.0      # starts closing in from this far from its station
-const PURSUE_GAIN := 0.35      # closing speed (m/s) per metre off station
-const MATCHED := 1.8           # this near its station, its course and speed matched, it holds there
+const STANDOFF := 120.0  # off the ship's track, standing by
+const CLOSE_FROM := 510.0  # starts closing in from this far from its station
+const PURSUE_GAIN := 0.35  # closing speed (m/s) per metre off station
+const MATCHED := 1.8  # this near its station, its course and speed matched, it holds there
 const HARBOUR_CLEAR := 330.0
-const ALIGNED := 0.04          # (rad) it only closes the last of the gap once its course is the ship's
+const ALIGNED := 0.04  # (rad) it only closes the last of the gap once its course is the ship's
 
 var state := State.ALONGSIDE
-var ship: CargoShip            # the ship it is working with (or bound for)
-var side := 1.0                # the ship's side it works: +1 starboard, -1 port
+var ship: CargoShip  # the ship it is working with (or bound for)
+var side := 1.0  # the ship's side it works: +1 starboard, -1 port
 var jobs := 0
 var _goal_timer := 0.0
-var _gap := 0.0                # how far off the ship's side its station is now
+var _gap := 0.0  # how far off the ship's side its station is now
 var _locked := false:
 	set(value):
 		_locked = value
 		# A locked tender follows the ship's completed turn on this frame.
 		process_priority = ship.process_priority + 1 if value else 0
-var _along := 0.0              # how far its station has dropped back along the ship (sheering off)
-var _holding := false          # lying stopped at its standby or waiting spot
-
+var _along := 0.0  # how far its station has dropped back along the ship (sheering off)
+var _holding := false  # lying stopped at its standby or waiting spot
 
 # --- Hooks ----------------------------------------------------------------------------
+
 
 ## Its station in the ship's frame: x along the ship from its centre (+ forward),
 ## y out from the ship's side (beyond both hulls), for gap `g`.
@@ -90,9 +101,12 @@ func _sheer(delta: float) -> bool:
 
 # --- Jobs -----------------------------------------------------------------------------
 
+
 ## Free for a new job (alongside at the station, or heading back to it).
 func available() -> bool:
-	return not is_instance_valid(ship) and state in [State.ALONGSIDE, State.RETURNING, State.WAITING]
+	return (
+		not is_instance_valid(ship) and state in [State.ALONGSIDE, State.RETURNING, State.WAITING]
+	)
 
 
 ## How long it would take to get to `p` from where it is (seconds), including
@@ -145,7 +159,9 @@ func _set_out(_meet: Vector2) -> void:
 ## as far ahead as it can get to before the ship does, in open water deep enough
 ## for it (further in towards the track, or further along, if not).
 func _standby_point() -> Vector2:
-	var lead := clampf(pos2().distance_to(ship.pos2()) * ship.speed / maxf(cruise, 0.3), 180.0, 1200.0)
+	var lead := clampf(
+		pos2().distance_to(ship.pos2()) * ship.speed / maxf(cruise, 0.3), 180.0, 1200.0
+	)
 	var shoal := -spec.draft - 3.0
 	for more: float in [0.0, 240.0, 480.0, -120.0]:
 		var at := clampf(ship.s + lead + more, ship.s + 120.0, ship.path.length)
@@ -158,7 +174,10 @@ func _standby_point() -> Vector2:
 			if traffic.nav.open_at(q, false) and traffic.sim.terrain.height_at(q.x, q.y) < shoal:
 				return q
 			off -= 18.0
-	return ship.ahead(lead) + Vector2(-ship.heading2().y, ship.heading2().x) * side * (ship.hull_radius + 60.0)
+	return (
+		ship.ahead(lead)
+		+ Vector2(-ship.heading2().y, ship.heading2().x) * side * (ship.hull_radius + 60.0)
+	)
 
 
 func _head_home() -> void:
@@ -178,6 +197,7 @@ func _release_ship() -> void:
 
 # --- Each frame -----------------------------------------------------------------------
 
+
 func _process(delta: float) -> void:
 	_bob += delta
 	# (A freed ship compares equal to null.)
@@ -196,12 +216,20 @@ func _process(delta: float) -> void:
 			_navigate(delta)
 	var under_way := state != State.ALONGSIDE
 	var d := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	wake.update(delta, global_position, d, speed * delta if under_way else 0.0,
-			clampf(speed / cruise, 0.0, 1.0) if under_way else 0.0, under_way and speed > 0.3)
+	wake.update(
+		delta,
+		global_position,
+		d,
+		speed * delta if under_way else 0.0,
+		clampf(speed / cruise, 0.0, 1.0) if under_way else 0.0,
+		under_way and speed > 0.3
+	)
 
 
 func _on_job() -> bool:
-	return state in [State.OUTBOUND, State.STANDING_BY, State.CLOSING, State.WORKING, State.SHEERING]
+	return (
+		state in [State.OUTBOUND, State.STANDING_BY, State.CLOSING, State.WORKING, State.SHEERING]
+	)
 
 
 ## Its ship has gone (out of the map): home.
@@ -285,7 +313,10 @@ func _ready_to_close() -> bool:
 	var right := Vector2(-h.y, h.x)
 	var lat := rel.dot(right) * side
 	var along := rel.dot(h)
-	return lat > ship.hull_radius + hull_radius + 24.0 or along < -(ship.half_seg + ship.hull_radius + hull_radius + 30.0)
+	return (
+		lat > ship.hull_radius + hull_radius + 24.0
+		or along < -(ship.half_seg + ship.hull_radius + hull_radius + 30.0)
+	)
 
 
 func _start_closing() -> void:
@@ -365,7 +396,11 @@ func _keep_station(delta: float) -> void:
 		var along_now := rel.dot(h)
 		var lat_now := rel.dot(right) * side
 		if lat_now < wide and along_now < -ship.half_seg:
-			st = ship.pos2() - h * (ship.half_seg + ship.hull_radius + 30.0) + right * side * (wide + 24.0)
+			st = (
+				ship.pos2()
+				- h * (ship.half_seg + ship.hull_radius + 30.0)
+				+ right * side * (wide + 24.0)
+			)
 		# Ahead of the ship's bow and close to its track: straight out to the side
 		# first, never across its bow.
 		elif lat_now < wide + 6.0 and along_now > ship.half_seg:
@@ -380,7 +415,10 @@ func _keep_station(delta: float) -> void:
 		var v := h * ship.speed + off.limit_length(180.0) * PURSUE_GAIN
 		# Near the ship it never turns back against the ship's way: to drop back
 		# it eases off and lets the ship draw ahead.
-		if absf(rel.dot(h)) < ship.half_seg + ship.hull_radius + 75.0 and absf(rel.dot(right)) < wide + 75.0:
+		if (
+			absf(rel.dot(h)) < ship.half_seg + ship.hull_radius + 75.0
+			and absf(rel.dot(right)) < wide + 75.0
+		):
 			var va := maxf(v.dot(h), ship.speed * 0.35)
 			v = h * va + (v - h * v.dot(h))
 		var want := v.length()
@@ -392,11 +430,15 @@ func _keep_station(delta: float) -> void:
 		var target := minf(minf(want, cruise), yielding.safe_speed())
 		# Land in the way of the straight run in: round it under the helm, then
 		# try again.
-		if not _water_line(pos2(), pos2() + Vector2(sin(want_yaw), cos(want_yaw)) * (24.0 + speed * 4.0)):
+		if not _water_line(
+			pos2(), pos2() + Vector2(sin(want_yaw), cos(want_yaw)) * (24.0 + speed * 4.0)
+		):
 			_break_off()
 			return
 		var yaw := rotate_toward(_yaw, want_yaw, spec.turn * 1.5 * delta)
-		speed = move_toward(speed, target, (spec.accel if target > speed else spec.decel) * 1.5 * delta)
+		speed = move_toward(
+			speed, target, (spec.accel if target > speed else spec.decel) * 1.5 * delta
+		)
 		var d := Vector2(sin(yaw), cos(yaw))
 		var p := pos2() + d * speed * delta
 		# Never closer in against the ship than three metres (its station is further
@@ -409,7 +451,11 @@ func _keep_station(delta: float) -> void:
 			yaw = rotate_toward(_yaw, ship_yaw, spec.turn * delta)
 			speed = ship.speed
 			d = Vector2(sin(yaw), cos(yaw))
-			p = pos2() + h * ship.speed * delta + right * side * (1.8 if ship_new > 1.5 else 4.5) * delta
+			p = (
+				pos2()
+				+ h * ship.speed * delta
+				+ right * side * (1.8 if ship_new > 1.5 else 4.5) * delta
+			)
 			if _ship_gap(p, yaw) < minf(0.9, ship_now):
 				p = pos2() + h * ship.speed * delta
 		# Never into another hull, even swinging its stern round.
@@ -419,8 +465,12 @@ func _keep_station(delta: float) -> void:
 			position = Vector3(p.x, position.y, p.y)
 		else:
 			speed = 0.0
-		if _lockable() and off.length() < MATCHED and absf(speed - ship.speed) < 1.2 \
-				and absf(angle_difference(_yaw, ship_yaw)) < 0.15:
+		if (
+			_lockable()
+			and off.length() < MATCHED
+			and absf(speed - ship.speed) < 1.2
+			and absf(angle_difference(_yaw, ship_yaw)) < 0.15
+		):
 			_locked = true
 	position.y = sin(_bob * 1.1) * 0.15
 	_pose(delta)
@@ -499,6 +549,7 @@ func _pick_side(sh: CargoShip, prefer: float, s0: float, s1: float) -> float:
 
 
 # --- Vessel ---------------------------------------------------------------------------
+
 
 func _alongside() -> bool:
 	return state == State.ALONGSIDE
