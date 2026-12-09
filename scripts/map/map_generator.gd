@@ -160,26 +160,20 @@ func is_cancelled() -> bool:
 
 ## A random map: rolls a layout from `map_seed`, then builds it.
 func generate(map_seed: int) -> MapData:
-	var region := generate_from(roll_layout(map_seed, NAMES))
-	if region and map_seed == 123:
-		# The seed-123 harbor retains its working fleet when ferry expansion lanes
-		# displace slips. Each entry is [branch lateral metres, sails, yachts].
-		var extensions := {
-			"Bramble Bay": Vector3i(-174, 5, 10),
-			"Tern Island": Vector3i(174, 5, 10),
-			"Sunset Point": Vector3i(162, 5, 10),
-			"Driftwood": Vector3i(-120, 5, 9),
-		}
-		for marina in region.marinas:
-			marina.extra_arm = extensions.get(region.islands[marina.island].name, Vector3i.ZERO)
-	return region
+	return _generate(roll_layout(map_seed, NAMES), null, true)
 
 
 ## Builds the map an authored layout describes: its islands as given, and the
 ## mainland, islets, routes, towns and the rest from its world seed. With a
 ## `plan`, only its terminals are built and only its scheduled stops linked.
 func generate_from(layout: MapLayout, plan: RegionPlan = null) -> MapData:
+	return _generate(layout, plan, false)
+
+
+func _generate(layout: MapLayout, plan: RegionPlan, random_layout: bool) -> MapData:
 	_build(layout, plan)
+	if not is_cancelled():
+		MarinaDockLayout.prepare_region(map, terrain, random_layout, is_cancelled)
 	if is_cancelled():
 		map = null
 		terrain = null

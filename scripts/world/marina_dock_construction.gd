@@ -1,15 +1,9 @@
 class_name MarinaDockConstruction
 extends RefCounted
-## Builds a marina’s dock kit and records the placements needed by traffic and shore scenery.
+## Builds a marina's dock kit and shore scenery from its generated berth plan.
 
 const DockKit := preload("res://scripts/world/dock_kit.gd")
 
-const MARINA_SLIP_BOATS := [
-	"res://assets/models/powerboats/cuddy_runabout.glb",
-	"res://assets/models/powerboats/picnic_launch.glb",
-	"res://assets/models/powerboats/downeast_cruiser.glb",
-	"res://assets/models/powerboats/alloy_pilothouse.glb",
-]
 ## A seaplane float: the outermost seaward arm on one side runs on past its last
 ## finger as plain dock, and a floatplane ties up along its open outer face,
 ## nose in. Needs deep water beside it and a clear run out to sea for take-off.
@@ -26,7 +20,6 @@ const MARINA_FISH_CRATE := "res://assets/models/dock_kit/fish_crate.glb"
 const STAIR_RISE := 1.4  # per 6 m gangway
 const STAIR_FLIGHT := 3  # gangways between landings
 
-var slips: Array[Dictionary] = []
 var water_dock: AirTraffic.WaterDock
 var furniture: ArrayMesh
 var stairs: ArrayMesh
@@ -35,7 +28,6 @@ var stair_top: Vector3
 var _terrain: Terrain
 var _glows: GlowBuilder
 var _island_name: String
-var _seed: int
 
 
 ## The marina from the dock kit: a fixed pier on piles from the shore, a ramp down
@@ -54,7 +46,6 @@ func _assemble(
 	_terrain = ground
 	_glows = lights
 	_island_name = region.islands[m.island].name
-	_seed = region.map_seed
 	var kit := DockKit.new()
 	kit.name = _island_name + " MarinaDocks" + str(m.id)
 	parent.add_child(kit)
@@ -64,7 +55,7 @@ func _assemble(
 		p = kit.add_deck(DockKit.Width.MAIN, p, Vector2(0, 1), DockKit.Support.PILES)
 	p = kit.add_ramp(DockKit.Width.MAIN, p, Vector2(0, 1), DockKit.LOW)
 	kit.add_deck(DockKit.Width.MAIN, p, Vector2(0, 1), DockKit.Support.FLOATS)
-	var layout := MarinaDockLayout.new(region, _terrain, m)
+	var layout := m.dock_plan
 	var reach := layout.reach
 	var h := Vector3(-reach[0], DockKit.LOW, MarinaDockLayout.HEAD_C)
 	for k in roundi((reach[0] + reach[1]) / DockKit.RUN):
@@ -79,149 +70,71 @@ func _assemble(
 			DockKit.Support.FLOATS
 		)
 		kit.add_deck(DockKit.Width.FINGER, fp, Vector2(0, 1), DockKit.Support.FLOATS)
-	_marina_branches(layout, kit, edge)
+	_marina_branches(m, kit, edge)
 	_marina_cliff_stair(m, kit)
 	if not OS.has_environment("TW_NO_DOCK_BAKE"):
 		kit.bake()
-
-
-static func _xz(p: Vector3) -> Vector2:
-	return Vector2(p.x, p.z)
 
 
 ## Branch docks cross the head (the spine) like the ribs of a fish, long runs of
 ## 12 m finger slips down both sides, seaward and, where it is deep enough,
 ## shoreward too. About one slip in five is under a boathouse, kept together at
 ## a branch's outer end; nearly every open slip holds a boat.
-func _marina_branches(layout: MarinaDockLayout, kit: DockKit, edge: float) -> void:
-	var m := layout.marina
-	var extension := layout.extension
+func _marina_branches(m: MapData.Marina, kit: DockKit, edge: float) -> void:
+	var layout := m.dock_plan
 	var xf := m.xform()
 	var mb := MeshBuilder.new()
 	mb.xform = xf
 	_glows.xform = xf
-	var outer: Array = [[], []]
-	for si in 2:
-		var sp := layout.sides[si]
-		var r := RandomNumberGenerator.new()
-		r.seed = sp.seed
-		for bv: float in sp.positions:
-			# Retain this branch's original occupied and covered slips when moved.
-			var side := -1.0 if si == 0 else 1.0
-			var sea: int = 5 + r.randi_range(0, 4) + sp.count
-			var land := r.randi_range(1, 4)
-			var reach_n := _marina_branch(layout, kit, r, bv, 1.0, sea, side, mb, sp.pitch)
-			_marina_branch(layout, kit, r, bv, -1.0, land, side, mb, sp.pitch)
-			var end := int(bv > 0.0)
-			if reach_n > 0 and (outer[end].is_empty() or absf(bv) > absf(outer[end][0])):
-				outer[end] = [bv, signf(bv), reach_n]
-	if extension != Vector3i.ZERO:
-		var r := RandomNumberGenerator.new()
-		r.seed = _seed + m.id
-		var fleet := Vector2i(extension.y, extension.z)
-		var runs := ceili((fleet.x + fleet.y) * 0.5) + 1
-		var side := signf(extension.x)
-		var n := _marina_branch(layout, kit, r, extension.x, 1.0, runs, side, mb, 54.0, fleet)
-		outer[int(side > 0.0)] = [float(extension.x), side, n]
-	outer = outer.filter(func(arm: Array): return not arm.is_empty())
-	_marina_seaplane_dock(m, kit, outer, edge, mb)
+	for branch in layout.branches:
+		_marina_branch(kit, branch, mb)
+	_marina_seaplane_dock(m, kit, layout.outer, edge, mb)
 	if not mb.is_empty():
 		furniture = mb.commit()
 
 
-## One arm of a branch from the head's face at `u0`, `runs` long toward `dir`
-## (+1 seaward), cut short of shallow water.
-## Boats in the seaward arms' slips are real vessels (MarineTraffic spawns them
-## from m.slips); the shoreward arms, boxed in by the head, keep still props.
-func _marina_branch(
-	layout: MarinaDockLayout,
-	kit: DockKit,
-	r: RandomNumberGenerator,
-	bv: float,
-	dir: float,
-	runs: int,
-	side: float,
-	mb: MeshBuilder,
-	pitch: float,
-	resident_fleet := Vector2i.ZERO
-) -> int:
-	var m := layout.marina
+## The shoreward arm has static boats. Traffic supplies the seaward arm’s residents.
+func _marina_branch(kit: DockKit, branch: MarinaBerthPlan.Branch, mb: MeshBuilder) -> void:
+	var bv := branch.bv
+	var dir := branch.dir
+	var n := branch.n
 	var u0 := MarinaDockLayout.HEAD_C + dir * DockKit.MAIN_WIDTH * 0.5
-	var n := layout.branch_runs(bv, dir, runs)
-	if n == 0:
-		return 0
 	var p := Vector3(bv, DockKit.LOW, u0)
 	for i in n:
 		p = kit.add_deck(DockKit.Width.MAIN, p, Vector2(0, dir), DockKit.Support.FLOATS)
-	_marina_furniture(kit, mb, r, bv, u0, dir, n)
-	var fingers := n
-	var covered := maxi(1 if dir > 0 else 0, roundi((fingers - 1) * 2 / 5.0))
+	var dressing_rng := RandomNumberGenerator.new()
+	dressing_rng.state = branch.furniture_state
+	_marina_furniture(kit, mb, dressing_rng, bv, u0, dir, n)
 	for fs: float in [-1.0, 1.0]:
 		var x0 := bv + fs * DockKit.MAIN_WIDTH * 0.5
-		for j in fingers:
+		for j in n:
 			var fp := Vector3(x0, DockKit.LOW, u0 + dir * DockKit.RUN * (j + 0.5))
 			for q in 2:
 				fp = kit.add_deck(DockKit.Width.FINGER, fp, Vector2(fs, 0), DockKit.Support.FLOATS)
-		for j in fingers - 1:
-			var su := u0 + dir * DockKit.RUN * (j + 1.0)
-			var from_end := fingers - 2 - j
-			var is_cov := (
-				resident_fleet == Vector2i.ZERO
-				and from_end * 2 + (0 if fs == side else 1) < covered
-			)
-			if is_cov:
-				kit.add_boathouse(
-					DockKit.Boathouse.OPEN if r.randf() < 0.6 else DockKit.Boathouse.ENCLOSED,
-					Vector3(x0, DockKit.LOW, su),
-					Vector2(fs, 0)
-				)
-			if resident_fleet == Vector2i.ZERO and r.randf() < (0.3 if is_cov else 0.12):
+		for slot in branch.slots:
+			if slot.fs != fs:
 				continue
-			var sail := not is_cov and r.randf() < 0.35
-			if resident_fleet != Vector2i.ZERO:
-				var index := j * 2 + int(fs > 0.0)
-				var total := resident_fleet.x + resident_fleet.y
-				if index >= total:
-					continue
-				sail = (
-					floori(float(index + 1) * resident_fleet.x / total)
-					> floori(float(index) * resident_fleet.x / total)
+			var su := u0 + dir * DockKit.RUN * (slot.j + 1.0)
+			if slot.cover >= 0:
+				kit.add_boathouse(
+					slot.cover as DockKit.Boathouse, Vector3(x0, DockKit.LOW, su), Vector2(fs, 0)
 				)
-			var model: String = (
-				"" if sail else MARINA_SLIP_BOATS[r.randi() % MARINA_SLIP_BOATS.size()]
-			)
-			var yaw := 0.0 if r.randf() < 0.5 else PI
-			if dir > 0.0:
-				var fair := bv + fs * pitch * 0.5
-				var bow := m.lateral() * -fs
-				var hull_bounds := AABB() if sail else VesselAppearance.art_mesh(model).get_aabb()
-				(
-					slips
-					. append(
-						{
-							hull_bounds = hull_bounds,
-							at = _xz(m.at(su, x0 + fs * 6.5)),
-							out = _xz(m.at(su, fair)),
-							mouth = _xz(m.at(u0 + dir * (DockKit.RUN * n + 24.0), fair)),
-							yaw = atan2(bow.x, bow.z),
-							sail = sail,
-							model = model,
-						}
-					)
-				)
-			else:
+			if not slot.occupied:
+				continue
+			if dir < 0.0:
 				var boat: Node3D
-				if sail:
+				if slot.sail:
 					var mi := MeshInstance3D.new()
 					mi.mesh = Models.sailboat_furled()
 					boat = mi
 				else:
-					boat = (load(model) as PackedScene).instantiate() as Node3D
+					var path := VesselAppearance.powerboat_path(slot.model)
+					boat = (load(path) as PackedScene).instantiate() as Node3D
 				kit.add_child(boat)
 				boat.transform = Transform3D(
-					Basis(Vector3.UP, fs * PI * 0.5 + yaw), Vector3(x0 + fs * 6.5, 0.0, su)
+					Basis(Vector3.UP, fs * PI * 0.5 + slot.yaw), Vector3(x0 + fs * 6.5, 0.0, su)
 				)
-				if sail:
+				if slot.sail:
 					# (After the transform, which would reset it: the sloop is built a third size.)
 					boat.scale = Vector3.ONE * Models.LEGACY_SCALE
 			# Fenders over the finger edges either side of the hull.
@@ -237,7 +150,6 @@ func _marina_branch(
 						),
 						0.0 if e < 0 else PI
 					)
-	return n
 
 
 func _marina_seaplane_dock(

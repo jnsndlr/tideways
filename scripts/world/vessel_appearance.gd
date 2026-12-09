@@ -5,13 +5,17 @@ extends RefCounted
 static var _art := {}
 
 
+static func powerboat_path(model: String) -> String:
+	return "res://assets/models/powerboats/%s.glb" % model
+
+
 static func model_scale(spec: VesselSpec) -> float:
-	if spec.art_path != "":
+	if spec.powerboat_model != "":
 		return 1.0  # (drawn at its real size)
 	return Models.LEGACY_SCALE * spec.size_factor
 
 
-## A real-size model (VesselSpec.art_path), baked once.
+## A real-size model (VesselSpec.powerboat_model), baked once.
 static func art_mesh(path: String, yaw := 0.0) -> ArrayMesh:
 	var key := "%s@%.3f" % [path, yaw]
 	if not _art.has(key):
@@ -22,8 +26,8 @@ static func art_mesh(path: String, yaw := 0.0) -> ArrayMesh:
 
 
 static func hull(spec: VesselSpec, variant: int) -> ArrayMesh:
-	if spec.art_path != "":
-		return art_mesh(spec.art_path)
+	if spec.powerboat_model != "":
+		return art_mesh(powerboat_path(spec.powerboat_model))
 	match spec.hull:
 		VesselSpec.Hull.SLOOP:
 			return Models.sailboat()
@@ -45,7 +49,7 @@ static func hull(spec: VesselSpec, variant: int) -> ArrayMesh:
 
 
 static func lights(spec: VesselSpec) -> ArrayMesh:
-	if spec.art_path != "":
+	if spec.powerboat_model != "":
 		return Models.sailboat_lights()
 	match spec.hull:
 		VesselSpec.Hull.SLOOP:
