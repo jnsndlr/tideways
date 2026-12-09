@@ -848,9 +848,11 @@ func _spawn_car(source := sim.rng) -> void:
 	car.reset_physics_interpolation()
 	car.drive(path, _on_car_reached_lot.bind(lane))
 	car.entering_lot = true
+	print("MARK ", JSON.stringify(["S", sim.minutes, town.key, car.get_meta("replay_id"), car.model, car.dest, lane.v, path]))
 
 
 func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> void:
+	print("MARK ", JSON.stringify(["A", sim.minutes, town.key, car.get_meta("replay_id"), lane.v]))
 	lane.approaching.erase(car.get_instance_id())
 	if not changing_lanes:
 		car.lot_arrival = sim.abs_minutes()

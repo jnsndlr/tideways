@@ -101,6 +101,8 @@ func _start() -> void:
 			push_error(problem)
 			quit(1)
 			return
+	for t: Terminal in sim.terminals.values():
+		print("MARK ", JSON.stringify(["T", t.town.key, t._inbound, t.town.initial_houses, t.town.initial_commercial]))
 	opening_day = sim.day
 	Engine.time_scale = float(options.get("speed", 8))
 	physics_frame.connect(_observe)
@@ -168,6 +170,7 @@ func _booking(ferry: Ferry, kind: String, identity: Array, destination: int, far
 		return
 	var cents := roundi(fare * 100.0)
 	var row := [ferry.fleet_key, ferry.here().town.key, destination, kind, identity, cents]
+	print("MARK ", JSON.stringify(["B", sim.minutes, row]))
 	records.store_line(JSON.stringify(row))
 	fare_cents += cents
 	if kind == "vehicle":
@@ -184,7 +187,14 @@ func _record_departures() -> void:
 		was_sailing[ferry.fleet_key] = sailing
 
 
+var previous := {}
 func _observe() -> void:
+	for f: Ferry in sim.ferries:
+		var blocker := f.blocker.vessel_name if is_instance_valid(f.blocker) else ""
+		var state := [f.state, blocker, f.trips, f.aboard.size(), f.passengers_aboard.size()]
+		if previous.get(f.fleet_key) != state or Engine.get_physics_frames() % 15 == 0:
+			print("MARK ", JSON.stringify(["F", sim.minutes, f.fleet_key, state, f.pos2(), f.speed, f.traveled]))
+			previous[f.fleet_key] = state
 	if busy_harbor:
 		_record_departures()
 	if triangle and not changed_speed and sim.minutes >= 375.0:
