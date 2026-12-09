@@ -161,6 +161,7 @@ check timetable-round test --script tests/rules/timetable_round_test.gd
 check mission-goals test --script tests/simulation/mission_goals_test.gd
 check land-distance-field test --script tests/world/land_distance_field_test.gd
 check route-sample-grid test --script tests/world/route_sample_grid_test.gd
+check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
