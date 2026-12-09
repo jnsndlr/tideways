@@ -526,7 +526,9 @@ func _build_dock_section(v: VBoxContainer) -> void:
 	_row_buttons(v, [], [_dock_btn, _move_btn, _del_btn])
 	_ferry = CheckBox.new()
 	_ferry.text = "Terminal in the full network"
-	_ferry.tooltip_text = "With --full-network (no scenario), build a terminal at this island's first dock."
+	_ferry.tooltip_text = (
+		"With --full-network (no scenario), build a terminal " + "at this island's first dock."
+	)
 	_ferry.toggled.connect(
 		func(on):
 			if _syncing:
@@ -563,7 +565,10 @@ func _sync_dock() -> void:
 	_del_btn.disabled = d == null
 	if d == null:
 		_facing_val.text = "—"
-		_dock_info.text = "No dock locked here, so no terminal can ever be built on this island. Add dock, then click by the shore."
+		_dock_info.text = (
+			"No dock locked here, so no terminal can ever be built on this island. "
+			+ "Add dock, then click by the shore."
+		)
 	else:
 		var heading := fposmod(rad_to_deg(s.dock_heading(d).angle()), 360.0)
 		_facing.value = roundf(heading)
