@@ -133,7 +133,7 @@ func build_base(initial: Array[Stamp], should_stop: Callable, bake: TerrainBaseB
 	for s in initial:
 		if should_stop.call():
 			return
-		stamp(s)
+		_stamp(s)
 	finalize(should_stop)
 
 
@@ -149,7 +149,7 @@ func stamp_island(center: Vector2, radius: float, strength: float, island_id := 
 	s.radius = radius
 	s.strength = strength
 	s.offset = center
-	stamp(s)
+	_stamp(s)
 
 
 ## Where a shape seed samples the noise: far apart, so seeds don't share coastlines.
@@ -158,16 +158,16 @@ static func shape_offset(shape_seed: int) -> Vector2:
 	return Vector2(float(h & 0xffff), float((h >> 16) & 0xffff)) * 7.3 + Vector2(40000.0, 40000.0)
 
 
-func stamp(s: Stamp, should_stop := Callable()) -> void:
+func _stamp(s: Stamp, should_stop := Callable()) -> void:
 	s.setup()
 	stamps.append(s)
-	var r := stamp_rect(s)
+	var r := _stamp_rect(s)
 	_dirty.append(r)
 	_stamp_into(stamps.size() - 1, r, should_stop)
 
 
 ## The grid points a stamp can reach (vertex indices).
-func stamp_rect(s: Stamp) -> Rect2i:
+func _stamp_rect(s: Stamp) -> Rect2i:
 	var reach := s.reach()
 	var i0 := _index_of(s.center.x - reach)
 	var j0 := _index_of(s.center.y - reach)
@@ -183,7 +183,7 @@ func replace_stamp(idx: int, s: Stamp) -> Rect2i:
 	height_revision += 1
 	s.setup()
 	var old := stamps[idx]
-	var r := stamp_rect(old).merge(stamp_rect(s))
+	var r := _stamp_rect(old).merge(_stamp_rect(s))
 	stamps[idx] = s
 	for j in range(r.position.y, r.end.y):
 		for i in range(r.position.x, r.end.x):
@@ -193,7 +193,7 @@ func replace_stamp(idx: int, s: Stamp) -> Rect2i:
 			h_grid[g] = SEA_FLOOR
 	_mainland_into(r)
 	for o in stamps.size():
-		var clip := stamp_rect(stamps[o]).intersection(r)
+		var clip := _stamp_rect(stamps[o]).intersection(r)
 		if clip.has_area():
 			_stamp_into(o, clip)
 	_dirty.append(r)
@@ -273,7 +273,7 @@ func _stamp_into(idx: int, clip: Rect2i, should_stop := Callable()) -> void:
 ## The mainland's elevation at x, z (with `inl`, its distance inland, roughened
 ## so its coastline is as ragged as an island's). Shared by the grid and
 ## outer_height, so the two agree exactly at the grid's edge.
-func mainland_e(x: float, z: float) -> Vector2:
+func _mainland_e(x: float, z: float) -> Vector2:
 	var inl := mainland.inland(x, z) + warp.get_noise_2d(x + 91000.0, z) * MAINLAND_RAGGED
 	return Vector2(mainland.elev(x, z, inl), inl)
 
@@ -298,7 +298,7 @@ func _mainland_into(r: Rect2i, should_stop := Callable()) -> void:
 			var v := absf(x) if mainland.axis == 1 else absf(z)
 			if v < reach or not mainland.has_port(x, z):
 				continue
-			var e := mainland_e(x, z).x
+			var e := _mainland_e(x, z).x
 			var k := j * (n + 1) + i
 			if e > e_grid[k]:
 				e_grid[k] = e
@@ -369,7 +369,7 @@ func island_at(x: float, z: float) -> int:
 ## Height past the grid: the mainland's shores, hills and mountains. (Island
 ## stamps sink away before the edge, so nothing else crosses it.)
 func outer_height(x: float, z: float) -> float:
-	var m := mainland_e(x, z)
+	var m := _mainland_e(x, z)
 	return _height_of(m.x, x, z, _world_stamp) + mainland.relief(x, z, m.y, m.x)
 
 
