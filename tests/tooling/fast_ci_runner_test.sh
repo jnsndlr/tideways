@@ -71,8 +71,9 @@ for suite in fast traffic; do
     grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"
     if [[ $suite == traffic ]]; then
       grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"
-    elif grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"; then
-      echo "Unexpected scheduled 1× replay in fast checks" >&2
+      grep -Fxq "Running service-cadence-busy-harbor-8x-$fps" "$fixture/control"
+    elif grep -Exq "Running service-cadence-(midnight-1x|busy-harbor-8x)-$fps" "$fixture/control"; then
+      echo "Unexpected scheduled replay in fast checks" >&2
       exit 1
     fi
   done

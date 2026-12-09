@@ -45,6 +45,8 @@ func _initialize() -> void:
 	if region == null or region.routes.size() != 4:
 		fail("Seed 123 should produce four routes")
 		return
+	if not check_resident_berths(region):
+		return
 	var route := region.routes[0]
 	if route.a == route.b or route.curve == null or route.length <= 0.0:
 		fail("The crossing needs a nonempty route between two different terminals")
@@ -72,6 +74,47 @@ func _initialize() -> void:
 		region.routes.size(), region.towns[route.a].key, region.towns[route.b].key, route.length, steps])
 	print("TEST PASSED")
 	quit(0)
+
+
+## Ordered berth records captured from player Sandbox startup on 3b3885d, before scenery
+## stopped writing the resident fleet. Tolerate millimetre differences across platforms.
+func check_resident_berths(region: MapData) -> bool:
+	var fixture := FileAccess.get_file_as_string("res://tests/fixtures/marina_berths_seed123.txt")
+	var reference: Array = str_to_var(fixture)
+	if reference.size() != region.marinas.size():
+		fail("Seed 123 resident marina count changed")
+		return false
+	var count := 0
+	for i in reference.size():
+		var marina := region.marinas[i]
+		var expected: Array = reference[i]
+		var town := region.islands[marina.island].name
+		var slips: Array = expected[2]
+		if marina.id != expected[0] or town != expected[1] or marina.slips.size() != slips.size():
+			fail(
+				(
+					"Resident plan mismatch at %s: expected %d slips, got %d"
+					% [town, slips.size(), marina.slips.size()]
+				)
+			)
+			return false
+		for j in slips.size():
+			var row: Array = slips[j]
+			var slip: Dictionary = marina.slips[j]
+			if not (
+				slip.at.distance_to(row[0]) < 0.005
+				and slip.out.distance_to(row[1]) < 0.005
+				and slip.mouth.distance_to(row[2]) < 0.005
+				and is_equal_approx(slip.yaw, row[3])
+				and slip.model == row[4]
+				and slip.sail == row[5]
+				and slip.hull_bounds.is_equal_approx(row[6])
+			):
+				fail("Resident hull or berth geometry changed at %s slip %d" % [town, j])
+				return false
+		count += slips.size()
+	print("Art-free resident plan matched all %d berths in %d marinas" % [count, reference.size()])
+	return true
 
 
 func check_slip_guides() -> bool:

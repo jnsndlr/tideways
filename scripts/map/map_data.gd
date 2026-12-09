@@ -290,8 +290,9 @@ class Marina:
 	extends Harbour
 	## Regional expansion arm: lateral position and the resident sail/yacht counts.
 	var extra_arm := Vector3i.ZERO
-	## Finger slips out along the branch docks (filled in by WorldBuilder): each
-	## {at, out, mouth: Vector2, yaw: float, sail: bool, model: String}. Boats kept
+	var dock_plan: MarinaBerthPlan
+	## Generated resident slips along the seaward branches, in berth order: each
+	## Each record stores at/out/mouth, yaw, sail, the hull model ID and hull_bounds. Boats kept
 	## there are berth numbers Layout.MARINA_BERTHS + i (see MarinaBoat).
 	var slips: Array = []
 	## The tall ship's berth, along an extra-long head (filled in by WorldBuilder

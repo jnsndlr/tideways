@@ -159,17 +159,14 @@ static func _trawler() -> VesselSpec:
 	return s
 
 
-## A motor boat from the marina's finger slips, drawn from its real-size model
-## (assets/models/powerboats), sized and handled like a small motor yacht.
-static func slip_powerboat(path: String, box: AABB) -> VesselSpec:
+## A resident powerboat uses its berth model’s dimensions and small-yacht handling.
+static func slip_powerboat(model: String, box: AABB) -> VesselSpec:
 	var s := _motor_yacht()
-	s.id = "slip_" + path.get_file().get_basename()
-	s.type_name = path.get_file().get_basename().capitalize()
 	var f := maxf(-box.position.z, box.end.z) / s.half_length
-	s = s.scaled(f, s.id, s.type_name)
+	s = s.scaled(f, "slip_" + model, model.capitalize())
 	s.half_beam = box.size.x * 0.5
 	s.variants = 1
-	s.art_path = path
+	s.powerboat_model = model
 	return s
 
 

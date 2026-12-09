@@ -2,6 +2,10 @@ extends SceneTree
 ## fast_ci runs each opening at both frame rates and compares every paid booking.
 ## Driving the normal tree also exercises actors activated during another actor's tick.
 
+# Captured from the seed-123 Sandbox scene. Compare discrete identity only so the
+# fixture works across renderers and archives; movement is checked by the replay.
+const BUSY_FLEET_SHA256 := "2cc867fdfe7723bb98dfc8919ed89362d6981fefa4a5f0ef6121ff9f93c2e9d6"
+
 
 class RecordingFerry:
 	extends Ferry
@@ -72,18 +76,83 @@ func _start() -> void:
 		var generator := MapGenerator.new()
 		map = generator.generate(123)
 		terrain = generator.terrain
+		var problem := await _prepare_busy_opening(map, terrain)
+		if not problem.is_empty():
+			records.close()
+			push_error(problem)
+			quit(1)
+			return
 	else:
 		seed(TinyRegion.SEED)
 		var region := TinyRegion.build(3 if triangle else 2)
 		map = region.map
 		terrain = region.terrain
 	sim = RecordingSimulation.new(_vehicle, SlipModel.authored_span, SlipModel.authored_guides)
+	if busy_harbor:
+		sim.includes_tall_ship = ResourceLoader.exists(TallShipView.ART)
 	sim.record = _booking
 	root.add_child(sim)
 	sim.setup(map, terrain)
+	if busy_harbor:
+		var problem := _opening_fleet_problem()
+		if not problem.is_empty():
+			records.close()
+			sim.free()
+			push_error(problem)
+			quit(1)
+			return
 	opening_day = sim.day
 	Engine.time_scale = float(options.get("speed", 8))
 	physics_frame.connect(_observe)
+
+
+## Check the generated harbor before scenery can supply any missing berth data.
+func _prepare_busy_opening(map: MapData, terrain: Terrain) -> String:
+	var slips := 0
+	for marina in map.marinas:
+		if marina.dock_plan == null:
+			return "Seed 123 marina %d is missing its generated berth plan" % marina.id
+		slips += marina.slips.size()
+	if map.marinas.size() != 9 or slips != 267:
+		return (
+			"Seed 123 expected 9 marinas with 267 resident slips; got %d and %d"
+			% [map.marinas.size(), slips]
+		)
+	# Captured from Sandbox: no head has enough room for the tall ship on this seed.
+	if map.tall_ship_marina() != null:
+		return "Seed 123 unexpectedly reserved a tall-ship berth"
+
+	# Town construction supplies the streets and occupied lots used to spawn cars.
+	# Keep the playable opening's traffic origins even though the replay draws no frames.
+	var builder := WorldBuilder.new(map, terrain)
+	var world := await builder.build()
+	world.free()
+	for town in map.terminal_towns():
+		if town.growth_lots.is_empty() or town.street_built.is_empty():
+			return "Seed 123 is missing initial lots or streets at " + town.key
+	return ""
+
+
+func _opening_fleet_problem() -> String:
+	var sails := sim.marine.sailboats.size()
+	var yachts := sim.marine.motor_yachts.size()
+	if sails != 109 or yachts != 194 or is_instance_valid(sim.marine.tall_ship):
+		return (
+			"Seed 123 expected 109 sailboats, 194 yachts and no tall ship; got %d, %d, %s"
+			% [sails, yachts, is_instance_valid(sim.marine.tall_ship)]
+		)
+	var roster := PackedStringArray()
+	for boat in sim.get_children():
+		if boat is MarinaBoat:
+			roster.append(
+				JSON.stringify(
+					[boat.marina.id, boat.berth, boat.vessel_name, boat.spec.id, boat.model_variant]
+				)
+			)
+	if "\n".join(roster).sha256_text() != BUSY_FLEET_SHA256:
+		return "Seed 123 marina resident order, assignment, name, spec or variant changed"
+	print("Busy harbor opening: ", sails, " sailboats and ", yachts, " motor yachts")
+	return ""
 
 
 func _vehicle(rng: RandomNumberGenerator, truck_share: float) -> Vehicle:

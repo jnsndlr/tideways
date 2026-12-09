@@ -3199,7 +3199,6 @@ func _marina_docks(m: MapData.Marina) -> void:
 	if not DockKit.available():
 		return
 	var docks := MarinaDockConstruction.build(map, terrain, m, root, glows)
-	m.slips.append_array(docks.slips)
 	if docks.water_dock:
 		seaplane_docks.append(docks.water_dock)
 	if docks.furniture:

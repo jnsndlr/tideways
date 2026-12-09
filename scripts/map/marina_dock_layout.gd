@@ -8,6 +8,21 @@ const HEAD_C := 50.0
 const TALL_SHIP_HEAD := 42.0
 const TALL_SHIP_OFF := 3.6
 
+## Resident model identities and their unscaled, hull-local navigation bounds.
+## These dimensions are independent of mesh import or material availability.
+const RESIDENT_MODELS := [
+	"cuddy_runabout",
+	"picnic_launch",
+	"downeast_cruiser",
+	"alloy_pilothouse",
+]
+const HULL_BOUNDS := {
+	"cuddy_runabout": AABB(Vector3(-1.19, -0.374, -3.5254002), Vector3(2.38, 2.754, 6.9453998)),
+	"picnic_launch": AABB(Vector3(-1.59, -0.506, -5.903407), Vector3(3.18, 4.396, 11.623407)),
+	"downeast_cruiser": AABB(Vector3(-1.7, -0.561, -5.6389074), Vector3(3.4, 4.551, 11.108908)),
+	"alloy_pilothouse": AABB(Vector3(-1.46, -0.55, -4.666), Vector3(2.92, 4.52, 9.136)),
+}
+
 
 class BranchRow:
 	var shift: float
@@ -23,6 +38,9 @@ var extension: Vector3i
 var marina: MapData.Marina
 var _map: MapData
 var _terrain: Terrain
+var _tall_ship := false
+var _tall_ship_at := Vector3.ZERO
+var _tall_ship_yaw := 0.0
 
 
 func _init(region: MapData, terrain: Terrain, m: MapData.Marina) -> void:
@@ -57,14 +75,13 @@ func _init(region: MapData, terrain: Terrain, m: MapData.Marina) -> void:
 			extension = Vector3i.ZERO
 	# The tall ship's marina runs its head on past the branches on whichever side
 	# stays clear, and she lies along its seaward face out there.
-	m.tall_ship = false
 	if _map.tall_ship_candidate(m) and _map.tall_ship_marina() == null:
 		for si: int in [1, 0]:
 			var side := -1.0 if si == 0 else 1.0
 			var longer := reach[si] + TALL_SHIP_HEAD
 			if _marina_head_clear(m, side, longer):
-				m.tall_ship = true
-				m.tall_ship_yaw = (
+				_tall_ship = true
+				_tall_ship_yaw = (
 					atan2(m.lateral().x, m.lateral().z)
 					if side > 0.0
 					else atan2(-m.lateral().x, -m.lateral().z)
@@ -74,10 +91,174 @@ func _init(region: MapData, terrain: Terrain, m: MapData.Marina) -> void:
 					0,
 					HEAD_C + MAIN_WIDTH * 0.5 + TALL_SHIP_OFF
 				)
-				m.tall_ship_at = m.xform() * c
-				m.tall_ship_at.y = 0.0
+				_tall_ship_at = m.xform() * c
+				_tall_ship_at.y = 0.0
 				reach[si] = longer
 				break
+
+
+static func prepare_region(
+	region: MapData, terrain: Terrain, random_layout: bool, should_stop: Callable
+) -> void:
+	if random_layout and region.map_seed == 123:
+		# The seed-123 harbor retains its working fleet when ferry expansion lanes
+		# displace slips. Each entry is [branch lateral metres, sails, yachts].
+		var extensions := {
+			"Bramble Bay": Vector3i(-174, 5, 10),
+			"Tern Island": Vector3i(174, 5, 10),
+			"Sunset Point": Vector3i(162, 5, 10),
+			"Driftwood": Vector3i(-120, 5, 9),
+		}
+		for marina in region.marinas:
+			marina.extra_arm = extensions.get(region.islands[marina.island].name, Vector3i.ZERO)
+	for marina in region.marinas:
+		if not prepare(region, terrain, marina, should_stop):
+			return
+
+
+## Publish a complete plan and its ordered traffic records together.
+static func prepare(
+	region: MapData, terrain: Terrain, m: MapData.Marina, should_stop := Callable()
+) -> bool:
+	if should_stop.is_valid() and should_stop.call():
+		return false
+	if m.dock_plan != null:
+		return true
+	var layout := MarinaDockLayout.new(region, terrain, m)
+	var plan := MarinaBerthPlan.new()
+	var records: Array = []
+	if not layout._plan_branches(plan, records, should_stop):
+		return false
+	plan.reach = layout.reach
+	m.dock_plan = plan
+	m.slips = records
+	m.tall_ship = layout._tall_ship
+	m.tall_ship_at = layout._tall_ship_at
+	m.tall_ship_yaw = layout._tall_ship_yaw
+	return true
+
+
+func _plan_branches(plan: MarinaBerthPlan, records: Array, should_stop: Callable) -> bool:
+	var outer: Array = [[], []]
+	for si in 2:
+		var row := sides[si]
+		var r := RandomNumberGenerator.new()
+		r.seed = row.seed
+		var side := -1.0 if si == 0 else 1.0
+		for bv: float in row.positions:
+			if should_stop.is_valid() and should_stop.call():
+				return false
+			var sea := 5 + r.randi_range(0, 4) + row.count
+			var land := r.randi_range(1, 4)
+			var n := _add_branch(plan, records, r, bv, 1.0, sea, side, row.pitch)
+			_add_branch(plan, records, r, bv, -1.0, land, side, row.pitch)
+			var end := int(bv > 0.0)
+			if n > 0 and (outer[end].is_empty() or absf(bv) > absf(outer[end][0])):
+				outer[end] = [bv, signf(bv), n]
+	if extension != Vector3i.ZERO:
+		var r := RandomNumberGenerator.new()
+		r.seed = _map.map_seed + marina.id
+		var fleet := Vector2i(extension.y, extension.z)
+		var runs := ceili((fleet.x + fleet.y) * 0.5) + 1
+		var side := signf(extension.x)
+		var n := _add_branch(plan, records, r, extension.x, 1.0, runs, side, 54.0, fleet)
+		outer[int(side > 0.0)] = [float(extension.x), side, n]
+	plan.outer = outer.filter(func(arm: Array): return not arm.is_empty())
+	return not (should_stop.is_valid() and should_stop.call())
+
+
+func _add_branch(
+	plan: MarinaBerthPlan,
+	records: Array,
+	r: RandomNumberGenerator,
+	bv: float,
+	dir: float,
+	runs: int,
+	side: float,
+	pitch: float,
+	fleet := Vector2i.ZERO
+) -> int:
+	var n := branch_runs(bv, dir, runs)
+	if n == 0:
+		return 0
+	var branch := MarinaBerthPlan.Branch.new()
+	branch.bv = bv
+	branch.dir = dir
+	branch.n = n
+	var u0 := HEAD_C + dir * MAIN_WIDTH * 0.5
+	branch.furniture_state = r.state
+	_advance_resident_sequence(r, n)
+	var covered := maxi(1 if dir > 0 else 0, roundi((n - 1) * 2 / 5.0))
+	for fs: float in [-1.0, 1.0]:
+		for j in n - 1:
+			var slot := MarinaBerthPlan.Slot.new()
+			slot.fs = fs
+			slot.j = j
+			branch.slots.append(slot)
+			var from_end := n - 2 - j
+			var is_cov := fleet == Vector2i.ZERO and from_end * 2 + int(fs != side) < covered
+			if is_cov:
+				slot.cover = 0 if r.randf() < 0.6 else 1
+			if fleet == Vector2i.ZERO and r.randf() < (0.3 if is_cov else 0.12):
+				continue
+			slot.sail = not is_cov and r.randf() < 0.35
+			if fleet != Vector2i.ZERO:
+				var index := j * 2 + int(fs > 0.0)
+				var total := fleet.x + fleet.y
+				if index >= total:
+					continue
+				slot.sail = (
+					floori(float(index + 1) * fleet.x / total)
+					> floori(float(index) * fleet.x / total)
+				)
+			slot.occupied = true
+			if not slot.sail:
+				slot.model = RESIDENT_MODELS[r.randi() % RESIDENT_MODELS.size()]
+			slot.yaw = 0.0 if r.randf() < 0.5 else PI
+			if dir > 0.0:
+				records.append(_resident_slip(branch, slot, u0, pitch))
+	plan.branches.append(branch)
+	return n
+
+
+## Older maps interleaved deck dressing and berth occupancy in one random sequence.
+## Reserve the historical draws so existing fleets keep their seed identity.
+## Rendering starts from its saved copy of the state and may take arbitrary draws.
+static func _advance_resident_sequence(r: RandomNumberGenerator, runs: int) -> void:
+	for j in runs:
+		if j % 2 == 1:
+			r.randf()
+			r.randf()
+	if r.randf() < 0.45:
+		r.randf()
+		r.randf()
+		var stack_height := r.randi_range(1, 3)
+		for _pot in stack_height:
+			r.randf()
+		var crate_count := r.randi_range(0, 2)
+		for _crate in crate_count:
+			r.randf()
+
+
+func _resident_slip(
+	branch: MarinaBerthPlan.Branch, slot: MarinaBerthPlan.Slot, u0: float, pitch: float
+) -> Dictionary:
+	var su := u0 + branch.dir * RUN * (slot.j + 1.0)
+	var x0 := branch.bv + slot.fs * MAIN_WIDTH * 0.5
+	var fair := branch.bv + slot.fs * pitch * 0.5
+	var bow := marina.lateral() * -slot.fs
+	var at := marina.at(su, x0 + slot.fs * 6.5)
+	var out := marina.at(su, fair)
+	var mouth := marina.at(u0 + branch.dir * (RUN * branch.n + 24.0), fair)
+	return {
+		hull_bounds = AABB() if slot.sail else HULL_BOUNDS[slot.model],
+		at = Vector2(at.x, at.z),
+		out = Vector2(out.x, out.z),
+		mouth = Vector2(mouth.x, mouth.z),
+		yaw = atan2(bow.x, bow.z),
+		sail = slot.sail,
+		model = slot.model,
+	}
 
 
 ## Limit the length at the first shallow sample across the whole occupied width.
