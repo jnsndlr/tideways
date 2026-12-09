@@ -9,6 +9,8 @@ extends RefCounted
 ## (speed_limit). Ferry sails by it and the HUD's forecast integrates the same
 ## function, so what the player is shown is what the boat does.
 
+static var _roster: Array[Captain] = []
+
 var id := ""
 var name := ""
 var strength := ""  # a few words for the HUD
@@ -16,8 +18,6 @@ var sea := 1.0  # times the class's cruise speed in open water
 var harbour := 1.0  # times the approach speed and braking coming in to the slip
 var landing := 1.0  # how surely she lands centred in the slip (0..1); the rest of the
 # time she comes in off centre and rides a wing wall in
-
-static var _roster: Array[Captain] = []
 
 
 static func roster() -> Array[Captain]:

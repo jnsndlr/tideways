@@ -12,6 +12,8 @@ extends RefCounted
 ## Later weather (rain, fog, storms, wind shifts) belongs here too, as more fields on
 ## each kind.
 
+signal changed(kind: String)
+
 ## Per kind:
 ##   coverage  the cloud deck over the map (the shared field in clouds.gdshaderinc)
 ##   horizon   the distant clouds round the horizon (sky.gdshader): how much of
@@ -38,8 +40,6 @@ const ORDER := ["Clear", "Few Clouds", "Partly Cloudy", "Mostly Cloudy", "Overca
 ## Game minutes between rolls, and how long the sky takes to change.
 const HOLD_MINUTES := Vector2(5.0 * 60.0, 16.0 * 60.0)
 const EASE_MINUTES := Vector2(90.0, 240.0)
-
-signal changed(kind: String)
 
 ## The kind the sky is heading for (or has settled on).
 var kind := "Partly Cloudy"

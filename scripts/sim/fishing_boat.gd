@@ -3,8 +3,8 @@ extends WharfBoat
 ## A trawler working out of a fish quay. It casts off well before dawn and steams
 ## out to a fishing ground (see FishingGround), where it tows its net slowly up and
 ## down the ground; at the end of each tow it stops to haul the catch aboard, then
-## shoots the net again and tows back the other way. Once its hold is full, or by the afternoon, it steams home, lands
-## the catch, and lies alongside until the small hours.
+## shoots the net again and tows back the other way. Once its hold is full, or by the afternoon,
+## it steams home, lands the catch, and lies alongside until the small hours.
 ##
 ## Alongside, it lies against the quay's face (see WharfBoat for how it comes
 ## and goes). Under way it is a power-driven vessel: it gives way to sail, keeps
