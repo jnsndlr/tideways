@@ -22,7 +22,7 @@ const ROAD := -1
 const WATER := -2
 
 ## Bump when the lot rules change, so baked lots (maps/town_lots/) are recomputed.
-const VERSION := 4
+const VERSION := 5
 ## Each lot: {quad: PackedVector2Array (front-left, front-right, back-right, back-left),
 ## front: Vector2 (middle of the street face), facing: Vector2 (toward street),
 ## width, depth, zone, edge, block, corner: bool, rank}
@@ -343,14 +343,14 @@ func _frontage() -> void:
 			var start := 6.0 if corner_a else 0.0
 			var stop := total - (6.0 if corner_b else 0.0)
 			var t := start
-			var first := true
+			var attempt := 0
 			while t + fw * 0.7 <= stop:
-				# Mixed frontages so a row isn't one model repeated: 0.9–1.7× the zone width.
-				var mix := (
-					0.9 + 0.8 * fposmod(sin(ei * 12.9898 + t * 78.233 + side) * 43758.5453, 1.0)
-				)
-				var lot_w := fw * (1.3 if first and corner_a else mix)
-				var is_corner := first and corner_a
+				# Key each width by integers. Feeding the previous distance into sin()
+				# amplified tiny platform differences into different streets and traffic.
+				var mix := 0.9 + (hash([ei, int(side), attempt]) % 8001) * 0.0001
+				var is_corner := attempt == 0 and corner_a
+				var lot_w := fw * (1.3 if is_corner else mix)
+				attempt += 1
 				if t + lot_w > stop:
 					lot_w = stop - t
 					is_corner = corner_b
@@ -370,7 +370,6 @@ func _frontage() -> void:
 						break
 				if not placed:
 					t += CELL
-				first = false
 
 
 func _place(

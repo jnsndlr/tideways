@@ -4,8 +4,8 @@ extends "res://tests/ui/town_build_continue_test.gd"
 
 const OPENING := "res://tests/fixtures/company/opening-496e79c.json"
 const OLD_SITE := "1/244302/-8506"
-const CLOSEST := "1/245154/-9058"
-const NEXT_FREE := "1/243927/-6320"
+const CLOSEST := "1/245493/-9162"
+const NEXT_FREE := "1/243735/-6242"
 const ELAPSED := 146.89920681858317
 const TOWN := "island-1/0"
 
