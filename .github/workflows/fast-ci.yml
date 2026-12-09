@@ -26,7 +26,9 @@ jobs:
       - name: Capture populated replay
         run: |
           godot --headless --editor --import > /tmp/import.log 2>&1
-          godot --headless --fixed-fps 30 --script tests/traffic/service_cadence_test.gd -- --busy-harbor --speed=8 --records=/tmp/linux.jsonl > /tmp/trace.log 2>&1 || { tail -25 /tmp/trace.log; exit 1; }
-          tail -4 /tmp/trace.log
-          grep '^MARK ' /tmp/trace.log | gzip | base64 -w 3000 | sed 's/^/LOG449 /'
-          gzip -c /tmp/linux.jsonl | base64 -w 3000 | sed 's/^/PAY449 /'
+          for fps in 30 60; do
+            godot --headless --fixed-fps "$fps" --script tests/traffic/service_cadence_test.gd -- --busy-harbor --speed=8 --records="/tmp/linux$fps.jsonl" > /tmp/trace.log 2>&1 || { tail -5 /tmp/trace.log; exit 1; }
+            grep -E '^Noon|^Ambient yield|^TEST PASSED' /tmp/trace.log
+            sha256sum "/tmp/linux$fps.jsonl"
+          done
+          cmp /tmp/linux30.jsonl /tmp/linux60.jsonl

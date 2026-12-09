@@ -349,6 +349,7 @@ func _frontage() -> void:
 				var mix := (
 					0.9 + 0.8 * fposmod(sin(ei * 12.9898 + t * 78.233 + side) * 43758.5453, 1.0)
 				)
+				mix = snappedf(mix, 0.0000001)
 				var lot_w := fw * (1.3 if first and corner_a else mix)
 				var is_corner := first and corner_a
 				if t + lot_w > stop:
