@@ -164,6 +164,7 @@ check route-sample-grid test --script tests/world/route_sample_grid_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
+check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
 check terminal-holding-restore test --script tests/session/terminal_holding_snapshot_test.gd
 check terminal-walking-queue-restore test --script tests/session/terminal_walking_queue_snapshot_test.gd
 check unloading-restore test --script tests/session/ferry_unloading_snapshot_test.gd
