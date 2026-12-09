@@ -69,5 +69,5 @@ func run() -> void:
 
 func _mark_loading_stops_between_assets() -> bool:
 	var models: Dictionary[String, PackedScene] = {}
-	WorldBuilder.prepare_nav_aids(models, func() -> bool: return not models.is_empty())
-	return models.size() == 1 and models[WorldBuilder.BUOY_PORT_GLB] is PackedScene
+	NavigationAidModels.prepare(models, func() -> bool: return not models.is_empty())
+	return models.size() == 1 and models[NavigationAidModels.BUOY_PORT_GLB] is PackedScene
