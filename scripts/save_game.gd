@@ -6,7 +6,6 @@ const VERSION := 2
 const INVALID := "Couldn’t load this company. Its save file has been kept."
 static var _path := PATH
 
-
 var _opening_service := {}
 
 
