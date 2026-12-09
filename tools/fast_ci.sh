@@ -191,6 +191,7 @@ check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
 check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
 check town-survey-cancel test --script tests/world/town_survey_cancellation_test.gd
+check town-frontage test --script tests/rules/town_frontage_test.gd
 check town-lot-fit test --script tests/rules/town_lot_fit_test.gd
 check commercial-placement test --script tests/rules/town_commercial_placement_test.gd
 check house-placement test --script tests/rules/town_house_placement_test.gd
