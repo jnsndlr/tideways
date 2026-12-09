@@ -66,7 +66,6 @@ const DOCK_MIN_ANGLE := deg_to_rad(35.0)  # no two docks face within this of eac
 const ISLAND_GAP := 360.0
 # Island relief rises with stamp size at this scale.
 const RELIEF_RADIUS := 175.0
-const QUAY_DEPTH := -8.7  # the shallowest water a fish quay's boats come and go through
 const MAX_SPREAD := deg_to_rad(160.0)  # widest arc of neighbours one terminal serves
 const MIN_CROSSING := 270.0  # dock to dock, so a ferry has room to line up both ends
 const MAX_DETOUR := 1.6  # route length over the dock-to-dock distance
@@ -1428,26 +1427,10 @@ func _place_marinas(map_seed: int) -> void:
 ## [shore, dir] if a marina fits where the ray from the island's centre along `dir`
 ## meets the sea, else null.
 func _marina_site(isl: MapData.Island, n3: Vector3) -> Variant:
-	var c := Vector3(isl.center.x, 0.0, isl.center.y)
-	var shore := -1.0
-	var rr := 0.0
-	while rr < isl.radius * 1.8:
-		if terrain.height_v(c + n3 * rr) < 0.9:
-			shore = rr
-			break
-		rr += 1.5
-	if shore < 24.0:
-		return null
-	var s3 := c + n3 * shore
-	if _h(s3 - n3 * 12.0) < 0.9 or _h(s3 - n3 * 24.0) < 1.5:
+	var s3 := HarborTerrainSurvey.marina_shore(terrain, isl, n3)
+	if s3 == Vector3.INF:
 		return null
 	var lat := Vector3.UP.cross(n3)
-	if _h(s3 + n3 * 18.0) > -0.9:
-		return null
-	for u in range(36, 150, 12):
-		for v: float in [-33.0, -15.0, 0.0, 15.0, 33.0]:
-			if _h(s3 + n3 * float(u) + lat * v) > -6.0:
-				return null
 	var reach := s3 + n3 * Layout.MARINA_APPROACH_U
 	for o in map.islands:
 		for sp in _dock_spots(o):
@@ -1512,34 +1495,10 @@ func _place_quays(map_seed: int) -> void:
 ## [shore, dir] if a fish quay fits where the ray from the island's centre along
 ## `dir` meets the sea, else null.
 func _quay_site(isl: MapData.Island, n3: Vector3, marina_gap := 180.0) -> Variant:
-	var c := Vector3(isl.center.x, 0.0, isl.center.y)
-	var shore := -1.0
-	var rr := 0.0
-	while rr < isl.radius * 1.8:
-		if terrain.height_v(c + n3 * rr) < 0.9:
-			shore = rr
-			break
-		rr += 1.5
-	if shore < 24.0:
+	var s3 := HarborTerrainSurvey.quay_shore(terrain, isl, n3)
+	if s3 == Vector3.INF:
 		return null
-	var s3 := c + n3 * shore
 	var lat := Vector3.UP.cross(n3)
-	for v: float in [-18.0, 0.0, 18.0]:
-		if _h(s3 - n3 * 15.0 + lat * v) < 1.2:
-			return null
-	# The wharf stands over the water (or the foreshore), not dug into the hill.
-	var wv := -Layout.QUAY_HALF
-	while wv <= Layout.QUAY_HALF:
-		if _h(s3 + n3 * (Layout.QUAY_JETTY_END - 6.0) + lat * wv) > 1.8:
-			return null
-		wv += 12.0
-	# Deep enough for a trawler along the face, the lane and the runs either side.
-	for u in range(int(Layout.QUAY_FACE_U) + 6, int(Layout.QUAY_LANE_U) + 42, 12):
-		var v := -Layout.QUAY_RUN - 24.0
-		while v <= Layout.QUAY_RUN + 24.0:
-			if _h(s3 + n3 * float(u) + lat * v) > QUAY_DEPTH:
-				return null
-			v += 18.0
 	var reach := s3 + n3 * Layout.QUAY_LANE_U
 	for o in map.islands:
 		for sp in _dock_spots(o):
