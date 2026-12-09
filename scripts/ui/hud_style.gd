@@ -2,6 +2,17 @@ class_name HudStyle
 extends RefCounted
 ## Shared panel colors and display text for the HUD and its panels.
 
+const DESKTOP_HELP := (
+	"Drag: pan · Right-drag / Q E: rotate & tilt · Wheel / pinch: zoom · "
+	+ "Click: select (or photograph wildlife)\n"
+	+ "Space: pause · 1-4: speed · 5: 4x · Tab: next ferry · Esc: deselect · "
+	+ "G: new map · [ ]: time of day · T: follow clock · V: weather"
+)
+const TOUCH_HELP := (
+	"Drag: pan · Two fingers: pinch to zoom, twist to rotate · "
+	+ "Three fingers up/down: tilt · Tap: select"
+)
+
 const PANEL_BG := Color(0.07, 0.11, 0.13, 0.9)
 const TEXT := Color(0.9, 0.94, 0.95)
 const MUTED := Color(0.58, 0.66, 0.68)

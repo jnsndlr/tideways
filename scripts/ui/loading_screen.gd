@@ -144,13 +144,11 @@ func _process(delta: float) -> void:
 			_ceiling = FILE_SHARE
 			if not progress.is_empty():
 				_floor = progress[0] * FILE_SHARE
-			if status == ResourceLoader.THREAD_LOAD_FAILED:
-				# Balance the request even on failure so a retry reads the resource anew.
-				ResourceLoader.load_threaded_get(_path)
-				_requested = false
-				_fail()
-				return
-			if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			var failed := status == ResourceLoader.THREAD_LOAD_FAILED
+			if failed or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				if failed:
+					# Release the failed request so retry reads the resource anew.
+					ResourceLoader.load_threaded_get(_path)
 				_requested = false
 				_fail()
 				return
