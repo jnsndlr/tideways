@@ -17,9 +17,9 @@ const SPAN_TIME := 5.0
 const APRON_TIME := 3.0
 # The apron lying on the deck, toe down: how far it slopes below the horizontal, and where
 # along the slip (u) the span's tip and the apron's toe come.
-static var LAND_DIP := asin((LAND - APRON_T - 0.01) / APRON_L)
-static var TIP_U := Layout.RAMP_HINGE_U + sqrt(SPAN_L * SPAN_L - LAND * LAND)
-static var TOE_U := TIP_U + APRON_L * cos(LAND_DIP)
+const LAND_DIP := asin((LAND - APRON_T - 0.01) / APRON_L)
+const TIP_U := Layout.RAMP_HINGE_U + sqrt(SPAN_L * SPAN_L - LAND * LAND)
+const TOE_U := TIP_U + APRON_L * cos(LAND_DIP)
 
 var span_fraction := 1.0  # 0 down at the deck .. 1 raised
 var apron_fraction := 1.0  # 0 lying on the deck .. 1 folded up
