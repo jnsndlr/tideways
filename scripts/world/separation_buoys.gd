@@ -110,7 +110,7 @@ func _buoy(at: Vector2, dir2: Vector2, nm: String, text: String) -> Array:
 	var aid := (load(GLB) as PackedScene).instantiate() as Node3D
 	aid.name = nm
 	add_child(aid)
-	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * WorldBuilder.BUOY_SCALE)
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * NavigationAidModels.BUOY_SCALE)
 	aid.transform = Transform3D(b, p)
 	_letter(aid, text)
 	var out: Array = [aid]

@@ -53,14 +53,6 @@ const TERRAIN_TILE := 50
 const LIFT_LAMP := 4.8
 # Scale of the 360° lanterns on top of the lift.
 const LIFT_LANTERN := 3.9
-# The modelled channel buoys (art/buoys.py) are life-size; the world is drawn a bit larger.
-const BUOY_PORT_GLB := "res://assets/models/buoys/buoy_port_can.glb"
-const BUOY_STARBOARD_GLB := "res://assets/models/buoys/buoy_starboard_nun.glb"
-const BUOY_SCALE := 1.7
-const SPAR_GLB := "res://assets/models/buoys/buoy_hazard_spar.glb"
-const BELL_GLB := "res://assets/models/buoys/buoy_bell_tower.glb"
-const MARKER_PORT_GLB := "res://assets/models/buoys/marker_channel_port.glb"
-const MARKER_STARBOARD_GLB := "res://assets/models/buoys/marker_channel_starboard.glb"
 const AMBER := Color(1.0, 0.65, 0.15)
 # Side (m) of the tiles that trees, rocks and houses are batched in for culling.
 const MULTIMESH_TILE := 192.0
@@ -1312,8 +1304,19 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		# Channel buoy, flashing.
 		var buoy := Vector3(v + side * 25.5, 0.0, Layout.CHANNEL_BUOY_U)
 		var phase := ModelLights.blink_phase_at(mb.xform * buoy)
-		var glow_at := _buoy_model(
-			mb.xform, buoy, side < 0, "%s Buoy %d %s" % [isl.name, int(v), "G" if side < 0 else "R"]
+		var buoy_path := (
+			NavigationAidModels.BUOY_PORT_GLB
+			if side < 0
+			else NavigationAidModels.BUOY_STARBOARD_GLB
+		)
+		var glow_at := NavigationAidModels.place(
+			root,
+			_nav_aid_scenes,
+			buoy_path,
+			mb.xform,
+			buoy,
+			0.0,
+			"%s Buoy %d %s" % [isl.name, int(v), "G" if side < 0 else "R"]
 		)
 		if glow_at == Vector3.INF:
 			Models.add_buoy(
@@ -1347,50 +1350,6 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	glows.pool(Vector3(v, ly + 0.15, pe - 9.0), GlowBuilder.SODIUM, 10.5, 0.3)
 
 
-## Places the modelled can (port, green) or nun (starboard, red) buoy at `base` in
-## the frame `xf`, and returns where its lantern's glow goes in that frame, or
-## Vector3.INF if the model isn't there (the caller draws the plain one).
-func _buoy_model(xf: Transform3D, base: Vector3, port: bool, node_name: String) -> Vector3:
-	return _nav_aid(BUOY_PORT_GLB if port else BUOY_STARBOARD_GLB, xf, base, 0.0, node_name)
-
-
-## Load the opening's six navigation models while the generation worker is active.
-## Instances are created on the main thread during world construction.
-static func prepare_nav_aids(scenes: Dictionary[String, PackedScene], cancelled: Callable) -> void:
-	for path: String in [
-		BUOY_PORT_GLB, BUOY_STARBOARD_GLB, SPAR_GLB, BELL_GLB, MARKER_PORT_GLB, MARKER_STARBOARD_GLB
-	]:
-		if cancelled.call():
-			return
-		_nav_aid_scene(path, scenes)
-
-
-static func _nav_aid_scene(path: String, scenes: Dictionary[String, PackedScene]) -> PackedScene:
-	if not scenes.has(path) and ResourceLoader.exists(path):
-		scenes[path] = load(path) as PackedScene
-	return scenes.get(path)
-
-
-## Instances the nav-aid model at `path` at `base` (turned by `yaw`) in the frame
-## `xf`; returns its lantern's glow point in that frame, or Vector3.INF if missing.
-func _nav_aid(
-	path: String, xf: Transform3D, base: Vector3, yaw: float, node_name: String
-) -> Vector3:
-	if root == null:
-		return Vector3.INF
-	var scene := _nav_aid_scene(path, _nav_aid_scenes)
-	if not scene:
-		return Vector3.INF
-	var aid := scene.instantiate() as Node3D
-	aid.name = node_name
-	root.add_child(aid)
-	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * BUOY_SCALE)
-	aid.transform = xf * Transform3D(b, base)
-	var beacon := aid.find_child("BeaconLight", true, false) as Node3D
-	var lamp := beacon.position if beacon else Vector3(0, 2.9, 0)
-	return base + b * (lamp + Vector3(0, 0.35, 0))
-
-
 ## Open-water marks: a hazard spar off the shoal edge of most islands, a bell
 ## buoy out in deep water off each inhabited one, and a pair of channel markers
 ## further out on each terminal's approach. All flash at night.
@@ -1419,10 +1378,18 @@ func _build_nav_aids() -> void:
 				var p := c + dir * (r + (6.0 if kind == "spar" else 40.0))
 				if terrain.height_v(p) > depth or _is_blocked(p.x, p.z):
 					continue
-				var path := SPAR_GLB if kind == "spar" else BELL_GLB
+				var path := (
+					NavigationAidModels.SPAR_GLB if kind == "spar" else NavigationAidModels.BELL_GLB
+				)
 				var col := AMBER if kind == "spar" else GlowBuilder.LED
-				var at := _nav_aid(
-					path, Transform3D.IDENTITY, p, rng.randf() * TAU, "Nav %s %d" % [kind, n]
+				var at := NavigationAidModels.place(
+					root,
+					_nav_aid_scenes,
+					path,
+					Transform3D.IDENTITY,
+					p,
+					rng.randf() * TAU,
+					"Nav %s %d" % [kind, n]
 				)
 				if at != Vector3.INF:
 					if kind == "bell":
@@ -1451,9 +1418,19 @@ func _build_nav_aids() -> void:
 			var w := xf * base
 			if terrain.height_v(w) > -1.5 or _is_blocked(w.x, w.z):
 				continue
-			var path := MARKER_PORT_GLB if side < 0 else MARKER_STARBOARD_GLB
-			var at := _nav_aid(
-				path, xf, base, 0.0, "%s Channel Marker %s" % [town.name, "G" if side < 0 else "R"]
+			var path := (
+				NavigationAidModels.MARKER_PORT_GLB
+				if side < 0
+				else NavigationAidModels.MARKER_STARBOARD_GLB
+			)
+			var at := NavigationAidModels.place(
+				root,
+				_nav_aid_scenes,
+				path,
+				xf,
+				base,
+				0.0,
+				"%s Channel Marker %s" % [town.name, "G" if side < 0 else "R"]
 			)
 			if at != Vector3.INF:
 				var phase := ModelLights.blink_phase_at(w)

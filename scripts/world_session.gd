@@ -120,7 +120,7 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 		if gen.map and scenery and ResourceLoader.exists(BackdropBake.PATH):
 			horizon.append(load(BackdropBake.PATH) as BackdropBake)
 		if gen.map and prepare_marks:
-			WorldBuilder.prepare_nav_aids(nav_aids, gen.is_cancelled)
+			NavigationAidModels.prepare(nav_aids, gen.is_cancelled)
 	if not await _generate_region(gen, prepare):
 		return
 	if not _accept_region(gen):
