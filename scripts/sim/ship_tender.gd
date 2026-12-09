@@ -17,6 +17,13 @@ extends WharfBoat
 
 enum State { ALONGSIDE, LEAVING, OUTBOUND, STANDING_BY, CLOSING, WORKING, SHEERING, RETURNING, WAITING, ARRIVING }
 
+const WHARF_STATUS := {
+	State.ALONGSIDE: "Alongside at ",
+	State.LEAVING: "Leaving ",
+	State.WAITING: "Waiting to come alongside at ",
+	State.ARRIVING: "Coming alongside at ",
+}
+
 const GOAL_R := 42.0
 const HOLD_R := 30.0
 const STANDOFF := 120.0         # off the ship's track, standing by
@@ -541,3 +548,25 @@ func path_left() -> float:
 	if working():
 		return 180.0
 	return super()
+
+
+func status_text() -> String:
+	var holding := yielding.holding_text()
+	if not holding.is_empty():
+		return holding
+	if WHARF_STATUS.has(state):
+		return WHARF_STATUS[state] + wharf_name()
+	var who := ship.vessel_name if is_instance_valid(ship) else ""
+	match state:
+		State.STANDING_BY:
+			return "Standing by for " + who
+		State.OUTBOUND, State.CLOSING, State.WORKING, State.SHEERING:
+			return _job_status(who)
+	if helm and not helm.give_way_why.is_empty():
+		return helm.give_way_why
+	return "Returning to " + wharf_name()
+
+
+## Each tender describes its own work with the ship.
+func _job_status(_who: String) -> String:
+	return ""
