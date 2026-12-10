@@ -155,6 +155,7 @@ check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd
 check marina-dock-construction test --script tests/world/marina_dock_construction_test.gd
 check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd
 check helm-hull-gap test --script tests/traffic/helm_hull_gap_test.gd
+check helm-course-parity test --script tests/traffic/helm_course_parity_test.gd -- --require-native
 check vessel-stall-limit test --script tests/traffic/vessel_stall_limit_test.gd
 check vessel-neighborhood test --script tests/traffic/vessel_neighborhood_test.gd
 check motor-yacht-anchor test --script tests/world/motor_yacht_anchor_test.gd
