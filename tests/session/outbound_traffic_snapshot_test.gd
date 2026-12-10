@@ -24,7 +24,7 @@ func _run() -> void:
 		if rows.size() == 2 and not saw_pair:
 			saw_pair = true
 			_compare_pair(live, rows)
-		if saw_pair and not rows.is_empty() and ferry.state == Ferry.State.LOADING:
+		if saw_pair and not rows.is_empty() and ferry.state == FerryVoyage.State.LOADING:
 			var saved := _save(live)
 			if not saved.is_empty():
 				var fresh := CompanySnapshot.restore(saved, _world, VehicleFactory.from_parts)
@@ -58,7 +58,7 @@ func _compare_pair(live: Simulation, rows: Array) -> void:
 	var ferry := live.ferries[0]
 	var hull := fresh.ferries[0]
 	hull.at_a = ferry.at_a
-	hull.state = Ferry.State.UNLOADING
+	hull.state = FerryVoyage.State.UNLOADING
 	var target := hull.here()
 	var saved_lot := TerminalHoldingSnapshot.capture(ferry.here())
 	check(

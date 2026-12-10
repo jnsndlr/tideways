@@ -60,12 +60,12 @@ func _process(_delta: float) -> bool:
 			quit(0)
 			return true
 		if at[_shot] < 0.0:
-			_term.refit_stage = Terminal.RefitStage.ARRIVING
+			_term.refit_stage = TerminalRefit.Stage.ARRIVING
 			_term.refit_remaining = Terminal.REFIT_ARRIVAL + Terminal.REFIT_WORK + Terminal.REFIT_DEPARTURE + at[_shot] * Terminal.REFIT_ARRIVAL
 			Engine.time_scale = 0.4
 			_wait = 120
 		else:
-			_term.refit_stage = Terminal.RefitStage.WORKING
+			_term.refit_stage = TerminalRefit.Stage.WORKING
 			_term.refit_remaining = Terminal.REFIT_WORK + Terminal.REFIT_DEPARTURE - at[_shot] * Terminal.REFIT_WORK
 			Engine.time_scale = 0.05
 			_wait = 8

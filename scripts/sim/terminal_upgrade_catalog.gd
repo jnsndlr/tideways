@@ -145,7 +145,7 @@ func _slip_count(tie_up: bool) -> int:
 
 
 func _crane_busy() -> String:
-	if _terminal.refit_stage == Terminal.RefitStage.NONE:
+	if _terminal.refit_stage == TerminalRefit.Stage.NONE:
 		return ""
 	return (
 		"Building slip %d" % _terminal.slip_number(_terminal.refit_slip)

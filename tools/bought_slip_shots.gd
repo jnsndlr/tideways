@@ -35,7 +35,7 @@ func _build(kind: TerminalUpgrade.Kind) -> void:
 	if u == null or not _term.buy(u):
 		push_warning("Couldn't buy %s: %s" % [TerminalUpgrade.Kind.keys()[kind], u.blocked if u else "not offered"])
 		return
-	_term.refit_stage = Terminal.RefitStage.WORKING
+	_term.refit_stage = TerminalRefit.Stage.WORKING
 	_term.refit_remaining = Terminal.REFIT_DEPARTURE + 0.01
 
 

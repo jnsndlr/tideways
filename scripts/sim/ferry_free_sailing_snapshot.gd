@@ -6,7 +6,7 @@ extends RefCounted
 
 static func capture(f: Ferry) -> Dictionary:
 	var plan := f.itinerary.suspended
-	if plan == null or not f.manual or f.berth != Ferry.Berth.FREE:
+	if plan == null or not f.manual or f.berth != FerryLayUp.Berth.FREE:
 		return {}
 	var join := {}
 	if f.free_course.dock_join != null:

@@ -63,7 +63,7 @@ func _approaching(sim: Simulation, town: Terminal, slip: int) -> Ferry:
 			if (
 				ferry.destination() == town
 				and ferry.route.id in town.town.slips[slip].routes
-				and ferry.state == Ferry.State.SAILING
+				and ferry.state == FerryVoyage.State.SAILING
 				and ferry.landing.side != 0.0
 				and ferry.path_left() > 15.0
 				and ferry.path_left() < Ferry.LAND_RUN
@@ -134,7 +134,7 @@ func _follow_to_dock(ferry: Ferry, town: Terminal, slip: int) -> void:
 	var deadline := Time.get_ticks_msec() + 240000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if ferry.here() != town or ferry.state == Ferry.State.SAILING:
+		if ferry.here() != town or ferry.state == FerryVoyage.State.SAILING:
 			continue
 		var delta := ferry.global_position - town.town.berth_center(slip)
 		var distance := Vector2(delta.x, delta.z).length()

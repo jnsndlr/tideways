@@ -46,17 +46,17 @@ func _run() -> void:
 	sim.marine.refresh_corridors()
 	for frame in 15000:
 		_step(bought)
-		if bought.berth == Ferry.Berth.WORKING:
+		if bought.berth == FerryLayUp.Berth.WORKING:
 			break
-	check(bought.berth == Ferry.Berth.WORKING, "Purchased hull has entered service")
+	check(bought.berth == FerryLayUp.Berth.WORKING, "Purchased hull has entered service")
 	_empty_queues(sim)
 	_enqueue(bought.here(), 2)
 	for frame in 15000:
 		_step(bought)
-		if bought.state == Ferry.State.SAILING and bought.traveled > 150:
+		if bought.state == FerryVoyage.State.SAILING and bought.traveled > 150:
 			break
 	check(
-		bought.state == Ferry.State.SAILING and not bought.aboard.is_empty(),
+		bought.state == FerryVoyage.State.SAILING and not bought.aboard.is_empty(),
 		"Purchased ferry sails with paid cargo"
 	)
 	check(tug.delivery_complete(), "Both boats work while the empty tug sails clear")

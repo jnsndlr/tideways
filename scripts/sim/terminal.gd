@@ -17,11 +17,6 @@ signal slip_built(i: int)
 signal seabed_dredged(rect: Rect2i)
 
 enum WorkStage { IDLE, DRAINING, ARRIVING, PAVING, LEAVING, OPEN }
-## Refitting a slip for bigger boats (TID-44): the slip closes to arrivals at once
-## (boats on their way hold off REFIT_HOLD out), and once it is clear a pusher brings
-## the crane scow in. The crew drives the new dolphins and wing walls, the slip takes
-## the next size up as they leave, and it reopens when they have gone.
-const RefitStage = TerminalRefit.Stage
 
 const BUILD_MINUTES := 120.0
 const ARRIVAL_MINUTES := 20.0
@@ -98,6 +93,10 @@ var unloading_ferry: Ferry
 var refit_slip: int:
 	get:
 		return _refit.slip
+## Refitting a slip for bigger boats (TID-44): the slip closes to arrivals at once
+## (boats on their way hold off REFIT_HOLD out), and once it is clear a pusher brings
+## the crane scow in. The crew drives the new dolphins and wing walls, the slip takes
+## the next size up as they leave, and it reopens when they have gone.
 var refit_stage: TerminalRefit.Stage:
 	get:
 		return _refit.stage
@@ -293,7 +292,7 @@ func refit_price(i: int) -> int:
 ## The working slip (or with `tie_up`, the tie-up slip) to offer a refit for: the
 ## smallest one that can still grow (-1 if none, or one is already being refitted).
 func next_refit(tie_up := false) -> int:
-	if refit_stage != RefitStage.NONE:
+	if refit_stage != TerminalRefit.Stage.NONE:
 		return -1
 	var best := -1
 	for i in town.slips.size():
@@ -388,7 +387,7 @@ func tie_up_closed(i: int) -> bool:
 
 ## Whether the slip `rid` calls at here is closed for a refit.
 func slip_closed(rid: int) -> bool:
-	return refit_stage != RefitStage.NONE and _refit.occupies(town.slip_index(rid))
+	return refit_stage != TerminalRefit.Stage.NONE and _refit.occupies(town.slip_index(rid))
 
 
 ## How far through its current stage the refit is (0..1).
@@ -413,16 +412,16 @@ func _refit_slip_clear() -> bool:
 	if town.slips[refit_slip].tie_up:
 		# A tie-up: no boat lies there or is on her way in or out.
 		for f in sim.ferries:
-			if f.berth != Ferry.Berth.WORKING and f.here() == self and f.tie_up == refit_slip:
+			if f.berth != FerryLayUp.Berth.WORKING and f.here() == self and f.tie_up == refit_slip:
 				return false
 		return true
 	for f in sim.ferries:
-		if f.berth != Ferry.Berth.WORKING or f.slip_at(self) != refit_slip:
+		if f.berth != FerryLayUp.Berth.WORKING or f.slip_at(self) != refit_slip:
 			continue
-		if f.state != Ferry.State.SAILING and f.here() == self:
+		if f.state != FerryVoyage.State.SAILING and f.here() == self:
 			return false
 		if (
-			f.state == Ferry.State.SAILING
+			f.state == FerryVoyage.State.SAILING
 			and f.destination() == self
 			and f.path_left() < REFIT_HOLD - 5.0
 		):
@@ -561,15 +560,16 @@ func slip_user(i: int, f: Ferry) -> Ferry:
 	var occupied := sim.occupant(self, i, f)
 	if occupied:
 		return occupied
-	var left := f.path_left() if f.state == Ferry.State.SAILING and f.destination() == self else INF
+	var inbound := f.state == FerryVoyage.State.SAILING and f.destination() == self
+	var left := f.path_left() if inbound else INF
 	for g in sim.ferries:
 		if g == f or g.slip_at(self) != i:
 			continue
-		if g.berth == Ferry.Berth.TO_WORKING and g.here() == self:
+		if g.berth == FerryLayUp.Berth.TO_WORKING and g.here() == self:
 			return g
-		if g.berth != Ferry.Berth.WORKING:
+		if g.berth != FerryLayUp.Berth.WORKING:
 			continue
-		if g.state != Ferry.State.SAILING:
+		if g.state != FerryVoyage.State.SAILING:
 			if g.here() == self:
 				return g
 		elif g.here() == self:
@@ -748,8 +748,8 @@ func advance_service(delta: float) -> void:
 	var dmin := Units.game_minutes(delta)
 	if build_remaining > 0.0:
 		_advance_construction(dmin)
-	if refit_stage != RefitStage.NONE:
-		_refit.advance(dmin, refit_stage == RefitStage.CLEARING and _refit_slip_clear())
+	if refit_stage != TerminalRefit.Stage.NONE:
+		_refit.advance(dmin, refit_stage == TerminalRefit.Stage.CLEARING and _refit_slip_clear())
 	if _assignments != null and _assignments.has_moves():
 		_assignments.apply_when_clear()
 	turned_recent *= pow(0.985, dmin)
@@ -1117,9 +1117,9 @@ func next_loader(dest: int) -> Ferry:
 		if not f.in_service() or dest not in f.serves_next_call_at(self):
 			continue
 		var score: float
-		if f.state != Ferry.State.SAILING and f.here() == self:
-			score = 0.0 if f.state == Ferry.State.LOADING else 1.0
-		elif f.state == Ferry.State.SAILING and f.destination() == self:
+		if f.state != FerryVoyage.State.SAILING and f.here() == self:
+			score = 0.0 if f.state == FerryVoyage.State.LOADING else 1.0
+		elif f.state == FerryVoyage.State.SAILING and f.destination() == self:
 			score = 2.0 + f.path_left() / 1.0e6
 		else:
 			score = 10.0 + f.minutes_until_departure_from(self)

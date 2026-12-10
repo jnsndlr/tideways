@@ -20,7 +20,7 @@ func _run() -> void:
 func _castaway_pose() -> void:
 	var live := _world()
 	var hull := live.ferries[0]
-	hull.state = Ferry.State.SAILING
+	hull.state = FerryVoyage.State.SAILING
 	hull.itinerary.call = 1
 	hull.traveled = 30
 	hull.landing.lie = 0.018
@@ -131,12 +131,12 @@ func _run_case(reverse: bool) -> void:
 			and ferry.ramp_at(ferry.here()).apron_fraction >= 0.4
 		):
 			casting_off = _save(ferry)
-		if departure_minute < 0 and ferry.state == Ferry.State.SAILING:
+		if departure_minute < 0 and ferry.state == FerryVoyage.State.SAILING:
 			departure_minute = live.minutes
-		if ferry.state == Ferry.State.SAILING and ferry.traveled >= half:
+		if ferry.state == FerryVoyage.State.SAILING and ferry.traveled >= half:
 			break
 	check(
-		ferry.state == Ferry.State.SAILING and ferry.aboard == [car, rig],
+		ferry.state == FerryVoyage.State.SAILING and ferry.aboard == [car, rig],
 		"The same two vehicles left together"
 	)
 	var crossing := _save(ferry)
@@ -336,10 +336,13 @@ func _compare_resume(
 		if departure_minute >= 0:
 			for i in LIMIT:
 				_step(ferry)
-				if ferry.state == Ferry.State.SAILING:
+				if ferry.state == FerryVoyage.State.SAILING:
 					break
 			check(
-				ferry.state == Ferry.State.SAILING and absf(sim.minutes - departure_minute) < 1e-8,
+				(
+					ferry.state == FerryVoyage.State.SAILING
+					and absf(sim.minutes - departure_minute) < 1e-8
+				),
 				"The restored apron clears and the ferry departs on the original tick"
 			)
 		check(
@@ -379,7 +382,7 @@ func _arrive_and_board_again(ferry: Ferry) -> Dictionary:
 	var unloading: Array[String] = []
 	for frame in LIMIT:
 		_step(ferry)
-		if ferry.state == Ferry.State.UNLOADING and unloading.is_empty():
+		if ferry.state == FerryVoyage.State.UNLOADING and unloading.is_empty():
 			for car in ferry.unloading.vehicles:
 				unloading.append(car.model)
 		if next.fare_paid > 0:

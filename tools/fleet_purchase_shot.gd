@@ -62,7 +62,13 @@ func _process(_delta: float) -> bool:
 			_shot("pushing")
 		if rem < 40.0:
 			_shot("pushing_in")
-	if boat and is_instance_valid(boat) and boat.berth == Ferry.Berth.TIED_UP and _done_at < 0 and boat.tow == null:
+	if (
+		boat
+		and is_instance_valid(boat)
+		and boat.berth == FerryLayUp.Berth.TIED_UP
+		and _done_at < 0
+		and boat.tow == null
+	):
 		_done_at = frames
 	if _done_at > 0 and frames == _done_at + 60:
 		_shot("delivered")

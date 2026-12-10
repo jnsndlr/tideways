@@ -69,7 +69,7 @@ func _process(_delta: float) -> bool:
 				return _fail("Buying her didn't charge %d to purchases" % price)
 			if boat.here() != rosario or not rosario.town.slips[boat.tie_up].tie_up:
 				return _fail("Not bound for Port Rosario's tie-up but %s slip %d" % [boat.here().town.name, boat.tie_up])
-			if boat.berth != Ferry.Berth.DELIVERING or boat.tow == null or boat.in_service():
+			if boat.berth != FerryLayUp.Berth.DELIVERING or boat.tow == null or boat.in_service():
 				return _fail("She isn't under tow: %s" % boat.status_text())
 			if lanes_before != sim._lane_destinations(rosario):
 				return _fail("Port Rosario's lanes changed for a boat with no stops")
@@ -92,19 +92,36 @@ func _process(_delta: float) -> bool:
 			phase = 1
 		1:
 			for f: Ferry in [boat, second]:
-				if f.berth == Ferry.Berth.TIED_UP and not f.has_meta("in_at"):
+				if f.berth == FerryLayUp.Berth.TIED_UP and not f.has_meta("in_at"):
 					f.set_meta("in_at", sim.abs_minutes())
-					_log(sim, "%s in, %.0f min after she was bought" % [f.ferry_name, sim.abs_minutes() - _bought_at])
-					if sim.abs_minutes() - _bought_at > 180.0 or sim.abs_minutes() - _bought_at < 120.0:
-						return _fail("Delivery took %.0f min, not 2–3 hours" % (sim.abs_minutes() - _bought_at))
-			if boat.berth == Ferry.Berth.DELIVERING or second.berth == Ferry.Berth.DELIVERING:
+					_log(
+						sim,
+						(
+							"%s in, %.0f min after she was bought"
+							% [f.ferry_name, sim.abs_minutes() - _bought_at]
+						)
+					)
+					if (
+						sim.abs_minutes() - _bought_at > 180.0
+						or sim.abs_minutes() - _bought_at < 120.0
+					):
+						return _fail(
+							(
+								"Delivery took %.0f min, not 2–3 hours"
+								% (sim.abs_minutes() - _bought_at)
+							)
+						)
+			if (
+				boat.berth == FerryLayUp.Berth.DELIVERING
+				or second.berth == FerryLayUp.Berth.DELIVERING
+			):
 				if boat.crew_today > 0.0:
 					return _fail("Paid crew under tow")
 				return false
 			for f: Ferry in [boat, second]:
 				var off := f.global_position.distance_to(f.here().town.berth_center(f.tie_up))
 				_log(sim, "%s delivered, %.1f m off the slip's centre: %s" % [f.ferry_name, off, f.status_text()])
-				if f.berth != Ferry.Berth.TIED_UP or off > f.fc.half_length:
+				if f.berth != FerryLayUp.Berth.TIED_UP or off > f.fc.half_length:
 					return _fail("%s isn't lying where she was brought" % f.ferry_name)
 			if sim.occupant(gullrock, second.tie_up, null) != second:
 				return _fail("Gullrock's slip isn't held by the boat lying in it")
@@ -126,7 +143,7 @@ func _process(_delta: float) -> bool:
 			_log(sim, "Given Port Rosario – Madrona: %s" % boat.status_text())
 			phase = 2
 		2:
-			if boat.berth == Ferry.Berth.WORKING and boat.state == Ferry.State.SAILING:
+			if boat.berth == FerryLayUp.Berth.WORKING and boat.state == FerryVoyage.State.SAILING:
 				_log(sim, "%s sailing: %s" % [boat.ferry_name, boat.status_text()])
 				if not boat.route.in_service:
 					return _fail("Her route isn't in service while she sails it")
@@ -136,7 +153,7 @@ func _process(_delta: float) -> bool:
 			if (
 				boat.can_sell()
 				and (
-					boat.state == Ferry.State.SAILING
+					boat.state == FerryVoyage.State.SAILING
 					or not boat.aboard.is_empty()
 					or not boat.passengers_aboard.is_empty()
 				)
@@ -144,7 +161,7 @@ func _process(_delta: float) -> bool:
 				return _fail(
 					"Sellable while sailing or carrying travellers: %s" % boat.status_text()
 				)
-			if boat.berth == Ferry.Berth.TIED_UP:
+			if boat.berth == FerryLayUp.Berth.TIED_UP:
 				_log(sim, "Laid up at %s: %s" % [boat.here().town.name, boat.status_text()])
 				if not boat.here().town.slips[boat.tie_up].tie_up:
 					return _fail("Laid up in a working slip with Port Rosario's tie-up free")
@@ -189,7 +206,7 @@ func _process(_delta: float) -> bool:
 		6:
 			if second.global_position.distance_to(_return_position) > second.fc.half_length:
 				return _fail("The ferry left her berth to return to the same working slip")
-			if second.berth == Ferry.Berth.WORKING:
+			if second.berth == FerryLayUp.Berth.WORKING:
 				print("TEST PASSED")
 				quit(0)
 				return true

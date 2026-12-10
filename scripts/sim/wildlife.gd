@@ -935,7 +935,7 @@ func _look(v: Visit) -> void:
 		_credit(v, sim.map.islands[m.island], "the %s marina" % sim.map.islands[m.island].name)
 	for f in sim.ferries:
 		if (
-			f.state == Ferry.State.SAILING
+			f.state == FerryVoyage.State.SAILING
 			and p.distance_to(Vector2(f.global_position.x, f.global_position.z)) < FERRY_RADIUS
 		):
 			_credit(v, sim.map.island_of(f.term_a.town), "the " + f.ferry_name)

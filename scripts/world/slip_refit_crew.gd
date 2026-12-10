@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 	var stage := terminal.refit_stage
 	var on := (
 		stage
-		in [Terminal.RefitStage.ARRIVING, Terminal.RefitStage.WORKING, Terminal.RefitStage.LEAVING]
+		in [TerminalRefit.Stage.ARRIVING, TerminalRefit.Stage.WORKING, TerminalRefit.Stage.LEAVING]
 	)
 	visible = on
 	if not on:
@@ -139,9 +139,9 @@ func _process(delta: float) -> void:
 	var work := WORK_U + TOW_GAP  # the pusher's u, the scow ahead of her towards the shore
 	var u := work
 	match stage:
-		Terminal.RefitStage.ARRIVING:
+		TerminalRefit.Stage.ARRIVING:
 			u = lerpf(OFFSHORE, work, eased)
-		Terminal.RefitStage.LEAVING:
+		TerminalRefit.Stage.LEAVING:
 			u = lerpf(work, OFFSHORE, eased)
 	_bob += delta
 	var v := terminal.town.slip_offset(terminal.refit_slip)
@@ -152,7 +152,7 @@ func _process(delta: float) -> void:
 		tow_at + Vector3(0, swell(to_global(tow_at)) + sin(_bob * 1.1) * 0.12, 0)
 	)
 	_tow_wake.position = Vector3(v, 0, u - _tow_mid)
-	_tow_wake.step(delta, 20.0, stage != Terminal.RefitStage.WORKING)
+	_tow_wake.step(delta, 20.0, stage != TerminalRefit.Stage.WORKING)
 	_pose_crane(stage, t)
 	_drive_skiff(stage, t, v, u - TOW_GAP, delta)
 	if _skiff_wake:
@@ -168,8 +168,8 @@ func _process(delta: float) -> void:
 func _pose_crane(stage: int, t: float) -> void:
 	var p := (
 		t
-		if stage == Terminal.RefitStage.WORKING
-		else (0.0 if stage == Terminal.RefitStage.ARRIVING else 1.0)
+		if stage == TerminalRefit.Stage.WORKING
+		else (0.0 if stage == TerminalRefit.Stage.ARRIVING else 1.0)
 	)
 	var slew := _slew_rest
 	var hook_y := _slew_y + _hook_rest
@@ -310,7 +310,7 @@ func _drive_skiff(stage: int, t: float, v: float, scow_u: float, delta: float) -
 		return
 	var pos: Vector3
 	match stage:
-		Terminal.RefitStage.ARRIVING, Terminal.RefitStage.LEAVING:
+		TerminalRefit.Stage.ARRIVING, TerminalRefit.Stage.LEAVING:
 			pos = Vector3(v + SKIFF_ALONGSIDE.x, 0, scow_u + SKIFF_ALONGSIDE.y)
 		_:
 			# Out from alongside along the slip to the loop, and back in the same way.

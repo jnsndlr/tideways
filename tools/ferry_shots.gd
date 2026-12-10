@@ -68,7 +68,10 @@ func _process(_delta: float) -> bool:
 		return false
 	if frames < _wait:
 		return false
-	var path := "%s/ferry_%d_size%d_%s.png" % [out, pass_no, f.fc.size, "sailing" if f.state == Ferry.State.SAILING else "docked"]
+	var path := (
+		"%s/ferry_%d_size%d_%s.png"
+		% [out, pass_no, f.fc.size, "sailing" if f.state == FerryVoyage.State.SAILING else "docked"]
+	)
 	root.get_viewport().get_texture().get_image().save_png(path)
 	print("shot ", path, " ", f.ferry_name, " ", f.status_text())
 	shot += 1

@@ -131,7 +131,7 @@ func _process(_delta: float) -> bool:
 	if _term == null:
 		# Fast on until she is coming in, near enough.
 		var rem := _f.run_length() - _f.traveled
-		if _f.state != Ferry.State.SAILING or rem > 220.0:
+		if _f.state != FerryVoyage.State.SAILING or rem > 220.0:
 			Engine.time_scale = 8.0
 			return false
 		Engine.time_scale = 1.0
@@ -153,8 +153,18 @@ func _process(_delta: float) -> bool:
 	var path := "%s/slip_%02d.png" % [out, _shot]
 	root.get_viewport().get_texture().get_image().save_png(path)
 	var ramp: SlipRamp = _term.ramps.get(_f.route.id)
-	print("shot ", path, " ", Ferry.State.keys()[_f.state], " ", _f.status_text(),
-		" span ", ramp.span_fraction if ramp else -1.0, " apron ", ramp.apron_fraction if ramp else -1.0)
+	print(
+		"shot ",
+		path,
+		" ",
+		FerryVoyage.State.keys()[_f.state],
+		" ",
+		_f.status_text(),
+		" span ",
+		ramp.span_fraction if ramp else -1.0,
+		" apron ",
+		ramp.apron_fraction if ramp else -1.0
+	)
 	# How far she lies over, and the fenders she presses in (side, u: squish).
 	var guides := _term.guides_for(_f.route.id)
 	if guides:
@@ -167,6 +177,6 @@ func _process(_delta: float) -> bool:
 			walls.append("%+d:%.2f" % [int(w.side), w.squish])
 		print("  lie %.2f° tide side %+d  slip size %d  fenders %s  walls %s  push %.2f thrust %.2f empty %s" % [rad_to_deg(_f._lie), int(_term.lie_side()), guides.size, pressed, walls, _f.stern_push(), _f.front_thrust(), _f.wake.is_empty()])
 	_shot += 1
-	if _left_at < 0 and _f.state == Ferry.State.SAILING and _f.here() == _term:
+	if _left_at < 0 and _f.state == FerryVoyage.State.SAILING and _f.here() == _term:
 		_left_at = _shot
 	return _shot > 60 or (_left_at > 0 and _shot > _left_at + 4)

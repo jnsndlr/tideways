@@ -635,7 +635,7 @@ func refresh(
 	if clash_text != "":
 		rows.insert(1, ["Slip clash", clash_text])
 	_set_ops_rows(rows)
-	if f.berth == Ferry.Berth.DELIVERING:
+	if f.berth == FerryLayUp.Berth.DELIVERING:
 		var left_txt: String = (
 			hours_fmt.call(f.tow.minutes_left()) if (f.tow and hours_fmt.is_valid()) else ""
 		)
@@ -697,7 +697,7 @@ func fit_height(max_height: float) -> void:
 
 ## The slips she can be sent to by hand, kept as picked while they stay the same.
 func _refresh_move(f: Ferry) -> void:
-	var usable := f.assigned and f.berth != Ferry.Berth.DELIVERING
+	var usable := f.assigned and f.berth != FerryLayUp.Berth.DELIVERING
 	_move_pick.disabled = not usable
 	_move_button.disabled = not usable
 	if not usable:
@@ -714,7 +714,7 @@ func _refresh_move(f: Ferry) -> void:
 					sim.map.towns[id].name
 					+ (
 						" · here"
-						if id == f.here().town.id and f.state != Ferry.State.SAILING
+						if id == f.here().town.id and f.state != FerryVoyage.State.SAILING
 						else ""
 					)
 				)

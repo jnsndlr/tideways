@@ -580,7 +580,7 @@ func _measure_service(town_id: int) -> Dictionary:
 	for f in sim.ferries:
 		if not is_instance_valid(f) or not f.assigned or f.stops.size() < 2:
 			continue
-		if f.berth == Ferry.Berth.TIED_UP and not f.between_sailings() and not f.return_requested:
+		if f.lay_up.is_laid_up():
 			continue
 		var calls := 0
 		for sid in f.stops:

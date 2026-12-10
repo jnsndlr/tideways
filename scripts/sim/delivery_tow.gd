@@ -508,8 +508,8 @@ func delivery_complete() -> bool:
 		and ferry.tow == null
 		and ferry.consort == null
 		and (
-			ferry.berth == Ferry.Berth.WORKING
-			or (ferry.berth == Ferry.Berth.TIED_UP and not ferry.assigned and ferry.trips == 0)
+			ferry.berth == FerryLayUp.Berth.WORKING
+			or (ferry.berth == FerryLayUp.Berth.TIED_UP and not ferry.assigned and ferry.trips == 0)
 		)
 	)
 

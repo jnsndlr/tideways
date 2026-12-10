@@ -40,13 +40,22 @@ func _process(_delta: float) -> bool:
 			madrona = term
 	var here := 0
 	for f in sim.ferries:
-		var at_madrona := f.state != Ferry.State.SAILING and f.here() == madrona
+		var at_madrona := f.state != FerryVoyage.State.SAILING and f.here() == madrona
 		if at_madrona:
 			here += 1
-			if f.state == Ferry.State.UNLOADING and f._state_time < 0.05:
+			if f.state == FerryVoyage.State.UNLOADING and f._state_time < 0.05:
 				docked_at[f.ferry_name] = docked_at.get(f.ferry_name, 0) + 1
-		var waiting := f._waiting_for != null and f._waiting_for.here() == madrona and f._waiting_for.state != Ferry.State.SAILING
-		if f.state == Ferry.State.SAILING and f.destination() == madrona and f.speed < 0.2 and waiting:
+		var waiting := (
+			f._waiting_for != null
+			and f._waiting_for.here() == madrona
+			and f._waiting_for.state != FerryVoyage.State.SAILING
+		)
+		if (
+			f.state == FerryVoyage.State.SAILING
+			and f.destination() == madrona
+			and f.speed < 0.2
+			and waiting
+		):
 			if not held_offshore:
 				print("Day %d %s: %s holds offshore %.0f m out while %s is at the slip" % [
 					sim.day, sim.clock_text(), f.ferry_name, f.path_left(), f._waiting_for.ferry_name])
@@ -54,7 +63,7 @@ func _process(_delta: float) -> bool:
 			_held = [f.ferry_name, docked_at.get(f.ferry_name, 0)]
 	for f in sim.ferries:
 		var key := f.ferry_name
-		var now: bool = f.state != Ferry.State.SAILING and f.here() == madrona
+		var now: bool = f.state != FerryVoyage.State.SAILING and f.here() == madrona
 		if now != _was.get(key, false):
 			print("  %s %s Madrona at %s" % [key, "at" if now else "leaves", sim.clock_text()])
 			_was[key] = now
