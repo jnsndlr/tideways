@@ -1558,14 +1558,6 @@ func refresh_streets(isl: MapData.Town) -> void:
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
 
 
-## A building finished on `lot`: count it on its street and repave.
-func lot_built(isl: MapData.Town, lot: MapData.TownLot) -> void:
-	if lot.street < 0:
-		return
-	isl.street_built[lot.street] = int(isl.street_built.get(lot.street, 0)) + 1
-	refresh_streets(isl)
-
-
 func _build_roads() -> void:
 	var road_mat := ShaderMaterial.new()
 	road_mat.shader = load(ROAD_SHADER)

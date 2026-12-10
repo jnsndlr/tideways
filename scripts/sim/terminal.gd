@@ -145,7 +145,7 @@ var _survey: SlipSiteSurvey
 var _boarding_from: Dictionary[int, Lane] = {}
 var _inbound: Array[PackedVector3Array] = []
 var _outbound: Array[PackedVector3Array] = []
-var _streets_open := -1  # open streets when the road paths were last built
+
 var _spawn_acc := 0.0
 var _pax_spawn_acc := 0.0
 var _catalog := TerminalUpgradeCatalog.new(self)
@@ -461,7 +461,7 @@ func setup(s: Simulation, isl: MapData.Town) -> void:
 			slip_v[rid] = isl.slip_offset(i)
 			if ramp:
 				ramps[rid] = ramp
-	_build_road_paths()
+	refresh_road_paths()
 
 
 ## Divides the lot's lanes among `dests` (town ids, in lot order), once the
@@ -596,10 +596,9 @@ func lane_keys() -> Array[int]:
 	return keys
 
 
-func _build_road_paths() -> void:
+func refresh_road_paths() -> void:
 	_inbound.clear()
 	_outbound.clear()
-	_streets_open = _open_street_count()
 	var branches: Array[PackedVector3Array] = []
 	if town.road_main_b.size() > 1:
 		branches.append(town.road_main_b)
@@ -607,19 +606,19 @@ func _build_road_paths() -> void:
 	if town.street_plan != null:
 		branches.append_array(town.street_plan.drives_from_square(10, town.street_built))
 	for lot in town.growth_lots:
-		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
+		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.completed:
 			var d := lot.store_drive
 			if d.size() > 1:
 				branches.append(d)
 	if branches.is_empty():
 		branches.append(PackedVector3Array([town.road_main_a[town.road_main_a.size() - 1]]))
 	for b in branches:
-		add_drive(b)
+		_add_drive(b)
 
 
 ## Adds a drive (a street polyline out from the square) that town cars come from
 ## and go home along, to and from the ferry lot.
-func add_drive(b: PackedVector3Array) -> void:
+func _add_drive(b: PackedVector3Array) -> void:
 	if b.size() < 1 or town.road_main_a.size() < 1:
 		return
 	var to_lot := town.road_main_a.duplicate()
@@ -811,20 +810,9 @@ func _pick_lane(key: int, need := 1) -> Lane:
 	return Lane.for_arrival(lanes.get(key, []), staging_lanes, slots_per_lane, need)
 
 
-## Streets with at least one building on them (cars only use these).
-func _open_street_count() -> int:
-	var n := 0
-	for e in town.street_built:
-		if int(town.street_built[e]) > 0:
-			n += 1
-	return n
-
-
 func _spawn_car(source := sim.rng) -> void:
 	if not has_service():
 		return
-	if _open_street_count() != _streets_open:
-		_build_road_paths()
 	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town), source)
 	car.dest = _pick_destination(source)
 	var lane := _pick_lane(car.dest, car.slots)

@@ -108,15 +108,8 @@ static func reserve(b: TownGround, isl: MapData.Town) -> void:
 				v += 6.0
 			u += 6.0
 		if isl.population >= lot.need_pop:
-			lot.occupied = true
+			isl.complete_lot(lot)
 			level(b.terrain, lot)
-			isl.street_built[lot.street] = int(isl.street_built.get(lot.street, 0)) + 1
-			opened(isl, lot)
-
-
-## A built store's street is paved, and with it the way back to the square.
-static func opened(isl: MapData.Town, lot: MapData.TownLot) -> void:
-	isl.street_pinned[lot.street] = true
 
 
 ## [store origin (y = pad height), yaw, main-road edge] for a lot of `foot`, or [].

@@ -44,15 +44,13 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 	for town in sim.map.towns:
 		towns[town.key] = town
 		var town_state := sim.town_growth.state_for_town(town)
-		town_state.active_builds.clear()
-		town_state.build_check = Vector4i(-1, -1, -1, -1)
 		var pads := {}
 		for lot in town.growth_lots:
 			var key := _site(lot)
 			if pads.has(key):
 				return false
-			pads[key] = lot
-			lot.occupied = false
+			if not town_state.opening_sites.has(lot):
+				pads[key] = lot
 		sites[town.key] = pads
 	if legacy_layout:
 		records = _relocate_legacy_sites(records, sites)
@@ -61,27 +59,50 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 	var islands := {}
 	for island in sim.map.islands:
 		islands[island.key] = island
-		if island.radio_tower_lot != null:
-			island.radio_tower_lot.occupied = island.radio_tower_built
 	var ids := {}
 	var occupied := {}
 	var growth := sim.town_growth
-	growth.completed_builds.clear()
-	growth.island_builds.clear()
+	var jobs: Array[TownGrowth.BuildJob] = []
 	for record in records:
 		var job := _read(record, towns, islands, sites, growth)
 		if job == null or ids.has(job.id) or occupied.has(job.lot):
 			return false
 		ids[job.id] = true
 		occupied[job.lot] = true
+		jobs.append(job)
+
+	# No site changes until the complete history has passed validation.
+	_reset_sites(sim)
+	for job in jobs:
 		job.lot.occupied = true
-		if record.completed:
-			growth.completed_builds.append(job)
+		if job.elapsed == job.duration:
+			growth.record_completion(job, false)
 		elif job.kind == MapData.TownLot.Kind.RADIO_TOWER:
 			growth.island_builds[job.island_id] = job
 		else:
 			growth.state_of(job.town_id).active_builds.append(job)
+	# Rebuild once per terminal, in lot order rather than job completion order.
+	for terminal: Terminal in sim.terminals.values():
+		terminal.refresh_road_paths()
 	return true
+
+
+static func _reset_sites(sim: Simulation) -> void:
+	var growth := sim.town_growth
+	growth.completed_builds.clear()
+	growth.island_builds.clear()
+	for island in sim.map.islands:
+		if island.radio_tower_lot != null:
+			island.radio_tower_lot.occupied = island.radio_tower_built
+	for town in sim.map.towns:
+		var state := growth.state_for_town(town)
+		state.active_builds.clear()
+		state.build_check = Vector4i(-1, -1, -1, -1)
+		town.street_built = state.opening_streets.duplicate()
+		town.street_pinned = state.opening_pins.duplicate()
+		for lot in town.growth_lots:
+			lot.occupied = state.opening_sites.has(lot)
+			lot.completed = lot.occupied
 
 
 ## Exact matches reserve their sites before any missing site gets reassigned.
