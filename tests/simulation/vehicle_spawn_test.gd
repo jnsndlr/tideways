@@ -31,6 +31,7 @@ func run() -> void:
 	check_invalid_parts()
 	check_queue_parking()
 	check_parking_trailer_clearance()
+	check_booth_crossing()
 	check_boarding_approaches()
 	check_merge_priority()
 	check_turning_pickup()
@@ -374,6 +375,36 @@ func check_turning_pickup() -> void:
 	pickup.position.x -= pickup.length + 8
 	pickup._cache_ends()
 	expect(is_inf(sedan._room_ahead()), "Proceed once the pickup clears the approach")
+	sim.free()
+
+
+func check_booth_crossing() -> void:
+	var sim := make_world()
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_reefer", 0)
+	for car: Vehicle in [pickup, truck]:
+		car.road_traffic = sim.road_traffic
+		sim.traffic.add_child(car)
+	pickup.position.z = -pickup.center_offset - pickup.length * 0.5
+	pickup.drive(PackedVector3Array([Vector3(0, 0, 10), Vector3(20, 0, 12)]))
+	pickup.entering_lot = true
+	truck.position = Vector3(0, 0, 7)
+	truck.rotation.y = PI / 2.0
+	truck.drive(PackedVector3Array([truck.position + Vector3.RIGHT * 40.0]))
+	truck.entering_lot = true
+	var approach := pickup.position
+	pickup.advance_service(10.0 / pickup.speed)
+	var stopped := pickup.position
+	expect(
+		is_equal_approx(stopped.z - approach.z, 7.0 - Vehicle.FOLLOW_GAP),
+		"An unassigned booth arrival stops before a rigid truck crossing its exit"
+	)
+	pickup.advance_service(1.0 / pickup.speed)
+	expect(pickup.position == stopped, "Stay clear while the truck still spans the exit")
+	truck.advance_service(20.0 / truck.speed)
+	expect(truck.position.x > 19.9, "The vehicle already crossing has priority")
+	pickup.advance_service(1.0 / pickup.speed)
+	expect(pickup.position.z > stopped.z, "Resume as soon as the crossing clears")
 	sim.free()
 
 

@@ -3,6 +3,7 @@ extends SceneTree
 ## pairs of vehicles (bumper-to-tail capsules a car wide) that overlap, printing a NEW
 ## line for each model pair, consecutive contacts for actual vehicles, and any vehicle
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
+## Add --booth-contacts to inspect rigid inbound crossings every frame.
 ##
 ##   python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
 
@@ -16,6 +17,8 @@ var pairs := {}
 var proximity := ContactSamples.new()
 var surfaces := ContactSamples.new()
 var check_surfaces := false
+var check_booths := false
+var booth_contacts := 0
 var worst := 0.0
 var vehicles_seen := 0
 var _last_pos := {}
@@ -24,6 +27,7 @@ var stalls := 0
 
 
 func _initialize() -> void:
+	check_booths = "--booth-contacts" in OS.get_cmdline_user_args()
 	check_surfaces = "--mesh-contacts" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--frames="):
@@ -58,6 +62,16 @@ func _process(_delta: float) -> bool:
 	if frames == 5:
 		Engine.time_scale = 4.0
 	if frames >= max_frames:
+		var ledger: CompanyLedger = main.sim.ledger
+		var trips: Array[int] = []
+		for ferry: Ferry in main.sim.ferries:
+			trips.append(ferry.trips)
+		print(
+			"Trips, vehicles, walk-ons, fares: ",
+			[trips, ledger.cars_total, ledger.passengers_total, ledger.revenue_total]
+		)
+		if check_booths:
+			print("Rigid booth contact frames ", booth_contacts)
 		print("stalls %d" % stalls)
 		print(
 			(
@@ -81,6 +95,8 @@ func _process(_delta: float) -> bool:
 				return false
 			print("TEST PASSED")
 		return true
+	if check_booths:
+		_check_booths()
 	if frames % 5 != 0:
 		return false
 	proximity.begin_sample()
@@ -160,3 +176,23 @@ func _report_episodes(label: String, samples: ContactSamples) -> void:
 			]
 		)
 	)
+
+
+## The five-frame sampling interval can skip a whole booth crossing. Check actual
+## meshes here independently of the bumper corridor used to decide when to wait.
+func _check_booths() -> void:
+	for crossing: Vehicle in main.sim.moving_vehicles:
+		if not crossing.entering_lot or crossing.trailer or crossing.path.size() != 1:
+			continue
+		for car: Vehicle in main.sim.moving_vehicles:
+			if not car.entering_lot or car.path.size() < 2 or car.leader == crossing:
+				continue
+			if car.global_position.distance_squared_to(crossing.global_position) > 60.0 * 60.0:
+				continue
+			var heading := car.global_transform.basis.z.normalized()
+			if heading.dot(crossing.global_transform.basis.z.normalized()) >= Vehicle.SAME_WAY:
+				continue
+			if ContactSamples.surfaces_intersect(car, crossing):
+				booth_contacts += 1
+				var pair := "%s / %s" % [car.model, crossing.model]
+				print("BOOTH ", frames, " ", pair, " at ", car.global_position)
