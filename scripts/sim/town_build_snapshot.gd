@@ -41,6 +41,7 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 		return false
 	var towns := {}
 	var sites := {}
+	var opening_stores := {}
 	for town in sim.map.towns:
 		towns[town.key] = town
 		var town_state := sim.town_growth.state_for_town(town)
@@ -49,11 +50,12 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 			var key := _site(lot)
 			if pads.has(key):
 				return false
-			if not town_state.opening_sites.has(lot):
-				pads[key] = lot
+			pads[key] = lot
+			if lot.kind == MapData.TownLot.Kind.BIG_BOX and town_state.opening_sites.contains(lot):
+				opening_stores[lot] = true
 		sites[town.key] = pads
 	if legacy_layout:
-		records = _relocate_legacy_sites(records, sites)
+		records = _relocate_legacy_sites(records, sites, opening_stores)
 		if records == null:
 			return false
 	var islands := {}
@@ -69,14 +71,17 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 			return false
 		ids[job.id] = true
 		occupied[job.lot] = true
-		jobs.append(job)
+		# Older Continue could queue a second store on an opening pad. Validate
+		# the entire record and uniqueness before folding it into the standing store.
+		if not opening_stores.has(job.lot):
+			jobs.append(job)
 
 	# No site changes until the complete history has passed validation.
 	_reset_sites(sim)
 	for job in jobs:
 		job.lot.occupied = true
 		if job.elapsed == job.duration:
-			growth.record_completion(job, false)
+			growth.record_completion(job)
 		elif job.kind == MapData.TownLot.Kind.RADIO_TOWER:
 			growth.island_builds[job.island_id] = job
 		else:
@@ -98,16 +103,14 @@ static func _reset_sites(sim: Simulation) -> void:
 		var state := growth.state_for_town(town)
 		state.active_builds.clear()
 		state.build_check = Vector4i(-1, -1, -1, -1)
-		town.street_built = state.opening_streets.duplicate()
-		town.street_pinned = state.opening_pins.duplicate()
-		for lot in town.growth_lots:
-			lot.occupied = state.opening_sites.has(lot)
-			lot.completed = lot.occupied
+		state.opening_sites.restore(town)
 
 
 ## Exact matches reserve their sites before any missing site gets reassigned.
 ## Keep the source records untouched so a rejected load can be retried.
-static func _relocate_legacy_sites(records: Array, sites: Dictionary) -> Variant:
+static func _relocate_legacy_sites(
+	records: Array, sites: Dictionary, opening_stores: Dictionary
+) -> Variant:
 	var available := sites.duplicate(true)
 	var relocated := records.duplicate()
 	var missing: Array[int] = []
@@ -144,7 +147,7 @@ static func _relocate_legacy_sites(records: Array, sites: Dictionary) -> Variant
 		var pads: Dictionary = available[record.town]
 		for key: String in pads:
 			var lot: MapData.TownLot = pads[key]
-			if lot.kind != kind:
+			if lot.kind != kind or opening_stores.has(lot):
 				continue
 			var d := from.distance_squared_to(Vector2(lot.pos.x, lot.pos.z))
 			if d < distance or (d == distance and key < nearest):

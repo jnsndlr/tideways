@@ -128,10 +128,7 @@ class TownState:
 	var milestone_economy_bonus := 0.0
 
 	# Buildings
-	# The opening layout includes stores that have no construction history.
-	var opening_sites := {}
-	var opening_streets := {}
-	var opening_pins := {}
+	var opening_sites: TownOpeningSites
 	var built_houses := 0
 	var built_commercial := 0
 	var pending_milestones: Array[Dictionary] = []
@@ -184,11 +181,7 @@ func setup(simulation: Simulation) -> void:
 	for town in sim.map.towns:
 		var st := TownState.new()
 		st.town_id = town.id
-		st.opening_streets = town.street_built.duplicate()
-		st.opening_pins = town.street_pinned.duplicate()
-		for lot in town.growth_lots:
-			if lot.occupied:
-				st.opening_sites[lot] = true
+		st.opening_sites = TownOpeningSites.new(town)
 		st.population_exact = float(town.population)
 		var prof := profile_for(town.community_type)
 		st.economic_activity = float(prof["base_economy"])
@@ -834,14 +827,10 @@ func _check_island_radio_towers() -> void:
 
 
 ## Saved totals already include finished jobs. Replay only their physical effects.
-func record_completion(job: BuildJob, refresh_roads := true) -> void:
+func record_completion(job: BuildJob) -> void:
 	completed_builds.append(job)
-	if job.kind == MapData.TownLot.Kind.RADIO_TOWER:
-		return
-	sim.map.towns[job.town_id].complete_lot(job.lot)
-	var terminal: Terminal = sim.terminals.get(job.town_id)
-	if refresh_roads and terminal != null:
-		terminal.refresh_road_paths()
+	if job.kind != MapData.TownLot.Kind.RADIO_TOWER:
+		sim.map.towns[job.town_id].complete_lot(job.lot)
 
 
 func _advance_town_builds(st: TownState, dmin: float) -> void:
@@ -855,6 +844,9 @@ func _advance_town_builds(st: TownState, dmin: float) -> void:
 			elif job.kind == MapData.TownLot.Kind.COMMERCIAL:
 				st.built_commercial += 1
 			record_completion(job)
+			var terminal: Terminal = sim.terminals.get(job.town_id)
+			if terminal != null:
+				terminal.refresh_road_paths()
 			construction_completed.emit(job)
 
 

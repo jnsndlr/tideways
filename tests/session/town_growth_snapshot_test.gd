@@ -132,6 +132,7 @@ func _run() -> void:
 	sim.free()
 	_check_landmarks()
 	_check_opening_store()
+	_check_old_store_job()
 	_check_road_history()
 	_check_big_box()
 	finish()
@@ -336,7 +337,8 @@ func _roads(sim: Simulation) -> Array:
 func _trip(sim: Simulation) -> Array:
 	var terminal: Terminal = sim.terminals[0]
 	var before := sim.traffic.get_child_count()
-	for tick in range(480 * Simulation.ARRIVAL_TICKS_PER_MINUTE, 500 * Simulation.ARRIVAL_TICKS_PER_MINUTE):
+	var start := 480 * Simulation.ARRIVAL_TICKS_PER_MINUTE
+	for tick in range(start, start + 20 * Simulation.ARRIVAL_TICKS_PER_MINUTE):
 		terminal.advance_arrivals(tick)
 		if sim.traffic.get_child_count() > before:
 			var car := sim.traffic.get_child(before) as Vehicle
@@ -388,3 +390,31 @@ func _check_road_history() -> void:
 			check(_roads(copy) == opened and _trip(copy) == trip, "Stable approaches and next trip")
 			copy.free()
 	live.free()
+
+
+func _check_old_store_job() -> void:
+	# Older Continue cleared the store, then queued a second copy on the same pad.
+	var sim := _with_store_site()
+	sim.town_growth.step(1.0)
+	for completed in [false, true]:
+		if completed:
+			sim.town_growth.step(TownGrowth.BIG_BOX_BUILD_MINUTES)
+		var saved := _save(sim)
+		check(saved.progression.jobs.size() == 1, "One redundant store record")
+		var corrupt := saved.duplicate(true)
+		corrupt.progression.jobs.append(corrupt.progression.jobs[0])
+		check(
+			(
+				CompanySnapshot.restore(corrupt, _with_opening_store, VehicleFactory.from_parts)
+				== null
+			),
+			"Still reject duplicate history on an opening pad"
+		)
+		var copy := CompanySnapshot.restore(saved, _with_opening_store, VehicleFactory.from_parts)
+		check(copy != null, "Recover a company with an already standing store")
+		if copy:
+			copy.town_growth.step(1.0)
+			check(TownBuildSnapshot.capture(copy).is_empty(), "Keep the store only once")
+			check(copy.map.towns[0].street_built == {0: 1}, "Never count the same frontage twice")
+			copy.free()
+	sim.free()
