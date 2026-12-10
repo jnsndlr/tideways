@@ -280,7 +280,10 @@ func make_world() -> Simulation:
 
 
 func moving_car(sim: Simulation, z: float) -> Vehicle:
-	var car := sim.make_vehicle()
+	# These clearance fixtures need a rigid body. A random rig measures its tail at the trailer.
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	car.road_traffic = sim.road_traffic
+	sim.traffic.add_child(car)
 	car.position.z = z
 	car.drive(PackedVector3Array([Vector3(0, 0, z + 50)]))
 	return car
