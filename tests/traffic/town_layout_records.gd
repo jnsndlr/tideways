@@ -49,6 +49,12 @@ func _run() -> void:
 				"streets",
 				[town.street_lots, town.street_built, town.initial_houses, town.initial_commercial]
 			)
+		for island in region.islands:
+			var lot := island.radio_tower_lot
+			var tower := []
+			if lot != null:
+				tower = [lot.kind, lot.pos.x, lot.pos.z, lot.occupied]
+			_write(output, label, island.key, "tower", tower)
 		for town in region.terminal_towns():
 			var terminal := RecordingTerminal.new()
 			terminal.setup(sim, town)
