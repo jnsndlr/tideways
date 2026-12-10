@@ -3,18 +3,14 @@ extends "res://tests/rule_test_case.gd"
 
 
 class InterruptedTown:
-	extends WorldBuilder
+	extends TownGround
 	var scanned := false
-	var planned := false
+	var frames := BuildFrameBudget.new()
 
-	func _is_blocked_off_road(_x: float, _z: float) -> bool:
+	func blocked_off_road(_x: float, _z: float) -> bool:
 		scanned = true
-		_frames.cancel()
+		frames.cancel()
 		return true
-
-	func _plan_lot_candidates(_town: MapData.Town) -> Array[Dictionary]:
-		planned = true
-		return []
 
 
 func _initialize() -> void:
@@ -25,13 +21,14 @@ func _run() -> void:
 	var scenario := Scenario.load_file("res://maps/opening.json")
 	var gen := MapGenerator.new()
 	var map := gen.generate_from(MapLayout.load_file(MapLayout.MAIN_STORY), scenario.region_plan())
-	var builder := InterruptedTown.new(map, gen.terrain)
-	builder.root = Node3D.new()
-	root.add_child(builder.root)
-	builder._frames.start(process_frame)
-	await builder._build_towns()
-	builder._frames.finish()
-	check(builder.scanned and builder._frames.cancelled, "Interrupt the survey of a real town")
-	check(not builder.planned, "Cancel before street-plan lots are read or reserved")
-	builder.root.free()
+	var ground := InterruptedTown.new(gen.terrain)
+	ground.frames.start(process_frame)
+	var catalog := TownBuildingCatalog.new()
+	await TownOpening.new(ground).prepare(map, catalog, ground.frames)
+	ground.frames.finish()
+	check(ground.scanned and ground.frames.cancelled, "Interrupt the survey of a real town")
+	for town in map.towns:
+		check(
+			town.town_lots == null and town.growth_lots.is_empty(), "Cancel before lot reservations"
+		)
 	finish()

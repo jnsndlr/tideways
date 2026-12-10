@@ -61,10 +61,10 @@ static func mesh_of(model: String) -> Array:
 	mb.box(
 		Vector3(
 			store.get_center().x,
-			-WorldBuilder.KIT_MAX_DROP * 0.5 + 0.05,
+			-TownBuildingCatalog.KIT_MAX_DROP * 0.5 + 0.05,
 			store.get_center().z - 1.0
 		),
-		Vector3(store.size.x * 0.96, WorldBuilder.KIT_MAX_DROP, store.size.z * 0.85),
+		Vector3(store.size.x * 0.96, TownBuildingCatalog.KIT_MAX_DROP, store.size.z * 0.85),
 		Models.KIT_FOUNDATION
 	)
 	var mesh := mb.commit()
@@ -75,7 +75,7 @@ static func mesh_of(model: String) -> Array:
 
 
 ## Reserves this town's big-box lots, building those its population already has.
-static func reserve(b: WorldBuilder, isl: MapData.Town) -> void:
+static func reserve(b: TownGround, isl: MapData.Town) -> void:
 	var plan := isl.street_plan
 	if plan == null or b.terrain == null:
 		return
@@ -83,8 +83,8 @@ static func reserve(b: WorldBuilder, isl: MapData.Town) -> void:
 		var pick: Array = tier[0]
 		if tier[1] != null and isl.id % 2 == 1:
 			pick = tier[1]
-		var got := mesh_of(pick[0])
-		var spot := _find(b, isl, got[1])
+		var foot: Rect2 = TownFootprints.STORES[pick[0]]
+		var spot := _find(b, isl, foot)
 		if spot.is_empty():
 			continue
 		var lot := MapData.TownLot.new()
@@ -100,18 +100,16 @@ static func reserve(b: WorldBuilder, isl: MapData.Town) -> void:
 		isl.street_lots[lot.street] = int(isl.street_lots.get(lot.street, 0)) + 1
 		var fwd := Vector3(sin(lot.yaw), 0.0, cos(lot.yaw))
 		var right := Vector3(fwd.z, 0.0, -fwd.x)
-		var foot: Rect2 = got[1]
 		var u := foot.position.y
 		while u <= foot.end.y:
 			var v := foot.position.x
 			while v <= foot.end.x:
-				b._block(lot.pos + fwd * u + right * v, 6.0)
+				b.reserve(lot.pos + fwd * u + right * v, 6.0)
 				v += 6.0
 			u += 6.0
 		if isl.population >= lot.need_pop:
 			lot.occupied = true
-			level(b, lot)
-			b.root.add_child(spawn(lot))
+			level(b.terrain, lot)
 			isl.street_built[lot.street] = int(isl.street_built.get(lot.street, 0)) + 1
 			opened(isl, lot)
 
@@ -122,7 +120,7 @@ static func opened(isl: MapData.Town, lot: MapData.TownLot) -> void:
 
 
 ## [store origin (y = pad height), yaw, main-road edge] for a lot of `foot`, or [].
-static func _find(b: WorldBuilder, isl: MapData.Town, foot: Rect2) -> Array:
+static func _find(b: TownGround, isl: MapData.Town, foot: Rect2) -> Array:
 	var plan := isl.street_plan
 	var half_w := foot.size.x * 0.5
 	for ei in plan.edges.size():
@@ -133,7 +131,7 @@ static func _find(b: WorldBuilder, isl: MapData.Town, foot: Rect2) -> Array:
 		var near := _streets_near(plan, pts)
 		var lamps: Array = []
 		if ei < isl.road_lanes.size() and isl.road_main_a.size() > 0:
-			for spot: Array in WorldBuilder.street_lamp_spots(
+			for spot: Array in TownGround.street_lamp_spots(
 				isl.road_lanes[ei], isl.road_main_a[isl.road_main_a.size() - 1]
 			):
 				lamps.append(spot[0])
@@ -145,7 +143,10 @@ static func _find(b: WorldBuilder, isl: MapData.Town, foot: Rect2) -> Array:
 			walked += Vector2(p.x - a.x, p.z - a.z).length()
 			if walked < half_w + END_CLEAR or total - walked < half_w + END_CLEAR:
 				continue
-			if Vector2(p.x - plan._sq.x, p.z - plan._sq.z).length() < MIN_R:
+			if (
+				Vector2(p.x - plan.square_position().x, p.z - plan.square_position().z).length()
+				< MIN_R
+			):
 				continue
 			# Tangent across the frontage, and the road must be straight along it.
 			var tan := _straight_tangent(pts, p, half_w + 4.0)
@@ -244,7 +245,7 @@ static func _streets_near(plan: StreetPlan, pts: PackedVector3Array) -> Array:
 
 ## Pad height for the lot, or NAN if the ground is taken, wet or too steep. The front
 ## row of samples is the car park's edge, which sits on the road's edge.
-static func _fit(b: WorldBuilder, at: Vector3, fwd: Vector3, foot: Rect2, streets: Array) -> float:
+static func _fit(b: TownGround, at: Vector3, fwd: Vector3, foot: Rect2, streets: Array) -> float:
 	var right := Vector3(fwd.z, 0.0, -fwd.x)
 	var lo := INF
 	var hi := -INF
@@ -255,7 +256,7 @@ static func _fit(b: WorldBuilder, at: Vector3, fwd: Vector3, foot: Rect2, street
 		var v := foot.position.x - 2.0
 		while v <= foot.end.x + 2.01:
 			var q := at + fwd * u + right * v
-			if b._is_blocked_off_road(q.x, q.z):
+			if b.blocked_off_road(q.x, q.z):
 				return NAN
 			var q2 := Vector2(q.x, q.z)
 			for sg: Array in streets:
@@ -277,10 +278,10 @@ static func _fit(b: WorldBuilder, at: Vector3, fwd: Vector3, foot: Rect2, street
 
 
 ## Levels the lot's ground to its pad, stopping at the road edge.
-static func level(b: WorldBuilder, lot: MapData.TownLot) -> void:
-	var foot: Rect2 = mesh_of(lot.model)[1]
+static func level(terrain: Terrain, lot: MapData.TownLot) -> void:
+	var foot: Rect2 = TownFootprints.STORES[lot.model]
 	var fwd := Vector3(sin(lot.yaw), 0.0, cos(lot.yaw))
-	b.terrain.level_now(
+	terrain.level_now(
 		Vector3(lot.pos.x, 0.0, lot.pos.z),
 		fwd,
 		foot.position.y - 2.0,
@@ -361,9 +362,8 @@ static func drive(isl: MapData.Town, lot: MapData.TownLot) -> PackedVector3Array
 	var path := plan.path_to_node(e.a)
 	if path.is_empty():
 		return path
-	var got := mesh_of(lot.model)
-	var foot: Rect2 = got[1]
-	var at: Vector3 = got[2]
+	var foot: Rect2 = TownFootprints.STORES[lot.model]
+	var at: Vector3 = TownFootprints.PARKING[lot.model]
 	var cr: Array = PARKING[parking_for(lot.model)]
 	var rows: int = cr[1]
 	var depth := STALL + LANE if rows == 1 else rows / 2 * (2.0 * STALL + LANE)

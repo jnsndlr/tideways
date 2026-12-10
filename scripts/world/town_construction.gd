@@ -377,7 +377,7 @@ func _spawn_finished_building(job: TownGrowth.BuildJob) -> void:
 			var dressing := {}
 			ShopDressing.dress(shop_name, xf, dressing)
 			ShopDressing.emit(self, dressing, "ShopDressing_%d" % job.id)
-			var front_z: float = WorldBuilder.SHOP_SHELLS[shop_name].y * 0.5
+			var front_z: float = TownBuildingCatalog.SHOP_SHELLS[shop_name].y * 0.5
 			if shop_name == "glass_hall":
 				front_z += 0.46
 			_add_runtime_building_light(
@@ -466,7 +466,7 @@ func _level_job(job: TownGrowth.BuildJob) -> void:
 		half_w = 13.0
 		half_d = 12.0
 	if job.kind == MapData.TownLot.Kind.BIG_BOX:
-		BigBoxes.level(builder, lot)
+		BigBoxes.level(builder.terrain, lot)
 		return
 	_level_lot_runtime(lot.pos, lot.yaw, half_w, half_d, lot.lot_y)
 

@@ -62,6 +62,8 @@ if [[ $suite == parity ]]; then
   output=${PARITY_DIR:?Set PARITY_DIR to a directory for the replay and layout records}
   mkdir -p "$output"
   check town-layouts test --script tests/traffic/town_layout_records.gd -- "$logs/towns.jsonl"
+  check town-plans test --script tests/traffic/town_layout_records.gd -- "$logs/plans.jsonl" --without-scenery
+  diff -u "$logs/towns.jsonl" "$logs/plans.jsonl"
   compare_service busy-harbor-8x --busy-harbor --speed=8
   for record in towns busy-harbor-8x-30; do
     test -s "$logs/$record.jsonl"
@@ -207,6 +209,7 @@ check town-frontage test --script tests/rules/town_frontage_test.gd
 check town-lot-fit test --script tests/rules/town_lot_fit_test.gd
 check commercial-placement test --script tests/rules/town_commercial_placement_test.gd
 check house-placement test --script tests/rules/town_house_placement_test.gd
+check town-footprints test --script tests/world/town_footprints_test.gd
 check coastal-town test --script tests/world/coastal_town_test.gd
 check multimesh-tile test --script tests/world/multimesh_tile_test.gd
 check authored-tree-model test --script tests/world/tree_model_test.gd

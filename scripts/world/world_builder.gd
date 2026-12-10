@@ -26,21 +26,6 @@ const CONCRETE := Color(0.62, 0.62, 0.6)
 const ROAD := RoadMesh.ASPHALT_COLOR
 const LINE_WHITE := Color(0.9, 0.9, 0.86)
 const LINE_YELLOW := Color(0.92, 0.78, 0.3)
-const WALLS := [
-	Color(0.93, 0.89, 0.8),
-	Color(0.94, 0.94, 0.92),
-	Color(0.62, 0.7, 0.78),
-	Color(0.66, 0.74, 0.62),
-	Color(0.66, 0.38, 0.3),
-	Color(0.92, 0.82, 0.52)
-]
-const ROOFS := [
-	Color(0.72, 0.26, 0.2),
-	Color(0.28, 0.3, 0.34),
-	Color(0.25, 0.36, 0.52),
-	Color(0.45, 0.3, 0.22),
-	Color(0.2, 0.45, 0.42)
-]
 # Water shader alternatives: water_gem, water_sharp, water_fold and water_reference.
 const WATER_SHADER := "res://shaders/water.gdshader"
 const TERRAIN_SHADER := "res://shaders/terrain.gdshader"
@@ -61,90 +46,6 @@ const EAGLE_SHORE := 45.0
 const EAGLE_CELL := 27.0
 
 const CoastalStorefront := preload("res://scripts/world/coastal_storefront.gd")
-const CITY_HALL := "city_hall"
-## Shell size before awnings and decks. Pair each foundation with its authored model.
-const SHOP_SHELLS := {
-	"salt_and_rye": Vector2(8, 5.8),
-	"sound_chandlery": Vector2(7, 6.6),
-	"tideline_cafe": Vector2(8.4, 6),
-	"harbor_inn": Vector2(11.6, 7),
-	"glass_hall": Vector2(11.2, 7),
-	"brick_mercantile": Vector2(9.8, 6.3),
-	"sunset_terrace": Vector2(12, 6),
-	"harbor_office": Vector2(10.5, 6),
-	"seafoam_cafe": Vector2(9.1, 5.65),
-	"tidetable_books": Vector2(6.4, 5.6),
-	"post_office": Vector2(3.3, 5.4),
-	"poppy_and_stem": Vector2(6.6, 5.8),
-	"sound_fish_market": Vector2(6.2, 5.4),
-	# Northwest shop kit shells, dressed in CoastalStorefront.
-	"cedar_chandlery": Vector2(8.1, 6.6),
-	"brick_exchange": Vector2(8.7, 6.5),
-	"spruce_loft": Vector2(8.5, 6.6),
-	"kiln_block": Vector2(8.1, 6.5),
-	"fog_shingle_market": Vector2(9.1, 6.5),
-	"cinema": Vector2(9.1, 6.4),
-	"arcade": Vector2(8.3, 6.4),
-	"pottery": Vector2(8.3, 6.4),
-	# Civic buildings: one of each kind per town, from the start (CIVIC_KINDS).
-	"beacon_post_hall": Vector2(13.3, 9.3),
-	"cove_post_general": Vector2(11.0, 9.0),
-	"harbor_post_cottage": Vector2(9.2, 7.1),
-	"pier_post_shack": Vector2(7.1, 6.2),
-	"cove_carnegie_library": Vector2(12.9, 9.1),
-	"harbor_library_cottage": Vector2(9.6, 7.3),
-	"island_cedar_library": Vector2(11.3, 8.4),
-	"tidewater_pier_library": Vector2(7.7, 6.6),
-	"fire_station": Vector2(13.4, 10.0),
-	"police_station": Vector2(13.6, 9.6),
-	"small_school": Vector2(19.2, 11.5),
-	CITY_HALL: Vector2(11, 7),
-	GROCERY: Vector2(15.4, 10.8),
-}
-## Models outside coastal_shops/, by folder under assets/models ("" = the root).
-const SHOP_DIRS := {
-	"cedar_chandlery": "northwest_shop_kit",
-	"brick_exchange": "northwest_shop_kit",
-	"spruce_loft": "northwest_shop_kit",
-	"kiln_block": "northwest_shop_kit",
-	"fog_shingle_market": "northwest_shop_kit",
-	"cinema": "northwest_shop_kit",
-	"arcade": "northwest_shop_kit",
-	"pottery": "northwest_shop_kit",
-	"beacon_post_hall": "post_offices",
-	"cove_post_general": "post_offices",
-	"harbor_post_cottage": "post_offices",
-	"pier_post_shack": "post_offices",
-	"cove_carnegie_library": "libraries",
-	"harbor_library_cottage": "libraries",
-	"island_cedar_library": "libraries",
-	"tidewater_pier_library": "libraries",
-	"fire_station": "fire_station_kit",
-	"police_station": "police_station_kit",
-	"small_school": "",
-	GROCERY: "retail_stores",
-}
-## Every town gets one of each kind at map build, a random model of its kind.
-## City hall is placed separately (CITY_HALL), also in every town.
-const CIVIC_KINDS := [
-	[
-		"post_office",
-		"beacon_post_hall",
-		"cove_post_general",
-		"harbor_post_cottage",
-		"pier_post_shack"
-	],
-	[
-		"cove_carnegie_library",
-		"harbor_library_cottage",
-		"island_cedar_library",
-		"tidewater_pier_library"
-	],
-	["fire_station"],
-	["police_station"],
-	["small_school"],
-]
-
 const PIER_RESTAURANTS := ["sea_glass_grill", "red_net_kitchen"]
 ## Sailcloth awning stripes by storefront (the rest keep the authored vermilion).
 const STRIPE_COLORS := {
@@ -156,16 +57,13 @@ const TREE_CELL := 64.0
 const LIFT_CELL := 2.0
 # The most the ground may fall (m) across a building's plan; steeper lots are
 # left empty rather than graded.
-const KIT_MAX_DROP := 3.5
+const KIT_MAX_DROP := TownBuildingCatalog.KIT_MAX_DROP
 ## Street stages (road_detail's road_stage): a street shows once a building stands on
 ## it or it leads to a developed street. Its lamps light up when paved.
 ## Sodium lamps every LAMP_GAP along a road, alternating sides, none in the
 ## junction at `crossing`.
 const STREETLIGHT := "res://assets/models/streetlight.glb"
 const LAMP_SCALE := 1.8
-## Small retail store (assets/models/retail_stores): only on core lots round the square,
-## one per town. Ordered after the regular shops, before city hall.
-const GROCERY := "saltwater_grocery"
 ## Back gardens from the garden kit: a fenced yard behind each house, with a bed,
 ## border or orchard plot in it. Lots without room behind get no yard.
 const GARDENS := [
@@ -179,34 +77,12 @@ const FENCES := [
 ]
 # (chain link's diamond mesh is a texture, which baking loses: left out for now)
 const FENCE_SPAN := 2.4
-## How far a back yard is eased toward its house's ground (0 = untouched, 1 = flat),
-## and the soft edge around it in metres.
-const YARD_LEVEL := 0.85
-const YARD_BLEND := 4.0
-## Place towns on TownLots (blocks + frontage lots from the StreetPlan) instead of the grid.
-const USE_PLAN_LOTS := true
-## Gap kept between neighbouring buildings, and the clear ground round city hall.
-const BUILDING_GAP := 0.75
-const CITY_HALL_CLEAR := 4.0
-## Street centreline points bucketed by STREET_CELL, for _on_street.
-const STREET_CELL := 12.0
-## A building keeps this far from any street's centreline (past the sidewalk).
-const STREET_CLEAR := RoadMesh.HALF + 0.6
-## A StreetPlan lot already sits behind its street face (TownLots keeps it off the
-## roads), so only the building itself, unpadded, is kept clear of the asphalt and
-## kerb; grid lots keep the full STREET_CLEAR. Checking plan lots like grid lots threw
-## out ~80% of them.
-const PLAN_LOT_STREET_CLEAR := RoadMesh.ASPHALT_HALF + 0.7
 const DockKit := preload("res://scripts/world/dock_kit.gd")
 ## How much further the tall ship's marina runs its head, and how far her centre
 ## lies off its face.
 
 ## Where the pier meets the land: an archway over the deck (one of the two kit
 ## arches, at random) and the marina office on the shore beside it.
-const MARINA_ARCHES := [
-	"res://assets/models/dock_kit/dock_ramp_archway.glb",
-	"res://assets/models/dock_kit/finger_ramp_archway.glb",
-]
 const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
 
 const MARINA_HEAD_C := MarinaDockLayout.HEAD_C
@@ -251,12 +127,9 @@ var ground_rgba := PackedByteArray()
 ## a LIFT_CELL square, 0 for none, else the cap's height as (h + 4) * 4.
 var grass_lift := PackedByteArray()
 var lift_side := 0
-## Marina id -> where its cliff stair's top deck meets the clifftop (marina frame).
-var _marina_stair_tops := {}
 
-var _lots_cache: TownLotCache
+var ground: TownGround
 var _lane_glows: Array[MeshInstance3D] = []
-var _road_cells := {}  # blocked cells that only a road blocks
 
 var _frames := BuildFrameBudget.new()
 var _tie_up_piers := {}  # town id -> TieUpPier node
@@ -267,7 +140,6 @@ var _pasture_noise := FastNoiseLite.new()
 ## Terminals not open yet: town id -> [hidden node, its lights (MeshInstance3D)].
 var _sites := {}
 var _highest_tree_crown := -INF
-var _blocked := {}
 var _nav_aid_scenes: Dictionary[String, PackedScene] = {}
 
 
@@ -275,6 +147,7 @@ func _init(m: MapData, t: Terrain, nav_aids: Dictionary[String, PackedScene] = {
 	_nav_aid_scenes = nav_aids
 	map = m
 	terrain = t
+	ground = TownGround.new(t)
 	rng.seed = m.map_seed * 31 + 7
 
 
@@ -288,6 +161,7 @@ func build(frame: Signal = Signal()) -> Node3D:
 	# Towns grade their lots before terrain tiles read the heights.
 	for part: Callable in [
 		_build_water,
+		_prepare_ground,
 		_build_terminals,
 		_build_marinas,
 		_build_airstrips,
@@ -536,16 +410,6 @@ func _multimesh(
 # --- Blocking grid so props don't overlap roads, lots and houses -------------------
 
 
-func _block(p: Vector3, radius: float) -> void:
-	var r := ceili(radius / 6.0)
-	var cx := floori(p.x / 6.0)
-	var cz := floori(p.z / 6.0)
-	for dz in range(-r, r + 1):
-		for dx in range(-r, r + 1):
-			_blocked[Vector2i(cx + dx, cz + dz)] = true
-			_road_cells.erase(Vector2i(cx + dx, cz + dz))
-
-
 ## Mount slip glows on the fitted caps and move them when the slip is refitted.
 func add_slip_guide_lights(guide: SlipGuides) -> void:
 	guide.fitted.connect(_build_slip_guide_lights.bind(guide))
@@ -608,27 +472,6 @@ func _perch(a: Vector3, b: Vector3, spread: float, kind: int) -> void:
 
 ## Road cells block trees and grid lots like anything else, but street-front lots
 ## (which face the road) only check for blockers that aren't roads.
-func _block_road(p: Vector3, radius: float) -> void:
-	var r := ceili(radius / 6.0)
-	var cx := floori(p.x / 6.0)
-	var cz := floori(p.z / 6.0)
-	for dz in range(-r, r + 1):
-		for dx in range(-r, r + 1):
-			var c := Vector2i(cx + dx, cz + dz)
-			if not _blocked.has(c):
-				_road_cells[c] = true
-			_blocked[c] = true
-
-
-func _is_blocked_off_road(x: float, z: float) -> bool:
-	var c := Vector2i(floori(x / 6.0), floori(z / 6.0))
-	return _blocked.has(c) and not _road_cells.has(c)
-
-
-func _is_blocked(x: float, z: float) -> bool:
-	return _blocked.has(Vector2i(floori(x / 6.0), floori(z / 6.0)))
-
-
 static func _hash(x: float, z: float) -> float:
 	return fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
 
@@ -816,7 +659,7 @@ func _clear_grass_where_blocked() -> void:
 	var vn := terrain.n + 1
 	var hs := terrain.half_size
 	var c := Terrain.CELL
-	for key: Vector2i in _blocked:
+	for key: Vector2i in ground.cells:
 		var i0 := maxi(floori((key.x * 6.0 - 1.5 + hs) / c), 0)
 		var i1 := mini(ceili(((key.x + 1) * 6.0 + 1.5 + hs) / c), vn - 1)
 		var j0 := maxi(floori((key.y * 6.0 - 1.5 + hs) / c), 0)
@@ -971,6 +814,10 @@ func _build_water() -> void:
 
 
 # --- Terminals ----------------------------------------------------------------------
+
+
+func _prepare_ground() -> void:
+	await ground.prepare(map, _frames)
 
 
 ## Every dock site's terminal is built with the map (TID-319). One the company
@@ -1134,24 +981,6 @@ func _terminal_for(isl: MapData.Town) -> void:
 			_perch(top, top, 0.0, Seagulls.Kind.LAMP)
 
 	_add_mesh(mb.commit(), isl.name + " Terminal")
-
-	# Keep trees and houses off the lot, piers and building, and off the shore either
-	# side where more slips may be bought (Terminal.new_slip_v).
-	var t := isl.lateral()
-	var spare := (
-		(Terminal.MAX_WORKING_SLIPS + Terminal.MAX_TIE_UPS - 1) * Layout.SLIP_SPACING + 12.0
-	)
-	var bu := Layout.LOT_BACK - isl.lot_shift() - 18.0
-	while bu < Layout.PIER_END:
-		var bvv := -hw - 9.0
-		var far := hw + 36.0
-		if bu > Layout.LANE_HEAD:
-			bvv = minf(bvv, -spare)
-			far = maxf(far, spare)
-		while bvv < far:
-			_block(isl.shore + isl.dock_dir * bu + t * bvv, 3.0)
-			bvv += 4.5
-		bu += 4.5
 
 
 func _terminal_model(scene: PackedScene, pose: Transform3D) -> Node3D:
@@ -1324,7 +1153,7 @@ func _build_nav_aids() -> void:
 				while r < isl.radius * 3.0 and terrain.height_v(c + dir * r) > depth:
 					r += 2.0
 				var p := c + dir * (r + (6.0 if kind == "spar" else 40.0))
-				if terrain.height_v(p) > depth or _is_blocked(p.x, p.z):
+				if terrain.height_v(p) > depth or ground.blocked(p.x, p.z):
 					continue
 				var path := (
 					NavigationAidModels.SPAR_GLB if kind == "spar" else NavigationAidModels.BELL_GLB
@@ -1353,7 +1182,7 @@ func _build_nav_aids() -> void:
 						Vector3.ZERO,
 						ModelLights.LAMP_ON_AT
 					)
-					_block(p, 12.0)
+					ground.reserve(p, 12.0)
 					n += 1
 				break
 	# Channel markers out on each terminal's approach, wider than the slip buoys.
@@ -1364,7 +1193,7 @@ func _build_nav_aids() -> void:
 		for side: float in [-1.0, 1.0]:
 			var base := Vector3(side * 48.0, 0.0, Layout.CHANNEL_BUOY_U + 70.0)
 			var w := xf * base
-			if terrain.height_v(w) > -1.5 or _is_blocked(w.x, w.z):
+			if terrain.height_v(w) > -1.5 or ground.blocked(w.x, w.z):
 				continue
 			var path := (
 				NavigationAidModels.MARKER_PORT_GLB
@@ -1392,7 +1221,7 @@ func _build_nav_aids() -> void:
 					Vector3.ZERO,
 					ModelLights.LAMP_ON_AT
 				)
-				_block(w, 10.0)
+				ground.reserve(w, 10.0)
 
 
 ## The concrete rim meets the gravel 10 cm above the graded ground. Leave its
@@ -1815,8 +1644,6 @@ func _build_roads() -> void:
 			_street_lamps(lane_lamps, line, isl.road_main_a[isl.road_main_a.size() - 1])
 			var lane_glows := glows
 			glows = main_glows
-			for i in range(0, line.size(), 3):
-				_block_road(line[i], 9.0)
 			var node := Node3D.new()
 			node.name = "Street_%d_%d" % [isl.id, li]
 			node.visible = false
@@ -1840,8 +1667,6 @@ func _build_roads() -> void:
 			root.add_child(node)
 			street_nodes[Vector2i(isl.id, li)] = node
 		for line in lines:
-			for i in range(0, line.size(), 3):
-				_block_road(line[i], 9.0)
 			_street_lamps(lamps, line, isl.road_main_a[isl.road_main_a.size() - 1])
 	_add_mesh(mb.commit(road_mat), "Roads", false)
 	_add_mesh(lamps.commit(), "StreetLamps", false)
@@ -1960,22 +1785,18 @@ func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> 
 	var lateral := isl.lateral()
 	var entrance := isl.road_main_a[0]
 	var length := (entrance - isl.road_main_a[-1]).dot(isl.dock_dir)
+	var edge := TownGround.ticket_edge(isl)
+	const STEPS := TownGround.STEPS
 	var kerb0 := entrance - lateral * RoadMesh.ASPHALT_HALF
 	var kerb1 := isl.road_main_a[-1] - lateral * RoadMesh.ASPHALT_HALF
-	var corner := kerb0 - lateral * Layout.TICKET_EXTRA_WIDTH
-	var bend := corner - isl.dock_dir * length * 0.75
-	const STEPS := 20
 	var lift := Vector3.UP * 0.015
 	var plain := Vector2(0.0, RoadMesh.Style.NONE)
-	var prev_o := corner + lift
+	var prev_o := edge[0]
 	var prev_i := kerb0 + lift
 	for k in range(1, STEPS + 1):
 		var t := float(k) / STEPS
-		var o := corner.lerp(bend, t).lerp(bend.lerp(kerb1, t), t)
-		var i := kerb0.lerp(kerb1, t)
-		o.y = i.y
-		o += lift
-		i += lift
+		var o := edge[k]
+		var i := kerb0.lerp(kerb1, t) + lift
 		var ua := Vector2(0.0, (t - 1.0 / STEPS) * length)
 		var ub := Vector2(0.0, t * length)
 		RoadMesh._quad(
@@ -2001,7 +1822,6 @@ func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> 
 			ROAD,
 			out
 		)
-		_block(o, 4)
 		prev_o = o
 		prev_i = i
 	# Broken white dividers lead from the road into the booth lanes.
@@ -2032,7 +1852,7 @@ func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> 
 
 func _street_lamps(mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3) -> void:
 	glows.xform = Transform3D.IDENTITY
-	for spot: Array in street_lamp_spots(line, crossing):
+	for spot: Array in TownGround.street_lamp_spots(line, crossing):
 		var p: Vector3 = spot[0]
 		var out: Vector3 = spot[1]
 		var xf := Transform3D(
@@ -2055,338 +1875,69 @@ func _street_lamps(mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3)
 		_perch(cap, cap, 0.0, Seagulls.Kind.LAMP)
 
 
-## Where a street's lamps stand: [post, arm direction out over the street], every
-## LAMP_GAP, alternating sides, none near the crossing.
-static func street_lamp_spots(line: PackedVector3Array, crossing: Vector3) -> Array:
-	const LAMP_GAP := 48.0
-	var spots: Array = []
-	var next := LAMP_GAP * 0.5
-	var walked := 0.0
-	var side := 1.0
-	for i in line.size() - 1:
-		var a := line[i]
-		var b := line[i + 1]
-		var lat := (b - a).cross(Vector3.UP)
-		lat.y = 0.0
-		var seg := Vector3(b.x - a.x, 0.0, b.z - a.z).length()
-		if seg < 0.03:
-			continue
-		lat = lat.normalized()
-		while next <= walked + seg:
-			var p := a.lerp(b, (next - walked) / seg) + lat * 6.6 * side
-			if Vector2(p.x - crossing.x, p.z - crossing.z).length() < 14.0:
-				next += LAMP_GAP * 0.25
-				continue
-			spots.append([p, -lat * side])
-			side = -side
-			next += LAMP_GAP
-		walked += seg
-	return spots
-
-
-static func shop_path(shop_name: String) -> String:
-	var dir: String = SHOP_DIRS.get(shop_name, "coastal_shops")
-	if dir.is_empty():
-		return "res://assets/models/%s.glb" % shop_name
-	return "res://assets/models/%s/%s.glb" % [dir, shop_name]
-
-
 func _build_towns() -> void:
-	# The kit houses: the painted families twice each in different colours, the
-	# contemporary ones as authored. Then the downtown storefronts.
-	house_meshes.clear()
-	house_kit_names.clear()
-	shop_meshes.clear()
-	shop_names_list.clear()
-	var variants: Array[Mesh] = []
-	var kit_names: Array[String] = []
-	for k in Models.KIT_HOUSES.size():
-		var kit_name: String = Models.KIT_HOUSES[k]
-		var coats := 1 if Models.uses_authored_house_colors(kit_name) else 2
-		for c in coats:
-			if not await _frames.can_continue():
-				return
-			var n := kit_names.size()
-			var mesh: Mesh
-			if coats == 1:
-				mesh = Models.kit_house(kit_name)
-			else:
-				mesh = Models.kit_house(
-					kit_name, WALLS[n % WALLS.size()], ROOFS[(n * 3 + 1) % ROOFS.size()]
-				)
-			variants.append(mesh)
-			house_meshes.append(mesh)
-			kit_names.append(kit_name)
-			house_kit_names.append(kit_name)
-	var houses := kit_names.size()
-	var shop_names := SHOP_SHELLS.keys()
-	shop_names.erase(CITY_HALL)
-	shop_names.erase(GROCERY)
-	for kind: Array in CIVIC_KINDS:
-		for civic: String in kind:
-			shop_names.erase(civic)
-	var regular_shop_count := shop_names.size()
-	shop_names.append(GROCERY)
-	var civic_groups := []
-	for kind: Array in CIVIC_KINDS:
-		var indices: Array[int] = []
-		for civic: String in kind:
-			indices.append(shop_names.size())
-			shop_names.append(civic)
-		civic_groups.append(indices)
-	var city_hall_index := shop_names.size()
-	shop_names.append(CITY_HALL)
-	var shop_plans: Array[Rect2] = []
-	for shop_name: String in shop_names:
-		if not await _frames.can_continue():
-			return
-		var path := shop_path(shop_name)
-		var mb := MeshBuilder.new()
-		Models._append_part(mb, ModelParts.baked(path), Transform3D.IDENTITY)
-		var shell: Vector2 = SHOP_SHELLS[shop_name]
-		mb.box(
-			Vector3(0, -KIT_MAX_DROP / 2, 0),
-			Vector3(shell.x, KIT_MAX_DROP, shell.y),
-			Models.KIT_FOUNDATION
-		)
-		# Awning and sign are drawn per shop by ShopDressing.
-		var mesh := ShopDressing.finish_bare(mb, shop_name)
-		var bounds := mesh.get_aabb()
-		shop_plans.append(Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z))
-		variants.append(mesh)
-		shop_meshes.append(mesh)
-		shop_names_list.append(shop_name)
+	var catalog := TownBuildingCatalog.new()
+	await catalog.build_meshes(_frames)
+	if _frames.cancelled:
+		return
+	house_meshes = catalog.house_meshes
+	house_kit_names = catalog.kit_names
+	shop_meshes = catalog.shop_meshes
+	shop_names_list = catalog.shop_names
+	var houses := house_meshes.size()
+	var variants := house_meshes + shop_meshes
 	var per_variant: Array = []
 	var yards := MeshBuilder.new()
 	for v in variants:
 		var list: Array[Transform3D] = []
 		per_variant.append(list)
 
-	_lots_cache = TownLotCache.new(map.town_lots_cache_path)
-	var town_rng := RandomNumberGenerator.new()
-	town_rng.seed = map.map_seed * 41 + 19
-	var survey := TownSiteSurvey.new(terrain, _frames, town_rng)
-	const RESERVE_LANDMARKS := 4
-	var dressing := {}  # town id -> ShopDressing.dress() output
-
-	for isl in map.towns:
-		var town_dressing := {}
-		var recent_dress := []
-		dressing[isl.id] = town_dressing
-		isl.growth_lots.clear()
-		isl.initial_houses = 0
-		isl.initial_commercial = 0
-		var candidates := await survey.street_fronts(isl, _is_blocked_off_road)
-		if _frames.cancelled:
-			return
-		# Frontage lots from the street plan, in reveal-rank order, replace the grid.
-		var plan_lots := isl.street_plan != null and USE_PLAN_LOTS
-		if plan_lots:
-			candidates = _plan_lot_candidates(isl)
-		# Big boxes past the town's lots, at its edge; frontage lots under them dropped.
-		BigBoxes.reserve(self, isl)
-		candidates = candidates.filter(
-			func(c: Dictionary) -> bool: return not _is_blocked_off_road(c["p"].x, c["p"].z)
-		)
-		if not plan_lots:
-			await survey.add_grid(isl, candidates, _is_blocked)
-			if _frames.cancelled:
-				return
-		candidates.sort_custom(
-			func(x: Dictionary, y: Dictionary) -> bool:
-				return float(x["sort_r"]) < float(y["sort_r"])
-		)
-
-		# Every lot the land gives is kept for growth: about one shop to three houses.
-		var taken: Array[PackedVector2Array] = []  # footprints placed or reserved so far
-		var streets := _street_hash(isl)
-		var used_idx := {}
-
-		# 1. Reserve up to 4 flat landmark pads (1 near downtown, 3 on the outer apron for
-		# Depot / Observatory) so milestones always have clean room.
-		for idx in TownLots.landmark_indices(candidates, RESERVE_LANDMARKS):
-			var c: Dictionary = candidates[idx]
-			var p: Vector3 = c["p"]
-			used_idx[idx] = true
-			var llot := MapData.TownLot.new()
-			llot.pos = Vector3(p.x, float(c["h"]), p.z)
-			llot.yaw = float(c["yaw"])
-			llot.lot_y = float(c["h"])
-			llot.kind = MapData.TownLot.Kind.LANDMARK
-			llot.street = _count_street(isl, c, false)
-			llot.waterfront = float(c["h"]) < 15.0
-			isl.growth_lots.append(llot)
-			_block(p, 7.5)
-
-		var house_plans: Array[Rect2] = []
-		for kn in kit_names:
-			house_plans.append(Models.kit_footprint(kn))
-
-		var commercial := TownCommercialPlacement.new(
-			isl.population,
-			candidates.size(),
-			shop_plans,
-			regular_shop_count,
-			city_hall_index,
-			civic_groups,
-			town_rng
-		)
-		for idx in candidates.size():
-			if used_idx.has(idx):
-				continue
-			if commercial.complete():
-				break
-			var c: Dictionary = candidates[idx]
-			var yaw := float(c["yaw"])
-			var fit := commercial.choose_fit(c)
-			if fit == null:
-				continue
-			var shop_idx: int = fit.variant
-			var sc := fit.scale
-			var p := fit.position
-			var vi := houses + shop_idx
-			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc)
-			var plan: Rect2 = shop_plans[shop_idx]
-			var lot := _kit_lot_heights(p, basis, plan)
-			if lot.x - lot.y > KIT_MAX_DROP or lot.y < 2.4:
-				continue
-			var foot := _footprint(
-				p, yaw, plan, sc, CITY_HALL_CLEAR if shop_idx == city_hall_index else BUILDING_GAP
+	var opening := TownOpening.new(ground)
+	var dressing := {}
+	var recent := {}
+	for town in map.towns:
+		dressing[town.id] = {}
+		recent[town.id] = []
+	opening.shop_placed.connect(
+		func(id: int, index: int, xf: Transform3D, waterfront: bool) -> void:
+			per_variant[houses + index].append(xf)
+			var shop := shop_names_list[index]
+			ShopDressing.dress(shop, xf, dressing[id], recent[id])
+			var front_z: float = TownBuildingCatalog.SHOP_SHELLS[shop].y / 2
+			if shop == "glass_hall":
+				front_z += 0.46
+			glows.entry_light(
+				xf, Vector3(.83, 2.59, front_z + .30), Vector3(0, .34, front_z + .64), waterfront
 			)
-			if _hits(taken, foot) or _lot_on_street(streets, c, p, yaw, plan, sc, foot):
-				continue
-			taken.append(foot)
-			used_idx[idx] = true
-			if commercial.claim_initial(shop_idx):
-				var pad := TownLotFit.pad(c, plan, sc)
-				terrain.level_now(
-					Vector3(p.x, 0, p.z),
-					basis.z.normalized(),
-					pad.position.y,
-					pad.end.y,
-					pad.position.x,
-					pad.end.x,
-					lot.z,
-					TownLotFit.blend(c)
-				)
-				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
-				(per_variant[vi] as Array[Transform3D]).append(xf)
-				var shop_name: String = shop_names[shop_idx]
-				ShopDressing.dress(shop_name, xf, town_dressing, recent_dress)
-				var front_z: float = SHOP_SHELLS[shop_name].y / 2
-				if shop_name == "glass_hall":
-					front_z += 0.46
-				glows.entry_light(
-					xf,
-					Vector3(.83, 2.59, front_z + .30),
-					Vector3(0, .34, front_z + .64),
-					float(c["h"]) < 15.0
-				)
-				_block(p, 7.8)
-				_count_street(isl, c, true)
-			else:
-				var clot := MapData.TownLot.new()
-				clot.pos = Vector3(p.x, lot.z, p.z)
-				clot.yaw = yaw
-				clot.scale = sc
-				clot.lot_y = lot.z
-				clot.kind = MapData.TownLot.Kind.COMMERCIAL
-				clot.street = _count_street(isl, c, false)
-				clot.variant = shop_idx
-				clot.waterfront = float(c["h"]) < 15.0
-				isl.growth_lots.append(clot)
-				_block(p, 5.5)
-
-		var residential := TownHousePlacement.new(isl.population, house_plans, town_rng)
-		for idx in candidates.size():
-			if used_idx.has(idx):
-				continue
-			var c: Dictionary = candidates[idx]
-			var yaw: float = float(c["yaw"])
-			var fit := residential.choose_fit(c)
-			if fit == null:
-				continue
-			var vi := fit.variant
-			var hsc: float = fit.scale
-			var p := fit.position
-			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * hsc)
-			var plan := house_plans[vi]
-			var lot := _kit_lot_heights(p, basis, plan)
-			if lot.x - lot.y > KIT_MAX_DROP or lot.y < 2.4:
-				continue
-			var foot := _footprint(p, yaw, plan, hsc, BUILDING_GAP)
-			if _hits(taken, foot) or _lot_on_street(streets, c, p, yaw, plan, hsc, foot):
-				continue
-			taken.append(foot)
-			used_idx[idx] = true
-			var yard := TownHousePlacement.yard_extent(c, plan, hsc)
-			if residential.claim_initial():
-				var pad := TownLotFit.pad(c, plan, hsc)
-				terrain.level_now(
-					Vector3(p.x, 0, p.z),
-					basis.z.normalized(),
-					pad.position.y,
-					pad.end.y,
-					pad.position.x,
-					pad.end.x,
-					lot.z,
-					TownLotFit.blend(c)
-				)
-				var xf := Transform3D(basis, Vector3(p.x, lot.z, p.z))
-				(per_variant[vi] as Array[Transform3D]).append(xf)
-				if yard.y != 0.0:
-					# Ease the back yard partway toward the house's ground so the fence
-					# isn't swallowed by bumps; still keeps some of the hill.
-					terrain.level_now(
-						Vector3(p.x, 0, p.z),
-						basis.z.normalized(),
-						yard.y,
-						plan.position.y * hsc,
-						-yard.x,
-						yard.x,
-						lot.z,
-						YARD_BLEND,
-						YARD_LEVEL
-					)
-				add_yard(yards, Vector3(p.x, lot.z, p.z), yaw, plan, hsc, yard.x, yard.y)
-				glows.entry_light(
-					xf,
-					Models.kit_marker(kit_names[vi], "PorchLight"),
-					Models.kit_marker(kit_names[vi], "Entry"),
-					float(c["h"]) < 15.0
-				)
-				_block(p, 7.8)
-				_count_street(isl, c, true)
-			else:
-				var hlot := MapData.TownLot.new()
-				hlot.pos = Vector3(p.x, lot.z, p.z)
-				hlot.yaw = yaw
-				hlot.scale = hsc
-				hlot.lot_y = lot.z
-				hlot.kind = MapData.TownLot.Kind.HOUSE
-				hlot.street = _count_street(isl, c, false)
-				hlot.variant = vi
-				hlot.yard_half = yard.x
-				hlot.yard_back = yard.y
-				hlot.waterfront = float(c["h"]) < 15.0
-				isl.growth_lots.append(hlot)
-				_block(p, 5.5)
-
-		isl.initial_houses = residential.initial_count
-		isl.initial_commercial = commercial.initial_count
-
-	var err := _lots_cache.save()
-	if err != OK:
-		push_warning(
-			"Couldn't save town lots to %s: %s" % [map.town_lots_cache_path, error_string(err)]
-		)
+	)
+	opening.house_placed.connect(
+		func(
+			index: int, xf: Transform3D, yaw: float, sc: float, yard: Vector2, waterfront: bool
+		) -> void:
+			per_variant[index].append(xf)
+			add_yard(yards, xf.origin, yaw, catalog.house_plans[index], sc, yard.x, yard.y)
+			var kit := house_kit_names[index]
+			glows.entry_light(
+				xf,
+				Models.kit_marker(kit, "PorchLight"),
+				Models.kit_marker(kit, "Entry"),
+				waterfront
+			)
+	)
+	await opening.prepare(map, catalog, _frames)
+	if _frames.cancelled:
+		return
+	for town in map.towns:
+		for lot in town.growth_lots:
+			if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
+				root.add_child(BigBoxes.spawn(lot))
 	for isl in map.towns:
 		refresh_streets(isl)
 	_add_mesh(yards.commit(), "Yards")
 	var no_colors: Array[Color] = []
 	for i in variants.size():
 		var xforms: Array[Transform3D] = per_variant[i]
-		var group_name: String = "Houses%d" % i if i < houses else shop_names[i - houses]
+		var group_name: String = "Houses%d" % i if i < houses else shop_names_list[i - houses]
 		await _multimesh(variants[i], xforms, no_colors, group_name)
 	for id in dressing:
 		ShopDressing.emit(root, dressing[id], "ShopDressing%d" % id)
@@ -2404,7 +1955,7 @@ func add_yard(
 	var fence: String = FENCES[floori(pick * 7.0) % FENCES.size()]
 	var post := ModelParts.baked(fence + "_post.glb")
 	var span := ModelParts.baked(fence + "_span.glb")
-	var ground := func(l: Vector3) -> Transform3D:
+	var fence_pose := func(l: Vector3) -> Transform3D:
 		var w := at + b * l
 		return Transform3D(b, Vector3(w.x, terrain.height_v(w), w.z))
 	# Fence: down one side, across the back, up the other side, in even spans. Each
@@ -2423,8 +1974,8 @@ func add_yard(
 		var step := (e - a) / n
 		var ang := atan2(-step.z, step.x)
 		for i in n:
-			var xf: Transform3D = ground.call(a + step * i)
-			var nxt: Transform3D = ground.call(a + step * (i + 1))
+			var xf: Transform3D = fence_pose.call(a + step * i)
+			var nxt: Transform3D = fence_pose.call(a + step * (i + 1))
 			var rise := nxt.origin.y - xf.origin.y
 			Models._append_part(mb, post, xf * Transform3D(Basis(Vector3.UP, ang), Vector3.ZERO))
 			var shear := Basis(
@@ -2433,139 +1984,13 @@ func add_yard(
 			Models._append_part(
 				mb, span, xf * Transform3D(Basis(Vector3.UP, ang) * shear, Vector3.ZERO)
 			)
-		Models._append_part(mb, post, ground.call(e))
+		Models._append_part(mb, post, fence_pose.call(e))
 	# The garden itself, in the middle of the yard.
 	var garden := ModelParts.baked(GARDENS[floori(pick * 13.0) % GARDENS.size()])
 	var mid := Vector3(-half * 0.3 if pick > 0.5 else half * 0.3, 0, (house_back + back) * 0.5)
 	Models._append_part(
-		mb, garden, ground.call(mid) * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+		mb, garden, fence_pose.call(mid) * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	)
-
-
-## Tallies a lot against the plan street it fronts (built: a building stands there
-## now); returns that street's edge, or -1 for a grid lot.
-func _count_street(isl: MapData.Town, c: Dictionary, built: bool) -> int:
-	var e := int(c.get("edge", -1))
-	if e < 0:
-		return -1
-	isl.street_lots[e] = int(isl.street_lots.get(e, 0)) + 1
-	if built:
-		isl.street_built[e] = int(isl.street_built.get(e, 0)) + 1
-	return e
-
-
-## One candidate per TownLots lot, set back from its street, facing it; sort_r is the
-## lot's reveal rank so towns fill out in rank order.
-func _plan_lot_candidates(isl: MapData.Town) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var tl := _lots_cache.lots_for(isl.street_plan, terrain, isl.street_plan._sq)
-	isl.town_lots = tl
-	for lot in tl.lots:
-		var facing: Vector2 = lot.facing
-		var c: Vector2 = lot.front - facing * minf(lot.depth * 0.5, 7.0)
-		var p := Vector3(c.x, 0.0, c.y)
-		if _is_blocked_off_road(p.x, p.z):
-			continue
-		var h := terrain.height_v(p)
-		if h < 4.2 or h > 55.0:
-			continue
-		var hmin := h
-		var hmax := h
-		for o: Vector3 in [
-			Vector3(4.8, 0, 0), Vector3(-4.8, 0, 0), Vector3(0, 0, 5.7), Vector3(0, 0, -5.7)
-		]:
-			var hh := terrain.height_v(p + o)
-			hmin = minf(hmin, hh)
-			hmax = maxf(hmax, hh)
-		if hmax - hmin > 4.2 or hmin < 2.4:
-			continue
-		out.append(
-			{
-				"p": p,
-				"yaw": atan2(facing.x, facing.y),
-				"r": float(lot.along),
-				"front": lot.front,
-				"facing": facing,
-				"lot_w": float(lot.width),
-				"lot_d": float(lot.depth),
-				"sort_r": float(lot.rank),
-				"drop": hmax - hmin,
-				"h": h,
-				"edge": int(lot.edge),
-				"zone": int(lot.zone)
-			}
-		)
-	return out
-
-
-## A building's footprint corners in XZ, grown by `grow` each side.
-func _footprint(p: Vector3, yaw: float, plan: Rect2, sc: float, grow: float) -> PackedVector2Array:
-	var r := Rect2(plan.position * sc, plan.size * sc).grow(grow)
-	var b := Basis(Vector3.UP, yaw)
-	var out := PackedVector2Array()
-	for c: Vector2 in [
-		r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)
-	]:
-		var w := p + b * Vector3(c.x, 0.0, c.y)
-		out.append(Vector2(w.x, w.z))
-	return out
-
-
-func _street_hash(isl: MapData.Town) -> Dictionary:
-	var lines: Array[PackedVector3Array] = [isl.road_main_a, isl.road_main_b]
-	lines.append_array(isl.road_cross)
-	lines.append_array(isl.road_lanes)
-	var h := {}
-	for line in lines:
-		for i in line.size() - 1:
-			var a := Vector2(line[i].x, line[i].z)
-			var b := Vector2(line[i + 1].x, line[i + 1].z)
-			var n := maxi(1, ceili(a.distance_to(b) / 2.0))
-			for k in n + 1:
-				var q := a.lerp(b, float(k) / n)
-				var key := Vector2i(floori(q.x / STREET_CELL), floori(q.y / STREET_CELL))
-				if not h.has(key):
-					h[key] = PackedVector2Array()
-				h[key].append(q)
-	return h
-
-
-func _lot_on_street(
-	h: Dictionary,
-	c: Dictionary,
-	p: Vector3,
-	yaw: float,
-	plan: Rect2,
-	sc: float,
-	padded: PackedVector2Array
-) -> bool:
-	if int(c.get("edge", -1)) < 0:
-		return _on_street(h, padded)
-	return _on_street(h, _footprint(p, yaw, plan, sc, 0.0), PLAN_LOT_STREET_CLEAR)
-
-
-## Whether any part of the footprint (edges sampled every ~1.5 m) is on a street.
-func _on_street(h: Dictionary, foot: PackedVector2Array, clear := STREET_CLEAR) -> bool:
-	for i in foot.size():
-		var a := foot[i]
-		var b := foot[(i + 1) % foot.size()]
-		var n := maxi(1, ceili(a.distance_to(b) / 1.5))
-		for k in n:
-			var q := a.lerp(b, float(k) / n)
-			var c := Vector2i(floori(q.x / STREET_CELL), floori(q.y / STREET_CELL))
-			for dx in range(-1, 2):
-				for dy in range(-1, 2):
-					for r: Vector2 in h.get(c + Vector2i(dx, dy), PackedVector2Array()):
-						if r.distance_to(q) < clear:
-							return true
-	return false
-
-
-func _hits(taken: Array[PackedVector2Array], foot: PackedVector2Array) -> bool:
-	for t in taken:
-		if not Geometry2D.intersect_polygons(t, foot).is_empty():
-			return true
-	return false
 
 
 ## Reserves a hilltop radio tower pad on each inhabited island and builds the
@@ -2586,7 +2011,7 @@ func _build_radio_towers() -> void:
 			while x <= span:
 				var px := isl.center.x + x
 				var pz := isl.center.y + z
-				if not _is_blocked(px, pz):
+				if not ground.blocked(px, pz):
 					var h := terrain.height_at(px, pz)
 					if h > best_h and h >= 10.0:
 						var hmin := h
@@ -2610,7 +2035,7 @@ func _build_radio_towers() -> void:
 		rlot.yaw = 0.0
 		rlot.kind = MapData.TownLot.Kind.RADIO_TOWER
 		isl.radio_tower_lot = rlot
-		_block(best_pos, 8.0)
+		ground.reserve(best_pos, 8.0)
 		if isl.radio_tower_built:
 			rlot.occupied = true
 			terrain.level_now(
@@ -2640,24 +2065,6 @@ func _build_radio_towers() -> void:
 			)
 
 
-## The highest (x), lowest (y) and mean (z) ground under `plan` (house frame x, z)
-## placed at `p` turned by `basis`, sampled on a 5 x 5 grid.
-func _kit_lot_heights(p: Vector3, basis: Basis, plan: Rect2) -> Vector3:
-	var hi := -INF
-	var lo := INF
-	var sum := 0.0
-	for i in 5:
-		for j in 5:
-			var local := Vector3(
-				plan.position.x + plan.size.x * i / 4.0, 0, plan.position.y + plan.size.y * j / 4.0
-			)
-			var h := terrain.height_v(p + basis * local)
-			hi = maxf(hi, h)
-			lo = minf(lo, h)
-			sum += h
-	return Vector3(hi, lo, sum / 25.0)
-
-
 func _build_lighthouses() -> void:
 	var mb := MeshBuilder.new()
 	for isl in map.islands:
@@ -2674,7 +2081,7 @@ func _build_lighthouses() -> void:
 			continue
 		var p := c + dir * maxf(r - 9.0, 0.0)
 		var h := terrain.height_v(p)
-		if h < 3.6 or _is_blocked(p.x, p.z):
+		if h < 3.6 or ground.blocked(p.x, p.z):
 			continue
 		var variant := floori(_hash(p.x, p.z) * Models.LIGHTHOUSE_VARIANTS)
 		var gallery := Models.add_lighthouse(mb, Vector3(p.x, h - 0.3, p.z), variant, PI - ang)
@@ -2696,7 +2103,7 @@ func _build_lighthouses() -> void:
 		glows.xform = Transform3D.IDENTITY
 		glows.glow(lamp, beacon, 2.4, 9.0, true, 0.0, Vector3.ZERO, 0.0)
 		glows.beam(lamp, beacon, 6.6, 225.0, 0.5, 0.3, _hash(p.x, p.z) * TAU)
-		_block(p, 18.0)
+		ground.reserve(p, 18.0)
 	_add_mesh(mb.commit(), "Lighthouses")
 
 
@@ -2712,10 +2119,10 @@ func _place_keepers_house(mb: MeshBuilder, tower: Vector3, basis: Basis) -> void
 		for x in [-4.2, 0.0, 4.2]:
 			for z in [-2.9, 0.0, 4.4]:
 				var point := center + basis * Vector3(x, 0, z)
-				var ground := terrain.height_v(point)
-				high = maxf(high, ground)
-				low = minf(low, ground)
-				if _is_blocked(point.x, point.z):
+				var elevation := terrain.height_v(point)
+				high = maxf(high, elevation)
+				low = minf(low, elevation)
+				if ground.blocked(point.x, point.z):
 					clear = false
 		if clear and low > 2.0 and high - low < 2.1:
 			center.y = high - 0.25
@@ -2769,11 +2176,11 @@ func _build_haul_outs() -> void:
 						grey.lerp(Color(0.8, 0.79, 0.74), 0.15),
 						r.randf() * TAU
 					)
-				_block(h.ledge.origin, maxf(hx, hz) + 1.5)
+				ground.reserve(h.ledge.origin, maxf(hx, hz) + 1.5)
 			MapData.HaulOut.Kind.BEACH:
 				for sp in h.spots:
-					_block(sp.at, 2.0)
-					_block(sp.edge, 1.0)
+					ground.reserve(sp.at, 2.0)
+					ground.reserve(sp.edge, 1.0)
 	mb.xform = Transform3D.IDENTITY
 	if not mb.is_empty():
 		_add_mesh(mb.commit(), "HaulOutRocks")
@@ -2783,7 +2190,9 @@ func _build_haul_outs() -> void:
 
 
 func _forest_signature() -> String:
-	return var_to_bytes([rng.state, _edge_rng.state, _blocked.keys()]).hex_encode().sha256_text()
+	return (
+		var_to_bytes([rng.state, _edge_rng.state, ground.cells.keys()]).hex_encode().sha256_text()
+	)
 
 
 func _build_vegetation() -> void:
@@ -2839,7 +2248,7 @@ func _scatter_vegetation() -> ForestPlacements:
 			x += step
 			var h := terrain.height_at(px, pz)
 			# Open water gets nothing (and draws no random numbers), so skip the slope.
-			if h <= -3.0 or _is_blocked(px, pz):
+			if h <= -3.0 or ground.blocked(px, pz):
 				continue
 			var slope := (
 				(
@@ -2947,7 +2356,7 @@ func _build_shore_rocks() -> void:
 				continue
 			var x := -hs + i * cell + r.randf_range(-0.5, 0.5) * cell
 			var z := -hs + j * cell + r.randf_range(-0.5, 0.5) * cell
-			if _is_blocked(x, z):
+			if ground.blocked(x, z):
 				continue
 			# Downhill, i.e. out to sea for a shore.
 			var out := Vector3(-gx, 0.0, -gz).normalized() if slope > 0.01 else Vector3(1, 0, 0)
@@ -3058,49 +2467,13 @@ func lift_image() -> Image:
 	return Image.create_from_data(lift_side, lift_side, false, Image.FORMAT_R8, grass_lift)
 
 
-func _marina_gate(m: MapData.Marina) -> void:
-	var xf := m.xform()
-	var face := -12.0
-	var u := 4.0
-	while u > -20.0:
-		if terrain.height_v(xf * Vector3(0, 0, u)) > DockKit.HIGH:
-			face = u
-			break
-		u -= 1.0
-	var rng := RandomNumberGenerator.new()
-	rng.seed = map.map_seed * 97 + m.id * 13 + 5
-	var arch_path: String = MARINA_ARCHES[rng.randi_range(0, MARINA_ARCHES.size() - 1)]
+func _marina_gate(m: MapData.Marina, landing: MarinaLanding) -> void:
+	var arch_path := landing.arch_path
 	var arch := ModelMeshCache.get_or_build(
 		arch_path, func(): return ModelParts.baked(arch_path).commit()
 	)
-	# Over the pier's foot, or over the top of its cliff stair where it has one.
-	var at := Vector3(
-		0, maxf(DockKit.HIGH, terrain.height_v(xf * Vector3(0, 0, face + 1.0))), face + 1.0
-	)
-	if _marina_stair_tops.has(m.id):
-		at = _marina_stair_tops[m.id]
-	_add_mesh(arch, "MarinaArch_" + str(m.id)).transform = (xf * Transform3D(Basis.IDENTITY, at))
-	# The office stands on the land to one side, its front to the walkway.
-	var off_u := minf(at.z, face) - 7.0
-	var off_c := at.x
-	var side := 1.0 if rng.randf() < 0.5 else -1.0
-	for s2: float in [side, -side]:
-		var off_v := off_c + s2 * (DockKit.MAIN_WIDTH * 0.5 + 6.0)
-		var c := xf * Vector3(off_v, 0, off_u)
-		var h := terrain.height_v(c)
-		var lo := h
-		var hi := h
-		for o: Vector3 in [
-			Vector3(4, 0, 4), Vector3(-4, 0, 4), Vector3(4, 0, -4), Vector3(-4, 0, -4)
-		]:
-			var hh := terrain.height_v(xf * (Vector3(off_v, 0, off_u) + o))
-			lo = minf(lo, hh)
-			hi = maxf(hi, hh)
-		if lo < 1.0 or hi - lo > KIT_MAX_DROP:
-			continue
-		var yaw := -s2 * PI * 0.5  # front (+Z) turned to face the pier
-		var basis := xf.basis * Basis(Vector3.UP, yaw)
-		terrain.level_now(c, basis.z, -4.5, 4.5, -4.5, 4.5, h, TownLotFit.PAD_BLEND)
+	_add_mesh(arch, "MarinaArch_" + str(m.id)).transform = landing.arch_pose
+	if landing.has_office:
 		var office := ModelMeshCache.get_or_build(
 			MARINA_OFFICE,
 			func():
@@ -3113,11 +2486,7 @@ func _marina_gate(m: MapData.Marina) -> void:
 				)
 				return mb.commit()
 		)
-		_add_mesh(office, "MarinaOffice_" + str(m.id)).transform = (Transform3D(
-			basis, Vector3(c.x, h, c.z)
-		))
-		_block(c, 7.0)
-		return
+		_add_mesh(office, "MarinaOffice_" + str(m.id)).transform = landing.office_pose
 
 
 ## Fit the authored 2.8 m gangway against the jetty between two mooring cleats.
@@ -3149,24 +2518,20 @@ func _build_airstrips() -> void:
 	for island in map.islands:
 		if not island.airstrip:
 			continue
-		var airport := AirfieldConstruction.build(island, map, terrain, root, glows)
+		var airport := ground.airports[island]
+		airport.draw(island, root, glows)
 		airfields.append(airport.field)
-		for point in airport.road_reservations:
-			_block_road(point, 9.0)
-		for point in airport.footprint:
-			_block(point, 9.0)
 
 
-func _marina_docks(m: MapData.Marina) -> void:
+func _marina_docks(m: MapData.Marina, landing: MarinaLanding) -> void:
 	if not DockKit.available():
 		return
-	var docks := MarinaDockConstruction.build(map, terrain, m, root, glows)
+	var docks := MarinaDockConstruction.build(map, terrain, m, root, glows, landing)
 	if docks.water_dock:
 		seaplane_docks.append(docks.water_dock)
 	if docks.furniture:
 		_add_mesh(docks.furniture, map.islands[m.island].name + " MarinaFurniture")
 	if docks.stairs:
-		_marina_stair_tops[m.id] = docks.stair_top
 		_add_mesh(docks.stairs, map.islands[m.island].name + " MarinaStair")
 
 
@@ -3180,7 +2545,8 @@ func _build_marinas() -> void:
 		mb.xform = m.xform()
 		glows.xform = mb.xform
 		var hh := Layout.MARINA_HEAD_HALF
-		_marina_docks(m)
+		var landing := ground.landings[m.id]
+		_marina_docks(m, landing)
 		for side: float in [-1.0, 1.0]:
 			var post := Vector3(side * (hh - 0.9), DockKit.LOW, MARINA_HEAD_C)
 			mb.box(post + Vector3(0, 2.4, 0), Vector3(0.3, 4.8, 0.3), Color(0.25, 0.26, 0.28))
@@ -3206,13 +2572,7 @@ func _build_marinas() -> void:
 			_perch(top, top, 0.0, Seagulls.Kind.LAMP)
 		_add_mesh(mb.commit(), map.islands[m.island].name + " Marina")
 		_marina_restaurant(m)
-		_marina_gate(m)
-		# Keep trees and houses off the pier's landing.
-		var bu := -24.0
-		while bu < 6.0:
-			for bv: float in [-9.0, -4.5, 0.0, 4.5, 9.0]:
-				_block(m.at(bu, bv), 3.0)
-			bu += 4.5
+		_marina_gate(m, landing)
 
 
 func _build_coast_guard() -> void:
@@ -3227,18 +2587,6 @@ func _build_quays() -> void:
 		var fish := q is MapData.FishQuay
 		r.seed = map.map_seed * 13 + q.id + (0 if fish else 7919)
 		_add_mesh(QuayModel.build(q, r, glows, _perch), q.title(map).capitalize())
-		var face := Layout.QUAY_FACE_U
-		var back := Layout.QUAY_JETTY_END - 6.0
-		var hh := Layout.QUAY_HALF
-		# Keep trees and houses off the wharf and the jetty's landing.
-		var bu := -30.0
-		while bu < face:
-			var half := hh + 4.5 if bu >= back - 3.0 else 13.5
-			var bv := -half
-			while bv <= half:
-				_block(q.at(bu, bv), 3.0)
-				bv += 4.5
-			bu += 4.5
 
 
 func _build_route_overlay() -> void:
