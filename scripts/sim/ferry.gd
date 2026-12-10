@@ -314,7 +314,7 @@ func start_staggered(i: int) -> void:
 				_take_slots(slot, car)
 				car.park_on_deck(_park_xform(slot, car))
 				car.dest = destination().town.id
-				car.fare_paid = sim.ledger.vehicle_fare_for(route.id) * car.fare_multiplier()
+				car.fare_paid = sim.ledger.vehicle_fare_for(route.id, car.fare_multiplier())
 				aboard.append(car)
 			for p in sim.rng.randi_range(
 				maxi(2, fc.passenger_capacity / 10), maxi(4, fc.passenger_capacity / 4)
