@@ -1,12 +1,20 @@
 extends SceneTree
 ## Verifies exact building placement ratios: 1 house per 75 people and 1 commercial
 ## building per 250 people and zero shops in tiny hamlets under 250 people. Every
-## town also gets a city hall and one of each civic kind (WorldBuilder.CIVIC_KINDS).
+## town also gets a city hall and one of each civic kind (TownBuildingCatalog.CIVIC_KINDS).
 
-class TownBuilder extends WorldBuilder:
+
+class TownBuilder:
+	extends WorldBuilder
 	var placements := {}
 
-	func _multimesh(_mesh: Mesh, xforms: Array[Transform3D], _colors: Array[Color], node_name: String, _variant: Array = []) -> void:
+	func _multimesh(
+		_mesh: Mesh,
+		xforms: Array[Transform3D],
+		_colors: Array[Color],
+		node_name: String,
+		_variant: Array = []
+	) -> void:
 		placements[node_name] = xforms
 
 	func _add_mesh(_mesh: Mesh, _node_name: String, _shadows := true) -> MeshInstance3D:
@@ -56,13 +64,13 @@ func _initialize() -> void:
 	var shops := [0, 0, 0]
 	var civics := [0, 0, 0]
 	var civic_names := []
-	for kind: Array in WorldBuilder.CIVIC_KINDS:
+	for kind: Array in TownBuildingCatalog.CIVIC_KINDS:
 		civic_names.append_array(kind)
 	var houses := [0, 0, 0]
-	for shop: String in WorldBuilder.SHOP_SHELLS:
+	for shop: String in TownBuildingCatalog.SHOP_SHELLS:
 		for placement: Transform3D in builder.placements[shop]:
 			var town := roundi(placement.origin.x / 400.0) + 1
-			if shop == WorldBuilder.CITY_HALL:
+			if shop == TownBuildingCatalog.CITY_HALL:
 				halls[town] += 1
 			elif shop in civic_names:
 				civics[town] += 1
@@ -72,7 +80,7 @@ func _initialize() -> void:
 		for placement: Transform3D in builder.placements["Houses%d" % i]:
 			var town := roundi(placement.origin.x / 400.0) + 1
 			houses[town] += 1
-	var kinds := WorldBuilder.CIVIC_KINDS.size()
+	var kinds := TownBuildingCatalog.CIVIC_KINDS.size()
 	if (
 		halls != [1, 1, 1]
 		or civics != [kinds, kinds, kinds]

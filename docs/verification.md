@@ -104,3 +104,9 @@ identify sites independently of tiny terrain height differences.
 
 Run `PARITY_DIR=/tmp/tideways-records bash tools/fast_ci.sh parity` on the same commit
 and compare the two JSONL files with the other platform’s workflow artifact using `diff -u`.
+
+After changing the footprint of a house, shop or large retail model, run
+\`godot --headless --script tests/world/town_footprints_test.gd -- --write\`,
+then \`gdformat scripts/world/town_footprints.gd\`. Review the changed dimensions
+and rerun parity and the normal opening checks. Fast CI checks the measured
+plans against the models. The service replay reads the plans directly.

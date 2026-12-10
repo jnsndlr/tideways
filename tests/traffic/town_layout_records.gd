@@ -23,7 +23,11 @@ func _run() -> void:
 	for label in ["7", "121", "123", "opening", "lane_sharing", "full-network"]:
 		var generator := MapGenerator.new()
 		var region := _region(label, generator)
-		var world := await WorldBuilder.new(region, generator.terrain).build()
+		var world: Node3D
+		if OS.get_cmdline_user_args().has("--without-scenery"):
+			await TownOpening.prepare_without_scenery(region, generator.terrain)
+		else:
+			world = await WorldBuilder.new(region, generator.terrain).build()
 		var sim := Simulation.new(VehicleFactory.create, false, false)
 		for town in region.towns:
 			if town.town_lots == null:
@@ -51,7 +55,8 @@ func _run() -> void:
 			_write(output, label, town.key, "approaches", terminal.approaches())
 			terminal.free()
 		sim.free()
-		world.free()
+		if world:
+			world.free()
 		await process_frame
 	if output.get_position() == 0 or output.get_error() != OK:
 		push_error("Missing town records")

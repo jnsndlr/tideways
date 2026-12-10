@@ -32,10 +32,7 @@ const PILE := Color(0.3, 0.26, 0.22)
 
 
 static func build(wb: WorldBuilder) -> void:
-	var isl_i := -1
-	for i in wb.map.islands.size():
-		if wb.map.islands[i].name == CoastGuardLayout.ISLAND:
-			isl_i = i
+	var isl_i := wb.ground.station_island
 	if isl_i < 0:
 		return
 	for b: Array in BUILDINGS:
@@ -45,7 +42,6 @@ static func build(wb: WorldBuilder) -> void:
 		wb.glows.entry_light(
 			xf, Vector3(0.0, 3.2, front + 0.2), Vector3(0.0, 0.1, front + 1.2), false
 		)
-		_clear(wb, Vector2(b[1], b[2]), 14.0)
 	_docks(wb)
 	for s: Vector2 in SHEDS:
 		var house := wb._add_mesh(_model(KIT % "lifeboat_house"), "Coast Guard lifeboat_house")
@@ -56,7 +52,6 @@ static func build(wb: WorldBuilder) -> void:
 	_road(wb, isl_i)
 	_lighthouse(wb)
 	_radar_tower(wb)
-	_clear(wb, Vector2(2560.0, -690.0), 40.0)
 
 
 static func _model(path: String) -> Mesh:
@@ -143,8 +138,6 @@ static func _road(wb: WorldBuilder, isl_i: int) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(WorldBuilder.ROAD_SHADER)
 	wb._add_mesh(mb.commit(mat), "Coast Guard Road", false)
-	for i in range(0, pts.size(), 3):
-		wb._block_road(pts[i], 9.0)
 
 
 ## A lighthouse on the tip of the spit, its beam turning at night.
@@ -158,7 +151,6 @@ static func _lighthouse(wb: WorldBuilder) -> void:
 	wb.glows.xform = Transform3D.IDENTITY
 	wb.glows.glow(lamp, beacon, 2.4, 9.0, true, 0.0, Vector3.ZERO, 0.0)
 	wb.glows.beam(lamp, beacon, 6.6, 225.0, 0.5, 0.3, 0.0)
-	wb._block(p, 14.0)
 
 
 ## Radar tower on the clifftop with a spinning open-array scanner and red beacons.
@@ -199,7 +191,6 @@ static func _radar_tower(wb: WorldBuilder) -> void:
 				ModelLights.LAMP_ON_AT
 			)
 	wb.glows.xform = Transform3D.IDENTITY
-	_clear(wb, RADAR_AT, 18.0)
 
 
 class _RadarSpinner:
@@ -218,11 +209,30 @@ static func _ground(wb: WorldBuilder, x: float, z: float) -> Vector3:
 	return Vector3(x, h, z)
 
 
-static func _clear(wb: WorldBuilder, at: Vector2, r: float) -> void:
+static func reserve(region: MapData, ground: TownGround) -> int:
+	var isl_i := -1
+	for i in region.islands.size():
+		if region.islands[i].name == CoastGuardLayout.ISLAND:
+			isl_i = i
+	if isl_i < 0:
+		return -1
+	for b: Array in BUILDINGS:
+		_clear(ground, Vector2(b[1], b[2]), 14.0)
+	var pts := region.islands[isl_i].service_road
+	if pts.size() >= 2:
+		for i in range(0, pts.size(), 3):
+			ground.reserve_road(pts[i], 9.0)
+	ground.reserve(Vector3(LIGHT_AT.x, 0, LIGHT_AT.y), 14.0)
+	_clear(ground, RADAR_AT, 18.0)
+	_clear(ground, Vector2(2560.0, -690.0), 40.0)
+	return isl_i
+
+
+static func _clear(ground: TownGround, at: Vector2, r: float) -> void:
 	var u := -r
 	while u <= r:
 		var v := -r
 		while v <= r:
-			wb._block(Vector3(at.x + u, 0, at.y + v), 6.0)
+			ground.reserve(Vector3(at.x + u, 0, at.y + v), 6.0)
 			v += 9.0
 		u += 9.0

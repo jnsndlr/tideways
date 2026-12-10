@@ -122,11 +122,7 @@ func _prepare_busy_opening(map: MapData, terrain: Terrain) -> String:
 	if map.tall_ship_marina() != null:
 		return "Seed 123 unexpectedly reserved a tall-ship berth"
 
-	# Town construction supplies the streets and occupied lots used to spawn cars.
-	# Keep the playable opening's traffic origins even though the replay draws no frames.
-	var builder := WorldBuilder.new(map, terrain)
-	var world := await builder.build()
-	world.free()
+	await TownOpening.prepare_without_scenery(map, terrain)
 	for town in map.terminal_towns():
 		if town.growth_lots.is_empty() or town.street_built.is_empty():
 			return "Seed 123 is missing initial lots or streets at " + town.key

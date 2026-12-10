@@ -44,6 +44,10 @@ var _sq: Vector3
 var _reach := {}
 
 
+func square_position() -> Vector3:
+	return _sq
+
+
 static func build(
 	isl: MapData.Town, terrain: Terrain, square: Vector3, others: Array[Vector3] = []
 ) -> StreetPlan:

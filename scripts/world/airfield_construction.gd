@@ -31,30 +31,27 @@ const APRON_COLOR := Color(0.32, 0.36, 0.37)  # matches the runway asphalt
 const APRON_LINE := Color(0.95, 0.59, 0.055)
 
 var field: AirTraffic.Field
+var access := PackedVector3Array()
+var xf: Transform3D
 var road_reservations := PackedVector3Array()
 var footprint := PackedVector3Array()
+var _on_strip: Callable
 
 
 static func build(
 	island: MapData.Island, region: MapData, terrain: Terrain, parent: Node3D, glows: GlowBuilder
 ) -> AirfieldConstruction:
 	var airport := AirfieldConstruction.new()
-	airport._assemble(island, region, terrain, parent, glows)
+	airport.plan_ground(island, region, terrain)
+	airport.draw(island, parent, glows)
 	return airport
 
 
-func _assemble(
-	isl: MapData.Island, region: MapData, terrain: Terrain, parent: Node3D, glows: GlowBuilder
-) -> void:
-	var d := isl.airstrip_dir
-	var xf := Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), isl.airstrip_at)
-	# Tipped to the strip's grade, as a shear so it stays plumb.
-	var tilted := xf
-	tilted.basis.x = d + Vector3.UP * isl.airstrip_slope
-	tilted.origin += Vector3.UP * STRIP_LIFT
+func draw(isl: MapData.Island, parent: Node3D, glows: GlowBuilder) -> void:
 	var slope := isl.airstrip_slope
-	var on_strip := func(x: float, z: float, yaw := 0.0) -> Transform3D:
-		return xf * Transform3D(Basis(Vector3.UP, yaw), Vector3(x, slope * x + STRIP_LIFT, z))
+	var tilted := xf
+	tilted.basis.x = isl.airstrip_dir + Vector3.UP * slope
+	tilted.origin += Vector3.UP * STRIP_LIFT
 	var runway := ModelMeshCache.get_or_build(
 		RUNWAY, func(): return ModelParts.baked(RUNWAY).commit()
 	)
@@ -77,20 +74,21 @@ func _assemble(
 	var hangar := ModelMeshCache.get_or_build(
 		HANGAR, func(): return ModelParts.baked(HANGAR).commit()
 	)
-	var hxf: Transform3D = on_strip.call(HANGAR_AT.x, HANGAR_AT.z)
+	var hxf: Transform3D = _on_strip.call(HANGAR_AT.x, HANGAR_AT.z)
 	_place_mesh(parent, hangar, isl.name + " Hangar").transform = hxf
 	glows.entry_light(hxf, Vector3(0.0, 9.2, 7.8), Vector3(0.0, 0.3, 9.0), false)
 	for b: Array in AIRFIELD_ROW:
 		var path: String = AIRFIELD % b[0]
 		var m := ModelMeshCache.get_or_build(path, func(): return ModelParts.baked(path).commit())
-		var bxf: Transform3D = on_strip.call(b[1], b[2], b[3])
+		var bxf: Transform3D = _on_strip.call(b[1], b[2], b[3])
 		_place_mesh(parent, m, "%s %s" % [isl.name, b[0]]).transform = bxf
 		glows.entry_light(bxf, Vector3(0.0, 3.2, 5.0), Vector3(0.0, 0.1, 6.0), false)
 	# Planes are AirTraffic's: it parks, lands and launches them (see air_traffic.gd).
 	field = AirTraffic.Field.new(isl.name, xf, slope, STRIP_LIFT, STANDS, STAND_Z)
-	_build_road(isl, region, terrain, on_strip, parent)
-	_airfield_windsock(on_strip.call(-56.0, -27.0), isl.name, parent)
-	_airfield_fence(on_strip, isl.name, parent)
+	if not access.is_empty():
+		_build_road(isl, access, parent)
+	_airfield_windsock(_on_strip.call(-56.0, -27.0), isl.name, parent)
+	_airfield_fence(isl.name, parent)
 	# Edge lights (runway model: every 46 m, 11.8 m off the centreline).
 	glows.xform = tilted
 	var lx := -230.0
@@ -119,6 +117,22 @@ func _assemble(
 				Vector3.ZERO,
 				ModelLights.LAMP_ON_AT
 			)
+
+
+func plan_ground(isl: MapData.Island, region: MapData, terrain: Terrain) -> void:
+	var d := isl.airstrip_dir
+	xf = Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), isl.airstrip_at)
+	var slope := isl.airstrip_slope
+	var base := xf
+	_on_strip = func(x: float, z: float, yaw := 0.0) -> Transform3D:
+		return base * Transform3D(Basis(Vector3.UP, yaw), Vector3(x, slope * x + STRIP_LIFT, z))
+	access = _access_road(isl, region, terrain)
+	_reserve()
+
+
+func _reserve() -> void:
+	for i in range(0, access.size(), 2):
+		road_reservations.append(access[i])
 	var u := -250.0
 	while u <= 250.0:
 		for v: float in [-30.0, -18.0, -6.0, 6.0, 18.0, 30.0]:
@@ -134,11 +148,9 @@ func _assemble(
 ## A road from the apron's gate to the nearest street of a town on the same island:
 ## out along the apron's line, then straight across the land. None if it would
 ## have to cross water or run too far.
-func _build_road(
-	isl: MapData.Island, region: MapData, terrain: Terrain, on_strip: Callable, parent: Node3D
-) -> void:
-	var gate: Vector3 = (on_strip.call(GATE.x, GATE.y) as Transform3D).origin
-	var out: Vector3 = (on_strip.call(GATE.x + 30.0, GATE.y) as Transform3D).origin
+func _access_road(isl: MapData.Island, region: MapData, terrain: Terrain) -> PackedVector3Array:
+	var gate: Vector3 = (_on_strip.call(GATE.x, GATE.y) as Transform3D).origin
+	var out: Vector3 = (_on_strip.call(GATE.x + 30.0, GATE.y) as Transform3D).origin
 	var best := Vector3.ZERO
 	var best_d := INF
 	var best_town: MapData.Town = null
@@ -159,7 +171,7 @@ func _build_road(
 					best_lane = li - (lines.size() - t.road_lanes.size())
 	if best_d > 1600.0:
 		print("airport road: no town street near ", isl.name)
-		return
+		return PackedVector3Array()
 	var pts := PackedVector3Array([gate])
 	var n := maxi(2, ceili(best_d / 6.0))
 	for i in range(0, n + 1):
@@ -167,12 +179,16 @@ func _build_road(
 		var h := terrain.height_at(q.x, q.z)
 		if h < 0.6:
 			print("airport road: water in the way on ", isl.name)
-			return
+			return PackedVector3Array()
 		pts.append(Vector3(q.x, h + 0.15, q.z) if i < n else best)
 	pts[1].y = out.y
 	# The street it joins is paved from the start, and so the way back to the square.
 	if best_town != null and best_lane >= 0:
 		best_town.street_pinned[best_lane] = true
+	return pts
+
+
+func _build_road(isl: MapData.Island, pts: PackedVector3Array, parent: Node3D) -> void:
 	var mb := MeshBuilder.new()
 	RoadMesh.strip(
 		mb, pts, RoadMesh.ASPHALT_COLOR, RoadMesh.Style.DASHED, func(_s: float) -> float: return 1.0
@@ -202,7 +218,7 @@ func _airfield_windsock(at: Transform3D, isl_name: String, parent: Node3D) -> vo
 
 ## Chain-link fence round the back of the airfield: along FENCE_Z behind the
 ## building row and down both sides to the runway's shoulder.
-func _airfield_fence(on_strip: Callable, isl_name: String, parent: Node3D) -> void:
+func _airfield_fence(isl_name: String, parent: Node3D) -> void:
 	var scene := load(CHAIN_LINK) as PackedScene
 	if scene == null:
 		return
@@ -227,7 +243,7 @@ func _airfield_fence(on_strip: Callable, isl_name: String, parent: Node3D) -> vo
 		for i in n:
 			var p := a + dir * span * i
 			var f := scene.instantiate() as Node3D
-			f.transform = on_strip.call(p.x, p.y, yaw)
+			f.transform = _on_strip.call(p.x, p.y, yaw)
 			fence.add_child(f)
 
 
