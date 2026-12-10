@@ -54,10 +54,21 @@ compare_service() {
 suite=${1:-fast}
 shard=${2:-all}
 case "$suite:$shard" in
-  fast:all|fast:session-ui|fast:simulation-world|traffic:all) ;;
-  *) echo "Usage: bash tools/fast_ci.sh fast [all|session-ui|simulation-world] or traffic" >&2; exit 2 ;;
+  parity:all|fast:all|fast:session-ui|fast:simulation-world|traffic:all) ;;
+  *) echo "Usage: bash tools/fast_ci.sh fast [all|session-ui|simulation-world] or traffic or parity" >&2; exit 2 ;;
 esac
 check import smoke --editor --import
+if [[ $suite == parity ]]; then
+  output=${PARITY_DIR:?Set PARITY_DIR to a directory for the replay and layout records}
+  mkdir -p "$output"
+  check town-layouts test --script tests/traffic/town_layout_records.gd -- "$logs/towns.jsonl"
+  compare_service busy-harbor-8x --busy-harbor --speed=8
+  for record in towns busy-harbor-8x-30; do
+    test -s "$logs/$record.jsonl"
+    cp "$logs/$record.jsonl" "$output/"
+  done
+  exit 0
+fi
 check daily-cost test --fixed-fps 30 --script tests/traffic/daily_cost_test.gd
 check fleet-purchase test --fixed-fps 30 --script tests/traffic/fleet_purchase_test.gd
 check slip-refit test --fixed-fps 30 --script tests/traffic/slip_refit_test.gd -- --scenario=opening
