@@ -27,6 +27,16 @@ class RecordingSimulation:
 	extends Simulation
 	var record: Callable
 
+	func make_vehicle(
+		parent: Node3D = null,
+		truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE,
+		source: RandomNumberGenerator = null
+	) -> Vehicle:
+		var id := str((source if source else rng).state)
+		var car := super(parent, truck_share, source)
+		car.set_meta("replay_id", id)
+		return car
+
 	func create_ferry_actor(
 		key: String, route: MapData.Route, display_name: String, size: int
 	) -> Ferry:
@@ -60,7 +70,8 @@ func _initialize() -> void:
 
 
 func _start() -> void:
-	var options := SessionLaunchOptions.new(OS.get_cmdline_user_args()).values
+	var launch := SessionLaunchOptions.new(OS.get_cmdline_user_args())
+	var options := launch.values
 	records = FileAccess.open(str(options.get("records", "")), FileAccess.WRITE)
 	if records == null:
 		push_error("Pass --records=PATH for the per-booking replay")
@@ -87,7 +98,13 @@ func _start() -> void:
 		var region := TinyRegion.build(3 if triangle else 2)
 		map = region.map
 		terrain = region.terrain
-	sim = RecordingSimulation.new(_vehicle, SlipModel.authored_span, SlipModel.authored_guides)
+	sim = RecordingSimulation.new(
+		VehicleFactory.create,
+		SlipModel.authored_span,
+		SlipModel.authored_guides,
+		Passenger.create,
+		launch.simulation
+	)
 	if busy_harbor:
 		sim.includes_tall_ship = ResourceLoader.exists(TallShipView.ART)
 	sim.record = _booking
@@ -149,14 +166,6 @@ func _opening_fleet_problem() -> String:
 		return "Seed 123 marina resident order, assignment, name, spec or variant changed"
 	print("Busy harbor opening: ", sails, " sailboats and ", yachts, " motor yachts")
 	return ""
-
-
-func _vehicle(rng: RandomNumberGenerator, truck_share: float) -> Vehicle:
-	# Capture the source draw before creation: two identically painted cars can be distinct arrivals.
-	var id := str(rng.state)
-	var car := VehicleFactory.create(rng, truck_share)
-	car.set_meta("replay_id", id)
-	return car
 
 
 func _booking(ferry: Ferry, kind: String, identity: Array, destination: int, fare: float) -> void:

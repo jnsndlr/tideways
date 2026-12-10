@@ -22,19 +22,19 @@ func _initialize() -> void:
 		"Default ticket prices"
 	)
 	var car := Vehicle.new()
-	car.setup(Node3D.new(), false, "sedan_modern", Units.VEHICLE_MODEL_SCALE)
+	car.setup(VehicleSpec.from_parts(false, "sedan_modern"), Node3D.new())
 	check(car.slots == 1 and car.fare_multiplier() == 1, "Sedan takes 1 slot and pays 1x")
 	sim.collect_fare(car)
 	check(is_equal_approx(sim.revenue_today, 18.0), "Standard car fare")
 
 	var van := Vehicle.new()
-	van.setup(Node3D.new(), false, "van_cargo", Units.VEHICLE_MODEL_SCALE)
+	van.setup(VehicleSpec.from_parts(false, "van_cargo"), Node3D.new())
 	check(van.slots == 2 and van.fare_multiplier() == 2, "Van takes 2 slots and pays 2x")
 	sim.collect_fare(van)
 	check(is_equal_approx(sim.revenue_today, 54.0), "Van pays double vehicle fare")
 
 	var small_truck := Vehicle.new()
-	small_truck.setup(Node3D.new(), true, "truck_step", Units.VEHICLE_MODEL_SCALE)
+	small_truck.setup(VehicleSpec.from_parts(true, "truck_step"), Node3D.new())
 	check(
 		small_truck.slots == 2 and small_truck.fare_multiplier() == 2,
 		"Small truck takes 2 slots and pays 2x"
@@ -43,8 +43,9 @@ func _initialize() -> void:
 	check(is_equal_approx(sim.revenue_today, 90.0), "Small truck pays double vehicle fare")
 
 	var rig := Vehicle.new()
-	rig.setup(Node3D.new(), true, "tractor_day", Units.VEHICLE_MODEL_SCALE)
-	rig.attach_trailer("trailer_container", Node3D.new())
+	rig.setup(
+		VehicleSpec.from_parts(true, "tractor_day", "trailer_container"), Node3D.new(), Node3D.new()
+	)
 	check(rig.slots >= 3 and rig.fare_multiplier() == 3, "Large truck takes ~3+ slots and pays 3x")
 	sim.collect_fare(rig)
 	check(is_equal_approx(sim.revenue_today, 144.0), "Large truck pays triple vehicle fare")
@@ -317,4 +318,7 @@ func _check_pace() -> void:
 	check(FerryPace.label(pace.selected) == "Economy" and pace.cruise(20.0) == 17.0, "A low selection clamps to Economy")
 	check(pace.cruise(20.0, FerryPace.FULL_AHEAD) == 22.0 and pace.selected == FerryPace.ECONOMY, "Previewing another pace preserves the selected pace")
 	pace.select(99)
-	check(FerryPace.label(pace.selected) == "Full ahead" and pace.cruise(20.0) == 22.0, "A high selection clamps to Full ahead")
+	check(
+		FerryPace.label(pace.selected) == "Full ahead" and pace.cruise(20.0) == 22.0,
+		"A high selection clamps to Full ahead"
+	)

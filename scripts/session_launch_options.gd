@@ -30,9 +30,18 @@ func _init(arguments: PackedStringArray) -> void:
 		for size in raw_sizes.split(","):
 			sizes.append(clampi(int(size), 1, FerryClass.MAX_SIZE))
 	simulation = SimulationLaunchSettings.new(
-		"--rough-landings" in arguments, sizes, FerryHullAssets.select(models)
+		"--rough-landings" in arguments,
+		sizes,
+		FerryHullAssets.select(models),
+		traffic_profile(models, ResourceLoader.exists(ModelSelection.ROAD_VEHICLES))
 	)
 	values.make_read_only()
+
+
+static func traffic_profile(selection: ModelSelection, has_art: bool) -> VehicleSpec.Profile:
+	if selection.enabled("classic-cars") or not has_art:
+		return VehicleSpec.Profile.CLASSIC
+	return VehicleSpec.Profile.AUTHORED
 
 
 ## A direct world launch or the first menu consumes this process startup request.

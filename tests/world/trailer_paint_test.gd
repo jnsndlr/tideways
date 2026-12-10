@@ -3,7 +3,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	var library := ModelParts.library(RoadVehicleModel.ASSET)
-	for model: String in RoadVehicleModel.TRAILERS:
+	for model: String in VehicleSpec.TRAILERS:
 		var key := model.replace("_", "")
 		var takes_paint := library.has(key + "body") or library.has(key + "accent")
 		var first := RoadVehicleModel.body_mesh(model, 0)

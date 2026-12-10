@@ -17,9 +17,9 @@ func _initialize() -> void:
 
 func run() -> void:
 	check_injected_spawner()
-	var original_mode := RoadVehicleModel.authored
+	_check_profiles()
 	for authored: bool in [true, false]:
-		RoadVehicleModel.authored = authored
+		_check_arrivals(authored)
 		check_spawned_traffic(authored)
 		# A saved vehicle keeps its selected parts even if the launch option changed.
 		var restored := VehicleFactory.from_parts(false, "" if authored else "sedan_compact", 2)
@@ -36,32 +36,122 @@ func run() -> void:
 	check_turning_pickup()
 	check_world_isolation()
 	check_busy_road_index()
-	RoadVehicleModel.authored = original_mode
 	if failures == 0:
 		print("TEST PASSED")
 	quit(1 if failures else 0)
 
 
+func _check_profiles() -> void:
+	var defaults := ModelSelection.new([])
+	var classic := ModelSelection.new(["--classic-cars"])
+	expect(
+		SessionLaunchOptions.traffic_profile(defaults, true) == VehicleSpec.Profile.AUTHORED,
+		"Installed bodies enable authored traffic"
+	)
+	expect(
+		SessionLaunchOptions.traffic_profile(classic, true) == VehicleSpec.Profile.CLASSIC,
+		"Classic override selects classic traffic even when the art exists"
+	)
+	expect(
+		SessionLaunchOptions.traffic_profile(defaults, false) == VehicleSpec.Profile.CLASSIC,
+		"Missing artwork selects classic traffic before the first draw"
+	)
+
+
+func _traffic_session(authored: bool, view := VehicleFactory.create) -> Simulation:
+	var settings := SimulationLaunchSettings.new()
+	settings.traffic_profile = (
+		VehicleSpec.Profile.AUTHORED if authored else VehicleSpec.Profile.CLASSIC
+	)
+	return Simulation.new(view, true, true, Passenger.create, settings)
+
+
+## A second presentation can change every paint without rerolling a single trip.
+func _repaint(spec: VehicleSpec, cosmetic: RandomNumberGenerator) -> Vehicle:
+	for i in 7:
+		cosmetic.randf()
+	return VehicleFactory.create(spec, cosmetic)
+
+
+func _check_arrivals(authored: bool) -> void:
+	var normal := _sample_arrivals(authored, VehicleFactory.create)
+	var alternate := _sample_arrivals(authored, _repaint)
+	expect(normal.paint != alternate.paint, "Extra view draws should actually change paints")
+	expect(normal.rows == alternate.rows, "Repainting changed a load, approach or charged fare")
+	expect(normal.next == alternate.next, "Paint draws escaped into the simulation stream")
+
+
+func _sample_arrivals(authored: bool, view: Callable) -> Dictionary:
+	seed(123)
+	var region := TinyRegion.build(3)
+	var sim := _traffic_session(authored, view)
+	root.add_child(sim)
+	sim.setup(region.map, region.terrain)
+	var port := sim.terminals[0] as Terminal
+	# Keep the fixture from filling the lot before we've seen both vans and rigs.
+	port.slots_per_lane = 500
+	var first := sim.traffic.get_child_count()
+	var ticks := 60 * Simulation.ARRIVAL_TICKS_PER_MINUTE
+	for tick in range(8 * ticks, 12 * ticks):
+		port.advance_arrivals(tick)
+	var rows := []
+	var paints := []
+	for ferry in sim.ferries:
+		for car in ferry.aboard:
+			rows.append(_trip(car, car.fare_paid))
+			paints.append([car.body_paint, car.trailer_paint])
+	expect(not rows.is_empty(), "Exercise vehicles already aboard at startup")
+	var destinations := {}
+	var rig := false
+	var van := false
+	for i in range(first, sim.traffic.get_child_count()):
+		var car := sim.traffic.get_child(i) as Vehicle
+		destinations[car.dest] = true
+		rig = rig or car.trailer != null
+		van = van or car.model.begins_with("van_")
+		rows.append(_trip(car, sim.collect_fare(car)))
+		paints.append([car.body_paint, car.trailer_paint])
+	expect(destinations.size() == 2, "Exercise both destinations")
+	expect(not authored or (rig and van), "Exercise a van and a tractor-trailer")
+	var next := sim.rng.randi()
+	sim.free()
+	return {"rows": rows, "paint": paints, "next": next}
+
+
+func _trip(car: Vehicle, fare: float) -> Array:
+	return [
+		car.is_truck,
+		car.model,
+		car.trailer_model,
+		car.length,
+		car.center_offset,
+		car.scale,
+		car.is_tall,
+		car.slots,
+		car.speed,
+		car.fare_multiplier(),
+		fare,
+		car.dest,
+		car.position,
+		car.path.duplicate()
+	]
+
+
 ## A rules-only simulation can spawn and charge a fare without constructing a model.
 func check_injected_spawner() -> void:
-	var draws: Array[int] = []
-	var create := func(rng: RandomNumberGenerator, _truck_share: float) -> Vehicle:
-		draws.append(rng.randi())
-		return Vehicle.new()
-	var sim := Simulation.new(create)
+	var create := func(spec: VehicleSpec, _paint: RandomNumberGenerator) -> Vehicle:
+		var car := Vehicle.new()
+		car.setup(spec, Node3D.new())
+		return car
+	var sim := _traffic_session(false, create)
 	sim.traffic = Node3D.new()
 	sim.add_child(sim.traffic)
 	var deck := Node3D.new()
 	sim.add_child(deck)
-	var expected := RandomNumberGenerator.new()
-	expected.seed = 123
 	sim.rng.seed = 123
-	var road_vehicle := sim.make_vehicle()
-	var deck_vehicle := sim.make_vehicle(deck)
-	expect(
-		draws == [expected.randi(), expected.randi()] and expected.state == sim.rng.state,
-		"Each spawn should use the simulation RNG once with this creator"
-	)
+	var road_vehicle := sim.make_vehicle(null, 1.0)
+	var deck_vehicle := sim.make_vehicle(deck, 0.0)
+	expect(road_vehicle.is_truck and not deck_vehicle.is_truck, "Forward resolved identities")
 	expect(
 		road_vehicle.get_parent() == sim.traffic and deck_vehicle.get_parent() == deck,
 		"Simulation should attach injected vehicles to the requested parent"
@@ -82,7 +172,7 @@ func check_injected_spawner() -> void:
 
 
 func check_spawned_traffic(authored: bool) -> void:
-	var sim := Simulation.new(VehicleFactory.create)
+	var sim := _traffic_session(authored)
 	sim.rng.seed = 123
 	sim.traffic = Node3D.new()
 	sim.add_child(sim.traffic)
@@ -126,12 +216,12 @@ func check_spawned_traffic(authored: bool) -> void:
 
 
 func check_reconstructed_vehicle(car: Vehicle, mesh: Mesh) -> void:
-	var copy := VehicleFactory.from_parts(
-		car.is_truck, car.model, car.body_paint, car.trailer_model, car.trailer_paint
-	)
+	var saved := VehiclePartsSnapshot.capture(car)
+	var copy := VehiclePartsSnapshot.rebuild(saved, VehicleFactory.from_parts)
 	expect(copy != null, "Reconstruct the selected vehicle")
 	if not copy:
 		return
+	expect(VehiclePartsSnapshot.capture(copy) == saved, "Resume restores all parts and paints")
 	var body := copy.get_child(0) as MeshInstance3D
 	expect(body.mesh == mesh, "Reconstructed vehicle uses the same painted mesh")
 	expect(
@@ -154,6 +244,13 @@ func check_reconstructed_vehicle(car: Vehicle, mesh: Mesh) -> void:
 
 
 func check_invalid_parts() -> void:
+	var damaged := {
+		"truck": false, "model": "sedan_compact", "paint": 1.5, "trailer": "", "trailer_paint": -1
+	}
+	expect(
+		VehiclePartsSnapshot.rebuild(damaged, VehicleFactory.from_parts) == null,
+		"Reject a fractional paint index before conversion"
+	)
 	expect(
 		VehicleFactory.from_parts(false, "", RoadVehicleModel.CAR_COLORS.size()) == null,
 		"Reject classic paint outside its palette"
@@ -200,7 +297,10 @@ func check_world_isolation() -> void:
 	lead.free()
 	expect(first.moving_vehicles.size() == 1 and is_inf(follower._room_ahead()), "Removing a car should clear its traffic registration")
 	first.free()
-	expect(second.moving_vehicles == [other_world_car], "Closing one world changed the other world's traffic")
+	expect(
+		second.moving_vehicles == [other_world_car],
+		"Closing one world changed the other world's traffic"
+	)
 	second.free()
 
 
@@ -280,8 +380,9 @@ func check_turning_pickup() -> void:
 func check_queue_parking() -> void:
 	var sim := make_world()
 	var rig := Vehicle.new()
-	rig.setup(Node3D.new(), true, "tractor_classic", Units.VEHICLE_MODEL_SCALE)
-	rig.attach_trailer("trailer_van", Node3D.new())
+	rig.setup(
+		VehicleSpec.from_parts(true, "tractor_classic", "trailer_van"), Node3D.new(), Node3D.new()
+	)
 	sim.traffic.add_child(rig)
 	var terminal := Terminal.new()
 	terminal.town = MapData.Town.new()

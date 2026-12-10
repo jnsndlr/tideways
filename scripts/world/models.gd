@@ -5,7 +5,7 @@ extends RefCounted
 # The code-built models (and the Blender ones made to match them) were built for the
 # game's first, toy scale; those not yet remade at real size are drawn this many
 # times their built size.
-const LEGACY_SCALE := 3.0
+const LEGACY_SCALE := Units.LEGACY_SCALE
 
 # Channel buoys' lanterns: height above the waterline and scale.
 const BUOY_LAMP_Y := 4.95
