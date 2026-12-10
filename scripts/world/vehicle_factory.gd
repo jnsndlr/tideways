@@ -1,79 +1,58 @@
 class_name VehicleFactory
 extends RefCounted
-## Builds the visible vehicle and initializes its dimensions and movement for the
-## terminal queue or ferry deck. Draw from the simulation RNG in spawn order.
-
-const TRUCK_SHARE := TrafficDemand.DEFAULT_TRUCK_SHARE
+## Paint and assemble a resolved vehicle. Only this private copy of the random
+## stream is visible here. The simulation has already selected any trailer.
 
 
-static func create(rng: RandomNumberGenerator, truck_share := TRUCK_SHARE) -> Vehicle:
-	var truck := rng.randf() < clampf(truck_share, 0.0, 1.0)
-	if not RoadVehicleModel.authored:
-		return from_parts(truck, "", rng.randi_range(0, RoadVehicleModel.CAR_COLORS.size() - 1))
-	var model: String
-	if truck:
-		model = RoadVehicleModel.pick_weighted(RoadVehicleModel.TRUCKS, rng.randf())
-		if model == "rig":
-			model = RoadVehicleModel.pick_weighted(RoadVehicleModel.TRACTORS, rng.randf())
-	else:
-		model = RoadVehicleModel.pick_vehicle(rng.randf())
-	var paint := RoadVehicleModel.pick_paint(rng.randf())
-	if RoadVehicleModel.TRACTORS.has(model):
-		var trailer := RoadVehicleModel.pick_weighted(RoadVehicleModel.TRAILERS, rng.randf())
-		return from_parts(truck, model, paint, trailer, RoadVehicleModel.pick_paint(rng.randf()))
-	return from_parts(truck, model, paint)
+static func create(spec: VehicleSpec, appearance: RandomNumberGenerator) -> Vehicle:
+	if spec.model.is_empty():
+		return _build(spec, appearance.randi_range(0, RoadVehicleModel.CAR_COLORS.size() - 1), -1)
+	var paint := RoadVehicleModel.pick_paint(appearance.randf())
+	var trailer_paint := -1
+	if not spec.trailer.is_empty():
+		appearance.randf()  # Skip the historical trailer choice to preserve seeded liveries.
+		trailer_paint = RoadVehicleModel.pick_paint(appearance.randf())
+	return _build(spec, paint, trailer_paint)
 
 
-## Construct the selected body and trailer without consuming the simulation RNG.
-## Empty body model selects a classic car or truck and its own color palette.
 static func from_parts(
 	truck: bool, model: String, paint: int, trailer := "", trailer_paint := -1
 ) -> Vehicle:
-	if model.is_empty():
-		if (
-			paint < 0
-			or paint >= RoadVehicleModel.CAR_COLORS.size()
-			or trailer != ""
-			or trailer_paint != -1
-		):
-			return null
-		var classic := Vehicle.new()
-		var mesh := (
-			RoadVehicleModel.classic_truck(paint) if truck else RoadVehicleModel.classic_car(paint)
-		)
-		classic.setup(_body(mesh), truck, "", Models.LEGACY_SCALE)
-		classic.body_paint = paint
-		return classic
-	if not RoadVehicleModel.authored and not ResourceLoader.exists(RoadVehicleModel.ASSET):
+	var spec := VehicleSpec.from_parts(truck, model, trailer)
+	if spec == null:
 		return null
-	var rig := RoadVehicleModel.TRACTORS.has(model)
-	if truck:
-		if not rig and (not RoadVehicleModel.TRUCKS.has(model) or model == "rig"):
-			return null
-	elif not RoadVehicleModel.VEHICLES.has(model):
+	if not model.is_empty() and not ResourceLoader.exists(RoadVehicleModel.ASSET):
 		return null
-	if paint < 0 or paint >= RoadVehicleModel.PAINTS.size():
-		return null
-	if rig:
-		if (
-			not RoadVehicleModel.TRAILERS.has(trailer)
-			or trailer_paint < 0
-			or trailer_paint >= RoadVehicleModel.PAINTS.size()
-		):
-			return null
-	elif trailer != "" or trailer_paint != -1:
-		return null
-
-	var vehicle := Vehicle.new()
-	vehicle.setup(
-		_body(RoadVehicleModel.body_mesh(model, paint)), truck, model, Units.VEHICLE_MODEL_SCALE
+	var count := (
+		RoadVehicleModel.CAR_COLORS.size() if model.is_empty() else RoadVehicleModel.PAINTS.size()
 	)
+	if paint < 0 or paint >= count:
+		return null
+	if trailer.is_empty():
+		if trailer_paint != -1:
+			return null
+	elif trailer_paint < 0 or trailer_paint >= count:
+		return null
+	return _build(spec, paint, trailer_paint)
+
+
+static func _build(spec: VehicleSpec, paint: int, trailer_paint: int) -> Vehicle:
+	var mesh: Mesh
+	var tow: MeshInstance3D
+	if spec.model.is_empty():
+		mesh = (
+			RoadVehicleModel.classic_truck(paint)
+			if spec.truck
+			else RoadVehicleModel.classic_car(paint)
+		)
+	else:
+		mesh = RoadVehicleModel.body_mesh(spec.model, paint)
+		if not spec.trailer.is_empty():
+			tow = _body(RoadVehicleModel.body_mesh(spec.trailer, trailer_paint))
+	var vehicle := Vehicle.new()
+	vehicle.setup(spec, _body(mesh), tow)
 	vehicle.body_paint = paint
-	if truck:
-		vehicle.speed = 20.0
-	if rig:
-		vehicle.attach_trailer(trailer, _body(RoadVehicleModel.body_mesh(trailer, trailer_paint)))
-		vehicle.trailer_paint = trailer_paint
+	vehicle.trailer_paint = trailer_paint
 	return vehicle
 
 

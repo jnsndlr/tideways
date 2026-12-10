@@ -313,7 +313,7 @@ static func spawn(lot: MapData.TownLot) -> Node3D:
 		var s := Models.LEGACY_SCALE
 		if RoadVehicleModel.authored or ResourceLoader.exists(RoadVehicleModel.ASSET):
 			car.mesh = RoadVehicleModel.body_mesh(
-				RoadVehicleModel.pick_vehicle(rng.randf()), RoadVehicleModel.pick_paint(rng.randf())
+				VehicleSpec.pick_vehicle(rng.randf()), RoadVehicleModel.pick_paint(rng.randf())
 			)
 			s = Units.VEHICLE_MODEL_SCALE
 		else:

@@ -2,6 +2,8 @@ class_name ModelSelection
 extends RefCounted
 ## Art switches apply to the whole process. Only bare switches select a classic family.
 
+const ROAD_VEHICLES := "res://assets/models/vehicles.glb"
+
 var impostor_distance := 500.0
 var broad_card_distance := 1000.0
 var lod_fade := 30.0

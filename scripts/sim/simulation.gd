@@ -103,7 +103,6 @@ var wind_speed := 12
 ## Research projects finished (stage 8 fills this; nothing is researched yet).
 var research_done: Array[String] = []
 
-## Builds one vehicle using this simulation's RNG. The session chooses its presentation.
 var _wind_source := ""
 var _wind_heading := 0.0
 var _wind_vector := Vector2.ZERO
@@ -121,7 +120,7 @@ func _init(
 	settings := SimulationLaunchSettings.new()
 ) -> void:
 	launch_settings = SimulationLaunchSettings.new(
-		settings.rough_landings, settings.ferry_sizes, settings.hulls
+		settings.rough_landings, settings.ferry_sizes, settings.hulls, settings.traffic_profile
 	)
 	uses_transfer_spans = transfer_spans
 	uses_slip_guides = slip_guides
@@ -710,7 +709,11 @@ func make_vehicle(
 	truck_share := TrafficDemand.DEFAULT_TRUCK_SHARE,
 	source: RandomNumberGenerator = null
 ) -> Vehicle:
-	var vehicle: Vehicle = _create_vehicle.call(source if source else rng, truck_share)
+	var appearance := RandomNumberGenerator.new()
+	var spec := VehicleSpec.draw(
+		source if source else rng, truck_share, launch_settings.traffic_profile, appearance
+	)
+	var vehicle: Vehicle = _create_vehicle.call(spec, appearance)
 	vehicle.road_traffic = road_traffic
 	(parent if parent else traffic).add_child(vehicle)
 	return vehicle

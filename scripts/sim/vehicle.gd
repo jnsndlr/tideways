@@ -2,12 +2,9 @@ class_name Vehicle
 extends Node3D
 ## A car or truck that follows a list of waypoints (in its parent's space) and calls
 ## back when it arrives. Terminals and ferries decide where it goes next. A tractor
-## tows a trailer (attach_trailer) that pivots on its fifth wheel: the trailer's axles
+## tows a trailer that pivots on its fifth wheel: the trailer's axles
 ## are dragged along after the hitch, so a rig cuts inside on the turns.
 
-## Height (m, real size) over which a vehicle goes in the tall lanes (WSF's oversize
-## line is 7'2").
-const TALL := 2.2
 ## Spacing of queued and parked vehicles (ferry rows; terminal queues are a little
 ## roomier): a vehicle takes as many as its length needs.
 const SLOT := FerryClass.ROW_SPACING
@@ -100,48 +97,34 @@ func fare_multiplier() -> int:
 	return 1
 
 
-func setup(body: Node3D, truck: bool, model_key: String, model_scale: float) -> void:
-	is_truck = truck
-	model = model_key
-	is_tall = truck or (model_key != "" and VehicleData.VARIANTS[model_key].size.y > TALL)
-	# (Its lights, drawn by NightLights from its transform, scale with it.)
-	scale = Vector3.ONE * model_scale
+func setup(spec: VehicleSpec, body: Node3D, tow: Node3D = null) -> void:
+	is_truck = spec.truck
+	model = spec.model
+	is_tall = spec.tall
+	speed = spec.speed
+	length = spec.length
+	center_offset = spec.center_offset
+	scale = Vector3.ONE * spec.model_scale
 	_body = body
 	add_child(body)
-	if model_key != "":
-		var size: Vector3 = VehicleData.VARIANTS[model_key].size
-		_set_length(size.z * model_scale, 0.0)
-	else:
-		length = SLOT * (1.6 if truck else 0.8)
-		slots = 2 if truck else 1
-	if is_van_or_small_truck():
+	slots = maxi(1, ceili((length - 0.4) / SLOT))
+	if not spec.trailer.is_empty():
+		_attach_trailer(spec.trailer, tow)
+		slots = maxi(3, slots)
+	elif is_van_or_small_truck():
 		slots = maxi(2, slots)
 
 
-## Mounts the supplied trailer body at its kingpin on the tractor’s fifth wheel.
-func attach_trailer(key: String, body: Node3D) -> void:
-	var td: Dictionary = VehicleData.VARIANTS[key]
-	var vd: Dictionary = VehicleData.VARIANTS[model]
+func _attach_trailer(key: String, body: Node3D) -> void:
 	trailer_model = key
-	_hitch = vd.hitch
+	_hitch = VehicleData.VARIANTS[model].hitch
 	trailer = Node3D.new()
 	trailer.position = _hitch
-	var pin: Vector3 = td.pin
+	var pin: Vector3 = VehicleData.VARIANTS[key].pin
 	body.position = Vector3(0, -pin.y, -pin.z)
 	trailer.add_child(body)
 	add_child(trailer)
-	# Front of the tractor to the back of the trailer.
-	var front: float = vd.size.z * 0.5
-	var back: float = _hitch.z - (pin.z + td.size.z * 0.5)
-	_set_length((front - back) * scale.x, ((front + back) * 0.5) * scale.x)
-	slots = maxi(3, slots)
 	_reset_trailer()
-
-
-func _set_length(l: float, offset: float) -> void:
-	length = l
-	center_offset = offset
-	slots = maxi(1, ceili((l - 0.4) / SLOT))
 
 
 ## The trailer's frame in the parent's space (lights follow it).
