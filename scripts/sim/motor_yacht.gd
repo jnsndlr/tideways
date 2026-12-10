@@ -507,7 +507,7 @@ func ahead(d: float) -> Vector2:
 
 func status_text() -> String:
 	var holding := yielding.holding_text()
-	if holding != "":
+	if not holding.is_empty():
 		return holding
 	match state:
 		State.MOORED:
@@ -518,6 +518,13 @@ func status_text() -> String:
 			return "Waiting to berth at " + marina_name(dest)
 		State.ARRIVING:
 			return "Berthing at " + marina_name(dest)
+	return _away_status()
+
+
+## Handling the anchor takes priority over the last course advice. Approaching
+## the anchorage is still navigation, so the helm has priority there.
+func _away_status() -> String:
+	match state:
 		State.SETTING:
 			return "Dropping anchor " + spot.place
 		State.ANCHORED:
@@ -527,19 +534,21 @@ func status_text() -> String:
 			)
 		State.WEIGHING:
 			return "Weighing anchor"
-	if helm and helm.give_way_why != "":
+	if helm and not helm.give_way_why.is_empty():
 		return helm.give_way_why
-	var where := ""
-	if state == State.ANCHORING:
-		where = "Coming up to anchor " + spot.place
-	elif _outbound:
-		where = "Heading for a cove" + spot.place.trim_prefix("in a cove")
-	elif trip == Trip.RUN and _goals.size() > 1:
-		where = "Out for a run"
-	elif dest == marina:
-		where = "Heading home to " + marina_name(dest)
-	else:
-		where = "Cruising to " + marina_name(dest)
+	var where := _destination_status()
 	if _no_wake and speed < spec.motor_speed * 1.3:
 		return where + " · no-wake speed"
 	return where
+
+
+func _destination_status() -> String:
+	if state == State.ANCHORING:
+		return "Coming up to anchor " + spot.place
+	if _outbound:
+		return "Heading for a cove" + spot.place.trim_prefix("in a cove")
+	if trip == Trip.RUN and _goals.size() > 1:
+		return "Out for a run"
+	if dest == marina:
+		return "Heading home to " + marina_name(dest)
+	return "Cruising to " + marina_name(dest)
