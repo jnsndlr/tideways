@@ -1,6 +1,14 @@
 extends "res://tests/support/company_snapshot_case.gd"
 
 
+class StreetBuilder:
+	extends WorldBuilder
+
+	# This fixture has no water shader or terrain tiles to refresh.
+	func rebuild_terrain(_rect: Rect2i) -> void:
+		pass
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -123,6 +131,9 @@ func _run() -> void:
 		legacy.free()
 	sim.free()
 	_check_landmarks()
+	_check_opening_store()
+	_check_old_store_job()
+	_check_road_history()
 	_check_big_box()
 	finish()
 
@@ -263,4 +274,147 @@ func _check_big_box() -> void:
 				CompanySnapshot.restore(saved, _with_store_site, VehicleFactory.from_parts) == null,
 				"Reject unknown construction kinds"
 			)
+	sim.free()
+
+
+func _with_opening_store() -> Simulation:
+	var sim := _with_store_site()
+	var town := sim.map.towns[0]
+	var lot := town.growth_lots.back() as MapData.TownLot
+	lot.street = 0
+	town.complete_lot(lot)
+	sim.town_growth.setup(sim)
+	return sim
+
+
+func _check_opening_store() -> void:
+	var sim := _with_opening_store()
+	var copy := CompanySnapshot.restore(_save(sim), _with_opening_store, VehicleFactory.from_parts)
+	check(copy != null, "Reopen a store present before any construction")
+	if copy:
+		var town := copy.map.towns[0]
+		check(town.growth_lots.back().occupied, "Continue preserves the opening store")
+		copy.town_growth.step(1.0)
+		check(TownBuildSnapshot.capture(copy).is_empty(), "Never start a second store on that site")
+		copy.free()
+	sim.free()
+
+
+func _street_company() -> Simulation:
+	var sim := _with_store_site()
+	var town := sim.map.towns[0]
+	var square := town.road_main_a[-1]
+	var end := square - town.dock_dir * 70.0
+	var plan := StreetPlan.new()
+	plan.nodes = PackedVector3Array([square, end])
+	plan.edges.append({a = 0, b = 1, pts = plan.nodes, zone = StreetPlan.Zone.OUTER})
+	town.street_plan = plan
+	town.street_lots[0] = 2
+	var store := town.growth_lots.back() as MapData.TownLot
+	store.street = 0
+	store.model = "hearth_and_home"
+	store.store_drive = PackedVector3Array([square, end, end + town.lateral() * 48.0])
+	var house := MapData.TownLot.new()
+	house.street = 0
+	house.pos = end - town.lateral() * 20.0
+	town.growth_lots.append(house)
+	sim.town_growth.state_for_town(town).built_houses -= 1
+	return sim
+
+
+func _roads(sim: Simulation) -> Array:
+	var town := sim.map.towns[0]
+	var probe := preload("res://tests/traffic/town_layout_records.gd").RecordingTerminal.new()
+	probe.setup(sim, town)
+	var paths := probe.approaches()
+	probe.free()
+	var sites := []
+	for lot in town.growth_lots:
+		sites.append([lot.occupied, lot.completed])
+	return [sites, town.street_built.duplicate(), town.street_pinned.duplicate(), paths]
+
+
+func _trip(sim: Simulation) -> Array:
+	var terminal: Terminal = sim.terminals[0]
+	var before := sim.traffic.get_child_count()
+	var start := 480 * Simulation.ARRIVAL_TICKS_PER_MINUTE
+	for tick in range(start, start + 20 * Simulation.ARRIVAL_TICKS_PER_MINUTE):
+		terminal.advance_arrivals(tick)
+		if sim.traffic.get_child_count() > before:
+			var car := sim.traffic.get_child(before) as Vehicle
+			return [tick, car.dest, car.path]
+	check(false, "Expected a seeded road arrival")
+	return []
+
+
+func _check_road_history() -> void:
+	var live := _street_company()
+	var bare := _street_company()
+	var view := TownConstruction.new()
+	live.add_child(view)
+	view.setup(live, StreetBuilder.new(live.map, live.terrain))
+	var town := live.map.towns[0]
+	var baseline := _roads(live)
+	for sim: Simulation in [live, bare]:
+		sim.town_growth.step(1.0)
+		sim.terminals[0].refresh_road_paths()
+	check(_roads(live)[3] == baseline[3], "A reserved store contributes no driveway")
+	for sim: Simulation in [live, bare]:
+		sim.town_growth.step(TownGrowth.HOUSE_BUILD_MINUTES)
+	var first := _roads(live)
+	check(first == _roads(bare), "First house opens the same street without drawing")
+	check(first[1] == {0: 1} and first[2].is_empty(), "Only the house counts")
+	check(first[3] != baseline[3], "House opens its street")
+	var active := CompanySnapshot.restore(_save(live), _street_company, VehicleFactory.from_parts)
+	check(active != null and _roads(active) == first, "Reopen before the shop opens")
+	for sim: Simulation in [live, bare, active]:
+		if sim:
+			sim.town_growth.step(TownGrowth.BIG_BOX_BUILD_MINUTES)
+	var opened := _roads(live)
+	check(town.street_built == {0: 2} and town.street_pinned == {0: true}, "Store paves the street")
+	check(opened[3][1].size() == first[3][1].size() + 1, "One new store driveway")
+	var jobs := TownBuildSnapshot.capture(live)
+	check(not TownBuildSnapshot.restore(jobs + jobs, live), "Reject duplicate sites")
+	check(_roads(live) == opened and TownBuildSnapshot.capture(live) == jobs, "Reject atomically")
+	var saved := _save(live)
+	var trip := _trip(live)
+	for sim: Simulation in [bare, active]:
+		if sim:
+			check(_roads(sim) == opened and _trip(sim) == trip, "Same completed streets and trip")
+			sim.free()
+	for i in 2:
+		var copy := CompanySnapshot.restore(saved, _street_company, VehicleFactory.from_parts)
+		check(copy != null, "Reopen completed street %d" % i)
+		if copy:
+			saved = _save(copy)
+			check(_roads(copy) == opened and _trip(copy) == trip, "Stable approaches and next trip")
+			copy.free()
+	live.free()
+
+
+func _check_old_store_job() -> void:
+	# Older Continue cleared the store, then queued a second copy on the same pad.
+	var sim := _with_store_site()
+	sim.town_growth.step(1.0)
+	for completed in [false, true]:
+		if completed:
+			sim.town_growth.step(TownGrowth.BIG_BOX_BUILD_MINUTES)
+		var saved := _save(sim)
+		check(saved.progression.jobs.size() == 1, "One redundant store record")
+		var corrupt := saved.duplicate(true)
+		corrupt.progression.jobs.append(corrupt.progression.jobs[0])
+		check(
+			(
+				CompanySnapshot.restore(corrupt, _with_opening_store, VehicleFactory.from_parts)
+				== null
+			),
+			"Still reject duplicate history on an opening pad"
+		)
+		var copy := CompanySnapshot.restore(saved, _with_opening_store, VehicleFactory.from_parts)
+		check(copy != null, "Recover a company with an already standing store")
+		if copy:
+			copy.town_growth.step(1.0)
+			check(TownBuildSnapshot.capture(copy).is_empty(), "Keep the store only once")
+			check(copy.map.towns[0].street_built == {0: 1}, "Never count the same frontage twice")
+			copy.free()
 	sim.free()

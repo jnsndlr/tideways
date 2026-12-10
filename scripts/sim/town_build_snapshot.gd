@@ -41,52 +41,76 @@ static func restore(records: Variant, sim: Simulation, legacy_layout := false) -
 		return false
 	var towns := {}
 	var sites := {}
+	var opening_stores := {}
 	for town in sim.map.towns:
 		towns[town.key] = town
 		var town_state := sim.town_growth.state_for_town(town)
-		town_state.active_builds.clear()
-		town_state.build_check = Vector4i(-1, -1, -1, -1)
 		var pads := {}
 		for lot in town.growth_lots:
 			var key := _site(lot)
 			if pads.has(key):
 				return false
 			pads[key] = lot
-			lot.occupied = false
+			if lot.kind == MapData.TownLot.Kind.BIG_BOX and town_state.opening_sites.contains(lot):
+				opening_stores[lot] = true
 		sites[town.key] = pads
 	if legacy_layout:
-		records = _relocate_legacy_sites(records, sites)
+		records = _relocate_legacy_sites(records, sites, opening_stores)
 		if records == null:
 			return false
 	var islands := {}
 	for island in sim.map.islands:
 		islands[island.key] = island
-		if island.radio_tower_lot != null:
-			island.radio_tower_lot.occupied = island.radio_tower_built
 	var ids := {}
 	var occupied := {}
 	var growth := sim.town_growth
-	growth.completed_builds.clear()
-	growth.island_builds.clear()
+	var jobs: Array[TownGrowth.BuildJob] = []
 	for record in records:
 		var job := _read(record, towns, islands, sites, growth)
 		if job == null or ids.has(job.id) or occupied.has(job.lot):
 			return false
 		ids[job.id] = true
 		occupied[job.lot] = true
+		# Older Continue could queue a second store on an opening pad. Validate
+		# the entire record and uniqueness before folding it into the standing store.
+		if not opening_stores.has(job.lot):
+			jobs.append(job)
+
+	# No site changes until the complete history has passed validation.
+	_reset_sites(sim)
+	for job in jobs:
 		job.lot.occupied = true
-		if record.completed:
-			growth.completed_builds.append(job)
+		if job.elapsed == job.duration:
+			growth.record_completion(job)
 		elif job.kind == MapData.TownLot.Kind.RADIO_TOWER:
 			growth.island_builds[job.island_id] = job
 		else:
 			growth.state_of(job.town_id).active_builds.append(job)
+	# Rebuild once per terminal, in lot order rather than job completion order.
+	for terminal: Terminal in sim.terminals.values():
+		terminal.refresh_road_paths()
 	return true
+
+
+static func _reset_sites(sim: Simulation) -> void:
+	var growth := sim.town_growth
+	growth.completed_builds.clear()
+	growth.island_builds.clear()
+	for island in sim.map.islands:
+		if island.radio_tower_lot != null:
+			island.radio_tower_lot.occupied = island.radio_tower_built
+	for town in sim.map.towns:
+		var state := growth.state_for_town(town)
+		state.active_builds.clear()
+		state.build_check = Vector4i(-1, -1, -1, -1)
+		state.opening_sites.restore(town)
 
 
 ## Exact matches reserve their sites before any missing site gets reassigned.
 ## Keep the source records untouched so a rejected load can be retried.
-static func _relocate_legacy_sites(records: Array, sites: Dictionary) -> Variant:
+static func _relocate_legacy_sites(
+	records: Array, sites: Dictionary, opening_stores: Dictionary
+) -> Variant:
 	var available := sites.duplicate(true)
 	var relocated := records.duplicate()
 	var missing: Array[int] = []
@@ -123,7 +147,7 @@ static func _relocate_legacy_sites(records: Array, sites: Dictionary) -> Variant
 		var pads: Dictionary = available[record.town]
 		for key: String in pads:
 			var lot: MapData.TownLot = pads[key]
-			if lot.kind != kind:
+			if lot.kind != kind or opening_stores.has(lot):
 				continue
 			var d := from.distance_squared_to(Vector2(lot.pos.x, lot.pos.z))
 			if d < distance or (d == distance and key < nearest):

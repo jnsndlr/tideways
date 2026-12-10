@@ -1558,14 +1558,6 @@ func refresh_streets(isl: MapData.Town) -> void:
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
 
 
-## A building finished on `lot`: count it on its street and repave.
-func lot_built(isl: MapData.Town, lot: MapData.TownLot) -> void:
-	if lot.street < 0:
-		return
-	isl.street_built[lot.street] = int(isl.street_built.get(lot.street, 0)) + 1
-	refresh_streets(isl)
-
-
 func _build_roads() -> void:
 	var road_mat := ShaderMaterial.new()
 	road_mat.shader = load(ROAD_SHADER)
@@ -1993,76 +1985,28 @@ func add_yard(
 	)
 
 
-## Reserves a hilltop radio tower pad on each inhabited island and builds the
-## starting tower on Madrona Island immediately (other islands build at 6k pop).
 func _build_radio_towers() -> void:
 	for isl in map.islands:
-		if isl.is_mainland or not isl.inhabited:
+		var lot := isl.radio_tower_lot
+		if lot == null or not lot.occupied:
 			continue
 		if not await _frames.can_continue():
 			return
-		var best_pos := Vector3.ZERO
-		var best_h := -INF
-		var span := minf(isl.radius * 0.6, 360.0)
-		var step := 24.0
-		var z := -span
-		while z <= span:
-			var x := -span
-			while x <= span:
-				var px := isl.center.x + x
-				var pz := isl.center.y + z
-				if not ground.blocked(px, pz):
-					var h := terrain.height_at(px, pz)
-					if h > best_h and h >= 10.0:
-						var hmin := h
-						var hmax := h
-						for o: Vector2 in [
-							Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)
-						]:
-							var hh := terrain.height_at(px + o.x, pz + o.y)
-							hmin = minf(hmin, hh)
-							hmax = maxf(hmax, hh)
-						if hmax - hmin <= 4.5 and hmin >= 6.0:
-							best_h = h
-							best_pos = Vector3(px, (hmin + hmax) * 0.5, pz)
-				x += step
-			z += step
-		if best_h <= -INF:
-			continue
-		var rlot := MapData.TownLot.new()
-		rlot.pos = best_pos
-		rlot.lot_y = best_pos.y
-		rlot.yaw = 0.0
-		rlot.kind = MapData.TownLot.Kind.RADIO_TOWER
-		isl.radio_tower_lot = rlot
-		ground.reserve(best_pos, 8.0)
-		if isl.radio_tower_built:
-			rlot.occupied = true
-			terrain.level_now(
-				Vector3(best_pos.x, 0.0, best_pos.z),
-				Vector3.FORWARD,
-				-6.5,
-				6.5,
-				-6.5,
-				6.5,
-				best_pos.y,
-				TownLotFit.PAD_BLEND
-			)
-			var mesh := landmarks.mesh_for("radio_tower")
-			if mesh != null:
-				var mi := _add_mesh(mesh, "RadioTower_%s" % isl.name)
-				mi.position = best_pos
-			glows.xform = Transform3D(Basis.IDENTITY, best_pos)
-			glows.glow(
-				Vector3(0.0, 55.2, 0.0),
-				Color(1.0, 0.22, 0.16),
-				0.75,
-				18.0,
-				false,
-				0.0,
-				Vector3.ZERO,
-				ModelLights.LAMP_ON_AT
-			)
+		var mesh := landmarks.mesh_for("radio_tower")
+		if mesh != null:
+			var mi := _add_mesh(mesh, "RadioTower_%s" % isl.name)
+			mi.position = lot.pos
+		glows.xform = Transform3D(Basis.IDENTITY, lot.pos)
+		glows.glow(
+			Vector3(0.0, 55.2, 0.0),
+			Color(1.0, 0.22, 0.16),
+			0.75,
+			18.0,
+			false,
+			0.0,
+			Vector3.ZERO,
+			ModelLights.LAMP_ON_AT
+		)
 
 
 func _build_lighthouses() -> void:

@@ -117,6 +117,16 @@ class Town:
 	func lateral() -> Vector3:
 		return Vector3.UP.cross(dock_dir)
 
+	func complete_lot(lot: TownLot) -> void:
+		if lot.completed:
+			return
+		lot.occupied = true
+		lot.completed = true
+		if lot.street >= 0:
+			street_built[lot.street] = int(street_built.get(lot.street, 0)) + 1
+			if lot.kind == TownLot.Kind.BIG_BOX:
+				street_pinned[lot.street] = true
+
 	func terminal_xform() -> Transform3D:
 		return Transform3D(Basis(lateral(), Vector3.UP, dock_dir), shore)
 
@@ -233,7 +243,8 @@ class TownLot:
 	var lot_y := 0.0
 	var kind := Kind.HOUSE
 	var variant := 0
-	var occupied := false
+	var occupied := false  # Reserved or completed.
+	var completed := false  # Only a finished store can generate trips.
 	var waterfront := false
 	var yard_half := 0.0  # see WorldBuilder._yard_extent; yard_back 0 = no yard
 	var yard_back := 0.0

@@ -187,6 +187,7 @@ check landing-restore test --script tests/session/ferry_landing_snapshot_test.gd
 check crossing-restore test --script tests/session/ferry_crossing_snapshot_test.gd
 check company-network test --script tests/session/company_network_test.gd
 check town-growth-restore test --script tests/session/town_growth_snapshot_test.gd
+check radio-tower-sites test --script tests/session/radio_tower_sites_test.gd
 check company-restore test --script tests/session/company_snapshot_test.gd
 check company-map-revision test --script tests/session/company_map_revision_test.gd
 check changed-service-restore test --script tests/session/changed_service_snapshot_test.gd

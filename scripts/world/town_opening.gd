@@ -87,6 +87,8 @@ func prepare(map: MapData, catalog: TownBuildingCatalog, frames: BuildFrameBudge
 		push_warning(
 			"Couldn't save town lots to %s: %s" % [map.town_lots_cache_path, error_string(err)]
 		)
+	# Search after every town has reserved and graded its ground.
+	await RadioTowerSites.reserve(map, ground, frames)
 
 
 func _place_town(

@@ -128,6 +128,7 @@ class TownState:
 	var milestone_economy_bonus := 0.0
 
 	# Buildings
+	var opening_sites: TownOpeningSites
 	var built_houses := 0
 	var built_commercial := 0
 	var pending_milestones: Array[Dictionary] = []
@@ -180,6 +181,7 @@ func setup(simulation: Simulation) -> void:
 	for town in sim.map.towns:
 		var st := TownState.new()
 		st.town_id = town.id
+		st.opening_sites = TownOpeningSites.new(town)
 		st.population_exact = float(town.population)
 		var prof := profile_for(town.community_type)
 		st.economic_activity = float(prof["base_economy"])
@@ -824,6 +826,13 @@ func _check_island_radio_towers() -> void:
 		island_radio_tower_unlocked.emit(isl)
 
 
+## Saved totals already include finished jobs. Replay only their physical effects.
+func record_completion(job: BuildJob) -> void:
+	completed_builds.append(job)
+	if job.kind != MapData.TownLot.Kind.RADIO_TOWER:
+		sim.map.towns[job.town_id].complete_lot(job.lot)
+
+
 func _advance_town_builds(st: TownState, dmin: float) -> void:
 	for i in range(st.active_builds.size() - 1, -1, -1):
 		var job := st.active_builds[i]
@@ -834,7 +843,10 @@ func _advance_town_builds(st: TownState, dmin: float) -> void:
 				st.built_houses += 1
 			elif job.kind == MapData.TownLot.Kind.COMMERCIAL:
 				st.built_commercial += 1
-			completed_builds.append(job)
+			record_completion(job)
+			var terminal: Terminal = sim.terminals.get(job.town_id)
+			if terminal != null:
+				terminal.refresh_road_paths()
 			construction_completed.emit(job)
 
 
@@ -844,7 +856,7 @@ func _advance_island_builds(dmin: float) -> void:
 		job.elapsed += dmin
 		if job.elapsed >= job.duration:
 			island_builds.erase(isl_id)
-			completed_builds.append(job)
+			record_completion(job)
 			construction_completed.emit(job)
 
 

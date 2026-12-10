@@ -52,6 +52,7 @@ func setup(simulation: Simulation, world_builder: WorldBuilder) -> void:
 			for job in sim.town_growth.completed_builds:
 				_level_job(job)
 				_spawn_finished_building(job)
+				_refresh_street(job)
 			for town in sim.map.towns:
 				for job in sim.town_growth.state_for_town(town).active_builds:
 					_on_construction_started(job)
@@ -150,14 +151,12 @@ func _on_construction_completed(job: TownGrowth.BuildJob) -> void:
 			site.root.queue_free()
 	if job.lot != null:
 		_spawn_finished_building(job)
-		if builder != null and job.town_id >= 0:
-			if job.kind == MapData.TownLot.Kind.BIG_BOX:
-				BigBoxes.opened(builder.map.towns[job.town_id], job.lot)
-			builder.lot_built(builder.map.towns[job.town_id], job.lot)
-			if job.kind == MapData.TownLot.Kind.BIG_BOX and sim != null:
-				var term: Terminal = sim.terminals.get(job.town_id)
-				if term != null:
-					term.add_drive(job.lot.store_drive)
+		_refresh_street(job)
+
+
+func _refresh_street(job: TownGrowth.BuildJob) -> void:
+	if builder != null and job.town_id >= 0 and job.lot.street >= 0:
+		builder.refresh_streets(sim.map.towns[job.town_id])
 
 
 func _process(delta: float) -> void:
