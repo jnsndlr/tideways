@@ -92,3 +92,15 @@ The HUD flow exercises pointer and keyboard commands at two viewport sizes. The 
 When reviewing a long-lived draft, check for new test scripts or measurement probes. A regression test needs a failing outcome and successful completion that the runner can observe. A measurement-only probe can remain a named diagnostic with an interpretation of its output. Keep checks meaningful as features change; adding an assertion purely to increase a count gives the next verifier little evidence.
 
 The marine fleet library ships with the project for macOS, iOS (device and simulator), x86-64 Linux and Windows. Ordinary editor play and iPad exports use the packaged libraries. When changing the C++ fleet rules in `native/fleet`, rebuild the Apple libraries with `bash tools/build_fleet.sh apple` on a Mac with Xcode. Rebuild Linux and Windows with Zig 0.15.2 and `bash tools/build_fleet.sh desktop`. Both shipping commands stage a copy of the native sources and record SHA-256 hashes for those inputs and their newly built artifacts. Commit the resulting libraries and the corresponding `native/fleet/bin/provenance-*.json` together. Run `python3 -B tools/fleet_provenance.py check` to identify stale platforms or replaced artifacts. Linux CI checks the packaged files first, then builds a host library from source for the tests. Compare the complete seed 123 harbor, its ordered events and ferry yielding against the reference when changing the kernel.
+
+## Cross-platform town and service replay
+
+Fast CI runs the parity suite nightly and on manual dispatch with **parity** selected.
+Each host compares seed 123 at 8× through noon at 30 and 60 FPS. The final job compares
+the matching 30 FPS stream between Linux x86_64 and Apple Silicon, along with ordered
+town records for seeds 7, 121 and 123 and the three authored layouts. The first changed
+row identifies the layout, town key and field or the service event. Horizontal coordinates
+identify sites independently of tiny terrain height differences.
+
+Run `PARITY_DIR=/tmp/tideways-records bash tools/fast_ci.sh parity` on the same commit
+and compare the two JSONL files with the other platform’s workflow artifact using `diff -u`.
