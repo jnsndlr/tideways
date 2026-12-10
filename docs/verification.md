@@ -76,7 +76,7 @@ With the development build installed, use Xcode's device identifier and its bund
 
 `frames.csv` gives the frame-weighted mean interval, its equivalent FPS and GPU active time for each process, Metal layer and thermal state. The first two seconds of the trace are excluded. Windows crossing thermal boundaries have their own row. The trace contains system-wide Instruments data and can stay on the profiling Mac. To recalculate an existing single-run trace, use `python3 tools/ipad_frame_report.py /path/to/game.trace`.
 
-The traffic suite also runs nightly on main and on demand from the Actions tab. Both the fast and traffic suites replay the small seed 7 test region through midnight at 8×. The traffic suite also runs the longer 1× pair. At 8× it checks the seed 123 Sandbox region has nine marina plans and 267 resident slips before world construction. This opening has no eligible berth for the tall ship. The headless replay then runs normal town construction so cars start on the same occupied streets as in play. It checks 109 sailboats and 194 motor yachts and compares each resident’s marina, berth, name, vessel specification and variant in spawn order against the playable opening. It then compares bookings, departure minutes, sailing counts and fare totals through noon. After the unmodified opening, a stationary craft is placed ahead of an underway ferry to verify that it yields at both frame rates. At each speed, the ordered bookings, per-ferry sailing counts and closing ledger, including crew and fuel charges, must match at 30 and 60 FPS.
+The traffic suite also runs nightly on main and on demand from the Actions tab. Both the fast and traffic suites replay the small seed 7 test region through midnight at 8×. The traffic suite also runs the longer 1× pair. At 8× it checks the seed 123 Sandbox region has nine marina plans and 267 resident slips before world construction. This opening has no eligible berth for the tall ship. The headless replay uses TownOpening and the measured model footprints to prepare the same occupied streets without constructing scenery. It checks 109 sailboats and 194 motor yachts and compares each resident’s marina, berth, name, vessel specification and variant in spawn order against the playable opening. It then compares bookings, departure minutes, sailing counts and fare totals through noon. After the unmodified opening, a stationary craft is placed ahead of an underway ferry to verify that it yields at both frame rates. At each speed, the ordered bookings, per-ferry sailing counts and closing ledger, including crew and fuel charges, must match at 30 and 60 FPS.
 
 
 During an experiment, run the narrow check that answers today's question. For a tiny text edit, reading the rendered text can be enough. During a refactor, first run a case on current behavior. Where a bug is reproducible, keep the failing case, fix the owner, then confirm the same case passes. When an agreed behavior changes, record the reason on the ticket and update the expectation in the same PR.
@@ -96,7 +96,7 @@ The marine fleet library ships with the project for macOS, iOS (device and simul
 ## Cross-platform town and service replay
 
 Fast CI runs the parity suite nightly and on manual dispatch with **parity** selected.
-Each host compares seed 123 at 8× through noon at 30 and 60 FPS. The final job compares
+Each host compares the six town layouts with and without scenery, then compares seed 123 at 8× through noon at 30 and 60 FPS. The final job compares
 the matching 30 FPS stream between Linux x86_64 and Apple Silicon, along with ordered
 town records for seeds 7, 121 and 123 and the three authored layouts. The first changed
 row identifies the layout, town key and field or the service event. Horizontal coordinates
@@ -106,7 +106,7 @@ Run `PARITY_DIR=/tmp/tideways-records bash tools/fast_ci.sh parity` on the same 
 and compare the two JSONL files with the other platform’s workflow artifact using `diff -u`.
 
 After changing the footprint of a house, shop or large retail model, run
-\`godot --headless --script tests/world/town_footprints_test.gd -- --write\`,
-then \`gdformat scripts/world/town_footprints.gd\`. Review the changed dimensions
+`godot --headless --script tests/world/town_footprints_test.gd -- --write`,
+then `gdformat scripts/world/town_footprints.gd`. Review the changed dimensions
 and rerun parity and the normal opening checks. Fast CI checks the measured
 plans against the models. The service replay reads the plans directly.
