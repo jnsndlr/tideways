@@ -17,7 +17,7 @@ var _last := -1
 
 static func capture(ferry: Ferry) -> Variant:
 	var cars: Array[Vehicle] = ferry.aboard.duplicate()
-	var unloading := ferry.state == Ferry.State.UNLOADING
+	var unloading := ferry.state == FerryVoyage.State.UNLOADING
 	cars.append_array(ferry.unloading.vehicles)
 	var cells := ferry.deck.occupants
 	for car in ferry.sim.moving_vehicles:

@@ -62,8 +62,17 @@ func _process(_delta: float) -> bool:
 		sim.reschedule(hiyu, ids)
 		print("Planned %s, next call %s" % [hiyu.next_stops, hiyu.next_dock().town.name])
 	var yaw := hiyu.global_rotation.y
-	if _last_yaw != INF and hiyu.berth == Ferry.Berth.WORKING and (absf(angle_difference(_last_yaw, yaw)) > 0.25 or hiyu.global_position.distance_to(_last_pos) > 6.0):
-		return _fail("Hiyu jumped at %s: yaw %.2f -> %.2f" % [hiyu.here().town.name, _last_yaw, yaw])
+	if (
+		_last_yaw != INF
+		and hiyu.berth == FerryLayUp.Berth.WORKING
+		and (
+			absf(angle_difference(_last_yaw, yaw)) > 0.25
+			or hiyu.global_position.distance_to(_last_pos) > 6.0
+		)
+	):
+		return _fail(
+			"Hiyu jumped at %s: yaw %.2f -> %.2f" % [hiyu.here().town.name, _last_yaw, yaw]
+		)
 	_last_yaw = yaw
 	_last_pos = hiyu.global_position
 	if not _switched and hiyu.next_stops.is_empty() and hiyu.stops.size() == 4:
@@ -72,7 +81,7 @@ func _process(_delta: float) -> bool:
 			madrona.lanes.keys().map(func(k): return "%s×%d" % [sim.map.towns[k].name, madrona.lanes[k].size()])])
 		if madrona.lanes.size() != 2:
 			return _fail("Madrona's lanes did not divide between two destinations")
-	if _switched and hiyu.state != Ferry.State.SAILING and hiyu.here() == gullrock:
+	if _switched and hiyu.state != FerryVoyage.State.SAILING and hiyu.here() == gullrock:
 		print("Hiyu reached Gullrock at frame %d. In service: %d routes" % [frames, sim.map.routes.filter(func(r): return r.in_service).size()])
 		print("TEST PASSED")
 		quit(0)

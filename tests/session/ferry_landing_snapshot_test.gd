@@ -25,11 +25,11 @@ func _check_resume(rough: bool, completed_trips := 0) -> Vector2:
 	for frame in 8000:
 		_step(ferry)
 		var remaining := ferry.run_length() - ferry.traveled
-		if ferry.state == Ferry.State.SAILING and remaining <= Ferry.LAND_RUN + 2:
+		if ferry.state == FerryVoyage.State.SAILING and remaining <= Ferry.LAND_RUN + 2:
 			break
 	check(
 		(
-			ferry.state == Ferry.State.SAILING
+			ferry.state == FerryVoyage.State.SAILING
 			and ferry.run_length() - ferry.traveled > Ferry.LAND_RUN
 			and ferry.landing.side == 0
 			and ferry.aboard.size() == 1
@@ -61,7 +61,7 @@ func _landing(sim: Simulation, verify_legacy := false) -> Dictionary:
 	var trips_before := ferry.trips
 	for frame in 8000:
 		_step(ferry)
-		if ferry.state == Ferry.State.SAILING and ferry.landing.side != 0:
+		if ferry.state == FerryVoyage.State.SAILING and ferry.landing.side != 0:
 			if approach.is_empty():
 				check(sim.rng.state == demand_state, "Landing leaves the traffic RNG alone")
 				if verify_legacy:

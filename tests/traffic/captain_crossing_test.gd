@@ -52,9 +52,9 @@ func _process(_delta: float) -> bool:
 		f.assign_captain(_plan[0])
 		_seen_trips = f.trips
 		return false
-	if f.state == Ferry.State.SAILING and f.captain == _plan[0] and f.traveled < 2.0:
+	if f.state == FerryVoyage.State.SAILING and f.captain == _plan[0] and f.traveled < 2.0:
 		_timing = true
-	if f.state == Ferry.State.SAILING and f.speed < 0.6 and f.traveled > 2.0:
+	if f.state == FerryVoyage.State.SAILING and f.speed < 0.6 and f.traveled > 2.0:
 		_held = true
 	if f.trips == _seen_trips:
 		if frames > 60000:

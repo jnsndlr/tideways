@@ -508,8 +508,8 @@ func delivery_complete() -> bool:
 		and ferry.tow == null
 		and ferry.consort == null
 		and (
-			ferry.berth == Ferry.Berth.WORKING
-			or (ferry.berth == Ferry.Berth.TIED_UP and not ferry.assigned and ferry.trips == 0)
+			ferry.berth == FerryLayUp.Berth.WORKING
+			or (ferry.berth == FerryLayUp.Berth.TIED_UP and not ferry.assigned and ferry.trips == 0)
 		)
 	)
 
@@ -565,7 +565,7 @@ func kind_text() -> String:
 
 func status_text() -> String:
 	var holding := yielding.holding_text()
-	if holding != "":
+	if not holding.is_empty():
 		return holding
 	if not is_instance_valid(ferry) or phase == Phase.LEAVING:
 		return "Heading back out to sea"
@@ -574,11 +574,12 @@ func status_text() -> String:
 			return "Coming for %s, sold" % ferry.ferry_name
 		Phase.PULLING:
 			return "Towing %s away, sold" % ferry.ferry_name
+	return _delivery_status()
+
+
+func _delivery_status() -> String:
+	var port := ferry.here().town.name
 	if waiting:
-		return (
-			"Holding off %s with %s until the slip is clear"
-			% [ferry.here().town.name, ferry.ferry_name]
-		)
-	if path.length - s < ASTERN:
-		return "Pushing %s in to %s" % [ferry.ferry_name, ferry.here().town.name]
-	return "Towing %s in to %s" % [ferry.ferry_name, ferry.here().town.name]
+		return "Holding off %s with %s until the slip is clear" % [port, ferry.ferry_name]
+	var action := "Pushing" if path.length - s < ASTERN else "Towing"
+	return "%s %s in to %s" % [action, ferry.ferry_name, port]

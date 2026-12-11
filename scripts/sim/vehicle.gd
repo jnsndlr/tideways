@@ -91,10 +91,10 @@ func is_large_truck() -> bool:
 ## Ticket fare multiplier: 1x standard car, 2x van/small truck, 3x large truck.
 func fare_multiplier() -> int:
 	if is_large_truck():
-		return 3
+		return FareSchedule.VehicleTier.LARGE_TRUCK
 	if is_van_or_small_truck() or slots >= 2:
-		return 2
-	return 1
+		return FareSchedule.VehicleTier.VAN_OR_SMALL_TRUCK
+	return FareSchedule.VehicleTier.STANDARD
 
 
 func setup(spec: VehicleSpec, body: Node3D, tow: Node3D = null) -> void:

@@ -64,7 +64,7 @@ func _process(_delta: float) -> bool:
 
 
 func _wait_for_tie_up(sim: Simulation, rhodo: Ferry) -> bool:
-	if rhodo.berth == Ferry.Berth.TIED_UP:
+	if rhodo.berth == FerryLayUp.Berth.TIED_UP:
 		_log(sim, "Rhododendron tied up: " + rhodo.status_text())
 		phase = 1
 	return false
@@ -73,8 +73,8 @@ func _wait_for_tie_up(sim: Simulation, rhodo: Ferry) -> bool:
 func _block_working_slip(hiyu: Ferry, rhodo: Ferry) -> bool:
 	# Hiyu alongside Madrona and loading: lay her up where she lies.
 	if (
-		hiyu.berth == Ferry.Berth.WORKING
-		and hiyu.state == Ferry.State.LOADING
+		hiyu.berth == FerryLayUp.Berth.WORKING
+		and hiyu.state == FerryVoyage.State.LOADING
 		and hiyu.here() == rhodo.here()
 		and hiyu.aboard.is_empty()
 	):
@@ -87,7 +87,7 @@ func _block_working_slip(hiyu: Ferry, rhodo: Ferry) -> bool:
 
 
 func _check_blocked_return(sim: Simulation, hiyu: Ferry, rhodo: Ferry) -> bool:
-	if rhodo.berth != Ferry.Berth.TIED_UP:
+	if rhodo.berth != FerryLayUp.Berth.TIED_UP:
 		return _fail("Rhododendron left the tie-up into the slip Hiyu lies laid up in")
 	if frames - _mark > 900:
 		_log(sim, "Rhododendron held: " + rhodo.status_text())
@@ -100,7 +100,7 @@ func _check_blocked_return(sim: Simulation, hiyu: Ferry, rhodo: Ferry) -> bool:
 
 
 func _wait_for_return(sim: Simulation, rhodo: Ferry) -> bool:
-	if rhodo.berth == Ferry.Berth.WORKING:
+	if rhodo.berth == FerryLayUp.Berth.WORKING:
 		_log(sim, "Rhododendron back in service once Hiyu sailed: " + rhodo.status_text())
 		rhodo.request_lay_up()
 		phase = 4
@@ -108,7 +108,7 @@ func _wait_for_return(sim: Simulation, rhodo: Ferry) -> bool:
 
 
 func _change_service(sim: Simulation, rhodo: Ferry) -> bool:
-	if rhodo.berth == Ferry.Berth.TIED_UP and rhodo.here().town.key.begins_with("island-2/"):
+	if rhodo.berth == FerryLayUp.Berth.TIED_UP and rhodo.here().town.key.begins_with("island-2/"):
 		var madrona := rhodo.here().town.id
 		for t: Terminal in sim.terminals.values():
 			if t.town.id != madrona and sim.route_between(madrona, t.town.id) != null:
@@ -130,20 +130,20 @@ func _change_service(sim: Simulation, rhodo: Ferry) -> bool:
 		rhodo.request_return()
 		_log(sim, "Rhododendron given stops without Madrona: " + rhodo.status_text())
 		phase = 5
-	elif rhodo.berth == Ferry.Berth.TIED_UP:
+	elif rhodo.berth == FerryLayUp.Berth.TIED_UP:
 		phase = 4  # (tied up somewhere else; wait for Madrona)
 	return false
 
 
 func _check_new_service(sim: Simulation, rhodo: Ferry) -> bool:
 	if (
-		rhodo.berth == Ferry.Berth.WORKING
-		and rhodo.state == Ferry.State.SAILING
+		rhodo.berth == FerryLayUp.Berth.WORKING
+		and rhodo.state == FerryVoyage.State.SAILING
 		and rhodo.speed > 1.0
 		and frames % 300 == 0
 	):
 		_log(sim, "Rhododendron: " + rhodo.status_text())
-	if rhodo.stops == _ids and rhodo.berth == Ferry.Berth.WORKING:
+	if rhodo.stops == _ids and rhodo.berth == FerryLayUp.Berth.WORKING:
 		if not rhodo.aboard.is_empty() and rhodo.here().town.key.begins_with("island-2/"):
 			return _fail("She loaded at Madrona")
 		_log(

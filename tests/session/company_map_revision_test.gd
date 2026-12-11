@@ -177,11 +177,11 @@ func _start_paid_crossing(original: Simulation) -> void:
 	_enqueue(ferry.here(), 2)
 	for step in 8000:
 		_step(ferry)
-		if ferry.state == Ferry.State.SAILING and ferry.traveled > 30:
+		if ferry.state == FerryVoyage.State.SAILING and ferry.traveled > 30:
 			break
 	check(
 		(
-			ferry.state == Ferry.State.SAILING
+			ferry.state == FerryVoyage.State.SAILING
 			and ferry.aboard.size() == 1
 			and ferry.aboard[0].fare_paid > 0
 		),

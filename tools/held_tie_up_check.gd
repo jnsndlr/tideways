@@ -45,7 +45,7 @@ func _process(_d: float) -> bool:
 			print("no ferry sailing to a tie-up terminal yet")
 		return frames > 3000
 	if phase == 1:
-		if f.berth == Ferry.Berth.TIED_UP:
+		if f.berth == FerryLayUp.Berth.TIED_UP:
 			print(
 				"tied up, held=",
 				f.held_aboard(),
@@ -75,7 +75,7 @@ func _process(_d: float) -> bool:
 		return false
 	if (
 		f.state == FerryVoyage.State.UNLOADING
-		or (f.berth == Ferry.Berth.WORKING and f.passengers_aboard.is_empty())
+		or (f.berth == FerryLayUp.Berth.WORKING and f.passengers_aboard.is_empty())
 	):
 		print(
 			"back at working slip: berth=",

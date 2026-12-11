@@ -23,19 +23,19 @@ var _demo_wait := 0.0
 func _process(delta: float) -> void:
 	if _demo_ferry == null:
 		for f in _session.sim.ferries:
-			if f.berth == Ferry.Berth.TIED_UP:
+			if f.berth == FerryLayUp.Berth.TIED_UP:
 				_demo_ferry = f
 				_session.hud.select_ferry(f)
 				break
 		return
 	var f := _demo_ferry
-	if f.berth == Ferry.Berth.TIED_UP:
+	if f.berth == FerryLayUp.Berth.TIED_UP:
 		_demo_wait += delta
 		if _demo_wait > 3.0 and not f.return_requested:
 			f.request_return()
 	else:
 		_demo_wait = 0.0
-		if f.berth == Ferry.Berth.WORKING and not f.lay_up_requested and f.can_lay_up():
+		if f.berth == FerryLayUp.Berth.WORKING and not f.lay_up_requested and f.can_lay_up():
 			f.request_lay_up()
 
 

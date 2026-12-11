@@ -50,7 +50,7 @@ func _protected_shore() -> bool:
 
 ## Builds `t`'s slip job at once.
 func _finish(t: Terminal) -> void:
-	t.refit_stage = Terminal.RefitStage.WORKING
+	t.refit_stage = TerminalRefit.Stage.WORKING
 	t.refit_remaining = Terminal.REFIT_DEPARTURE + 0.01
 
 
@@ -76,7 +76,7 @@ func _process(_delta: float) -> bool:
 		if frames % 4 != 0:
 			return false
 		for t: Terminal in [target]:
-			if t.refit_stage != Terminal.RefitStage.NONE:
+			if t.refit_stage != TerminalRefit.Stage.NONE:
 				return false
 		for t: Terminal in [target]:
 			for u in t.upgrades():
@@ -122,7 +122,7 @@ func _process(_delta: float) -> bool:
 					_finish(t)
 					return false
 		return _fail("no slip anywhere needs dredging, and none is left to build")
-	if term.refit_stage == Terminal.RefitStage.NONE:
+	if term.refit_stage == TerminalRefit.Stage.NONE:
 		if term.town.slips[index].building:
 			return _fail("the dredged slip didn't open")
 		print("TEST PASSED")

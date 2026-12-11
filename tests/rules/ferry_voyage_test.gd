@@ -120,12 +120,12 @@ func _initialize() -> void:
 	var ferry := Ferry.new()
 	ferry.fc = FerryClass.new(3, true)
 	ferry.assign_captain(Captain.roster()[0])
-	ferry.state = Ferry.State.SAILING
+	ferry.state = FerryVoyage.State.SAILING
 	var underway_cruise := ferry.cruise
 	ferry.assign_captain(Captain.roster()[1])
 	check(ferry.captain == Captain.roster()[0] and ferry.cruise == underway_cruise, "Changing captain underway preserves current handling")
 	check(ferry.next_captain == Captain.roster()[1], "Changing captain schedules the next sailing")
-	ferry.state = Ferry.State.LOADING
+	ferry.state = FerryVoyage.State.LOADING
 	ferry.assign_captain(Captain.roster()[1])
 	check(ferry.captain == Captain.roster()[1], "Alongside assignment takes effect immediately")
 	ferry.free()

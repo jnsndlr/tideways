@@ -58,7 +58,11 @@ func _check(sim: Simulation) -> String:
 	var shared: Terminal.Lane = rosario.lanes[madrona.town.id][0]
 	var staying := _park(rosario, shared, gullrock)
 	_depart(hiyu)
-	if hiyu.state != Ferry.State.SAILING or shared.queue.size() != 1 or shared.queue[0].vehicle_id != staying.get_instance_id():
+	if (
+		hiyu.state != FerryVoyage.State.SAILING
+		or shared.queue.size() != 1
+		or shared.queue[0].vehicle_id != staying.get_instance_id()
+	):
 		return "A guest served by the next boat lost its place on departure"
 
 	# On another departure, Hiyu still serves both islands but the relief
@@ -71,7 +75,7 @@ func _check(sim: Simulation) -> String:
 	shuttle.term_b = hiyu.term_b
 	shuttle.set_legs([madrona.town.id, rosario.town.id], [hiyu.route, hiyu.route])
 	shuttle.itinerary.advance()
-	shuttle.state = Ferry.State.SAILING
+	shuttle.state = FerryVoyage.State.SAILING
 	rosario.slots_per_lane = 1
 	var borrowed := shared
 	var own: Terminal.Lane = rosario.lanes[gullrock][0]

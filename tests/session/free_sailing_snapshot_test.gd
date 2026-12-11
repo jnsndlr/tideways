@@ -13,7 +13,7 @@ func _run() -> void:
 	_enqueue(boat.here(), 2)
 	for frame in 8000:
 		_step(boat)
-		if boat.state == Ferry.State.SAILING and boat.traveled > boat.run_length() * 0.35:
+		if boat.state == FerryVoyage.State.SAILING and boat.traveled > boat.run_length() * 0.35:
 			break
 	check(boat.aboard.size() == 1 and live.ledger.cars_total == 1, "Start with a paid crossing")
 	boat.set_timetable([420, 780])
@@ -74,7 +74,7 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 		),
 		"Restore the approaching vehicle and its reserved space after its service disappears"
 	)
-	check(boat.free_sail and boat.berth == Ferry.Berth.FREE, "Restore the steering mode")
+	check(boat.free_sail and boat.berth == FerryLayUp.Berth.FREE, "Restore the steering mode")
 	check(boat.global_transform.is_equal_approx(ferry.global_transform), "Restore the precise pose")
 	check(
 		(
@@ -115,10 +115,16 @@ func _check_round_trip(live: Simulation, returning: bool) -> void:
 		for frame in 20000:
 			_step(ferry)
 			_step(boat)
-			if ferry.state == Ferry.State.UNLOADING or boat.state == Ferry.State.UNLOADING:
+			if (
+				ferry.state == FerryVoyage.State.UNLOADING
+				or boat.state == FerryVoyage.State.UNLOADING
+			):
 				break
 		check(
-			ferry.state == Ferry.State.UNLOADING and boat.state == Ferry.State.UNLOADING,
+			(
+				ferry.state == FerryVoyage.State.UNLOADING
+				and boat.state == FerryVoyage.State.UNLOADING
+			),
 			"The free sailing rejoins service and lands on the same tick"
 		)
 		check(boat.here().town.key == ferry.here().town.key, "Land at the same terminal")

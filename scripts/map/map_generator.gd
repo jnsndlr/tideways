@@ -484,25 +484,6 @@ static func _fits(
 	return true
 
 
-## Where `o`'s terminal stands and every dock site locked on it, built or not,
-## as [shore, dir, built]: islets, marinas, quays and beaches keep clear of them
-## all, so buying a site in play finds it as it was left.
-## Where `o`'s docks meet the shore: [shore, dir, a terminal's lot, its half width].
-## On an authored map every dock site is a town's, built or not, so all count.
-func _dock_spots(o: MapData.Island) -> Array:
-	var out := []
-	var sites := {}
-	for id in o.towns:
-		var t := map.towns[id]
-		if t.has_dock:
-			out.append([t.shore, t.dock_dir, true, t.lot_half_width])
-			sites[t.site] = true
-	for i in o.dock_sites.size():
-		if not sites.has(i):
-			out.append([o.dock_sites[i].shore, o.dock_sites[i].dir, false, 0.0])
-	return out
-
-
 ## One town per locked dock site (an island with none gets one town with no
 ## dock); a generated map's islands one town each, docked where planning finds.
 func _make_towns() -> void:
@@ -1368,7 +1349,7 @@ func _place_islets() -> void:
 			if c.distance_to(o.center) < r + reach + 30.0:
 				ok = false
 				break
-			for sp in _dock_spots(o):
+			for sp in ShoreClearance.dock_spots(map, o):
 				if c.distance_to(Vector2(sp[0].x, sp[0].z)) < r + 150.0:
 					ok = false
 			if not ok:
@@ -1427,7 +1408,7 @@ func _marina_site(isl: MapData.Island, n3: Vector3) -> Variant:
 	var lat := Vector3.UP.cross(n3)
 	var reach := s3 + n3 * Layout.MARINA_APPROACH_U
 	for o in map.islands:
-		for sp in _dock_spots(o):
+		for sp in ShoreClearance.dock_spots(map, o):
 			if s3.distance_to(sp[0]) < 130.0 or reach.distance_to(sp[0] + sp[1] * 120.0) < 150.0:
 				return null
 	# The pier and T-head (branches are trimmed at build time) stay out of every
@@ -1495,7 +1476,7 @@ func _quay_site(isl: MapData.Island, n3: Vector3, marina_gap := 180.0) -> Varian
 	var lat := Vector3.UP.cross(n3)
 	var reach := s3 + n3 * Layout.QUAY_LANE_U
 	for o in map.islands:
-		for sp in _dock_spots(o):
+		for sp in ShoreClearance.dock_spots(map, o):
 			if s3.distance_to(sp[0]) < 180.0 or reach.distance_to(sp[0] + sp[1] * 120.0) < 195.0:
 				return null
 	for m in map.marinas:
@@ -1777,16 +1758,8 @@ func _try_beach(
 	var bound := map.half_size - 120.0
 	if absf(s3.x) > bound or absf(s3.z) > bound:
 		return false
-	for o in map.islands:
-		for sp in _dock_spots(o):
-			if s3.distance_to(sp[0]) < (sp[3] + 24.0 + half_w if beside and sp[2] else 260.0):
-				return false
-	for m in map.marinas:
-		if s3.distance_to(m.shore) < (Layout.MARINA_HEAD_HALF + 30.0 + half_w if beside else 170.0):
-			return false
-	for q in map.wharves():
-		if s3.distance_to(q.shore) < Layout.QUAY_HALF + 40.0 + half_w:
-			return false
+	if not ShoreClearance.allows_beach(map, s3, half_w, beside):
+		return false
 	for p in cut:
 		if s3.distance_to(p) < gap + 90.0:
 			return false
@@ -1909,19 +1882,8 @@ func _haul_clear(p: Vector3, gap: float) -> bool:
 	var bound := map.half_size - 90.0
 	if absf(p.x) > bound or absf(p.z) > bound:
 		return false
-	for o in map.islands:
-		for sp in _dock_spots(o):
-			if p.distance_to(sp[0]) < 270.0:
-				return false
-	for m in map.marinas:
-		if (
-			p.distance_to(m.shore) < 135.0
-			or p.distance_to(m.at(Layout.MARINA_APPROACH_U, 0.0)) < 120.0
-		):
-			return false
-	for q in map.wharves():
-		if p.distance_to(q.shore) < 180.0 or p.distance_to(q.at(Layout.QUAY_LANE_U, 0.0)) < 210.0:
-			return false
+	if not ShoreClearance.allows_haul_out(map, p):
+		return false
 	for h in map.haul_outs:
 		if p.distance_to(h.water) < gap + 60.0:
 			return false

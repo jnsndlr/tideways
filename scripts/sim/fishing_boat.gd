@@ -373,26 +373,33 @@ func resting() -> bool:
 
 func status_text() -> String:
 	var holding := yielding.holding_text()
-	if holding != "":
+	if not holding.is_empty():
 		return holding
 	match state:
 		State.ALONGSIDE:
-			if minutes_since_landing() < LANDING.x + 15.0:
-				return "Landing the catch at " + quay_name()
-			return "Alongside at " + quay_name()
+			var landing := minutes_since_landing() < LANDING.x + 15.0
+			return ("Landing the catch at " if landing else "Alongside at ") + quay_name()
 		State.LEAVING:
 			return "Leaving " + quay_name()
 		State.WAITING:
 			return "Waiting to come alongside at " + quay_name()
 		State.ARRIVING:
 			return "Coming alongside at " + quay_name()
-	if helm and helm.give_way_why != "":
+	return _underway_status()
+
+
+func _underway_status() -> String:
+	if helm and not helm.give_way_why.is_empty():
 		return helm.give_way_why
 	match state:
 		State.STEAMING:
 			return "Steaming out to the fishing grounds"
 		State.HOMEWARD:
 			return "Steaming home with the catch"
+	return _net_status()
+
+
+func _net_status() -> String:
 	if work == Work.SHOOTING:
 		return "Shooting the net"
 	if work == Work.HAULING:

@@ -54,9 +54,7 @@ var _crew_note: Label
 var _crew_summary: Label
 
 # Schedule tab
-var _route_pricing_box := VBoxContainer.new()
-var _priced_route_ids: Array[int] = []
-var _priced_rows := {}  # route_id -> {v_price, v_tiers, v_effect, p_price, p_effect}
+var _route_pricing_box := RouteFareControls.new()
 var _schedule_editor: ScheduleEditor
 var _schedule_ferry: Ferry
 
@@ -347,7 +345,7 @@ func _build_schedule_tab() -> Control:
 
 	var price_card := _card(col)
 	price_card.add_child(_make_label.call("ROUTE TICKET PRICING", 11, SEAFOAM_MUTED, true))
-	_route_pricing_box.add_theme_constant_override("separation", 6)
+	_route_pricing_box.setup(_make_label, CREAM_TEXT, SEAFOAM_MUTED, 6, _style_pill_btn)
 	price_card.add_child(_route_pricing_box)
 
 	var sched_card := _card(col)
@@ -420,102 +418,6 @@ func _build_operations_tab() -> Control:
 	_sell_button.pressed.connect(sell_requested.emit)
 	col.add_child(_sell_button)
 	return col
-
-
-func _step_button(glyph: String, on_press: Callable) -> Button:
-	var b := Button.new()
-	b.text = glyph
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(30, 28)
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_stylebox_override("normal", _style_pill_btn)
-	b.pressed.connect(on_press)
-	return b
-
-
-func _adjust_route_vehicle(route_id: int, delta_dir: float) -> void:
-	sim.ledger.set_route_vehicle_fare(route_id, sim.ledger.vehicle_fare_for(route_id) + delta_dir)
-	if ferry:
-		_refresh_route_pricing(ferry)
-
-
-func _adjust_route_passenger(route_id: int, delta_dir: float) -> void:
-	sim.ledger.set_route_passenger_fare(
-		route_id, sim.ledger.passenger_fare_for(route_id) + delta_dir
-	)
-	if ferry:
-		_refresh_route_pricing(ferry)
-
-
-func _rebuild_route_pricing(routes: Array[MapData.Route]) -> void:
-	_priced_route_ids.clear()
-	_priced_rows.clear()
-	for child in _route_pricing_box.get_children():
-		_route_pricing_box.remove_child(child)
-		child.queue_free()
-	for r in routes:
-		_priced_route_ids.append(r.id)
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 3)
-		var hdr := HBoxContainer.new()
-		var lbl: Label = _make_label.call(sim.route_label(r), 12, CREAM_TEXT, true)
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var tiers: Label = _make_label.call("", 11, SEAFOAM_MUTED, false)
-		hdr.add_child(lbl)
-		hdr.add_child(tiers)
-		box.add_child(hdr)
-
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var vp: Label = _make_label.call("$18", 13, CREAM_TEXT, true)
-		vp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		vp.custom_minimum_size.x = 34
-		var ve: Label = _make_label.call("", 10, SEAFOAM_MUTED, false)
-		var pp: Label = _make_label.call("$6", 13, CREAM_TEXT, true)
-		pp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pp.custom_minimum_size.x = 30
-		var pe: Label = _make_label.call("", 10, SEAFOAM_MUTED, false)
-
-		row.add_child(_make_label.call("Car", 11, SEAFOAM_MUTED, false))
-		row.add_child(_step_button("−", _adjust_route_vehicle.bind(r.id, -1.0)))
-		row.add_child(vp)
-		row.add_child(_step_button("+", _adjust_route_vehicle.bind(r.id, 1.0)))
-		row.add_child(ve)
-		var spacer := Control.new()
-		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(spacer)
-		row.add_child(_make_label.call("Walk", 11, SEAFOAM_MUTED, false))
-		row.add_child(_step_button("−", _adjust_route_passenger.bind(r.id, -1.0)))
-		row.add_child(pp)
-		row.add_child(_step_button("+", _adjust_route_passenger.bind(r.id, 1.0)))
-		row.add_child(pe)
-		box.add_child(row)
-		_route_pricing_box.add_child(box)
-		_priced_rows[r.id] = {
-			"v_price": vp, "v_tiers": tiers, "v_effect": ve, "p_price": pp, "p_effect": pe
-		}
-
-
-func _refresh_route_pricing(f: Ferry) -> void:
-	var routes := f.schedule_routes()
-	var ids: Array[int] = []
-	for r in routes:
-		ids.append(r.id)
-	if ids != _priced_route_ids:
-		_rebuild_route_pricing(routes)
-	for rid in _priced_route_ids:
-		var row: Dictionary = _priced_rows[rid]
-		var vf := sim.ledger.vehicle_fare_for(rid)
-		var pf := sim.ledger.passenger_fare_for(rid)
-		(row["v_price"] as Label).text = "$%d" % roundi(vf)
-		(row["v_tiers"] as Label).text = "2× $%d · 3× $%d" % [roundi(vf * 2.0), roundi(vf * 3.0)]
-		(row["v_effect"] as Label).text = FinancePanel._short_effect(
-			vf, CompanyLedger.DEFAULT_VEHICLE_FARE
-		)
-		(row["p_price"] as Label).text = "$%d" % roundi(pf)
-		(row["p_effect"] as Label).text = FinancePanel._short_effect(
-			pf, CompanyLedger.DEFAULT_PASSENGER_FARE
-		)
 
 
 func refresh(
@@ -606,7 +508,7 @@ func refresh(
 	)
 
 	# Schedule tab route pricing
-	_refresh_route_pricing(f)
+	_route_pricing_box.refresh(sim, f.schedule_routes())
 
 	# Operations
 	var rows := [
@@ -635,7 +537,7 @@ func refresh(
 	if clash_text != "":
 		rows.insert(1, ["Slip clash", clash_text])
 	_set_ops_rows(rows)
-	if f.berth == Ferry.Berth.DELIVERING:
+	if f.berth == FerryLayUp.Berth.DELIVERING:
 		var left_txt: String = (
 			hours_fmt.call(f.tow.minutes_left()) if (f.tow and hours_fmt.is_valid()) else ""
 		)
@@ -697,7 +599,7 @@ func fit_height(max_height: float) -> void:
 
 ## The slips she can be sent to by hand, kept as picked while they stay the same.
 func _refresh_move(f: Ferry) -> void:
-	var usable := f.assigned and f.berth != Ferry.Berth.DELIVERING
+	var usable := f.assigned and f.berth != FerryLayUp.Berth.DELIVERING
 	_move_pick.disabled = not usable
 	_move_button.disabled = not usable
 	if not usable:
@@ -714,7 +616,7 @@ func _refresh_move(f: Ferry) -> void:
 					sim.map.towns[id].name
 					+ (
 						" · here"
-						if id == f.here().town.id and f.state != Ferry.State.SAILING
+						if id == f.here().town.id and f.state != FerryVoyage.State.SAILING
 						else ""
 					)
 				)
