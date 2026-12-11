@@ -67,7 +67,7 @@ func _check_staging() -> void:
 	var ferry := Ferry.new()
 	ferry.term_a = term
 	ferry.at_a = true
-	ferry.state = Ferry.State.LOADING
+	ferry.state = FerryVoyage.State.LOADING
 	ferry.itinerary.set_circuit([0, 1], [])
 	term.sim.ferries.append(ferry)
 	var outside := TerminalLane.new(-30.3)
