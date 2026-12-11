@@ -179,6 +179,8 @@ func _ready() -> void:
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
+	if entering_lot:
+		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
 	path = _round_corners(points)
@@ -466,6 +468,26 @@ func _physics_process(_delta: float) -> void:
 		advance_service(FerryServiceClock.step_seconds)
 
 
+## Stop with our nose outside the curved aisle until earlier conflicting
+## requests clear. The holder keeps its place through the final turn.
+func _booth_aisle_step(step: float) -> float:
+	if not entering_lot or path.is_empty() or trailer:
+		return step
+	var turn := path[-2] if path.size() > 1 else position
+	var to_gate := position.distance_to(turn) - length * 0.5 - center_offset - FOLLOW_WIDTH - FOLLOW_GAP
+	if to_gate > step:
+		return step
+	var frame := get_parent_node_3d()
+	var allowed := road_traffic.booth_aisle.allows(
+		get_instance_id(), frame.to_global(turn), frame.to_global(path[-1])
+	)
+	# A vehicle already inside must clear the aisle. Allow a centimetre of
+	# roundoff when a waiting car stops on the line at world coordinates.
+	if allowed or to_gate < -0.01:
+		return step
+	return minf(step, maxf(0.0, to_gate))
+
+
 func advance_service(delta: float) -> void:
 	# At Real time, drive in metres per wall second without the map speed-up.
 	# Apply the same interval to steering, following and the start of a drive.
@@ -484,6 +506,7 @@ func advance_service(delta: float) -> void:
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
+	step = _booth_aisle_step(step)
 	var parking_weight := 0.0
 	while step > 0.0 and not path.is_empty():
 		var target := path[0]

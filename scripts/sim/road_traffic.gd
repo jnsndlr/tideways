@@ -5,6 +5,7 @@ extends RefCounted
 const CELL_SIZE := 128.0
 const MIN_INDEXED_FLEET := 16
 
+var booth_aisle := BoothAisleReservations.new()
 var moving: Array[Vehicle] = []
 var _cells: Dictionary[Vector2i, Array] = {}
 var _locations: Dictionary[Vehicle, Vector2i] = {}
@@ -17,6 +18,7 @@ func add(car: Vehicle, tail: Vector3) -> void:
 
 
 func remove(car: Vehicle) -> void:
+	booth_aisle.release(car.get_instance_id())
 	if _locations.has(car):
 		_unlink(car, _locations[car])
 		_locations.erase(car)
