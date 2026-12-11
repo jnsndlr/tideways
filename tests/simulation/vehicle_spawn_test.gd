@@ -32,6 +32,8 @@ func run() -> void:
 	check_queue_parking()
 	check_parking_trailer_clearance()
 	check_booth_crossing()
+	check_adjacent_turns(false)
+	check_adjacent_turns(true)
 	check_opposing_booth_turn(false)
 	check_opposing_booth_turn(true)
 	check_boarding_approaches()
@@ -410,6 +412,45 @@ func check_booth_crossing() -> void:
 	expect(truck.position.x > 19.9, "The vehicle already crossing has priority")
 	pickup.advance_service(1.0 / pickup.speed)
 	expect(pickup.position.z > stopped.z, "Resume as soon as the crossing clears")
+	sim.free()
+
+
+func check_adjacent_turns(long_body: bool) -> void:
+	const Contacts := preload("res://tests/traffic/vehicle_contact_samples.gd")
+	var sim := make_world()
+	var model := "truck_reefer" if long_body else "sedan_sport"
+	var first := VehicleFactory.from_parts(long_body, model, 0)
+	var second := VehicleFactory.from_parts(false, "sedan_modern", 0)
+	for car: Vehicle in [first, second]:
+		car.road_traffic = sim.road_traffic
+		sim.traffic.add_child(car)
+	first.position = Vector3(-6, 0, -2)
+	second.position = Vector3(0, 0, -6.6)
+	first.drive(PackedVector3Array([Vector3(-6, 0, 0), Vector3(14, 0, 2.4)]))
+	second.drive(PackedVector3Array([Vector3.ZERO, Vector3(20, 0, 2.4)]))
+	first.entering_lot = true
+	second.entering_lot = true
+	if long_body:
+		var start := second.position
+		var delta := 4.0 / 30.0
+		second.advance_service(delta)
+		expect(
+			is_equal_approx(second.position.distance_to(start), second.speed * delta),
+			"A truck spanning both booth approaches does not reserve an empty aisle"
+		)
+		sim.free()
+		return
+	var clear := true
+	for step in 10:
+		if first.path.is_empty():
+			break
+		second.advance_service(4.0 / 30.0)
+		clear = clear and not Contacts.surfaces_intersect(first, second)
+		first.advance_service(4.0 / 30.0)
+		clear = clear and not Contacts.surfaces_intersect(first, second)
+	expect(clear, "Cars turning from adjacent booths keep their bodies clear")
+	expect(first.path.is_empty(), "The car already turning can finish the crossing")
+	expect(second.position.z > 0.0, "The adjacent car follows into the aisle")
 	sim.free()
 
 
