@@ -38,6 +38,7 @@ var water_mat: ShaderMaterial
 var route_overlay: MeshInstance3D
 ## Optional layer for regions that draw named water zones.
 var area_overlay: Node3D
+var air_traffic: AirTraffic
 var cetaceans: Cetaceans
 var pinnipeds: Pinnipeds
 var eagles: Eagles
@@ -409,11 +410,11 @@ func _attach_simulation_views() -> void:
 			if guide:
 				builder.add_slip_perches(guide)
 	gulls.setup(sim, day_cycle, builder.gull_perches)
-	var air := AirTraffic.new()
-	air.name = "AirTraffic"
-	add_child(air)
-	air.day_cycle = day_cycle
-	air.setup(builder.airfields, builder.seaplane_docks)
+	air_traffic = AirTraffic.new()
+	air_traffic.name = "AirTraffic"
+	add_child(air_traffic)
+	air_traffic.day_cycle = day_cycle
+	air_traffic.setup(builder.airfields, builder.seaplane_docks)
 	if not await _setup_frames.can_continue():
 		return
 	await _attach_wildlife_and_hud(gulls)
@@ -542,6 +543,7 @@ func _finish_data_work() -> void:
 
 
 func _exit_tree() -> void:
+	air_traffic = null
 	Engine.max_fps = _previous_max_fps
 	if _ipad_render_scale:
 		get_viewport().scaling_3d_scale = _previous_3d_scale
@@ -560,6 +562,12 @@ func _exit_tree() -> void:
 		_building_charts.cancel()
 	if _data_thread != null and _data_thread.is_started():
 		_data_thread.wait_to_finish()
+
+
+func pick_aircraft(screen: Vector2, cam: Camera3D, radius: float) -> AirTraffic.Craft:
+	if not is_instance_valid(air_traffic):
+		return null
+	return air_traffic.pick(screen, cam, radius)
 
 
 ## The wildlife group whose animal is nearest `screen` (and showing), if any.

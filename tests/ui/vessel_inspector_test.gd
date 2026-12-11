@@ -1,6 +1,14 @@
 extends "res://tests/support/ui_test_driver.gd"
 
 
+class OverlappingPod:
+	extends Cetaceans
+	var visit := Wildlife.Visit.new()
+
+	func pick(_screen: Vector2, _cam: Camera3D) -> Wildlife.Visit:
+		return visit
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -18,11 +26,63 @@ func run() -> void:
 		if (
 			not exercise_map_picking(current_scene.hud)
 			or not await exercise_vessel_inspector(current_scene.hud)
+			or not exercise_aircraft_picking(current_scene)
 		):
 			quit(1)
 			return
 	print("TEST PASSED")
 	quit(0)
+
+
+## Repeat on both sides of a menu round trip. Use a fixed aircraft directly
+## above a ferry so randomized airport parking cannot change the test.
+func exercise_aircraft_picking(session: WorldSession) -> bool:
+	var air := session.air_traffic
+	if not air:
+		return fail("The session did not attach air traffic")
+	air.name = "RenamedAirLayer"
+	air.set_process(false)
+	var hud := session.hud
+	var rig := session.rig
+	var ferry: Ferry = session.sim.ferries.front()
+	rig.focus_on(ferry.global_position, 260.0)
+	rig.snap()
+	var plane := AirTraffic.Craft.new()
+	plane.tail = "N458T"
+	plane.node = Node3D.new()
+	air.add_child(plane.node)
+	air.planes.append(plane)
+	plane.node.global_position = ferry.global_position + Vector3.UP * 7.5
+	var point := rig.camera.unproject_position(ferry.global_position + Vector3.UP * 9.0)
+
+	var original := session.cetaceans
+	var pod := OverlappingPod.new()
+	pod.visit.species = session.sim.wildlife.species.front()
+	session.cetaceans = pod
+	click_map(point)
+	session.cetaceans = original
+	var photographed := pod.visit.photographed
+	pod.free()
+	if not photographed or hud.selected_plane or hud.selected_ferry:
+		return fail("A wildlife photo must have priority over aircraft and ferries")
+
+	click_map(point)
+	if (
+		hud.selected_plane != plane
+		or rig.follow != plane.node
+		or not has_visible_label(hud, plane.tail)
+	):
+		return fail(
+			"The renamed aircraft layer must still select and follow the plane over a ferry"
+		)
+	hud.clear_selection()
+	air.free()
+	if session.pick_aircraft(point, rig.camera, 120.0) != null:
+		return fail("A removed traffic layer must return no aircraft")
+	click_map(point)
+	if hud.selected_ferry != ferry or rig.follow != ferry:
+		return fail("Without aircraft the same click must reach the ferry")
+	return true
 
 
 func exercise_map_picking(hud: Hud) -> bool:

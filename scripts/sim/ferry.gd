@@ -61,7 +61,7 @@ const BOUNCE_BACK := 0.7  # of the overshoot she rebounds the other way
 const WALL_KICK := deg_to_rad(0.5)  # rebound riding a wing wall hard in
 const YAW_PAD := 120.0
 # Lanes: two boats on one route pass each other mid-crossing, each keeping to her
-# own starboard lane off the line joining the docks (see lane_offset_on).
+# own starboard lane off the line joining the docks (see _lane_offset_on).
 const LANE_GAP := 50.0  # m, kept between two of the biggest hulls on opposite lanes
 const LANE_OUT := 60.0  # m out of the slip on the centreline before she eases over
 const LANE_EASE := 320.0  # m over which she eases onto her lane
@@ -312,7 +312,7 @@ func start_staggered(i: int) -> void:
 				_take_slots(slot, car)
 				car.park_on_deck(_park_xform(slot, car))
 				car.dest = destination().town.id
-				car.fare_paid = sim.ledger.vehicle_fare_for(route.id) * car.fare_multiplier()
+				car.fare_paid = sim.ledger.vehicle_fare_for(route.id, car.fare_multiplier())
 				aboard.append(car)
 			for p in sim.rng.randi_range(
 				maxi(2, fc.passenger_capacity / 10), maxi(4, fc.passenger_capacity / 4)
@@ -387,7 +387,7 @@ func _take_next_stops() -> bool:
 	voyage.positioning = false
 	_timetable_changed()
 	_offsets.clear()
-	manual_orders._set_down_short(term_id, serves_from_here())
+	manual_orders._set_down_short(term_id, _serves_from_here())
 	sim.stops_changed(self)
 	return true
 
@@ -440,7 +440,7 @@ func calls_at(term: Terminal) -> bool:
 
 
 ## What she carries from the terminal she is at.
-func serves_from_here() -> Array[int]:
+func _serves_from_here() -> Array[int]:
 	return itinerary.served_from(call)
 
 
@@ -532,11 +532,11 @@ func _route_s(t: float) -> float:
 ## Point `s` along the route curve, carried on straight past its ends (they run
 ## square out from the slips).
 func route_point(s: float) -> Vector3:
-	return route_point_on(route, s)
+	return _route_point_on(route, s)
 
 
 ## As route_point, on route `r` (one of her legs).
-func route_point_on(r: MapData.Route, s: float) -> Vector3:
+func _route_point_on(r: MapData.Route, s: float) -> Vector3:
 	var length := r.length
 	if s >= 0.0 and s <= length:
 		return r.curve.sample_baked(s)
@@ -772,7 +772,7 @@ func _try_lay_up() -> bool:
 	var departure := -1.0
 	var slip: int
 	if lay_up_requested:
-		slip = lay_up_slip(here())
+		slip = _lay_up_slip(here())
 	else:
 		if (
 			timetable.is_empty()
@@ -935,7 +935,7 @@ func _tick_loading(delta: float) -> void:
 	):
 		_state_time -= Units.game_minutes(delta)  # Waiting does not spend loading time.
 		return
-	var serves := serves_from_here()
+	var serves := _serves_from_here()
 	var fits := func(c: Vehicle): return _free_slot(c) >= 0
 	var due_at := due()
 	var now := sim.abs_minutes()
@@ -1081,7 +1081,7 @@ func boarding_finished() -> void:
 		if manual_orders.manual and here().town.id == manual_orders.manual_target:
 			manual_orders._manual_set_down()
 		elif not manual_orders.manual:
-			manual_orders._set_down_short(here().town.id, serves_from_here())
+			manual_orders._set_down_short(here().town.id, _serves_from_here())
 		_queue_disembarking()
 
 
@@ -1300,9 +1300,9 @@ func ahead(d: float) -> Vector2:
 	if state != FerryVoyage.State.SAILING:
 		return pos2()
 	var s := _route_s(minf(traveled + d, run_length()))
-	var p := route_point_on(route, s)
+	var p := _route_point_on(route, s)
 	if voyage.lane_fraction > 0.0:
-		var o := (lane_offset_on(route, s) * voyage.lane_fraction).x * (1.0 if at_a else -1.0)
+		var o := (_lane_offset_on(route, s) * voyage.lane_fraction).x * (1.0 if at_a else -1.0)
 		if o != 0.0:
 			var theta := _yaw_in(_yaws, s)
 			p += Vector3(-cos(theta), 0.0, sin(theta)) * o
@@ -1764,7 +1764,7 @@ func _yaws_of(r: MapData.Route) -> PackedFloat32Array:
 	var prev := 0.0
 	for i in n:
 		var s := i - YAW_PAD
-		var d := route_point_on(r, s + 0.5) - route_point_on(r, s - 0.5)
+		var d := _route_point_on(r, s + 0.5) - _route_point_on(r, s - 0.5)
 		var y := atan2(d.x, d.z) if Vector2(d.x, d.z).length_squared() > 1e-8 else prev
 		if i > 0:
 			y = prev + angle_difference(prev, y)
@@ -1803,7 +1803,7 @@ static func _yaw_in(ys: PackedFloat32Array, s: float) -> float:
 ## (offset to starboard sailing A → B, its rate per metre of s). Nothing for
 ## LANE_OUT out of each slip, then she eases over (smoothstep) across lane_ease()
 ## onto her lane, LANE_WIDTH off the centreline, and back again coming in.
-func lane_offset_on(r: MapData.Route, s: float) -> Vector2:
+func _lane_offset_on(r: MapData.Route, s: float) -> Vector2:
 	var ease := lane_ease(r.length)
 	if ease < 1.0:
 		return Vector2.ZERO
@@ -1828,7 +1828,7 @@ static func lane_width(hulls: FerryHullCatalog) -> float:
 
 ## How much further she goes on her lane than along the centreline, about `s`.
 func _lane_stretch(s: float) -> float:
-	if lane_offset_on(route, s).x * voyage.lane_fraction < 0.5:
+	if _lane_offset_on(route, s).x * voyage.lane_fraction < 0.5:
 		return 1.0
 	var a := lane_pose_on(route, s - 3.0, at_a, voyage.lane_fraction)
 	var b := lane_pose_on(route, s + 3.0, at_a, voyage.lane_fraction)
@@ -1842,10 +1842,10 @@ func _lane_stretch(s: float) -> float:
 func lane_pose_on(r: MapData.Route, s: float, toward_b: bool, k := 1.0) -> Vector4:
 	var ys := _yaws if r == route else _yaws_of(r)
 	var theta := _yaw_in(ys, s)
-	var c := route_point_on(r, s)
+	var c := _route_point_on(r, s)
 	if k <= 0.0:
 		return Vector4(c.x, c.y, c.z, theta)
-	var lo := lane_offset_on(r, s) * k
+	var lo := _lane_offset_on(r, s) * k
 	var side := 1.0 if toward_b else -1.0
 	var o := lo.x * side
 	# Starboard of A → B: her heading turned a quarter to the right.
@@ -2243,7 +2243,7 @@ func can_sell() -> bool:
 
 
 ## She can always be laid up: in a free tie-up slip if one of her stops has one,
-## else in her own slip where she unloads next (lay_up_slip).
+## else in her own slip where she unloads next (_lay_up_slip).
 func can_lay_up() -> bool:
 	return true
 
@@ -2251,7 +2251,7 @@ func can_lay_up() -> bool:
 ## Where at `term` she lies up: a free tie-up slip she fits, else, when none of
 ## her stops has one, the working slip she is in (stage 6: a laid-up boat in a
 ## working slip keeps others off it, which is the player's choice). -1 to sail on.
-func lay_up_slip(term: Terminal) -> int:
+func _lay_up_slip(term: Terminal) -> int:
 	var i := free_tie_up(term)
 	if i >= 0:
 		return i
@@ -2727,58 +2727,48 @@ func _shift_blocked(into_working: bool) -> bool:
 			and (f.here() == term or f.global_position.distance_to(global_position) < SHIFT_NEAR)
 		):
 			return true
+		if into_working and _reserves_working_slip(f, term, mine):
+			return true
+		if f.state == FerryVoyage.State.SAILING and _in_shift_path(f, term):
+			return true
+	return into_working and _shift_slip_taken(term, mine)
+
+
+## A ferry leaving or alongside still holds the slip. One calling next has
+## priority unless its sailing leaves enough time to shift and load.
+func _reserves_working_slip(f: Ferry, term: Terminal, mine: int) -> bool:
+	if f.berth == FerryLayUp.Berth.TO_TIE_UP:
+		return f.here() == term and f.slip_at(term) == mine
+	if f.berth != FerryLayUp.Berth.WORKING:
+		return false
+	if f.destination() == term and f.slip_at(term) == mine:
+		var f_due := f.due()
+		if f.state == FerryVoyage.State.SAILING or f_due < 0.0:
+			return true
 		if (
-			into_working
-			and f.berth == FerryLayUp.Berth.TO_TIE_UP
-			and f.here() == term
-			and f.slip_at(term) == mine
+			f_due - sim.abs_minutes()
+			< f.dwell.maximum_loading + shift_minutes(_shift_length(tie_up))
 		):
 			return true
-		# Its next call is the working slip she'd take (sailing there, or leaving
-		# the far end shortly): that water is its, so wait for it to call and
-		# leave rather than meet it there. A timed boat sitting alongside for a
-		# later sailing hours away doesn't hold the slip.
-		if (
-			into_working
-			and f.berth == FerryLayUp.Berth.WORKING
-			and f.destination() == term
-			and f.slip_at(term) == mine
-		):
-			var f_due := f.due()
-			if (
-				f.state == FerryVoyage.State.SAILING
-				or f_due < 0.0
-				or (
-					f_due - sim.abs_minutes()
-					< f.dwell.maximum_loading + shift_minutes(_shift_length(tie_up))
-				)
-			):
-				return true
-		if f.state == FerryVoyage.State.SAILING:
-			if f._waiting_for == self and f.speed < 0.5:
-				continue  # holding off for the water she has; she is leaving it
-			var near := (
-				f.path_left()
-				if f.destination() == term
-				else (f.traveled if f.here() == term else INF)
-			)
-			# (Or one under way close by, for another dock along the shore.)
-			if near < SHIFT_CLEAR or f.global_position.distance_to(global_position) < SHIFT_CLEAR:
-				return true
-		elif (
-			into_working
-			and f.berth == FerryLayUp.Berth.WORKING
-			and f.here() == term
-			and f.slip_at(term) == mine
-		):
+	return f.state != FerryVoyage.State.SAILING and f.here() == term and f.slip_at(term) == mine
+
+
+func _in_shift_path(f: Ferry, term: Terminal) -> bool:
+	if f._waiting_for == self and f.speed < 0.5:
+		return false  # Holding off for the water this shift will release.
+	var near := (
+		f.path_left() if f.destination() == term else (f.traveled if f.here() == term else INF)
+	)
+	# A sailing to a different dock along the shore may still come close.
+	return near < SHIFT_CLEAR or f.global_position.distance_to(global_position) < SHIFT_CLEAR
+
+
+func _shift_slip_taken(term: Terminal, mine: int) -> bool:
+	if mine != tie_up and sim.occupant(term, mine, self) != null:
+		return true
+	for run in _corridor_runs():
+		if run.entry <= 3.0 and run.holder(self, 0.0) != null:
 			return true
-	if into_working:
-		# A boat laid up in her working slip holds it until she's moved.
-		if mine != tie_up and sim.occupant(term, mine, self) != null:
-			return true
-		for run in _corridor_runs():
-			if run.entry <= 3.0 and run.holder(self, 0.0) != null:
-				return true
 	return false
 
 

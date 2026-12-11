@@ -186,44 +186,46 @@ func helm_yaw() -> float:
 # --- The rules of the road ----------------------------------------------------------
 
 
-## Why it must keep clear of `o` (a Vessel or a Wildlife.Visit), or "" if it is
-## the stand-on vessel. Simplified from the collision regulations: everyone keeps
-## clear of ships, of anything manoeuvring in or out of a berth and of anything
-## restricted in how it can manoeuvre; an overtaking vessel keeps clear of the one
-## it is overtaking; power gives way to sail and to a vessel fishing, and sail to
-## a vessel fishing; and two of a kind cross by the rules for their kind
-## (_same_kind).
-func helm_role(o: Variant) -> String:
-	if o is Wildlife.Visit:
-		return "Keeping clear of the " + (o as Wildlife.Visit).species.plural.to_lower()
-	if not (o is Vessel):
-		return "Keeping clear"
-	var v := o as Vessel
-	match v.road():
+## A nonempty reason means this vessel gives way. A stationary hull still
+## participates in clearance even though it has no crossing priority.
+func helm_role(contact: Variant) -> String:
+	if contact is Wildlife.Visit:
+		return "Keeping clear of the " + (contact as Wildlife.Visit).species.plural.to_lower()
+	if contact is Vessel:
+		return _vessel_role(contact)
+	return "Keeping clear"
+
+
+## Berth operations, ships and restricted contacts take priority even when
+## we are overtaking or are restricted ourselves.
+func _vessel_role(other: Vessel) -> String:
+	var role := other.road()
+	match role:
 		Road.MOORED:
-			# Lying at a berth or at anchor: just don't hit it.
 			return ""
 		Road.MANOEUVRING:
-			return "Giving way to %s, manoeuvring" % v.vessel_name
+			return "Giving way to %s, manoeuvring" % other.vessel_name
 		Road.SHIP:
-			return "Giving way to " + v.vessel_name
+			return "Giving way to " + other.vessel_name
 		Road.RESTRICTED:
-			return "Giving way to %s, %s" % [v.vessel_name, v.restricted_text()]
+			return "Giving way to %s, %s" % [other.vessel_name, other.restricted_text()]
+	return _open_water_role(other, role)
+
+
+func _open_water_role(other: Vessel, role: Road) -> String:
 	var me := road()
 	if me == Road.RESTRICTED or me == Road.SHIP:
 		return ""
-	if _overtaking(v):
-		return "Overtaking " + v.vessel_name
+	if _overtaking(other):
+		return "Overtaking " + other.vessel_name
 	var mine := _precedence(me)
-	var theirs := _precedence(v.road())
-	if mine != theirs:
-		if mine > theirs:
-			return ""
-		return (
-			"Giving way to %s, %s"
-			% [v.vessel_name, "fishing" if v.road() == Road.FISHING else "under sail"]
-		)
-	return _same_kind(v)
+	var theirs := _precedence(role)
+	if mine == theirs:
+		return _same_kind(other)
+	if mine > theirs:
+		return ""
+	var activity := "fishing" if role == Road.FISHING else "under sail"
+	return "Giving way to %s, %s" % [other.vessel_name, activity]
 
 
 ## Who gives way to whom out on open water: power to sail and fishing, sail to

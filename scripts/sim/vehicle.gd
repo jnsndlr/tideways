@@ -91,10 +91,10 @@ func is_large_truck() -> bool:
 ## Ticket fare multiplier: 1x standard car, 2x van/small truck, 3x large truck.
 func fare_multiplier() -> int:
 	if is_large_truck():
-		return 3
+		return FareSchedule.VehicleTier.LARGE_TRUCK
 	if is_van_or_small_truck() or slots >= 2:
-		return 2
-	return 1
+		return FareSchedule.VehicleTier.VAN_OR_SMALL_TRUCK
+	return FareSchedule.VehicleTier.STANDARD
 
 
 func setup(spec: VehicleSpec, body: Node3D, tow: Node3D = null) -> void:
@@ -329,8 +329,8 @@ func _crossing_room(tail_world: Vector3, nose_world: Vector3, half_width := FOLL
 	return maxf(0.0, minf(z0, z1) - FOLLOW_GAP)
 
 
-## How far it can go before closing on the vehicle in front: its leader (whichever
-## way that is heading) or anything else under way heading its way.
+## Keep clear of the assigned leader, traffic moving the same way and vehicles
+## already crossing a booth exit on the way to their holding lane.
 func _room_ahead() -> float:
 	var room := INF
 	if leader != null:
@@ -352,14 +352,28 @@ func _room_ahead() -> float:
 			continue
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
-		elif o.trailer and is_nan(_parking_yaw):
+		elif is_nan(_parking_yaw):
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
 			var at_booths := (
 				entering_lot and path.size() > 1 and o.entering_lot and o.path.size() == 1
 			)
-			if at_booths or not is_nan(o._parking_yaw):
+			if o.trailer and (at_booths or not is_nan(o._parking_yaw)):
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
+			elif at_booths:
+				room = minf(room, _booth_room(o))
 	return room
+
+
+## Both inbound paths are in the traffic parent's space. Before an opposing
+## turn, allow one body length for the crossing vehicle. Once our nose is at
+## the turn, reserving empty space ahead of it can strand us in the aisle.
+func _booth_room(crossing: Vehicle) -> float:
+	var end := crossing._g_front
+	var remaining := crossing.path[0] - crossing.position
+	var opposing := (path[-1] - path[-2]).dot(remaining) < 0.0
+	if opposing and position.distance_to(path[-2]) > length * 0.5 + center_offset:
+		end += crossing._g_fwd * minf(crossing.length, remaining.length())
+	return _crossing_room(crossing._g_tail, end)
 
 
 func _set_moving(on: bool) -> void:

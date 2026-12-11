@@ -70,6 +70,9 @@ func _round_trip() -> String:
 		return error
 	if legacy.fleet.size() != 4 or legacy.fleet[0].key != "hull-0" or legacy.fleet[0].route.key != route_key:
 		return "Legacy island-keyed fleet lost its original route assignment"
+	error = _check_fleet_replacement(legacy, region, saved)
+	if not error.is_empty():
+		return error
 	return _reject_corruption(region, fresh.terrain, saved)
 
 
@@ -118,3 +121,32 @@ func _reject_corruption(map: MapData, terrain: Terrain, saved: Dictionary) -> St
 			break
 	target.free()
 	return error
+
+
+func _check_fleet_replacement(reader: CompanyNetwork, region: MapData, saved: Dictionary) -> String:
+	var original := reader.fleet.duplicate()
+	var key: String = saved.ferries[-1].key
+	var first: String = saved.ferries[0].key
+	var cases := [
+		[{"key": "", "route": ""}, "Missing ferry key"],
+		[{"key": first, "route": ""}, "Duplicate ferry key: " + first],
+		[{"route": "", "size": 0}, "Ferry %s references an unknown route" % key],
+		[{"size": 2.5, "purchased": false}, "Invalid name or size for ferry " + key],
+		[{"name": null}, "Invalid name or size for ferry " + key],
+		[{"purchased": false}, "Invalid purchase marker for " + key],
+		[{"purchased": 1}, "Invalid purchase marker for " + key],
+	]
+	for pair in cases:
+		var broken := saved.duplicate(true)
+		broken.ferries[-1].merge(pair[0], true)
+		var error := reader.read(broken, region)
+		if error != pair[1] or reader.fleet != original:
+			return "Late invalid assignment changed the fleet or rejection order: " + error
+	var valid := saved.duplicate(true)
+	valid.ferries[-1].purchased = true
+	var retry := reader.read(valid, region)
+	if not retry.is_empty() or reader.fleet.size() != saved.ferries.size():
+		return "Valid retry failed to replace the whole fleet: " + retry
+	if reader.fleet[-1].key != key or not reader.fleet[-1].purchased:
+		return "Valid retry lost the purchased ferry"
+	return ""

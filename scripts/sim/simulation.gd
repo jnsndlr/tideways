@@ -27,7 +27,6 @@ signal ferry_removed(ferry: Ferry)
 
 const WIND_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const SEASON_DAYS := 30
-const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 const FERRY_NAMES := [
 	"Cedar Star",
 	"Orca Spirit",
@@ -807,11 +806,6 @@ func wind_yaw() -> float:
 	return _wind_heading
 
 
-## Commuter-shaped demand: morning and evening peaks, quiet nights.
-func demand_factor() -> float:
-	return TrafficDemand.factor(hour())
-
-
 func demand_rate(isl: MapData.Town, at_hour := hour()) -> float:
 	return (
 		TrafficDemand.vehicle_arrivals_per_minute(isl.population, at_hour, avg_vehicle_fare_at(isl))
@@ -830,13 +824,6 @@ func passenger_demand_rate(isl: MapData.Town, at_hour := hour()) -> float:
 
 func demand_label(isl: MapData.Town) -> String:
 	return TrafficDemand.label(demand_rate(isl))
-
-
-func total_passengers_waiting() -> int:
-	var total := 0
-	for term: Terminal in terminals.values():
-		total += term.passengers_queued()
-	return total
 
 
 func satisfaction() -> float:
@@ -873,10 +860,6 @@ func date_text() -> String:
 ## Seasons since the game began (day 1 opens the first spring).
 func season() -> int:
 	return floori((day - 1) / float(SEASON_DAYS))
-
-
-func season_name() -> String:
-	return SEASONS[season() % SEASONS.size()]
 
 
 func temperature() -> int:
