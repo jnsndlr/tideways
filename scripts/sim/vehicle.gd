@@ -371,13 +371,16 @@ func _room_ahead() -> float:
 func _turn_room(other: Vehicle) -> float:
 	if other.trailer or not other._at_turn() or _at_turn():
 		return INF
+	# A long body can span both approaches before straightening into the aisle.
+	var offset := other._g_tail - _g_front
+	if absf(offset.dot(_g_fwd.cross(Vector3.UP))) < other.length:
+		return INF
 	if (path[-1] - path[-2]).dot(other.path[-1] - other.path[-2]) <= 0.0:
 		return INF
 	var traffic := other.get_parent_node_3d()
 	var turn := other.path[-2]
 	var nose := turn.move_toward(other.path[-1], other.length)
-	var room := _crossing_room(traffic.to_global(turn), traffic.to_global(nose))
-	return maxf(0.0, room - FOLLOW_WIDTH)
+	return _crossing_room(traffic.to_global(turn), traffic.to_global(nose))
 
 
 func _at_turn() -> bool:
