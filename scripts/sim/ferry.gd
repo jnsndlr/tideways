@@ -2727,58 +2727,48 @@ func _shift_blocked(into_working: bool) -> bool:
 			and (f.here() == term or f.global_position.distance_to(global_position) < SHIFT_NEAR)
 		):
 			return true
+		if into_working and _reserves_working_slip(f, term, mine):
+			return true
+		if f.state == FerryVoyage.State.SAILING and _in_shift_path(f, term):
+			return true
+	return into_working and _shift_slip_taken(term, mine)
+
+
+## A ferry leaving or alongside still holds the slip. One calling next has
+## priority unless its sailing leaves enough time to shift and load.
+func _reserves_working_slip(f: Ferry, term: Terminal, mine: int) -> bool:
+	if f.berth == FerryLayUp.Berth.TO_TIE_UP:
+		return f.here() == term and f.slip_at(term) == mine
+	if f.berth != FerryLayUp.Berth.WORKING:
+		return false
+	if f.destination() == term and f.slip_at(term) == mine:
+		var f_due := f.due()
+		if f.state == FerryVoyage.State.SAILING or f_due < 0.0:
+			return true
 		if (
-			into_working
-			and f.berth == FerryLayUp.Berth.TO_TIE_UP
-			and f.here() == term
-			and f.slip_at(term) == mine
+			f_due - sim.abs_minutes()
+			< f.dwell.maximum_loading + shift_minutes(_shift_length(tie_up))
 		):
 			return true
-		# Its next call is the working slip she'd take (sailing there, or leaving
-		# the far end shortly): that water is its, so wait for it to call and
-		# leave rather than meet it there. A timed boat sitting alongside for a
-		# later sailing hours away doesn't hold the slip.
-		if (
-			into_working
-			and f.berth == FerryLayUp.Berth.WORKING
-			and f.destination() == term
-			and f.slip_at(term) == mine
-		):
-			var f_due := f.due()
-			if (
-				f.state == FerryVoyage.State.SAILING
-				or f_due < 0.0
-				or (
-					f_due - sim.abs_minutes()
-					< f.dwell.maximum_loading + shift_minutes(_shift_length(tie_up))
-				)
-			):
-				return true
-		if f.state == FerryVoyage.State.SAILING:
-			if f._waiting_for == self and f.speed < 0.5:
-				continue  # holding off for the water she has; she is leaving it
-			var near := (
-				f.path_left()
-				if f.destination() == term
-				else (f.traveled if f.here() == term else INF)
-			)
-			# (Or one under way close by, for another dock along the shore.)
-			if near < SHIFT_CLEAR or f.global_position.distance_to(global_position) < SHIFT_CLEAR:
-				return true
-		elif (
-			into_working
-			and f.berth == FerryLayUp.Berth.WORKING
-			and f.here() == term
-			and f.slip_at(term) == mine
-		):
+	return f.state != FerryVoyage.State.SAILING and f.here() == term and f.slip_at(term) == mine
+
+
+func _in_shift_path(f: Ferry, term: Terminal) -> bool:
+	if f._waiting_for == self and f.speed < 0.5:
+		return false  # Holding off for the water this shift will release.
+	var near := (
+		f.path_left() if f.destination() == term else (f.traveled if f.here() == term else INF)
+	)
+	# A sailing to a different dock along the shore may still come close.
+	return near < SHIFT_CLEAR or f.global_position.distance_to(global_position) < SHIFT_CLEAR
+
+
+func _shift_slip_taken(term: Terminal, mine: int) -> bool:
+	if mine != tie_up and sim.occupant(term, mine, self) != null:
+		return true
+	for run in _corridor_runs():
+		if run.entry <= 3.0 and run.holder(self, 0.0) != null:
 			return true
-	if into_working:
-		# A boat laid up in her working slip holds it until she's moved.
-		if mine != tie_up and sim.occupant(term, mine, self) != null:
-			return true
-		for run in _corridor_runs():
-			if run.entry <= 3.0 and run.holder(self, 0.0) != null:
-				return true
 	return false
 
 

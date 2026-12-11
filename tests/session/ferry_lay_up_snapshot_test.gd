@@ -2,6 +2,31 @@ extends "res://tests/support/company_snapshot_case.gd"
 ## Reopen the same manual lay-up and post-service return at each physical stage.
 
 
+## Hold schedules, route length and corridor claims still at exact shift boundaries.
+class ShiftFerry:
+	extends Ferry
+	var departure := -1.0
+	var runs: Array[FerryCorridorRun] = []
+
+	func blocked(returning := true) -> bool:
+		return _shift_blocked(returning)
+
+	func hold_for(other: Ferry) -> void:
+		_waiting_for = other
+
+	func due() -> float:
+		return departure
+
+	func _corridor_runs() -> Array[FerryCorridorRun]:
+		return runs
+
+	func _shift_length(_i: int) -> float:
+		return 100.0
+
+	func shift_minutes(_length: float, _p := pace) -> float:
+		return 6.0
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -156,7 +181,82 @@ func _occupied_slip() -> void:
 	sim.free()
 
 
+func _shift_boundaries() -> void:
+	var sim := Simulation.new(VehicleFactory.create, false, false)
+	root.add_child(sim)
+	var moving := ShiftFerry.new()
+	var other := ShiftFerry.new()
+	var dock := Terminal.new()
+	var far := Terminal.new()
+	sim.add_child(dock)
+	sim.add_child(far)
+	for boat: ShiftFerry in [moving, other]:
+		sim.add_child(boat)
+		sim.ferries.append(boat)
+		boat.sim = sim
+		boat.term_a = dock
+		boat.term_b = far
+		boat.route = MapData.Route.new()
+		boat.route.length = 2000.0
+		boat.voyage.end_slips = [0, 0]
+	moving.lay_up.tie_up = 1
+	moving.berth = FerryLayUp.Berth.TIED_UP
+	other.at_a = false
+	other.position.x = 600.0
+	var limit := sim.abs_minutes() + other.dwell.maximum_loading + 6.0
+	other.departure = limit
+	check(not moving.blocked(), "A later sailing releases the slip at the exact time limit")
+	other.departure -= 0.01
+	check(moving.blocked() and not moving.blocked(false), "Only a return waits for the next call")
+	other.departure = -1.0
+	check(moving.blocked(), "An untimed boat keeps its next call")
+	other.state = FerryVoyage.State.SAILING
+	other.hold_for(moving)
+	other.speed = 0.49
+	check(moving.blocked(), "Same-slip arrival priority precedes the slow boat exception")
+	other.voyage.end_slips[0] = 1
+	other.traveled = 1550.1
+	check(not moving.blocked(), "A slow boat yielding to the shift does not block it")
+	other.speed = 0.5
+	check(moving.blocked(), "The yielding exception ends at half a metre per second")
+	other.traveled = 1550.0
+	check(not moving.blocked(), "An approach exactly 450 metres away is clear")
+	other.position.x = 449.9
+	check(moving.blocked(false), "Physical proximity also blocks leaving the working slip")
+	other.position.x = 450.0
+	check(not moving.blocked(false), "Physical clearance releases at 450 metres")
+	other.state = FerryVoyage.State.LOADING
+	other.lay_up.shift.path = SlipShiftPath.new()
+	other.position.x = 499.9
+	check(moving.blocked(false), "A nearby shift blocks a second move")
+	other.position.x = 500.0
+	check(not moving.blocked(false), "Nearby shifts release at 500 metres")
+	other.at_a = true
+	check(moving.blocked(false), "A shift at this terminal always has priority")
+	other.lay_up.shift.path = null
+	other.voyage.end_slips[0] = 0
+	check(moving.blocked(), "A working boat occupies its assigned slip")
+	other.berth = FerryLayUp.Berth.TO_TIE_UP
+	check(moving.blocked(), "The slip stays reserved until the other boat moves off")
+	other.berth = FerryLayUp.Berth.TIED_UP
+	other.lay_up.tie_up = 0
+	check(moving.blocked(), "A boat laid up in the working slip still blocks it")
+	other.lay_up.tie_up = 2
+	check(not moving.blocked(), "A boat laid up elsewhere frees the working slip")
+	var run := FerryCorridorRun.new()
+	var corridor := MarineTraffic.Corridor.new()
+	run.passages.append(FerryCorridorRun.Passage.new(3.0, 50.0, corridor))
+	moving.runs.append(run)
+	corridor.owner = other
+	run.entry = 3.0
+	check(moving.blocked() and not moving.blocked(false), "A held corridor includes three metres")
+	run.entry = 3.01
+	check(not moving.blocked(), "A more distant corridor leaves the working slip free")
+	sim.free()
+
+
 func _run() -> void:
+	_shift_boundaries()
 	_occupied_slip()
 	_opening_relief()
 	var sim := _ports()
