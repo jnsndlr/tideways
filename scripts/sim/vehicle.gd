@@ -360,8 +360,20 @@ func _room_ahead() -> float:
 			if o.trailer and (at_booths or not is_nan(o._parking_yaw)):
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
 			elif at_booths:
-				room = minf(room, _crossing_room(o._g_tail, o._g_front))
+				room = minf(room, _booth_room(o))
 	return room
+
+
+## Both inbound paths are in the traffic parent's space. Before an opposing
+## turn, allow one body length for the crossing vehicle. Once our nose is at
+## the turn, reserving empty space ahead of it can strand us in the aisle.
+func _booth_room(crossing: Vehicle) -> float:
+	var end := crossing._g_front
+	var remaining := crossing.path[0] - crossing.position
+	var opposing := (path[-1] - path[-2]).dot(remaining) < 0.0
+	if opposing and position.distance_to(path[-2]) > length * 0.5 + center_offset:
+		end += crossing._g_fwd * minf(crossing.length, remaining.length())
+	return _crossing_room(crossing._g_tail, end)
 
 
 func _set_moving(on: bool) -> void:
