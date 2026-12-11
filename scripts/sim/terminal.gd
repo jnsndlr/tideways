@@ -385,11 +385,6 @@ func tie_up_closed(i: int) -> bool:
 	return _refit.occupies(i)
 
 
-## Whether the slip `rid` calls at here is closed for a refit.
-func slip_closed(rid: int) -> bool:
-	return refit_stage != TerminalRefit.Stage.NONE and _refit.occupies(town.slip_index(rid))
-
-
 ## How far through its current stage the refit is (0..1).
 func refit_progress() -> float:
 	return _refit.progress()
@@ -636,14 +631,14 @@ func _add_drive(b: PackedVector3Array) -> void:
 			ticket_path[b.size() + j] += (
 				town.lateral() * (v + Layout.EXIT_V) * Layout.ticket_spread(inland, length)
 			)
-		_inbound.append(simplify(ticket_path, ROAD_TOLERANCE))
+		_inbound.append(_simplify(ticket_path, ROAD_TOLERANCE))
 	var outbound := town.road_main_a.duplicate()
 	outbound.append_array(b)
-	_outbound.append(_keep_right(simplify(outbound, ROAD_TOLERANCE)))
+	_outbound.append(_keep_right(_simplify(outbound, ROAD_TOLERANCE)))
 
 
 ## Douglas-Peucker: the fewest of `pts` (ends kept) that stay within `tol` of the rest.
-static func simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array:
+static func _simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array:
 	if pts.size() < 3:
 		return pts
 	var keep := PackedByteArray()
@@ -1325,7 +1320,7 @@ func queue_summary() -> QueueSummary:
 	return summary
 
 
-func queued_for(rid: int) -> int:
+func _queued_for(rid: int) -> int:
 	var total := 0
 	for lane: Lane in lanes[rid]:
 		total += lane.queue.size()
@@ -1335,7 +1330,7 @@ func queued_for(rid: int) -> int:
 func total_queued() -> int:
 	var total := 0
 	for key in lanes.keys():
-		total += queued_for(key)
+		total += _queued_for(key)
 	return total
 
 
