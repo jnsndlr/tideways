@@ -1,0 +1,73 @@
+extends RefCounted
+## Space between the head of each holding lane and the transfer span.
+## A trailer cuts across the inside of a turn long after its tractor has passed.
+
+const SWING := 4.0
+const ENTRY := -3.0
+
+
+static func stop_line(term: Terminal, lane: TerminalLane) -> float:
+	if lane.queued_slots() >= term.slots_per_lane:
+		return 0.0
+	for group in term.lanes.values():
+		for outer: TerminalLane in group:
+			if outer == lane:
+				continue
+			for waiting in outer.queue:
+				var car := instance_from_id(waiting.vehicle_id) as Vehicle
+				if _crosses(term, outer.v, lane.v, car):
+					return TerminalLane.MAX_STOP_LINE
+			for id in outer.approaching:
+				if _crosses(term, outer.v, lane.v, instance_from_id(id) as Vehicle):
+					return TerminalLane.MAX_STOP_LINE
+	return 0.0
+
+
+static func _crosses(term: Terminal, start: float, waiting: float, car: Vehicle) -> bool:
+	if not car or not car.trailer:
+		return false
+	var slip := 0
+	if term.town.slips.size() != 1:
+		var ferry := term.next_loader(car.dest)
+		if not ferry:
+			return false
+		slip = ferry.slip_at(term)
+	if slip < 0 or slip >= term.town.slips.size():
+		return false
+	if term.town.slips[slip].tie_up or term.town.slips[slip].building:
+		return false
+	var target := term.town.slip_offset(slip)
+	return (start - waiting) * (waiting - target) > 0.0
+
+
+static func boarding_path(
+	term: Terminal, car: Vehicle, slip: int, leader: Vehicle
+) -> PackedVector3Array:
+	var sv := term.town.slip_offset(slip)
+	var side := car.lane_v - sv
+	var entrance := sv + (-4.5 if side < ENTRY else -0.6)
+	var path := PackedVector3Array()
+	if car.trailer and absf(side) > Layout.EXIT_CLEAR:
+		# Pull past the centre of the mouth so the rear axle clears the rail,
+		# then ease the tractor back into the boarding lane along the trestle.
+		var swing := -signf(side) * SWING
+		path.append(term.lot_point(car.lane_v, Layout.LOT_FRONT - Vehicle.TURN_RADIUS))
+		path.append(term.lot_point(sv + swing, Layout.LOT_FRONT - SWING))
+		var approach := term.trestle_path(sv + swing)
+		for i in approach.size():
+			var blend := float(i + 1) / (approach.size() + 1)
+			path.append(approach[i] + term.global_basis.x * (ENTRY - swing) * blend)
+	else:
+		var following := (
+			is_instance_valid(leader) and leader.trailer and absf(side) > Layout.EXIT_CLEAR
+		)
+		var turn := Layout.LOT_FRONT - SWING
+		path.append(term.lot_point(car.lane_v, turn if following else Layout.LANE_HEAD + 6.0))
+		path.append(term.lot_point(entrance, turn if following else Layout.LOT_FRONT + 1.5))
+		path.append_array(term.trestle_path(entrance))
+	var ramp := term.slip_ramps[slip]
+	if ramp:
+		path.append(term.to_global(ramp.crossing(ENTRY)[1]))
+	else:
+		path.append(term.to_global(Vector3(sv + ENTRY, Layout.LOT_Y, Layout.PIER_END)))
+	return path

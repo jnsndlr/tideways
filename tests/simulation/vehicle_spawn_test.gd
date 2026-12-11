@@ -499,7 +499,7 @@ func check_queue_parking() -> void:
 	var spot := terminal.queue_position(lane.v, 0, rig)
 	rig.position = spot - Vector3(0, 0, 14)
 	rig.trailer.rotation.y = deg_to_rad(35)
-	terminal._on_car_reached_lot(rig, lane)
+	terminal.arrive_at_lot(rig, lane)
 	rig.advance_service(0.1)
 	expect(absf(rig.trailer.rotation.y) > 0.01, "Rig should ease into its lane over the approach")
 	for tick in 100:

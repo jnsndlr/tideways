@@ -1,0 +1,168 @@
+extends SceneTree
+## Turning space belongs to the working slip and the queue that crosses it.
+## Test the actual bodies, including the trailer after its tractor reaches the span.
+
+const Contacts := preload("res://tests/traffic/vehicle_contact_samples.gd")
+const Apron := preload("res://scripts/sim/terminal_apron.gd")
+var failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_check_staging()
+	for side in [-1.0, 1.0]:
+		for speed in [1.0, 4.0, 8.0]:
+			_check_turn(side, speed / 30.0)
+	if not failures:
+		print("TEST PASSED")
+	quit(1 if failures else 0)
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(what)
+
+
+func _terminal() -> Terminal:
+	var sim := Simulation.new(VehicleFactory.create)
+	sim.traffic = Node3D.new()
+	sim.add_child(sim.traffic)
+	root.add_child(sim)
+	var term := Terminal.new()
+	term.sim = sim
+	term.town = MapData.Town.new()
+	term.town.id = 0
+	term.town.dock_dir = Vector3.BACK
+	term.town.lot_y = 3.6
+	term.town.slips.append(MapData.Slip.new())
+	var ramp := SlipRamp.new(0.0)
+	term.add_child(ramp)
+	term.slip_ramps.append(ramp)
+	sim.add_child(term)
+	return term
+
+
+func _park(term: Terminal, lane: TerminalLane, model: String) -> Vehicle:
+	var truck := model == "tractor_day"
+	var car := VehicleFactory.from_parts(
+		truck, model, 0, "trailer_reefer" if truck else "", 0 if truck else -1
+	)
+	car.dest = 1
+	car.lane_v = lane.v
+	car.road_traffic = term.sim.road_traffic
+	term.sim.traffic.add_child(car)
+	car.position = term.queue_position(lane.v, lane.queued_slots(), car, lane.stop_line)
+	car.straighten()
+	lane.enqueue(car.get_instance_id(), car.slots)
+	return car
+
+
+func _check_staging() -> void:
+	var term := _terminal()
+	term.town.slips.append(MapData.Slip.new())
+	var ferry := Ferry.new()
+	ferry.term_a = term
+	ferry.at_a = true
+	ferry.state = Ferry.State.LOADING
+	ferry.itinerary.set_circuit([0, 1], [])
+	term.sim.ferries.append(ferry)
+	var outside := TerminalLane.new(-30.3)
+	var inside := TerminalLane.new(-23.1)
+	term.lanes = {1: [outside, inside]}
+	_park(term, outside, "tractor_day")
+	ferry.voyage.end_slips[0] = 2
+	_expect(Apron.stop_line(term, inside) == 0.0, "A reassigned slip can be unavailable")
+	ferry.voyage.end_slips[0] = 0
+	_expect(Apron.stop_line(term, inside) == 0.0, "The unused slip cannot reserve another lane")
+	ferry.voyage.end_slips[0] = 1
+	inside.stop_line = Apron.stop_line(term, inside)
+	_expect(inside.stop_line == TerminalLane.MAX_STOP_LINE, "The serving slip reserves the turn")
+	for i in term.slots_per_lane - 1:
+		_park(term, inside, "sedan_modern")
+	var last := VehicleFactory.from_parts(false, "sedan_sport", 0)
+	last.dest = 1
+	last.road_traffic = term.sim.road_traffic
+	term.sim.traffic.add_child(last)
+	last.position = term.lot_point(inside.v, Layout.LOT_BACK + 4.8)
+	inside.reserve_arrival(last.get_instance_id(), 1, false)
+	term.arrive_at_lot(last, inside)
+	_expect(inside.queued_slots() == 7 and inside.stop_line == 0.0, "Admit all seven slots")
+	for tick in 75:
+		for waiting in inside.queue:
+			var car := instance_from_id(waiting.vehicle_id) as Vehicle
+			if not car.path.is_empty():
+				car.advance_service(1.0 / 30.0)
+	for i in inside.queue.size():
+		var car := instance_from_id(inside.queue[i].vehicle_id) as Vehicle
+		var spot := term.queue_position(inside.v, i, car)
+		_expect(car.position.is_equal_approx(spot), "Each car reaches its own full-lane position")
+	ferry.free()
+	term.sim.free()
+
+
+func _check_turn(side: float, delta: float) -> void:
+	var term := _terminal()
+	var outside := TerminalLane.new(side * 30.3)
+	var near := TerminalLane.new(side * 23.1)
+	var far := TerminalLane.new(side * 15.9)
+	term.lanes = {1: [outside, near, far]}
+	var rig := _park(term, outside, "tractor_day")
+	var next := _park(term, outside, "sedan_luxury")
+	near.stop_line = Apron.stop_line(term, near)
+	far.stop_line = Apron.stop_line(term, far)
+	var pickup := _park(term, near, "pickup_squarebody")
+	var suv := _park(term, far, "suv_threerow")
+	var first := term.board_next([1], func(car: Vehicle) -> bool: return car == rig)
+	_expect(first == rig and next.leader == rig, "The lane follows the departing trailer")
+	var path := term.boarding_path(rig, 0)
+	path.append(Vector3(-3, Layout.LOT_Y, 60))
+	rig.drive(path)
+	var following := false
+	var clear := true
+	var rail := true
+	for tick in ceili(5.5 / delta):
+		if not rig.path.is_empty():
+			rig.advance_service(delta)
+		if not following and tick * delta >= 1.4:
+			var second := term.board_next([1], func(car: Vehicle) -> bool: return car == pickup)
+			_expect(second == pickup, "The held pickup takes its turn")
+			pickup.leader = rig
+			pickup.drive(term.boarding_path(pickup, 0, rig))
+			following = true
+		if not pickup.path.is_empty():
+			pickup.advance_service(delta)
+			rail = rail and _inside_rail(term, pickup)
+		if not next.path.is_empty():
+			next.advance_service(delta)
+		for other: Vehicle in [next, pickup, suv]:
+			clear = clear and not Contacts.surfaces_intersect(rig, other)
+		rail = rail and _inside_rail(term, rig)
+	_expect(pickup.path.is_empty(), "The following pickup reaches the span")
+	var context := " side %s, step %s" % [side, delta]
+	_expect(clear, "Trailer clears neighboring lanes and follower" + context)
+	_expect(rail, "Tractor, trailer and following pickup stay within the rail" + context)
+	_expect(rig.position.z > Layout.PIER_END, "Truck reaches the ferry" + context)
+	term.sim.free()
+
+
+func _inside_rail(term: Terminal, car: Vehicle) -> bool:
+	var front := term.town.lot_front_u()
+	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		var box := part.get_aabb()
+		for i in 8:
+			var a := part.global_transform * box.get_endpoint(i)
+			if a.z > front and (a.x < Layout.TRESTLE_V_WALK or a.x > Layout.TRESTLE_V_OUT):
+				return false
+			for bit in [1, 2, 4]:
+				if not i & bit:
+					continue
+				var b := part.global_transform * box.get_endpoint(i ^ bit)
+				if (a.z - front) * (b.z - front) < 0.0:
+					var x := lerpf(a.x, b.x, (front - a.z) / (b.z - a.z))
+					if x < Layout.TRESTLE_V_WALK or x > Layout.TRESTLE_V_OUT:
+						return false
+	return true

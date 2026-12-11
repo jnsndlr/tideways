@@ -103,7 +103,7 @@ func _check(sim: Simulation) -> String:
 	sim.traffic.add_child(late)
 	late.dest = gullrock
 	borrowed.enroute += late.slots
-	rosario._on_car_reached_lot(late, borrowed)
+	rosario.arrive_at_lot(late, borrowed)
 	if borrowed.enroute != 0 or borrowed.queue.size() != 1 or rosario.turned_recent != turns_before + 2:
 		return "An inbound guest should recheck its service when its ferry has already left"
 	return ""

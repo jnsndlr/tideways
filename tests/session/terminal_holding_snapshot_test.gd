@@ -356,7 +356,7 @@ func _check_overnight_wait() -> void:
 	car.dest = dest
 	car.position = port.queue_position(lane.v, 0, car)
 	lane.enroute += car.slots
-	port._on_car_reached_lot(car, lane)
+	port.arrive_at_lot(car, lane)
 	port._spawn_passenger()
 	var walker: Passenger = port.passenger_queue.front().node
 	for frame in 300:

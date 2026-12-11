@@ -1048,7 +1048,7 @@ func boarding_path(
 ) -> PackedVector3Array:
 	var local := park.origin
 	var entry_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
-	var path := term.boarding_path(car, slip_at(term))
+	var path := term.boarding_path(car, slip_at(term), dock_service.dispatch_leader)
 	var lane := fc.cols[slot % fc.lanes]
 	if fc.upper.has(slot % fc.lanes):
 		# Up to a tween deck: in over the end, up the ramp on its side, along to the slot.

@@ -340,7 +340,8 @@ func _room_ahead() -> float:
 			room = _room_to(leader)
 			if leader.trailer and lane_v != leader.lane_v:
 				var hitch := leader.global_transform * leader._hitch
-				var width: float = FOLLOW_WIDTH + leader.scale.x * VehicleData.VARIANTS[leader.trailer_model].size.x * 0.5
+				var size: Vector3 = VehicleData.VARIANTS[leader.trailer_model].size
+				var width := FOLLOW_WIDTH + leader.scale.x * size.x * 0.5
 				room = minf(room, _crossing_room(leader._g_tail, hitch, width))
 			elif lane_v != leader.lane_v and leader.model != "":
 				var size: Vector3 = VehicleData.VARIANTS[leader.model].size
