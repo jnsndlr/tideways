@@ -136,6 +136,7 @@ func _check_two_arrivals() -> void:
 	if live.moving_vehicles.size() != 2:
 		live.free()
 		return
+	_check_aisle_order(port)
 	var fresh := _world(true)
 	var target: Terminal = fresh.terminals[fresh.map.town_by_key(port.town.key).id]
 	check(
@@ -170,6 +171,67 @@ func _check_two_arrivals() -> void:
 		check(false, "Restore both arrivals")
 	fresh.free()
 	live.free()
+
+
+## The second vehicle in scene order reaches the shared aisle first.
+func _check_aisle_order(port: Terminal) -> void:
+	var cars := port.sim.moving_vehicles
+	var first := cars[1].get_instance_id()
+	var second := cars[0].get_instance_id()
+	var aisle := port.sim.road_traffic.booth_aisle
+	var a := Vector3(-4, 0, 0)
+	var b := Vector3(4, 0, 0)
+	check(aisle.allows(first, a, b), "First request enters")
+	check(not aisle.allows(second, b, a), "Opposing arrival waits")
+	var saved: Dictionary = _record(port).holding
+	var fresh := _world(true)
+	var target: Terminal = fresh.terminals[fresh.map.town_by_key(port.town.key).id]
+	_reject_bad_aisle(saved, target)
+	check(
+		TerminalHoldingSnapshot.restore(saved, target, VehicleFactory.from_parts),
+		"Reopen with a shared aisle in use"
+	)
+	var restored := fresh.road_traffic.booth_aisle
+	if fresh.moving_vehicles.size() == 2:
+		var waiting := fresh.moving_vehicles[0].get_instance_id()
+		var leading := fresh.moving_vehicles[1].get_instance_id()
+		check(_record(target).holding == saved, "Keep the corridor and request order across JSON")
+		check(not restored.allows(waiting, b, a), "Earlier scene child still yields after Continue")
+		check(restored.allows(leading, a, b), "Continue keeps the actual first arrival")
+		restored.release(leading)
+		check(restored.allows(waiting, b, a), "Waiting arrival proceeds once released")
+	else:
+		check(false, "Both approaching vehicles survive Continue")
+	aisle.release(first)
+	aisle.release(second)
+	fresh.free()
+
+
+func _reject_bad_aisle(saved: Dictionary, target: Terminal) -> void:
+	var before: Dictionary = _record(target)
+	var damaged := saved.duplicate(true)
+	var requests: Array[Dictionary] = []
+	for lanes: Array in damaged.lanes.values():
+		for lane: Dictionary in lanes:
+			for car: Dictionary in lane.approaching:
+				if car.has("aisle"):
+					requests.append(car.aisle)
+	check(requests.size() == 2, "Capture both aisle requests")
+	if requests.size() != 2:
+		return
+	var original_order: int = requests[1].order
+	requests[1].order = requests[0].order
+	check(
+		not TerminalHoldingSnapshot.restore(damaged, target, VehicleFactory.from_parts),
+		"Reject duplicate priority before replacing live vehicles"
+	)
+	requests[1].order = original_order
+	requests[1].turn = [0, 1]
+	check(
+		not TerminalHoldingSnapshot.restore(damaged, target, VehicleFactory.from_parts),
+		"Reject an invalid turn without registering the earlier request"
+	)
+	check(_record(target) == before, "Failed aisle validation leaves the lot untouched")
 
 
 func _compare_moving(port: Terminal, car: Vehicle, parking: bool) -> void:

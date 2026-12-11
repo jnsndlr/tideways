@@ -7,6 +7,7 @@ extends RefCounted
 var _lanes := {}
 var _vehicles: Array[Vehicle] = []
 var _moving := {}
+var _aisle: Dictionary[int, Dictionary] = {}
 var _paved: Array[float] = []
 var _passengers: Array[Dictionary] = []
 var _remaining_sites: Array[float] = []
@@ -42,6 +43,13 @@ static func capture(term: Terminal) -> Dictionary:
 				_save_motion(record, car, motions)
 				record.transfer = lane.approaching[id]
 				record.source_offset = car.lane_v
+				var request := car.road_traffic.booth_aisle.capture(id)
+				if not request.is_empty():
+					record.aisle = {
+						"order": request.order,
+						"turn": SnapshotVector3.encode(request.turn),
+						"destination": SnapshotVector3.encode(request.destination)
+					}
 				inbound.append(record)
 				reserved += car.slots
 			if reserved != lane.enroute:
@@ -322,7 +330,10 @@ func _read_car(
 	_vehicles.append(car)
 	car.dest = term.sim.map.town_by_key(row.destination).id
 	car.lot_arrival = row.arrival
-	if row.has("motion") and not _read_motion(row.motion, car):
+	if (
+		(row.has("motion") and not _read_motion(row.motion, car))
+		or (row.has("aisle") and not _stage_aisle(row, car, approaching))
+	):
 		return false
 	if approaching:
 		if (
@@ -337,6 +348,30 @@ func _read_car(
 		car.entering_lot = not row.transfer
 		return true
 	return _place_in_queue(row, car, term, lane)
+
+
+## Requests may arrive in a different order from the saved lane or scene order.
+## Defer registration until every vehicle and the complete holding lot validate.
+func _stage_aisle(row: Dictionary, car: Vehicle, approaching: bool) -> bool:
+	var request: Variant = row.aisle
+	if (
+		not approaching
+		or not row.get("transfer") is bool
+		or row.transfer
+		or not request is Dictionary
+		or not _integer(request.get("order"))
+		or request.order < 0
+		or _aisle.has(int(request.order))
+		or not SnapshotVector3.valid(request.get("turn"))
+		or not SnapshotVector3.valid(request.get("destination"))
+	):
+		return false
+	_aisle[int(request.order)] = {
+		"car": car,
+		"turn": SnapshotVector3.decode(request.turn),
+		"destination": SnapshotVector3.decode(request.destination)
+	}
+	return true
 
 
 func _read_motion(motion: Variant, car: Vehicle) -> bool:
@@ -469,6 +504,12 @@ func _install(r: Dictionary, term: Terminal) -> void:
 	for car in ordered:
 		car.road_traffic = term.sim.road_traffic
 		term.sim.traffic.add_child(car)
+	for order: int in _aisle:
+		var request := _aisle[order]
+		term.sim.road_traffic.booth_aisle.restore(
+			request.car.get_instance_id(),
+			{"order": order, "turn": request.turn, "destination": request.destination}
+		)
 	_vehicles.clear()
 	var visible := 0
 	for pax in _passengers:

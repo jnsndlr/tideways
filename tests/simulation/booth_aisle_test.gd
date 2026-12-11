@@ -1,0 +1,115 @@
+extends SceneTree
+## Rigid vehicles crossing from adjacent ticket booths into holding lanes.
+const Contacts := preload("res://tests/traffic/vehicle_contact_samples.gd")
+const STEP := 4.0 / 30.0
+
+var failures := 0
+var lot := Node3D.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.add_child(lot)
+	_check_order()
+	_check_tern_island()
+	_check_release(true)
+	_check_release(false)
+	lot.free()
+	if failures == 0:
+		print("TEST PASSED")
+	quit(1 if failures else 0)
+
+
+func _check_order() -> void:
+	var aisle := BoothAisleReservations.new()
+	var left := Vector3.LEFT * 9
+	var right := Vector3.RIGHT * 9
+	var offset := Vector3.BACK * 12
+	_expect(aisle.allows(1, left, right), "First arrival takes an empty aisle")
+	_expect(not aisle.allows(2, right, left), "Opposing turn waits for the crossing")
+	_expect(not aisle.allows(3, left, right), "A later arrival cannot cut ahead of a waiter")
+	_expect(aisle.allows(4, right + offset, left + offset), "Independent lanes keep moving")
+
+	var resumed := BoothAisleReservations.new()
+	for id in [3, 2, 1]:
+		resumed.restore(id + 10, aisle.capture(id))
+	_expect(not resumed.allows(12, right, left), "Reversed restoration preserves the first turn")
+	resumed.release(11)
+	_expect(resumed.allows(12, right, left), "First waiter inherits the aisle")
+	_expect(not resumed.allows(13, left, right), "Last waiter still yields")
+	_expect(not resumed.allows(14, right, left), "New arrivals join behind restored traffic")
+	resumed.release(12)
+	_expect(resumed.allows(13, left, right), "Next waiter proceeds on release")
+
+
+## Seed 123 at Tern Island. With the Bramble approach corrected, a box truck
+## crosses the SUV's exit just before a minivan joins from the third booth.
+func _check_tern_island() -> void:
+	var traffic := RoadTraffic.new()
+	var truck := _approach(traffic, "truck_box", -6.0, -6.67, 25.5)
+	var suv := _approach(traffic, "suv_nineties", 0.0, -12.0, -27.9)
+	var van := _approach(traffic, "minivan_suvish", -12.0, -32.0, -6.3)
+	var cars: Array[Vehicle] = [suv, truck, van]
+	var clear := true
+	for tick in 40:
+		for car in cars:
+			if car.path.is_empty():
+				continue
+			car.advance_service(STEP)
+			for other in cars:
+				if other != car and not other.path.is_empty():
+					clear = clear and not Contacts.surfaces_intersect(car, other)
+		if tick == 3:
+			_expect(suv.position.z < 0.0, "SUV holds before the box truck crosses")
+	_expect(clear, "The truck, SUV and minivan never touch during the crossing")
+	for car in cars:
+		_expect(car.path.is_empty(), "%s reaches its holding lane" % car.model)
+		_expect(
+			traffic.booth_aisle.capture(car.get_instance_id()).is_empty(), "Finished turn releases"
+		)
+		car.free()
+
+
+func _check_release(despawn: bool) -> void:
+	var traffic := RoadTraffic.new()
+	var truck := _approach(traffic, "truck_box", -6.0, -6.67, 25.5)
+	var suv := _approach(traffic, "suv_nineties", 0.0, -12.0, -27.9)
+	truck.advance_service(STEP)
+	for tick in 5:
+		suv.advance_service(STEP)
+	var id := truck.get_instance_id()
+	var waiting := suv.position
+	_expect(not traffic.booth_aisle.capture(id).is_empty(), "The blocked crossing has a holder")
+	if despawn:
+		truck.free()
+	else:
+		truck.drive(PackedVector3Array([truck.position + Vector3.FORWARD * 20.0]))
+	_expect(traffic.booth_aisle.capture(id).is_empty(), "Removal or rerouting releases the aisle")
+	suv.advance_service(STEP)
+	_expect(suv.position.z > waiting.z, "Waiting driver advances when the holder leaves")
+	if not despawn:
+		truck.free()
+	suv.free()
+
+
+func _approach(
+	traffic: RoadTraffic, model: String, booth: float, start: float, lane: float
+) -> Vehicle:
+	var car := VehicleFactory.from_parts(model == "truck_box", model, 0)
+	car.road_traffic = traffic
+	lot.add_child(car)
+	car.position = Vector3(booth, 0, start)
+	car.drive(
+		PackedVector3Array([Vector3(booth, 0, 3.6), Vector3(booth, 0, 6.0), Vector3(lane, 0, 8.4)])
+	)
+	car.entering_lot = true
+	return car
+
+
+func _expect(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
