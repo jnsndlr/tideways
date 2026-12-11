@@ -352,6 +352,8 @@ func _room_ahead() -> float:
 			continue
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
+			if entering_lot and o.entering_lot and path.size() > 1 and o.path.size() > 1:
+				room = minf(room, _turn_room(o))
 		elif is_nan(_parking_yaw):
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
 			var at_booths := (
@@ -364,6 +366,24 @@ func _room_ahead() -> float:
 	return room
 
 
+## When both vehicles turn the same way, the car already entering the turn
+## gets to cross first, even while its heading still points out of the booth.
+func _turn_room(other: Vehicle) -> float:
+	if other.trailer or not other._at_turn() or _at_turn():
+		return INF
+	if (path[-1] - path[-2]).dot(other.path[-1] - other.path[-2]) <= 0.0:
+		return INF
+	var traffic := other.get_parent_node_3d()
+	var turn := other.path[-2]
+	var nose := turn.move_toward(other.path[-1], other.length)
+	var room := _crossing_room(traffic.to_global(turn), traffic.to_global(nose))
+	return maxf(0.0, room - FOLLOW_WIDTH)
+
+
+func _at_turn() -> bool:
+	return position.distance_to(path[-2]) <= length * 0.5 + center_offset
+
+
 ## Both inbound paths are in the traffic parent's space. Before an opposing
 ## turn, allow one body length for the crossing vehicle. Once our nose is at
 ## the turn, reserving empty space ahead of it can strand us in the aisle.
@@ -371,7 +391,7 @@ func _booth_room(crossing: Vehicle) -> float:
 	var end := crossing._g_front
 	var remaining := crossing.path[0] - crossing.position
 	var opposing := (path[-1] - path[-2]).dot(remaining) < 0.0
-	if opposing and position.distance_to(path[-2]) > length * 0.5 + center_offset:
+	if opposing and not _at_turn():
 		end += crossing._g_fwd * minf(crossing.length, remaining.length())
 	return _crossing_room(crossing._g_tail, end)
 
