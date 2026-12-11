@@ -290,12 +290,16 @@ func leg_problem(f: Ferry, a: int, b: int) -> String:
 	var route := route_between(a, b)
 	if route == null:
 		return "No route between %s and %s" % [map.towns[a].name, map.towns[b].name]
+	return _berth_problem(f, route, a, b)
+
+
+func _berth_problem(f: Ferry, route: MapData.Route, a: int, b: int) -> String:
 	for id in [a, b]:
-		var island := map.towns[id]
-		if island.slip_index(route.id) < 0:
-			return "%s has no slip for this route" % island.name
+		var town := map.towns[id]
+		if town.slip_index(route.id) < 0:
+			return "%s has no slip for this route" % town.name
 		if fitting_slip(id, route, f.fc.size) < 0:
-			return "%s has no slip big enough for her" % island.name
+			return "%s has no slip big enough for her" % town.name
 	return ""
 
 
@@ -338,7 +342,7 @@ func stops_problem(f: Ferry, ids: Array[int]) -> String:
 		# She sets down there and her crew take her across empty to the new stops.
 		var from := f.next_dock().town.id
 		for id in ids:
-			if route_between(from, id) != null and leg_problem(f, from, id) == "":
+			if leg_problem(f, from, id).is_empty():
 				return ""
 		return "No route from %s to any of her new stops" % f.next_dock().town.name
 	return ""
@@ -349,7 +353,7 @@ func stops_problem(f: Ferry, ids: Array[int]) -> String:
 func positioning_stop(f: Ferry, ids: Array[int]) -> int:
 	var from := f.here().town.id
 	for id in ids:
-		if route_between(from, id) != null and leg_problem(f, from, id) == "":
+		if leg_problem(f, from, id).is_empty():
 			return id
 	return -1
 
@@ -365,7 +369,7 @@ func positioning_hop(f: Ferry, ids: Array[int]) -> int:
 		if at != from and at in ids:
 			return first[at]
 		for id: int in terminals.keys():
-			if first.has(id) or route_between(at, id) == null or leg_problem(f, at, id) != "":
+			if first.has(id) or not leg_problem(f, at, id).is_empty():
 				continue
 			first[id] = id if at == from else first[at]
 			queue.append(id)
