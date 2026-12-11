@@ -711,11 +711,34 @@ func _approach(v: float, reverse := false) -> PackedVector3Array:
 	return pts
 
 
+var _stop_lines := {}
+
+func _staging_space(lane: Lane) -> float:
+	if lane.queued_slots() >= slots_per_lane:
+		return 0.0
+	for slip in town.slips.size():
+		if town.slips[slip].tie_up:
+			continue
+		var sv := town.slip_offset(slip)
+		var side := signf(lane.v - sv)
+		for group in lanes.values():
+			for other: Lane in group:
+				if (other.v - lane.v) * side < Layout.LANE_WIDTH * 0.5:
+					continue
+				for w in other.queue:
+					if _car(w).trailer:
+						return 13.0
+				for id in other.approaching:
+					if instance_from_id(id).trailer:
+						return 13.0
+	return 0.0
+
+
 ## Where `car` waits with `ahead` slots taken in front of it: the middle of its slots,
 ## shifted for a rig (whose tractor is ahead of its middle).
 func queue_position(v: float, ahead: int, car: Vehicle) -> Vector3:
 	var mid := Layout.LANE_HEAD - (ahead + (car.slots - 1) * 0.5) * Layout.SLOT
-	return _local(v, mid - car.center_offset)
+	return _local(v, mid - car.center_offset - float(_stop_lines.get(v, 0.0)))
 
 
 func _park_in_queue(car: Vehicle, lane: Lane, ahead: int) -> void:
@@ -728,9 +751,11 @@ static func _car(waiting: Lane.WaitingVehicle) -> Vehicle:
 
 
 ## Moves each car in `lane` up to its place in the queue.
-func _close_up(lane: Lane) -> void:
+func _close_up(lane: Lane, departed: Vehicle = null) -> void:
 	var k := 0
-	var ahead: Vehicle = null
+	var ahead: Vehicle = departed if departed and departed.trailer else null
+	var room := float(_stop_lines.get(lane.v, 0.0)) + (departed.slots * Layout.SLOT if departed else 0.0)
+	_stop_lines[lane.v] = minf(_staging_space(lane),room)
 	for waiting in lane.queue:
 		var c := _car(waiting)
 		_park_in_queue(c, lane, k)
@@ -858,7 +883,12 @@ func _on_car_reached_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> v
 	car.leader = _car(lane.queue.back()) if not lane.queue.is_empty() else null
 	lane.arrive(car.get_instance_id(), car.slots)
 	car.lane_v = lane.v
-	_park_in_queue(car, lane, ahead)
+	if ahead==0:
+		_stop_lines[lane.v] = _staging_space(lane)
+	if lane.queued_slots() >= slots_per_lane and _stop_lines.get(lane.v,0.0)>0.0:
+		_close_up(lane)
+	else:
+		_park_in_queue(car, lane, ahead)
 	_queue_changed()
 
 
@@ -1098,7 +1128,7 @@ func has_waiting(serves: Array[int], fits: Callable) -> bool:
 func _dispatch(best: Lane) -> Vehicle:
 	var car := instance_from_id(best.take_front()) as Vehicle
 	_boarding_from[car.get_instance_id()] = best
-	_close_up(best)
+	_close_up(best,car)
 	avg_wait = lerpf(avg_wait, sim.abs_minutes() - car.lot_arrival, 0.1)
 	served_today += 1
 	_queue_changed()
@@ -1259,7 +1289,18 @@ func boarding_path(car: Vehicle, i: int) -> PackedVector3Array:
 			_local(entrance, Layout.LOT_FRONT + 1.5),
 		]
 	)
-	path.append_array(_approach(entrance))
+	if car.trailer and absf(car.lane_v - sv) > Layout.EXIT_CLEAR:
+		var cross := -signf(car.lane_v - sv) * 4.0
+		var turn_u := Layout.LOT_FRONT - Vehicle.TURN_RADIUS
+		path[0] = _local(car.lane_v, turn_u)
+		path[1] = _local(sv + cross, turn_u + 2.0)
+		var approach := _approach(sv + cross)
+		for j in approach.size():
+			var offset := lerpf(cross, -3.0, float(j + 1) / approach.size())
+			approach[j] += global_basis.x * (offset - cross)
+		path.append_array(approach)
+	else:
+		path.append_array(_approach(entrance))
 	if slip_ramps[i]:
 		# Up the span to its tip, a little above the ferry's deck (the apron slopes down onto it).
 		var ramp := slip_ramps[i]
