@@ -93,7 +93,7 @@ static func restore(row: Variant, sim: Simulation) -> bool:
 	else:
 		hull.at_a = term == hull.term_a
 		hull.assigned = false
-		hull.berth = Ferry.Berth.DELIVERING
+		hull.berth = FerryLayUp.Berth.DELIVERING
 	if row.has("pickup"):
 		hull.global_position = SnapshotVector3.decode(row.pickup)
 	hull.dock_service.ramp_synced = row.ramp_synced

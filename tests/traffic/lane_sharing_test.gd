@@ -55,8 +55,17 @@ func _process(_delta: float) -> bool:
 		print("Hiyu stops %s" % [hiyu.stops])
 	# Her hull never jumps or swings round between frames.
 	var yaw := hiyu.global_rotation.y
-	if _last_yaw != INF and (absf(angle_difference(_last_yaw, yaw)) > 0.25 or hiyu.global_position.distance_to(_last_pos) > 6.0) and hiyu.berth == Ferry.Berth.WORKING:
-		return _fail("Hiyu jumped at %s: yaw %.2f -> %.2f" % [hiyu.here().town.name, _last_yaw, yaw])
+	if (
+		_last_yaw != INF
+		and (
+			absf(angle_difference(_last_yaw, yaw)) > 0.25
+			or hiyu.global_position.distance_to(_last_pos) > 6.0
+		)
+		and hiyu.berth == FerryLayUp.Berth.WORKING
+	):
+		return _fail(
+			"Hiyu jumped at %s: yaw %.2f -> %.2f" % [hiyu.here().town.name, _last_yaw, yaw]
+		)
 	_last_yaw = yaw
 	_last_pos = hiyu.global_position
 	# No sharing at Madrona; sharing where Hiyu serves both.
@@ -77,7 +86,7 @@ func _process(_delta: float) -> bool:
 					print("Day %d %s: %s traffic sharing the %s lane at %s" % [sim.day, sim.clock_text(), sim.map.towns[car.dest].name, sim.map.towns[key].name, t.town.name])
 					shared_ok = true
 	# A through car.
-	var sailing := hiyu.state == Ferry.State.SAILING
+	var sailing := hiyu.state == FerryVoyage.State.SAILING
 	if sailing and not _was_sailing:
 		var left := hiyu.here()
 		if left == rosario and through_phase == 0:

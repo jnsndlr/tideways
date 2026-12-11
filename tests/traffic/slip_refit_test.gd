@@ -54,26 +54,39 @@ func _process(_delta: float) -> bool:
 		Engine.time_scale = 8.0
 		return false
 	stages[madrona.refit_stage] = true
-	var crew_there := madrona.refit_stage in [Terminal.RefitStage.ARRIVING, Terminal.RefitStage.WORKING, Terminal.RefitStage.LEAVING]
-	var alongside := hiyu.state != Ferry.State.SAILING and hiyu.here() == madrona
+	var crew_there := (
+		madrona.refit_stage
+		in [TerminalRefit.Stage.ARRIVING, TerminalRefit.Stage.WORKING, TerminalRefit.Stage.LEAVING]
+	)
+	var alongside := hiyu.state != FerryVoyage.State.SAILING and hiyu.here() == madrona
 	if crew_there and alongside:
-		return _fail("Hiyu lay at the slip while the crew was working (%s)" % Terminal.RefitStage.keys()[madrona.refit_stage])
+		return _fail(
+			(
+				"Hiyu lay at the slip while the crew was working (%s)"
+				% TerminalRefit.Stage.keys()[madrona.refit_stage]
+			)
+		)
 	if (
-		hiyu.state == Ferry.State.SAILING
+		hiyu.state == FerryVoyage.State.SAILING
 		and hiyu.destination() == madrona
 		and madrona.slip_shut(hiyu.slip_at(madrona))
 		and hiyu.speed < 0.6
 		and absf(hiyu.path_left() - Terminal.REFIT_HOLD) < 5.0
 	):
 		held = true
-	if madrona.refit_stage == Terminal.RefitStage.NONE and not reopened:
+	if madrona.refit_stage == TerminalRefit.Stage.NONE and not reopened:
 		reopened = true
 		var slip := madrona.town.slips[0]
 		if slip.size != 2:
 			return _fail("slip is %s after the refit, not medium" % slip.size_name())
-		for s in [Terminal.RefitStage.CLEARING, Terminal.RefitStage.ARRIVING, Terminal.RefitStage.WORKING, Terminal.RefitStage.LEAVING]:
+		for s in [
+			TerminalRefit.Stage.CLEARING,
+			TerminalRefit.Stage.ARRIVING,
+			TerminalRefit.Stage.WORKING,
+			TerminalRefit.Stage.LEAVING
+		]:
 			if not stages.has(s):
-				return _fail("never went through %s" % Terminal.RefitStage.keys()[s])
+				return _fail("never went through %s" % TerminalRefit.Stage.keys()[s])
 		var face: float = madrona.slip_guides[0].fenders[0].face
 		if face <= face_before + 1.0:
 			return _fail("dolphins didn't stand out for bigger boats (face %.2f -> %.2f)" % [face_before, face])
@@ -86,5 +99,10 @@ func _process(_delta: float) -> bool:
 		quit(0)
 		return true
 	if frames > 12000:
-		return _fail("timed out at %s (stage %s)" % [sim.clock_text(), Terminal.RefitStage.keys()[madrona.refit_stage]])
+		return _fail(
+			(
+				"timed out at %s (stage %s)"
+				% [sim.clock_text(), TerminalRefit.Stage.keys()[madrona.refit_stage]]
+			)
+		)
 	return false

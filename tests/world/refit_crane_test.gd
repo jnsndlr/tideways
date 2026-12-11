@@ -10,12 +10,12 @@ func _initialize() -> void:
 		if not _check_cycle(crew, k):
 			push_error("Slip refit crane lost pile %d during pickup or placement" % (SlipRefitCrew.PICK_ORDER[k] + 1))
 			valid = false
-	crew._pose_crane(Terminal.RefitStage.LEAVING, 0.0)
+	crew._pose_crane(TerminalRefit.Stage.LEAVING, 0.0)
 	for pile in crew._piles:
 		if pile.visible:
 			push_error("A driven pile was still on the departing scow")
 			valid = false
-	crew._pose_crane(Terminal.RefitStage.ARRIVING, 0.0)
+	crew._pose_crane(TerminalRefit.Stage.ARRIVING, 0.0)
 	for pile in crew._piles:
 		if not pile.visible:
 			push_error("The returning scow did not bring all five piles")
@@ -27,7 +27,9 @@ func _initialize() -> void:
 
 
 func _pose(crew: SlipRefitCrew, k: int, fraction: float) -> void:
-	crew._pose_crane(Terminal.RefitStage.WORKING, SlipRefitCrew.START + (k + fraction) * SlipRefitCrew.CYCLE)
+	crew._pose_crane(
+		TerminalRefit.Stage.WORKING, SlipRefitCrew.START + (k + fraction) * SlipRefitCrew.CYCLE
+	)
 
 
 func _check_cycle(crew: SlipRefitCrew, k: int) -> bool:

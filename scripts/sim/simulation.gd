@@ -389,24 +389,28 @@ static func _occupies(boat: Ferry, term: Terminal, slip: int, except: Ferry) -> 
 	if (
 		not is_instance_valid(boat)
 		or boat == except
-		or boat.berth == Ferry.Berth.WORKING
-		or boat.berth == Ferry.Berth.FREE
+		or boat.berth == FerryLayUp.Berth.WORKING
+		or boat.berth == FerryLayUp.Berth.FREE
 	):
 		return false
 	if boat.tie_up != slip or boat.here() != term:
 		return false
-	return boat.berth != Ferry.Berth.DELIVERING or (boat.tow and boat.tow.committed)
+	return boat.berth != FerryLayUp.Berth.DELIVERING or (boat.tow and boat.tow.committed)
 
 
 ## Whether a working boat lies at slip `slip` of `term`, or is coming in to it
 ## within `near` metres (a tow waits offshore for her to clear).
 func slip_busy(term: Terminal, slip: int, near := 500.0) -> bool:
 	for f in ferries:
-		if f.berth != Ferry.Berth.WORKING or f.slip_at(term) != slip:
+		if f.berth != FerryLayUp.Berth.WORKING or f.slip_at(term) != slip:
 			continue
-		if f.state != Ferry.State.SAILING and f.here() == term:
+		if f.state != FerryVoyage.State.SAILING and f.here() == term:
 			return true
-		if f.state == Ferry.State.SAILING and f.destination() == term and f.path_left() < near:
+		if (
+			f.state == FerryVoyage.State.SAILING
+			and f.destination() == term
+			and f.path_left() < near
+		):
 			return true
 	return false
 
@@ -454,7 +458,7 @@ func reschedule(f: Ferry, ids: Array[int], times = null) -> bool:
 		f.itinerary.clear_pending()
 		if times_edited:
 			f.set_timetable(new_times)
-	elif f.berth == Ferry.Berth.TIED_UP and f.here().town.id not in ids:
+	elif f.berth == FerryLayUp.Berth.TIED_UP and f.here().town.id not in ids:
 		var target := positioning_stop(f, ids)
 		var to_first: Array[MapData.Route] = [route_between(f.here().town.id, target)]
 		_fit_routes(f, to_first)

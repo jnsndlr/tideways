@@ -1,6 +1,7 @@
 extends "res://tests/support/ui_test_driver.gd"
 ## Exercise Play, the first sailing's finances, and Port Rosario's first lane purchase.
 
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -44,6 +45,7 @@ func play_opening() -> bool:
 		return fail("Hiyu did not complete her first sailing to Madrona")
 	return (
 		await check_finances(hud, sim.ledger)
+		and await check_route_fares(hud, boat)
 		and await inspect_port(hud, port)
 		and await buy_lane(hud, port, sim.ledger)
 	)
@@ -213,12 +215,124 @@ func buy_working_slip(hud: Hud, port: Terminal, ledger: CompanyLedger) -> bool:
 		var cash := ledger.cash
 		if not click_control(button, button.size * 0.5, label):
 			return false
-		if not is_equal_approx(ledger.cash, cash - offer.price) or ledger.today["purchases"] != spent + offer.price:
-			return fail("Second slip quoted %d, cash delta %.2f, purchases delta %.2f" % [
-				offer.price, ledger.cash - cash, ledger.today["purchases"] - spent])
+		if (
+			not is_equal_approx(ledger.cash, cash - offer.price)
+			or ledger.today["purchases"] != spent + offer.price
+		):
+			return fail(
+				(
+					"Second slip quoted %d, cash delta %.2f, purchases delta %.2f"
+					% [offer.price, ledger.cash - cash, ledger.today["purchases"] - spent]
+				)
+			)
 		if not port.refit_new or port.town.working_slips() != 1:
 			return fail("A purchased slip must remain under construction until it opens")
 		if port.buy(offer) or not is_equal_approx(ledger.cash, cash - offer.price):
 			return fail("A repeated slip purchase charged the company during construction")
 		return true
 	return fail("Missing second working slip in the terminal inspector")
+
+
+func check_route_fares(hud: Hud, boat: Ferry) -> bool:
+	var ledger := hud.sim.ledger
+	var route := boat.schedule_routes().front() as MapData.Route
+	var cash := ledger.cash
+	var receipts := ledger.revenue_today
+	ledger.set_route_vehicle_fare(route.id, 12)
+	ledger.set_route_passenger_fare(route.id, 4)
+	if not (
+		await press("FINANCES")
+		and await exercise_fares(ui_control(hud, "Finances"), ledger, route.id)
+		and await press("FINANCES")
+	):
+		return false
+	hud.select_ferry(boat)
+	if not (
+		await press("Schedule")
+		and await exercise_fares(ui_control(hud, "FerryInspector"), ledger, route.id)
+	):
+		return false
+	hud.clear_selection()
+	if ledger.cash != cash or ledger.revenue_today != receipts:
+		return fail("Quoting a ticket posted a charge")
+	if ledger.vehicle_fare_for(-1) != 18 or ledger.passenger_fare_for(-1) != 6:
+		return fail("Editing a single route changed the company defaults")
+	ledger.set_route_vehicle_fare(route.id, ledger.vehicle_fare)
+	ledger.set_route_passenger_fare(route.id, ledger.passenger_fare)
+	return true
+
+
+func exercise_fares(panel: Control, ledger: CompanyLedger, route_id: int) -> bool:
+	await process_frame
+	await process_frame
+	var row := ui_control(panel, "RouteFare%d" % route_id)
+	if not row or not row.is_visible_in_tree():
+		return fail("Missing route fare controls in " + panel.name)
+	return (
+		check_quote(row, ledger, route_id, 12, 4, "+17%", "+17%")
+		and await tap_fare(row, "CarUp")
+		and await tap_fare(row, "WalkUp")
+		and check_quote(row, ledger, route_id, 13, 5, "+14%", "+8%")
+		and await check_fare_limits(row, ledger, route_id)
+	)
+
+
+func check_fare_limits(row: Control, ledger: CompanyLedger, route_id: int) -> bool:
+	for limit: int in [0, 1]:
+		var car := 60 if limit else 0
+		var walk := 30 if limit else 0
+		var step := 1 if limit else -1
+		ledger.set_route_vehicle_fare(route_id, car - step)
+		ledger.set_route_passenger_fare(route_id, walk - step)
+		for twice in 2:
+			for kind in ["Car", "Walk"]:
+				if not await tap_fare(row, kind + ("Up" if limit else "Down")):
+					return false
+			if not check_quote(
+				row,
+				ledger,
+				route_id,
+				car,
+				walk,
+				"-88%" if limit else "+50%",
+				"-97%" if limit else "+50%"
+			):
+				return false
+	# Finish on a real tap so the next panel has to read this route's overrides.
+	ledger.set_route_vehicle_fare(route_id, 13)
+	ledger.set_route_passenger_fare(route_id, 5)
+	return await tap_fare(row, "CarDown") and await tap_fare(row, "WalkDown")
+
+
+func tap_fare(row: Control, button: String) -> bool:
+	await process_frame
+	await process_frame
+	var control := ui_control(row, button)
+	if not control:
+		return fail("Missing fare button " + button)
+	return click_control(control, control.size * 0.5, button)
+
+
+func check_quote(
+	row: Control,
+	ledger: CompanyLedger,
+	route_id: int,
+	car: int,
+	walk: int,
+	car_effect: String,
+	walk_effect: String
+) -> bool:
+	if ledger.vehicle_fare_for(route_id) != car or ledger.passenger_fare_for(route_id) != walk:
+		return fail("Expected one fare step per tap within route limits")
+	var expected := {
+		"CarPrice": "$%d" % car,
+		"WalkPrice": "$%d" % walk,
+		"CarDemand": car_effect,
+		"WalkDemand": walk_effect,
+		"VehicleTiers": "2× $%d · 3× $%d" % [car * 2, car * 3]
+	}
+	for key: String in expected:
+		var label := ui_label(row, key)
+		if label.text != expected[key]:
+			return fail("%s shows %s, expected %s" % [key, label.text, expected[key]])
+	return true

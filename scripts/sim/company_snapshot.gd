@@ -33,8 +33,8 @@ static func capture(sim: Simulation) -> Dictionary:
 			if (
 				ferry.purchased
 				and (
-					ferry.berth == Ferry.Berth.DELIVERING
-					or (ferry.berth == Ferry.Berth.TIED_UP and not ferry.assigned)
+					ferry.berth == FerryLayUp.Berth.DELIVERING
+					or (ferry.berth == FerryLayUp.Berth.TIED_UP and not ferry.assigned)
 				)
 			)
 			else FerryCrossingSnapshot.capture(ferry)
@@ -223,13 +223,13 @@ static func _install_fleet(
 		if voyage.get("phase") in ["delivery", "delivered"]:
 			if (
 				not ferry.purchased
-				or ferry.berth not in [Ferry.Berth.DELIVERING, Ferry.Berth.TIED_UP]
+				or ferry.berth not in [FerryLayUp.Berth.DELIVERING, FerryLayUp.Berth.TIED_UP]
 				or voyage.service != FerryCrossingSnapshot.service_record(ferry)
 			):
 				return false
 		else:
 			# A scenario can start this working hull parked at a different slip.
-			ferry.berth = Ferry.Berth.WORKING
+			ferry.berth = FerryLayUp.Berth.WORKING
 			ferry.lay_up.tie_up = -1
 			if not FerryCrossingSnapshot.restore(voyage, ferry, make_vehicle):
 				return false
@@ -243,7 +243,7 @@ static func _install_fleet(
 static func _unique_berths(sim: Simulation) -> bool:
 	var reserved := {}
 	for f in sim.ferries:
-		if f.berth in [Ferry.Berth.WORKING, Ferry.Berth.FREE]:
+		if f.berth in [FerryLayUp.Berth.WORKING, FerryLayUp.Berth.FREE]:
 			continue
 		var berth := Vector2i(f.here().town.id, f.tie_up)
 		if reserved.has(berth):

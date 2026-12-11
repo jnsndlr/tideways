@@ -336,20 +336,20 @@ func _build_rows() -> Array:
 		rows.append(["Walk-ons waiting", ""])
 		rows.append(["Holding capacity", "%d car spaces" % term.capacity()])
 		rows.append(["Slips", ""])
-		if term.refit_stage != Terminal.RefitStage.NONE:
+		if term.refit_stage != TerminalRefit.Stage.NONE:
 			var stage: String = {
-				Terminal.RefitStage.CLEARING: "Slip closed · waiting for it to clear",
-				Terminal.RefitStage.ARRIVING: "Crane scow coming in",
-				Terminal.RefitStage.WORKING:
+				TerminalRefit.Stage.CLEARING: "Slip closed · waiting for it to clear",
+				TerminalRefit.Stage.ARRIVING: "Crane scow coming in",
+				TerminalRefit.Stage.WORKING:
 				(
 					"Driving piles for the new slip"
 					if term.refit_new
 					else "Driving new dolphins and wing walls"
 				),
-				Terminal.RefitStage.LEAVING: "Crane scow leaving",
+				TerminalRefit.Stage.LEAVING: "Crane scow leaving",
 			}[term.refit_stage]
 			rows.append(["New slip" if term.refit_new else "Slip refit", stage])
-			if term.refit_stage != Terminal.RefitStage.CLEARING:
+			if term.refit_stage != TerminalRefit.Stage.CLEARING:
 				rows.append(["Slip opens in" if term.refit_new else "Slip reopens in", ""])
 		rows.append(["Lanes", ""])
 		if isl.lane_extension_price > 0 and term.has_service():
@@ -422,7 +422,7 @@ func _slips_text(isl: MapData.Town) -> String:
 		if slip.tie_up:
 			var boat := "free"
 			for f: Ferry in sim.ferries:
-				if f.berth != Ferry.Berth.WORKING and f.here().town == isl and f.tie_up == i:
+				if f.berth != FerryLayUp.Berth.WORKING and f.here().town == isl and f.tie_up == i:
 					boat = f.ferry_name
 			parts.append("Tie-up (%s): %s" % [slip.size_name(), boat])
 			continue

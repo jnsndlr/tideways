@@ -16,7 +16,7 @@ func run() -> void:
 	var view := FerryView.new(ferry)
 	ferry.add_child(view)
 	check_hull(view, ferry)
-	ferry.state = Ferry.State.LOADING
+	ferry.state = FerryVoyage.State.LOADING
 	ferry.advance_service(0.0)
 	check_gates(view, false, true)
 	ferry.remove_child(view)

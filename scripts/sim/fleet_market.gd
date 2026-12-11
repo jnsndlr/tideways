@@ -187,7 +187,7 @@ func sell_ferry(f: Ferry) -> bool:
 	if pts.size() < 2:
 		f.queue_free()
 		return true
-	f.berth = Ferry.Berth.DELIVERING
+	f.berth = FerryLayUp.Berth.DELIVERING
 	var tug := DeliveryTow.new()
 	sim.add_child(tug)
 	tug.setup(sim, f, pts, true)

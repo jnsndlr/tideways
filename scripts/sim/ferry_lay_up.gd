@@ -51,6 +51,10 @@ func in_service() -> bool:
 
 
 func can_sell() -> bool:
+	return is_laid_up()
+
+
+func is_laid_up() -> bool:
 	return berth == Berth.TIED_UP and not between_sailings() and not return_requested
 
 

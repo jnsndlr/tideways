@@ -31,24 +31,28 @@ func _run() -> void:
 	_enqueue(ferry.here(), 2)
 	for tick in 18000:
 		_step(ferry)
-		if ferry.state == Ferry.State.SAILING and ferry.aboard.size() == 1 and ferry.traveled > 30:
+		if (
+			ferry.state == FerryVoyage.State.SAILING
+			and ferry.aboard.size() == 1
+			and ferry.traveled > 30
+		):
 			break
 	check(
-		ferry.state == Ferry.State.SAILING and ferry.aboard.size() == 1,
+		ferry.state == FerryVoyage.State.SAILING and ferry.aboard.size() == 1,
 		"Sail with a paid vehicle on the new circuit"
 	)
 	_check_slot(sim, slot, circuit)
 	for tick in 30000:
 		_step(ferry)
 		if (
-			ferry.state == Ferry.State.SAILING
+			ferry.state == FerryVoyage.State.SAILING
 			and ferry.here().town.id == 1
 			and ferry.destination().town.id == 2
 			and ferry.traveled > 30
 		):
 			break
 	check(
-		ferry.state == Ferry.State.SAILING and ferry.destination().town.id == 2,
+		ferry.state == FerryVoyage.State.SAILING and ferry.destination().town.id == 2,
 		"Sail the second leg toward the third terminal"
 	)
 	_check_slot(sim, slot, circuit)
@@ -91,7 +95,7 @@ func _check_arrival(sim: Simulation, copy: Simulation) -> void:
 	for tick in 18000:
 		_step(sim.ferries[0])
 		_step(copy.ferries[0])
-		if sim.ferries[0].state != Ferry.State.SAILING:
+		if sim.ferries[0].state != FerryVoyage.State.SAILING:
 			break
 	check(
 		copy.ferries[0].here().town.key == sim.ferries[0].here().town.key, "Land at the same call"
@@ -102,8 +106,8 @@ func _check_arrival(sim: Simulation, copy: Simulation) -> void:
 	)
 	check(
 		(
-			sim.ferries[0].state == Ferry.State.UNLOADING
-			and copy.ferries[0].state == Ferry.State.UNLOADING
+			sim.ferries[0].state == FerryVoyage.State.UNLOADING
+			and copy.ferries[0].state == FerryVoyage.State.UNLOADING
 		),
 		"Both ferries begin unloading on the same tick"
 	)

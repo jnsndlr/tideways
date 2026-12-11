@@ -9,16 +9,19 @@ func _record(session: WorldSession) -> void:
 	var deadline := Time.get_ticks_msec() + 300000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if ferry.state == Ferry.State.SAILING and ferry.destination().town.id == ferry.stops[0]:
+		if (
+			ferry.state == FerryVoyage.State.SAILING
+			and ferry.destination().town.id == ferry.stops[0]
+		):
 			break
-	if ferry.state != Ferry.State.SAILING or ferry.destination().town.id != ferry.stops[0]:
+	if ferry.state != FerryVoyage.State.SAILING or ferry.destination().town.id != ferry.stops[0]:
 		_fail_review("Did not reach the return crossing")
 		return
 	var minute := posmod(ceili(session.sim.abs_minutes()) + 420, Timetable.DAY)
 	ferry.set_timetable([minute])
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if ferry.between_sailings() and ferry.berth == Ferry.Berth.TIED_UP:
+		if ferry.between_sailings() and ferry.berth == FerryLayUp.Berth.TIED_UP:
 			session.hud.set_speed(2)
 			await _record_checkpoint(session, ferry)
 			return
@@ -39,8 +42,8 @@ func _follow_receipts(sim: Simulation, _initial: Dictionary) -> Dictionary:
 	var deadline := Time.get_ticks_msec() + 300000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		returned = returned or ferry.berth == Ferry.Berth.TO_WORKING
-		if departure.is_empty() and ferry.state == Ferry.State.SAILING:
+		returned = returned or ferry.berth == FerryLayUp.Berth.TO_WORKING
+		if departure.is_empty() and ferry.state == FerryVoyage.State.SAILING:
 			var manifest: Array = FerryVehicleManifest.capture(ferry)
 			# Deck cells identify physical cars even if two boarding animations finish together.
 			manifest.sort_custom(func(a: Dictionary, b: Dictionary): return a.slot < b.slot)
@@ -57,7 +60,7 @@ func _follow_receipts(sim: Simulation, _initial: Dictionary) -> Dictionary:
 					"destination": ferry.destination().town.key,
 				}
 			)
-		elif not departure.is_empty() and ferry.state == Ferry.State.LOADING:
+		elif not departure.is_empty() and ferry.state == FerryVoyage.State.LOADING:
 			if exits.size() != departure.manifest.size() or exits.is_empty():
 				return {}
 			departure.exits = exits

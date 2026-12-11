@@ -69,7 +69,9 @@ func _process(_delta: float) -> bool:
 		if not sim.reschedule(hiyu, hiyu.stops, evening):
 			return _fail("Refused Hiyu's evening sailing")
 		return false
-	var sailing := rhodo.state == Ferry.State.SAILING and rhodo.berth == Ferry.Berth.WORKING
+	var sailing := (
+		rhodo.state == FerryVoyage.State.SAILING and rhodo.berth == FerryLayUp.Berth.WORKING
+	)
 	if sailing and not _was_sailing and rhodo.stops[0] == madrona.town.id and rhodo.call == 1:
 		var due := float(_times[_departures % 2])
 		var now := fmod(sim.minutes, 1440.0)
@@ -83,7 +85,7 @@ func _process(_delta: float) -> bool:
 	_was_sailing = sailing
 	match phase:
 		0:
-			if _departures == 1 and rhodo.berth == Ferry.Berth.TIED_UP:
+			if _departures == 1 and rhodo.berth == FerryLayUp.Berth.TIED_UP:
 				print("%s: %s" % [sim.clock_text(), rhodo.status_text()])
 				if not rhodo.between_sailings() or not rhodo.in_service():
 					return _fail("Tied up but not between sailings")
@@ -100,7 +102,7 @@ func _process(_delta: float) -> bool:
 			if _departures == 2:
 				phase = 2
 		2:
-			if rhodo.berth == Ferry.Berth.TIED_UP and rhodo.here() == madrona:
+			if rhodo.berth == FerryLayUp.Berth.TIED_UP and rhodo.here() == madrona:
 				print("%s: after the last sailing · %s" % [sim.clock_text(), rhodo.status_text()])
 				phase = 3
 		3:
@@ -114,10 +116,10 @@ func _process(_delta: float) -> bool:
 				_continuous_service_at = sim.abs_minutes()
 				phase = 4
 				return false
-			if rhodo.berth != Ferry.Berth.TIED_UP:
+			if rhodo.berth != FerryLayUp.Berth.TIED_UP:
 				return _fail("Left the tie-up overnight (%s)" % rhodo.status_text())
 		4:
-			if rhodo.berth == Ferry.Berth.WORKING:
+			if rhodo.berth == FerryLayUp.Berth.WORKING:
 				print("TEST PASSED")
 				quit(0)
 				return true

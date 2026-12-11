@@ -145,7 +145,7 @@ func _occupied_slip() -> void:
 	arriving.advance_service(DT)
 	check(arriving.occupied_slip_blocker() == resident, "Sailing step records the occupied slip")
 	check(is_zero_approx(arriving.hold), "Stop at the offshore hold line")
-	resident.berth = Ferry.Berth.FREE
+	resident.berth = FerryLayUp.Berth.FREE
 	for repeat in 2:
 		check(rule.occupant_to_wait_for() == null, "Observe the released slip")
 		check(
@@ -165,7 +165,7 @@ func _run() -> void:
 	_enqueue(f.here(), 4)
 	for step in 15000:
 		_step(f)
-		if f.state == Ferry.State.SAILING and f.traveled > 140:
+		if f.state == FerryVoyage.State.SAILING and f.traveled > 140:
 			break
 	check(f.aboard.size() == 1, "A paid vehicle is aboard at the lay-up request")
 	f.set_timetable([420, 790])
@@ -176,15 +176,15 @@ func _run() -> void:
 		if f.shifting() and f.lay_up.shift.distance > 40:
 			break
 	check(
-		f.berth == Ferry.Berth.TO_TIE_UP and f.shifting(),
+		f.berth == FerryLayUp.Berth.TO_TIE_UP and f.shifting(),
 		"Unload and maneuver toward the reserved tie-up"
 	)
 	_check_point(sim, "moving to the berth")
 	for step in 8000:
 		_step(f)
-		if f.berth == Ferry.Berth.TIED_UP:
+		if f.berth == FerryLayUp.Berth.TIED_UP:
 			break
-	check(f.berth == Ferry.Berth.TIED_UP, "Reach the parking slip")
+	check(f.berth == FerryLayUp.Berth.TIED_UP, "Reach the parking slip")
 	check(f.aboard.is_empty() and f.passengers_aboard.is_empty(), "Lay Up unloads before parking")
 	check(f.can_sell(), "The emptied ferry is eligible for sale")
 	_check_point(sim, "parked")
@@ -193,14 +193,14 @@ func _run() -> void:
 		_step(f)
 		if f.shifting() and f.lay_up.shift.distance > 40:
 			break
-	check(f.berth == Ferry.Berth.TO_WORKING, "Return toward the working slip")
+	check(f.berth == FerryLayUp.Berth.TO_WORKING, "Return toward the working slip")
 	_check_point(sim, "returning to service")
 	for step in 8000:
 		_step(f)
-		if f.berth == Ferry.Berth.WORKING:
+		if f.berth == FerryLayUp.Berth.WORKING:
 			break
 	check(
-		f.berth == Ferry.Berth.WORKING and not f.manual and f.timetable == [420, 790],
+		f.berth == FerryLayUp.Berth.WORKING and not f.manual and f.timetable == [420, 790],
 		"Restore the original two-stop timetable"
 	)
 	sim.free()
@@ -210,10 +210,10 @@ func _run() -> void:
 	hull.request_lay_up(hull.destination().town.id)
 	for step in 10000:
 		_step(hull)
-		if hull.state == Ferry.State.SAILING and hull.traveled > 100:
+		if hull.state == FerryVoyage.State.SAILING and hull.traveled > 100:
 			break
 	check(
-		hull.state == Ferry.State.SAILING and hull.aboard.is_empty(),
+		hull.state == FerryVoyage.State.SAILING and hull.aboard.is_empty(),
 		"Sail empty to the selected lay-up"
 	)
 	_check_point(empty, "sailing empty to lay-up")
@@ -230,14 +230,14 @@ func _check_explicit_tie_up() -> void:
 	_enqueue(f.here(), 4)
 	for step in 15000:
 		_step(f)
-		if f.state == Ferry.State.SAILING and f.traveled > 140:
+		if f.state == FerryVoyage.State.SAILING and f.traveled > 140:
 			break
 	var destination := f.destination()
 	check(f.aboard.size() == 1, "A vehicle is aboard before the explicit Move")
 	check(f.order_move(destination.town.id, f.free_tie_up(destination)), "Order a direct tie-up")
 	for step in 16000:
 		_step(f)
-		if f.berth == Ferry.Berth.TIED_UP:
+		if f.berth == FerryLayUp.Berth.TIED_UP:
 			break
 	check(f.held_aboard() and f.aboard.size() == 1, "Direct Move keeps the vehicle aboard")
 	check(not f.can_sell(), "A ferry with a held vehicle cannot be sold")
@@ -256,21 +256,21 @@ func _check_scheduled_return() -> void:
 	# Switch to a long interval after the return leg has started.
 	for tick in 30000:
 		_step(f)
-		if f.state == Ferry.State.SAILING and f.destination().town.id == f.stops[0]:
+		if f.state == FerryVoyage.State.SAILING and f.destination().town.id == f.stops[0]:
 			break
 	var minute := posmod(ceili(live.abs_minutes()) + 600, Timetable.DAY)
 	var saw_outward_shift := false
 	f.set_timetable([minute])
 	for tick in 30000:
 		_step(f)
-		if not saw_outward_shift and f.berth == Ferry.Berth.TO_TIE_UP and f.shifting():
+		if not saw_outward_shift and f.berth == FerryLayUp.Berth.TO_TIE_UP and f.shifting():
 			_check_gap_motion(live, make_world)
 			saw_outward_shift = true
-		if f.berth == Ferry.Berth.TIED_UP:
+		if f.berth == FerryLayUp.Berth.TIED_UP:
 			break
 	check(saw_outward_shift, "Observe the automatic shift away from the ramp")
 	check(
-		f.between_sailings() and f.berth == Ferry.Berth.TIED_UP,
+		f.between_sailings() and f.berth == FerryLayUp.Berth.TIED_UP,
 		"Timetable automatically parks the ferry"
 	)
 	var previous := SaveGame._path
@@ -301,19 +301,19 @@ func _check_scheduled_return() -> void:
 			for tick in 50000:
 				_step(f)
 				_step(other)
-				if not saw_return and f.berth == Ferry.Berth.TO_WORKING and f.shifting():
+				if not saw_return and f.berth == FerryLayUp.Berth.TO_WORKING and f.shifting():
 					_check_gap_motion(live, make_world)
 					saw_return = true
 				if (
 					other.berth != f.berth
 					or other.state != f.state
-					or f.state == Ferry.State.SAILING
+					or f.state == FerryVoyage.State.SAILING
 				):
 					break
 			check(saw_return, "Observe the automatic return shift")
 			check(
 				(
-					f.state == Ferry.State.SAILING
+					f.state == FerryVoyage.State.SAILING
 					and other.state == f.state
 					and other.berth == f.berth
 				),
