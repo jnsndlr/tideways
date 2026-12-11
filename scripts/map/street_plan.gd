@@ -169,7 +169,7 @@ func _lay_out(isl: MapData.Town, sq: Vector3) -> void:
 	)
 	var linked: Array = []
 	for n: int in near:
-		var pts := _straight(sq, nodes[n])
+		var pts := _square_link(sq, nodes[n])
 		if not pts.is_empty() and not _crosses(pts, square, n):
 			edges.append({a = square, b = n, zone = Zone.CORE, pts = pts})
 			linked.append(n)
@@ -304,14 +304,30 @@ func _add_node(p: Vector3, zone: int) -> int:
 
 
 ## Ground points along a to b, or empty if the street would leave land or climb too steeply.
-func _straight(a: Vector3, b: Vector3) -> PackedVector3Array:
+func _square_link(a: Vector3, b: Vector3) -> PackedVector3Array:
+	# A candidate node can be beside the terminal while the street to it cuts
+	# across the holding lanes. Bend that link inland before grading the road.
+	var back := _isl.lot_xform() * Vector3(0, Layout.LOT_Y, Layout.LOT_BACK)
+	var side := _isl.lateral() * _isl.lot_half_width
+	var crossing: Variant = Geometry2D.segment_intersects_segment(
+		Vector2(a.x, a.z),
+		Vector2(b.x, b.z),
+		Vector2(back.x - side.x, back.z - side.z),
+		Vector2(back.x + side.x, back.z + side.z)
+	)
+	var margin := RoadGeometry.HALF_WIDTH + Terrain.ROAD_SLOPE_MAX
+	var turn := a + _isl.lateral() * (b - a).dot(_isl.lateral()) - _isl.dock_dir * margin
 	var flat := Vector2(b.x - a.x, b.z - a.z).length()
 	if flat < 1.0 or absf(b.y - a.y) > flat * MAX_GRADE:
 		return PackedVector3Array()
 	var n := maxi(2, ceili(flat / STEP))
 	var pts := PackedVector3Array()
 	for s in n + 1:
-		var p := _ground(a.lerp(b, float(s) / n))
+		var t := float(s) / n
+		var p := a.lerp(b, t)
+		if crossing != null:
+			p = a.lerp(turn, t).lerp(turn.lerp(b, t), t)
+		p = _ground(p)
 		if p.y < LAND_H - 0.4:
 			return PackedVector3Array()
 		pts.append(p)

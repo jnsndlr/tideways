@@ -27,7 +27,9 @@ func _initialize() -> void:
 		for isl in map.towns:
 			if isl.road_main_a.is_empty():
 				continue
-			var failure := _check(isl, gen.terrain)
+			var failure := _check_holding_lot(isl, gen.terrain)
+			if failure.is_empty():
+				failure = _check(isl, gen.terrain)
 			if not failure.is_empty():
 				push_error("Seed %d, %s: %s" % [seed_value, isl.name, failure])
 				quit(1)
@@ -171,4 +173,27 @@ func _check(isl: MapData.Town, t: Terrain) -> String:
 				var under := -0.06 if line == main or line == isl.road_main_b else -0.2
 				if gap < under or gap > RoadMesh.SKIRT:
 					return "ground %.2f m under the shoulder at %s (%+.0f m across)" % [gap, p, v]
+	return ""
+
+
+## On seed 123 the nearest street node was outside each lot at Bramble Bay
+## and Driftwood, but the road from the square crossed the holding lanes.
+func _check_holding_lot(town: MapData.Town, terrain: Terrain) -> String:
+	var lot := town.lot_xform()
+	var local := lot.affine_inverse()
+	var joined := false
+	for road in town.road_lanes:
+		if road[0].distance_to(town.road_main_a[-1]) < 0.01:
+			joined = true
+		for point in road:
+			var p := local * point
+			if absf(p.x) < town.lot_half_width and p.z > Layout.LOT_BACK and p.z < Layout.LOT_FRONT:
+				return "town road crosses the holding lot at %s" % point
+	if not joined and not town.road_lanes.is_empty():
+		return "the square lost its connection to the streets"
+	for x in range(-int(town.lot_half_width), int(town.lot_half_width) + 1):
+		for u in range(int(Layout.LOT_BACK), int(Layout.LOT_FRONT) + 1):
+			var point := lot * Vector3(x, Layout.LOT_Y, u)
+			if terrain.height_v(point) > town.lot_y:
+				return "graded ground rises through the holding lot at %s" % point
 	return ""
