@@ -38,6 +38,8 @@ func _trailer_leaving_lane(follower_first: bool) -> void:
 	var copy := _world()
 	var hull := copy.ferries[0]
 	var target := hull.here()
+	copy.ledger = CompanyLedgerSnapshot.restore(saved.ledger, copy.map.routes)
+	check(CompanyClockSnapshot.restore(saved.clock, copy), "Reopen at the paid dispatch tick")
 	var ok := TerminalHoldingSnapshot.restore(
 		saved.lots[port.town.key], target, VehicleFactory.from_parts
 	)
@@ -60,10 +62,25 @@ func _trailer_leaving_lane(follower_first: bool) -> void:
 			"The lane head still follows the departing truck"
 		)
 		check(_save(hull).lots == saved.lots, "Continue preserves the moving queue")
+		check(copy.cars_today == 1 and copy.revenue_today == 54, "The truck remains paid once")
 		for i in 12:
 			_step(ferry)
 			_step(hull)
 			check(follower.position.is_equal_approx(next.position), "Match the next queue movement")
+		for frame in LIMIT:
+			if next in ferry.aboard and follower in hull.aboard:
+				break
+			_step(ferry)
+			_step(hull)
+		check(next in ferry.aboard and follower in hull.aboard, "Both followers reach the deck")
+		check(
+			(
+				copy.cars_today == 2
+				and copy.revenue_today == 72
+				and copy.revenue_today == live.revenue_today
+			),
+			"Only the following sedan adds a fare after Continue"
+		)
 	copy.free()
 	live.free()
 
