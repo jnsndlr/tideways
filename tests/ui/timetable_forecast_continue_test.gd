@@ -40,9 +40,9 @@ func save_edit() -> bool:
 	session.hud.set_speed(Hud.Speed.FAST)
 	for frame in 2400:
 		await process_frame
-		if ferry.state == Ferry.State.SAILING and ferry.traveled > 80.0:
+		if ferry.state == FerryVoyage.State.SAILING and ferry.traveled > 80.0:
 			break
-	if ferry.state != Ferry.State.SAILING:
+	if ferry.state != FerryVoyage.State.SAILING:
 		return fail("The opening ferry never left the dock")
 	session.hud.set_speed(0)
 	active = ferry.stops.duplicate()
@@ -58,7 +58,7 @@ func save_edit() -> bool:
 
 func pending_matches(ferry: Ferry) -> bool:
 	return (
-		ferry.state == Ferry.State.SAILING
+		ferry.state == FerryVoyage.State.SAILING
 		and ferry.stops == active
 		and ferry.timetable.is_empty()
 		and ferry.next_stops == pending
@@ -82,7 +82,7 @@ func check_activation() -> bool:
 		ferry.stops != pending
 		or ferry.timetable != times
 		or ferry.here().town.id != pending[0]
-		or ferry.state == Ferry.State.SAILING
+		or ferry.state == FerryVoyage.State.SAILING
 		or ferry.planned_daily_cost() != quote
 	):
 		return fail("The plan did not activate with the same quote at the next call")

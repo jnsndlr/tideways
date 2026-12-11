@@ -38,7 +38,7 @@ func _process(_delta: float) -> bool:
 	if frames < 30:
 		return false
 	var f: Ferry = main.sim.ferries[0]
-	if f.state != Ferry.State.SAILING or f.speed < f.fc.cruise * 0.8:
+	if f.state != FerryVoyage.State.SAILING or f.speed < f.fc.cruise * 0.8:
 		Engine.time_scale = 8.0
 		return false
 	Engine.time_scale = 1.0

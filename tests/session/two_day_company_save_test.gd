@@ -65,7 +65,7 @@ func _run() -> void:
 				"Minute %d: save while %s, berth %d, cars %d, boarding %d, route %s"
 				% [
 					minute,
-					Ferry.State.keys()[ferry.state],
+					FerryVoyage.State.keys()[ferry.state],
 					ferry.berth,
 					ferry.aboard.size(),
 					ferry.boarding.count,

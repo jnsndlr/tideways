@@ -796,7 +796,7 @@ func _dress_terminal(terminal: Terminal, frames: BuildFrameBudget = null) -> voi
 
 
 func _start_refit_crew(terminal: Terminal) -> void:
-	if terminal.refit_stage == Terminal.RefitStage.NONE:
+	if terminal.refit_stage == TerminalRefit.Stage.NONE:
 		return
 	terminal.refit_changed.disconnect(_start_refit_crew.bind(terminal))
 	var delivery := RefitCrew.Delivery.new()

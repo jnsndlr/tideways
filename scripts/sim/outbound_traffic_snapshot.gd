@@ -82,7 +82,7 @@ static func restore(rows: Array, sim: Simulation, make_vehicle: Callable) -> boo
 			var ferry: Ferry = ferries.get(row.last_sent_by)
 			if (
 				ferry == null
-				or ferry.state != Ferry.State.UNLOADING
+				or ferry.state != FerryVoyage.State.UNLOADING
 				or not ferry.dock_service.resume_outbound_leader(car)
 			):
 				return false

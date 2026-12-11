@@ -159,7 +159,7 @@ func _record(session: WorldSession) -> void:
 			continue
 		for boat in session.sim.ferries:
 			if (
-				boat.state == Ferry.State.SAILING
+				boat.state == FerryVoyage.State.SAILING
 				and not boat.aboard.is_empty()
 				and boat.traveled > boat.run_length() * 0.38
 				and boat.traveled < boat.run_length() * 0.62
@@ -199,7 +199,7 @@ func _record_checkpoint(session: WorldSession, ferry: Ferry) -> void:
 
 
 func _working_with_cars(boat: Ferry) -> bool:
-	return boat.berth == Ferry.Berth.WORKING and not boat.aboard.is_empty()
+	return boat.berth == FerryLayUp.Berth.WORKING and not boat.aboard.is_empty()
 
 
 func _buy_ferry_from_catalogue(session: WorldSession) -> bool:

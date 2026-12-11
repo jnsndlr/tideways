@@ -41,7 +41,7 @@ func _process(_delta: float) -> bool:
 			return _fail("couldn't buy a second slip at Madrona")
 		second = madrona.town.slips.size() - 1
 		# Built at once.
-		madrona.refit_stage = Terminal.RefitStage.WORKING
+		madrona.refit_stage = TerminalRefit.Stage.WORKING
 		madrona.refit_remaining = Terminal.REFIT_DEPARTURE + 0.01
 		return false
 	if frames == 8:
@@ -60,7 +60,11 @@ func _process(_delta: float) -> bool:
 		return false
 	var at := {}
 	for f in sim.ferries:
-		if f.berth == Ferry.Berth.WORKING and f.state != Ferry.State.SAILING and f.here() == madrona:
+		if (
+			f.berth == FerryLayUp.Berth.WORKING
+			and f.state != FerryVoyage.State.SAILING
+			and f.here() == madrona
+		):
 			var i := f.slip_at(madrona)
 			if at.has(i):
 				return _fail("%s and %s both alongside slip %d" % [at[i].ferry_name, f.ferry_name, i])

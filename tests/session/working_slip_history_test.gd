@@ -71,10 +71,10 @@ func _run() -> void:
 	_enqueue(ferry.here(), 3)
 	for frame in 14000:
 		_step(ferry)
-		if ferry.state == Ferry.State.SAILING and ferry.traveled > 130:
+		if ferry.state == FerryVoyage.State.SAILING and ferry.traveled > 130:
 			break
 	check(
-		ferry.state == Ferry.State.SAILING and ferry.aboard.size() == 1,
+		ferry.state == FerryVoyage.State.SAILING and ferry.aboard.size() == 1,
 		"Depart with a paid manifest for the reassigned berth"
 	)
 	var moving := _save(sim)
@@ -83,12 +83,12 @@ func _run() -> void:
 		for frame in 20000:
 			_step(ferry)
 			_step(resumed.ferries[0])
-			if ferry.state == Ferry.State.UNLOADING:
+			if ferry.state == FerryVoyage.State.UNLOADING:
 				break
 		var arrived := resumed.ferries[0]
 		check(
 			(
-				arrived.state == Ferry.State.UNLOADING
+				arrived.state == FerryVoyage.State.UNLOADING
 				and arrived.here().town.slip_index(route.id) == 1
 			),
 			"Reopened ferry lands at the purchased working slip"

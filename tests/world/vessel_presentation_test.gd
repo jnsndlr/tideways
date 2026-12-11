@@ -71,7 +71,7 @@ func check_held_ferry(ferry: Ferry) -> void:
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	cam.make_current()
-	ferry.berth = Ferry.Berth.TIED_UP
+	ferry.berth = FerryLayUp.Berth.TIED_UP
 	ferry.passengers_aboard.append({"dest": 0})
 	ferry.advance_service(0.0)
 	check(ferry.held_aboard() and ferry.get_child_count() == 0, "Holding travelers needs no art")

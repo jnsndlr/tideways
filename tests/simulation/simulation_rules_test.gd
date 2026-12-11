@@ -155,7 +155,7 @@ func loading_ferry(route: MapData.Route, a: Terminal, b: Terminal) -> Ferry:
 	boat.fc = Scenes.launch_options.simulation.hulls.of(1)
 	boat.term_a = a
 	boat.term_b = b
-	boat.state = Ferry.State.LOADING
+	boat.state = FerryVoyage.State.LOADING
 	boat.at_a = true
 	return boat
 

@@ -45,9 +45,14 @@ func _process(_delta: float) -> bool:
 	var heron := sim.ferries[1]
 	if frames == 5:
 		return _set_up(sim, hiyu, heron)
-	var heron_held: bool = heron.state == Ferry.State.SAILING and heron.destination() == shared \
-		and heron.speed < 0.2 and heron._waiting_for == hiyu \
-		and hiyu.state != Ferry.State.SAILING and hiyu.here() == shared
+	var heron_held: bool = (
+		heron.state == FerryVoyage.State.SAILING
+		and heron.destination() == shared
+		and heron.speed < 0.2
+		and heron._waiting_for == hiyu
+		and hiyu.state != FerryVoyage.State.SAILING
+		and hiyu.here() == shared
+	)
 	if heron_held:
 		print("%s: the Heron holds %.0f m off %s while the Hiyu is alongside (planned in %s)" % [
 			sim.clock_text(), heron.path_left(), shared.town.name, sim.clock_text(_heron_in)])

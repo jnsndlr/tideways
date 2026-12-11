@@ -80,7 +80,7 @@ func _process(_delta: float) -> bool:
 
 
 func _start_hold(sim: Simulation, boat: Ferry) -> bool:
-	if boat.state != Ferry.State.SAILING or boat.traveled < 250.0 or boat.path_left() < 500.0:
+	if boat.state != FerryVoyage.State.SAILING or boat.traveled < 250.0 or boat.path_left() < 500.0:
 		return false
 	if not boat.order_hold():
 		return _fail("The sailing ferry refused the open-water hold")
@@ -112,8 +112,8 @@ func _check_hold(sim: Simulation, boat: Ferry) -> bool:
 func _turn_back(sim: Simulation, rhodo: Ferry) -> bool:
 	# Under way, a good way out, with someone aboard bound across.
 	if (
-		rhodo.berth == Ferry.Berth.WORKING
-		and rhodo.state == Ferry.State.SAILING
+		rhodo.berth == FerryLayUp.Berth.WORKING
+		and rhodo.state == FerryVoyage.State.SAILING
 		and rhodo.traveled > 250.0
 		and rhodo.path_left() > 250.0
 		and (not rhodo.aboard.is_empty() or not rhodo.passengers_aboard.is_empty())
@@ -170,7 +170,7 @@ func _check_landing(sim: Simulation, rhodo: Ferry) -> bool:
 	if _check_turn(sim, rhodo):
 		return true
 	if (
-		rhodo.state == Ferry.State.LOADING
+		rhodo.state == FerryVoyage.State.LOADING
 		and rhodo.manual_orders.landed
 		and rhodo.aboard.is_empty()
 		and rhodo.passengers_aboard.is_empty()
@@ -206,7 +206,7 @@ func _check_landing(sim: Simulation, rhodo: Ferry) -> bool:
 
 
 func _return_to_service(sim: Simulation, rhodo: Ferry) -> bool:
-	if rhodo.state == Ferry.State.SAILING:
+	if rhodo.state == FerryVoyage.State.SAILING:
 		return _fail("She sailed while under manual orders")
 	if frames - _mark > 1200:
 		if rhodo.in_service():
@@ -220,7 +220,7 @@ func _return_to_service(sim: Simulation, rhodo: Ferry) -> bool:
 func _check_departure(sim: Simulation, rhodo: Ferry) -> bool:
 	if rhodo.manual:
 		return _fail("Still manual after Return to service")
-	if rhodo.state == Ferry.State.SAILING and rhodo.berth == Ferry.Berth.WORKING:
+	if rhodo.state == FerryVoyage.State.SAILING and rhodo.berth == FerryLayUp.Berth.WORKING:
 		_log(sim, "Rhododendron back on her stops: " + rhodo.status_text())
 		phase = 4
 	return false
@@ -229,8 +229,8 @@ func _check_departure(sim: Simulation, rhodo: Ferry) -> bool:
 func _move_to_tie_up(sim: Simulation, hiyu: Ferry) -> bool:
 	# Hiyu, alongside away from Madrona: to Madrona's tie-up.
 	if (
-		hiyu.berth == Ferry.Berth.WORKING
-		and hiyu.state == Ferry.State.LOADING
+		hiyu.berth == FerryLayUp.Berth.WORKING
+		and hiyu.state == FerryVoyage.State.LOADING
 		and not hiyu.here().town.key.begins_with("island-2/")
 	):
 		var madrona := -1
@@ -254,7 +254,7 @@ func _move_to_tie_up(sim: Simulation, hiyu: Ferry) -> bool:
 
 func _check_tie_up(sim: Simulation, hiyu: Ferry) -> bool:
 	if (
-		hiyu.berth == Ferry.Berth.TIED_UP
+		hiyu.berth == FerryLayUp.Berth.TIED_UP
 		and hiyu.tie_up == _origin
 		and hiyu.here().town.id == _bound
 	):
@@ -265,7 +265,7 @@ func _check_tie_up(sim: Simulation, hiyu: Ferry) -> bool:
 
 
 func _check_service(sim: Simulation, hiyu: Ferry) -> bool:
-	if not hiyu.manual and hiyu.berth == Ferry.Berth.WORKING:
+	if not hiyu.manual and hiyu.berth == FerryLayUp.Berth.WORKING:
 		_log(sim, "Hiyu back in service: " + hiyu.status_text())
 		print("TEST PASSED")
 		quit(0)

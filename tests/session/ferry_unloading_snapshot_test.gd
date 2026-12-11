@@ -40,11 +40,11 @@ func _crossing(reverse: bool) -> void:
 	var initial_poses := []
 	for frame in 10000:
 		_advance(ferry)
-		if ferry.state == Ferry.State.SAILING:
+		if ferry.state == FerryVoyage.State.SAILING:
 			# A through booking retains its occupied cells after arrival.
 			stay.dest = port.town.id
 			ferry.passengers_aboard[0].dest = port.town.id
-		if ferry.state != Ferry.State.UNLOADING:
+		if ferry.state != FerryVoyage.State.UNLOADING:
 			continue
 		if landing.is_empty():
 			check(not ferry._ramp_down(), "Save while the apron is landing")

@@ -331,7 +331,11 @@ func _use(v: Vessel) -> bool:
 func _big_ferry(room: float) -> Ferry:
 	var best: Ferry = null
 	for f in sim.ferries:
-		if f.state != Ferry.State.SAILING or f.speed < f.fc.cruise * 0.8 or f.run_length() - f.traveled < room:
+		if (
+			f.state != FerryVoyage.State.SAILING
+			or f.speed < f.fc.cruise * 0.8
+			or f.run_length() - f.traveled < room
+		):
 			continue
 		if best == null or f.fc.size > best.fc.size:
 			best = f
@@ -342,7 +346,11 @@ func _arriving_ferry() -> Ferry:
 	var best: Ferry = null
 	for f in sim.ferries:
 		var rem := f.run_length() - f.traveled
-		if f.state == Ferry.State.SAILING and rem < 220.0 and (best == null or f.fc.size > best.fc.size):
+		if (
+			f.state == FerryVoyage.State.SAILING
+			and rem < 220.0
+			and (best == null or f.fc.size > best.fc.size)
+		):
 			best = f
 	return best
 
@@ -352,7 +360,7 @@ func _sail_near_traffic() -> Sailboat:
 		if s.state != Sailboat.State.SAILING:
 			continue
 		for f in sim.ferries:
-			if f.state == Ferry.State.SAILING and s.pos2().distance_to(f.pos2()) < 300.0:
+			if f.state == FerryVoyage.State.SAILING and s.pos2().distance_to(f.pos2()) < 300.0:
 				return s
 		for c in sim.marine.cargo_ships:
 			if s.pos2().distance_to(c.pos2()) < 420.0:

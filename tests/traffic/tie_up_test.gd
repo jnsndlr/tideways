@@ -35,14 +35,21 @@ func _process(_delta: float) -> bool:
 	if frames == 5:
 		Engine.time_scale = 6.0
 		rhodo.request_lay_up()
-		print("Day %d %s: %s asked to lay up (%s)" % [sim.day, sim.clock_text(), rhodo.ferry_name, rhodo.status_text()])
-	var at := hiyu.state != Ferry.State.SAILING and hiyu.here().town.key.begins_with("island-2/")
+		print(
+			(
+				"Day %d %s: %s asked to lay up (%s)"
+				% [sim.day, sim.clock_text(), rhodo.ferry_name, rhodo.status_text()]
+			)
+		)
+	var at := (
+		hiyu.state != FerryVoyage.State.SAILING and hiyu.here().town.key.begins_with("island-2/")
+	)
 	if at and not _hiyu_was:
 		hiyu_docks += 1
 	_hiyu_was = at
 	match phase:
 		0:
-			if rhodo.berth == Ferry.Berth.TIED_UP:
+			if rhodo.berth == FerryLayUp.Berth.TIED_UP:
 				var isl := rhodo.here().town
 				var off := rhodo.global_position.distance_to(isl.berth_center(rhodo.tie_up))
 				print("Day %d %s: %s tied up at %s, %.1f m from the tie-up's centre" % [sim.day, sim.clock_text(), rhodo.ferry_name, isl.name, off])
@@ -55,25 +62,29 @@ func _process(_delta: float) -> bool:
 				print("Hiyu docked at Madrona %d times while Rhododendron lay up" % (hiyu_docks - _mark))
 				# Both ferries are at the shared terminal. While Hiyu is moving
 				# between slips, a second movement must wait, in either direction.
-				hiyu.berth = Ferry.Berth.TO_TIE_UP
+				hiyu.berth = FerryLayUp.Berth.TO_TIE_UP
 				hiyu.begin_slip_shift(hiyu.slip_position(rhodo.tie_up))
 				if not rhodo._shift_blocked(false) or not rhodo._shift_blocked(true):
 					return _fail("Two ferries could start moving between nearby slips together")
 				hiyu.lay_up.shift.path = null
-				hiyu.berth = Ferry.Berth.WORKING
+				hiyu.berth = FerryLayUp.Berth.WORKING
 				rhodo.request_return()
 				phase = 2
-			elif rhodo.berth != Ferry.Berth.TIED_UP:
+			elif rhodo.berth != FerryLayUp.Berth.TIED_UP:
 				return _fail("Left the tie-up unasked")
 		2:
-			if rhodo.berth == Ferry.Berth.WORKING and rhodo.state == Ferry.State.SAILING:
+			if rhodo.berth == FerryLayUp.Berth.WORKING and rhodo.state == FerryVoyage.State.SAILING:
 				print("Day %d %s: %s back in service: %s" % [sim.day, sim.clock_text(), rhodo.ferry_name, rhodo.status_text()])
 				print("TEST PASSED")
 				quit(0)
 				return true
 	var both := 0
 	for f in sim.ferries:
-		if f.berth == Ferry.Berth.WORKING and f.state != Ferry.State.SAILING and f.here().town.key.begins_with("island-2/"):
+		if (
+			f.berth == FerryLayUp.Berth.WORKING
+			and f.state != FerryVoyage.State.SAILING
+			and f.here().town.key.begins_with("island-2/")
+		):
 			both += 1
 	if both > 1:
 		return _fail("Two boats at Madrona's working slip on frame %d" % frames)

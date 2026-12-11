@@ -82,13 +82,13 @@ func _process(_delta: float) -> bool:
 		print("%s · %s · forecast %.1f min" % [sim.clock_text(), hiyu.status_text(), hiyu.crossing_minutes()])
 		if not hiyu.off_shift() or hiyu.expenses.pending_crew > _crew_at_start + 0.01:
 			return _fail("Crew were paid waiting 40 min for her first sailing")
-	if hiyu.state == Ferry.State.UNLOADING and _unload_from < 0.0:
+	if hiyu.state == FerryVoyage.State.UNLOADING and _unload_from < 0.0:
 		_unload_from = sim.minutes
 		_unload_cars = hiyu.unloading.vehicles.size()
-	if hiyu.state == Ferry.State.LOADING and _unload_from >= 0.0:
+	if hiyu.state == FerryVoyage.State.LOADING and _unload_from >= 0.0:
 		print("  Unloaded %d cars at %s in %.1f min" % [_unload_cars, hiyu.here().town.name, sim.minutes - _unload_from])
 		_unload_from = -1.0
-	var sailing := hiyu.state == Ferry.State.SAILING
+	var sailing := hiyu.state == FerryVoyage.State.SAILING
 	if sailing and not _was_sailing:
 		var now := fmod(sim.minutes, 1440.0)
 		var from := hiyu.stops[(hiyu.call - 1 + hiyu.stops.size()) % hiyu.stops.size()]
