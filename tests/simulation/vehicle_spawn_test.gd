@@ -32,7 +32,8 @@ func run() -> void:
 	check_queue_parking()
 	check_parking_trailer_clearance()
 	check_booth_crossing()
-	check_adjacent_turns()
+	check_adjacent_turns(false)
+	check_adjacent_turns(true)
 	check_opposing_booth_turn(false)
 	check_opposing_booth_turn(true)
 	check_boarding_approaches()
@@ -411,10 +412,11 @@ func check_booth_crossing() -> void:
 	sim.free()
 
 
-func check_adjacent_turns() -> void:
+func check_adjacent_turns(long_body: bool) -> void:
 	const Contacts := preload("res://tests/traffic/vehicle_contact_samples.gd")
 	var sim := make_world()
-	var first := VehicleFactory.from_parts(false, "sedan_sport", 0)
+	var model := "truck_reefer" if long_body else "sedan_sport"
+	var first := VehicleFactory.from_parts(long_body, model, 0)
 	var second := VehicleFactory.from_parts(false, "sedan_modern", 0)
 	for car: Vehicle in [first, second]:
 		car.road_traffic = sim.road_traffic
@@ -425,6 +427,16 @@ func check_adjacent_turns() -> void:
 	second.drive(PackedVector3Array([Vector3.ZERO, Vector3(20, 0, 2.4)]))
 	first.entering_lot = true
 	second.entering_lot = true
+	if long_body:
+		var start := second.position
+		var delta := 4.0 / 30.0
+		second.advance_service(delta)
+		expect(
+			is_equal_approx(second.position.distance_to(start), second.speed * delta),
+			"A truck spanning both booth approaches does not reserve an empty aisle"
+		)
+		sim.free()
+		return
 	var clear := true
 	for step in 10:
 		if first.path.is_empty():
