@@ -11,10 +11,61 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_midnight()
+	_trailer_leaving_lane(false)
+	_trailer_leaving_lane(true)
 	_castaway_pose()
 	_run_case(false)
 	_run_case(true)
 	finish()
+
+
+func _trailer_leaving_lane(follower_first: bool) -> void:
+	var live := _world()
+	var ferry := live.ferries[0]
+	var port := ferry.here()
+	var rig := _enqueue(
+		port, VehicleFactory.from_parts(true, "tractor_day", 2, "trailer_container", 5)
+	)
+	var next := _enqueue(port, VehicleFactory.from_parts(false, "sedan_compact", 4))
+	if follower_first:
+		live.traffic.move_child(next, rig.get_index())
+	for frame in LIMIT:
+		_step(ferry)
+		if rig.fare_paid > 0:
+			break
+	check(next.leader == rig and not next.path.is_empty(), "The queue follows the paid truck")
+	var saved := _save(ferry)
+	var copy := _world()
+	var hull := copy.ferries[0]
+	var target := hull.here()
+	var ok := TerminalHoldingSnapshot.restore(
+		saved.lots[port.town.key], target, VehicleFactory.from_parts
+	)
+	check(ok, "Reopen the moving queue before installing the ferry")
+	if ok:
+		var bad: Dictionary = saved.voyage.duplicate(true)
+		bad.vehicles[0].boarding.before_lane_head = 2
+		check(
+			not FerryCrossingSnapshot.restore(bad, hull, VehicleFactory.from_parts),
+			"Reject malformed lane order before installing the paid truck"
+		)
+		ok = FerryCrossingSnapshot.restore(saved.voyage, hull, VehicleFactory.from_parts)
+		check(ok, "Reconnect the paid truck on the ramp")
+	if ok:
+		var follower := (
+			instance_from_id(target.lane_at_offset(next.lane_v).queue.front().vehicle_id) as Vehicle
+		)
+		check(
+			follower.leader != null and follower.leader == hull.dock_service.dispatch_leader,
+			"The lane head still follows the departing truck"
+		)
+		check(_save(hull).lots == saved.lots, "Continue preserves the moving queue")
+		for i in 12:
+			_step(ferry)
+			_step(hull)
+			check(follower.position.is_equal_approx(next.position), "Match the next queue movement")
+	copy.free()
+	live.free()
 
 
 func _castaway_pose() -> void:

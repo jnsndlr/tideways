@@ -3,6 +3,8 @@ extends RefCounted
 ## One holding lane. Runtime IDs connect waiting records to their vehicle nodes.
 ## Rules can also run with ordinary integer IDs, as on the ferry deck.
 
+const MAX_STOP_LINE := 13.0
+
 
 class WaitingVehicle:
 	var vehicle_id: int
@@ -14,6 +16,8 @@ class WaitingVehicle:
 
 
 var v: float
+## Temporary setback in metres from the normal waiting position during a wide turn.
+var stop_line := 0.0
 var queue: Array[WaitingVehicle] = []
 var enroute := 0
 ## Vehicles still driving toward this lane. A transfer retains its first lot arrival.

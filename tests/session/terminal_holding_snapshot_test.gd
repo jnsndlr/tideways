@@ -29,6 +29,7 @@ func _run() -> void:
 	_check_staging()
 	_check_moving_traffic()
 	_check_two_arrivals()
+	_check_setback()
 	_check_overnight_wait()
 	finish()
 
@@ -120,6 +121,36 @@ func _check_moving_traffic() -> void:
 				break
 			car.advance_service(0.05)
 		check(car.path.is_empty(), "Uninterrupted vehicle finishes parking")
+	live.free()
+
+
+func _check_setback() -> void:
+	var live := _world()
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	lane.stop_line = Layout.SLOT
+	var saved: Dictionary = _record(port).holding
+	var fresh := _world()
+	var target: Terminal = fresh.terminals[0]
+	var before := _record(target)
+	var damaged := saved.duplicate(true)
+	damaged.lanes.values()[0][0].stop_line = TerminalLane.MAX_STOP_LINE + 1.0
+	check(
+		not TerminalHoldingSnapshot.restore(damaged, target, VehicleFactory.from_parts),
+		"Refuse a stop line beyond the available staging area"
+	)
+	check(_record(target) == before, "A bad setback leaves the original lot intact")
+	check(
+		TerminalHoldingSnapshot.restore(saved, target, VehicleFactory.from_parts),
+		"Reopen a lane held short for a turning trailer"
+	)
+	var copy := target.lane_at_offset(lane.v)
+	check(copy.stop_line == Layout.SLOT, "Restore a partial setback on the same lane")
+	if not copy.queue.is_empty():
+		var car := instance_from_id(copy.queue[0].vehicle_id) as Vehicle
+		var expected := target.queue_position(copy.v, 0, car) - target.town.dock_dir * Layout.SLOT
+		check(car.position.is_equal_approx(expected), "Place the car behind the normal stop line")
+	fresh.free()
 	live.free()
 
 
