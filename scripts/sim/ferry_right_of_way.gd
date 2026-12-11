@@ -28,7 +28,7 @@ func advance_hold_distance(occupant: Ferry) -> float:
 ## there is moving between slips. A ferry already inside the hold line waits
 ## where she is until the manoeuvre is complete.
 func _shift_wait() -> float:
-	if ferry.berth != Ferry.Berth.WORKING:
+	if ferry.berth != FerryLayUp.Berth.WORKING:
 		return INF
 	var term := ferry.destination()
 	var dock := term.town.dock_center(ferry.route.id)
@@ -52,7 +52,7 @@ func _shift_wait() -> float:
 ## A ferry laid up in the destination slip or being towed there. Once nearly
 ## alongside, the arrival completes instead of entering a new offshore hold.
 func occupant_to_wait_for() -> Ferry:
-	if ferry.berth != Ferry.Berth.WORKING or ferry.path_left() < 60.0:
+	if ferry.berth != FerryLayUp.Berth.WORKING or ferry.path_left() < 60.0:
 		return null
 	var dest := ferry.destination()
 	return ferry.sim.occupant(dest, ferry.slip_at(dest), ferry)
@@ -63,7 +63,7 @@ func occupant_to_wait_for() -> Ferry:
 ## closed, and finishes her call).
 func refit_wait() -> float:
 	if (
-		ferry.berth != Ferry.Berth.WORKING
+		ferry.berth != FerryLayUp.Berth.WORKING
 		or not ferry.destination().slip_shut(ferry.slip_at(ferry.destination()))
 	):
 		return INF
@@ -124,7 +124,7 @@ func _blocked_at_dock() -> bool:
 			run.entry > 3.0
 			and run.exit >= ferry.run_length() - 3.0
 			and holder != null
-			and holder.state != Ferry.State.SAILING
+			and holder.state != FerryVoyage.State.SAILING
 		)
 		if holder != null and holder._waiting_for != ferry and not at_far_slip:
 			ferry._waiting_for = holder
@@ -146,8 +146,8 @@ func _arriving_through(run: FerryCorridorRun) -> Ferry:
 		for f: Ferry in c.boats:
 			if (
 				f == ferry
-				or f.berth != Ferry.Berth.WORKING
-				or f.state != Ferry.State.SAILING
+				or f.berth != FerryLayUp.Berth.WORKING
+				or f.state != FerryVoyage.State.SAILING
 				or f.destination() != ferry.here()
 				or f._waiting_for == ferry
 			):
@@ -163,7 +163,7 @@ func _arriving_through(run: FerryCorridorRun) -> Ferry:
 ## Failsafe on top of every other rule: whatever boat is physically lying in, or
 ## swinging through, the slip she is coming in to, she holds off until it's gone.
 func _physical_slip_wait() -> float:
-	if ferry.berth != Ferry.Berth.WORKING:
+	if ferry.berth != FerryLayUp.Berth.WORKING:
 		return INF
 	var left := ferry.path_left()
 	if left > Terminal.REFIT_HOLD + 200.0 or left < 25.0:
@@ -199,7 +199,7 @@ func _physical_slip_wait() -> float:
 ## the boat using it isn't one the shared water already makes her wait for: one
 ## at a slip not its route's own, or any when she is (INF if it is free).
 func _slip_wait() -> float:
-	if ferry.berth != Ferry.Berth.WORKING or not ferry.voyage.slip_chosen:
+	if ferry.berth != FerryLayUp.Berth.WORKING or not ferry.voyage.slip_chosen:
 		return INF
 	var left := ferry.path_left()
 	if left < Terminal.REFIT_HOLD - 5.0:

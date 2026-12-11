@@ -66,7 +66,7 @@ static func observe(f: Ferry) -> FerryStatus:
 	if order:
 		return order
 	match f.berth:
-		Ferry.Berth.DELIVERING:
+		FerryLayUp.Berth.DELIVERING:
 			if f.tow and f.tow.outbound:
 				return FerryStatus.new(Reason.SOLD)
 			if f.tow and f.tow.waiting:
@@ -76,14 +76,14 @@ static func observe(f: Ferry) -> FerryStatus:
 				report.town = f.here().town.name
 				report.minutes = ceili(f.tow.minutes_left())
 			return report
-		Ferry.Berth.TO_TIE_UP:
+		FerryLayUp.Berth.TO_TIE_UP:
 			return FerryStatus.new(Reason.MOVING_TO_TIE_UP, f.here().town.name)
-		Ferry.Berth.TIED_UP:
+		FerryLayUp.Berth.TIED_UP:
 			return _tied_up(f)
-		Ferry.Berth.TO_WORKING:
+		FerryLayUp.Berth.TO_WORKING:
 			return FerryStatus.new(Reason.RETURNING, f.here().town.name)
 	var service := _service(f)
-	if f.lay_up_requested and f.state != Ferry.State.UNLOADING:
+	if f.lay_up_requested and f.state != FerryVoyage.State.UNLOADING:
 		service.lay_up = LayUp.NEXT_TIE_UP if f.can_lay_up() else LayUp.REQUESTED
 	return service
 
@@ -106,9 +106,9 @@ static func _tied_up(f: Ferry) -> FerryStatus:
 
 
 static func _service(f: Ferry) -> FerryStatus:
-	if f.voyage.positioning and f.state != Ferry.State.SAILING:
+	if f.voyage.positioning and f.state != FerryVoyage.State.SAILING:
 		return FerryStatus.new(Reason.POSITIONING, f.here().town.name)
-	if f.state == Ferry.State.SAILING and f.speed < 0.6:
+	if f.state == FerryVoyage.State.SAILING and f.speed < 0.6:
 		var occupant := f.occupied_slip_blocker()
 		if occupant:
 			return FerryStatus.new(Reason.OCCUPIED_SLIP, f.destination().town.name, occupant)
@@ -123,9 +123,9 @@ static func _service(f: Ferry) -> FerryStatus:
 	if f.yielding.holding_for_clearance():
 		return FerryStatus.new(Reason.CLEARANCE, "", f.blocker)
 	match f.state:
-		Ferry.State.UNLOADING:
+		FerryVoyage.State.UNLOADING:
 			return FerryStatus.new(Reason.UNLOADING, f.here().town.name)
-		Ferry.State.LOADING:
+		FerryVoyage.State.LOADING:
 			return _loading(f)
 	var report := FerryStatus.new(Reason.EN_ROUTE, f.destination().town.name)
 	report.minutes = ceili(f.eta_minutes())

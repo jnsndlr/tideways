@@ -530,12 +530,10 @@ func _on_ground_clicked(screen_pos: Vector2) -> void:
 				3.0
 			)
 		return
-	var air := _session.get_node_or_null("AirTraffic") as AirTraffic
-	if air:
-		var plane := air.pick(screen_pos, cam, clampf(9000.0 / rig.distance, 24.0, 120.0))
-		if plane:
-			select_plane(plane)
-			return
+	var plane := _session.pick_aircraft(screen_pos, cam, clampf(9000.0 / rig.distance, 24.0, 120.0))
+	if plane:
+		select_plane(plane)
+		return
 	var best: Vessel = null
 	var best_d := clampf(9000.0 / rig.distance, 24.0, 220.0)
 	for v in sim.marine.vessels:

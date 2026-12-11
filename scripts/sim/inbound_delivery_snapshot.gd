@@ -12,7 +12,7 @@ static func attached(tow: DeliveryTow, sim: Simulation) -> bool:
 		and is_instance_valid(ferry)
 		and ferry.purchased
 		and ferry in sim.ferries
-		and ferry.berth == Ferry.Berth.DELIVERING
+		and ferry.berth == FerryLayUp.Berth.DELIVERING
 		and ferry.tow == tow
 		and tow.consort == ferry
 		and ferry.consort == tow
@@ -20,7 +20,7 @@ static func attached(tow: DeliveryTow, sim: Simulation) -> bool:
 
 
 static func capture(ferry: Ferry) -> Dictionary:
-	var delivered := ferry.berth == Ferry.Berth.TIED_UP
+	var delivered := ferry.berth == FerryLayUp.Berth.TIED_UP
 	var tow := ferry.tow
 	if delivered:
 		if ferry.assigned or tow != null or ferry.consort != null or ferry.return_requested:
@@ -151,7 +151,7 @@ static func _berth(term: Terminal, row: Dictionary, ferry: Ferry) -> int:
 		for other in ferry.sim.ferries:
 			if (
 				other != ferry
-				and other.berth in [Ferry.Berth.TIED_UP, Ferry.Berth.DELIVERING]
+				and other.berth in [FerryLayUp.Berth.TIED_UP, FerryLayUp.Berth.DELIVERING]
 				and other.here() == term
 				and other.tie_up == index
 			):

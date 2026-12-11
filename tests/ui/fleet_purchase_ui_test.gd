@@ -45,7 +45,7 @@ func exercise() -> bool:
 	if sim.ferries.size() != initial_count + 1 or not is_equal_approx(sim.available_cash, starting_cash - 30000):
 		return fail("One confirmation should buy and charge for exactly one ferry")
 	var bought := sim.ferries[-1]
-	if hud.selected_ferry != bought or bought.berth != Ferry.Berth.DELIVERING:
+	if hud.selected_ferry != bought or bought.berth != FerryLayUp.Berth.DELIVERING:
 		return fail("The purchase did not select the new ferry under tow")
 	var delivery := "Under tow to Port Rosario · ~%d min" % ceili(bought.tow.minutes_left())
 	if ui_label(hud, "FerryStatus").text != "● " + delivery:

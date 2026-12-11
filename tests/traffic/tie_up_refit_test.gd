@@ -46,14 +46,27 @@ func _process(_delta: float) -> bool:
 			return _fail("paid %.0f, not %d" % [cash - sim.available_cash, Terminal.REFIT_PRICE[2]])
 		Engine.time_scale = 8.0
 	stages[madrona.refit_stage] = true
-	if madrona.refit_stage != Terminal.RefitStage.NONE:
+	if madrona.refit_stage != TerminalRefit.Stage.NONE:
 		for f in sim.ferries:
 			if (f.term_a == madrona or f.term_b == madrona) and f.free_tie_up(madrona) == tie:
 				return _fail("%s could make for the tie-up while it was closed" % f.ferry_name)
-		return frames > 12000 and _fail("timed out at %s (stage %s)" % [sim.clock_text(), Terminal.RefitStage.keys()[madrona.refit_stage]])
-	for s in [Terminal.RefitStage.CLEARING, Terminal.RefitStage.ARRIVING, Terminal.RefitStage.WORKING, Terminal.RefitStage.LEAVING]:
+		return (
+			frames > 12000
+			and _fail(
+				(
+					"timed out at %s (stage %s)"
+					% [sim.clock_text(), TerminalRefit.Stage.keys()[madrona.refit_stage]]
+				)
+			)
+		)
+	for s in [
+		TerminalRefit.Stage.CLEARING,
+		TerminalRefit.Stage.ARRIVING,
+		TerminalRefit.Stage.WORKING,
+		TerminalRefit.Stage.LEAVING
+	]:
 		if not stages.has(s):
-			return _fail("never went through %s" % Terminal.RefitStage.keys()[s])
+			return _fail("never went through %s" % TerminalRefit.Stage.keys()[s])
 	var slip := madrona.town.slips[tie]
 	if slip.size != 2:
 		return _fail("tie-up is %s after the refit, not medium" % slip.size_name())

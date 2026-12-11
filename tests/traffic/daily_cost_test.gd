@@ -120,7 +120,7 @@ func _process(_delta: float) -> bool:
 		return false
 	if frames < 48:
 		return false
-	var sailing := hiyu.state == Ferry.State.SAILING
+	var sailing := hiyu.state == FerryVoyage.State.SAILING
 	if sailing and not _was_sailing:
 		_departures += 1
 		print("Sailed at %s · %s" % [sim.clock_text(), hiyu.status_text()])

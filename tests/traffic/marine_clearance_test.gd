@@ -163,7 +163,7 @@ func check_fast_ferry_turn() -> void:
 	world.add_child(craft)
 	ferry.set_physics_process(false)
 	ferry.free_sail = true
-	ferry.state = Ferry.State.SAILING
+	ferry.state = FerryVoyage.State.SAILING
 	ferry.speed = 20
 	ferry.cruise = 20
 	ferry.rank = 10
@@ -206,7 +206,7 @@ func check_ferry_yield_timer() -> void:
 	root.add_child(ferry)
 	ferry.set_physics_process(false)
 	ferry.free_sail = true
-	ferry.state = Ferry.State.SAILING
+	ferry.state = FerryVoyage.State.SAILING
 	ferry.free_course.path = PackedVector2Array([Vector2.ZERO, Vector2.DOWN * 600])
 	var boats: Array[Vessel] = [ferry]
 	var clearance := MarineClearance.new()

@@ -594,7 +594,7 @@ func _members(sp: Species) -> Array[Member]:
 	var out: Array[Member] = []
 	match sp.id:
 		"orca":
-			return _pod(n)
+			out = _pod(n)
 		"humpback", "gray":
 			# Mostly lone animals or loose pairs; now and then a cow with her calf.
 			var adult := Vector2(11.0, 14.0) if sp.id == "humpback" else Vector2(10.0, 13.0)
@@ -606,7 +606,6 @@ func _members(sp: Species) -> Array[Member]:
 					m.length = rng.randf_range(5.0, 6.5)
 					m.mother = 0
 				out.append(m)
-			return out
 		"sea_lion":
 			# Mostly males, as on the docks here; some big old bulls among them.
 			for i in n:
@@ -621,7 +620,6 @@ func _members(sp: Species) -> Array[Member]:
 					m.role = Role.COW
 					m.length = rng.randf_range(1.7, 1.9)
 				out.append(m)
-			return out
 		"harbor_seal":
 			# Pups beside their mothers in spring and summer.
 			var pupping := sim.season() % 4 <= 1
@@ -633,13 +631,11 @@ func _members(sp: Species) -> Array[Member]:
 					m.length = rng.randf_range(0.85, 1.0)
 					m.mother = i - 1
 				out.append(m)
-			return out
 		"dalls_porpoise":
 			for i in n:
 				var m := Member.new()
 				m.length = rng.randf_range(1.8, 2.2)
 				out.append(m)
-			return out
 		"bald_eagle":
 			# Pairs are adults; a loner is often a young bird, still brown-headed.
 			for i in n:
@@ -648,17 +644,16 @@ func _members(sp: Species) -> Array[Member]:
 				if n == 1 and rng.randf() < 0.4:
 					m.role = Role.JUVENILE
 				out.append(m)
-			return out
 		"harbor_porpoise":
 			for i in n:
 				var m := Member.new()
 				m.length = rng.randf_range(1.4, 1.75)
 				out.append(m)
-			return out
-	for i in n:
-		var m := Member.new()
-		m.length = rng.randf_range(0.85, 1.1)
-		out.append(m)
+		_:
+			for i in n:
+				var m := Member.new()
+				m.length = rng.randf_range(0.85, 1.1)
+				out.append(m)
 	return out
 
 
@@ -935,7 +930,7 @@ func _look(v: Visit) -> void:
 		_credit(v, sim.map.islands[m.island], "the %s marina" % sim.map.islands[m.island].name)
 	for f in sim.ferries:
 		if (
-			f.state == Ferry.State.SAILING
+			f.state == FerryVoyage.State.SAILING
 			and p.distance_to(Vector2(f.global_position.x, f.global_position.z)) < FERRY_RADIUS
 		):
 			_credit(v, sim.map.island_of(f.term_a.town), "the " + f.ferry_name)

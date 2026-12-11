@@ -180,7 +180,7 @@ func begin_crossing() -> void:
 
 
 func tick_crossing() -> void:
-	if not sailed and ferry.state == Ferry.State.SAILING:
+	if not sailed and ferry.state == FerryVoyage.State.SAILING:
 		sailed = true
 		for car in ferry.aboard:
 			left_with.append(car.get_instance_id())
@@ -188,15 +188,15 @@ func tick_crossing() -> void:
 		expect(sim.cars_today - fares_before == left_with.size(),
 			"Fares credited (%d) should equal cars aboard at departure (%d)" % [sim.cars_today - fares_before, left_with.size()])
 		expect(ferry.here() == sim.terminals[ferry.route.a], "The first crossing should leave from the route's first town")
-	elif sailed and not docked and ferry.state == Ferry.State.SAILING:
+	elif sailed and not docked and ferry.state == FerryVoyage.State.SAILING:
 		expect(ferry.aboard.size() == left_with.size(), "Cars aboard changed mid-crossing")
-	elif sailed and not docked and ferry.state != Ferry.State.SAILING:
+	elif sailed and not docked and ferry.state != FerryVoyage.State.SAILING:
 		docked = true
 		var far := region.map.towns[ferry.route.b]
 		expect(ferry.trips == 1 and ferry.here() == sim.terminals[far.id], "The ferry should dock at the far town after one crossing")
 		var off := ferry.global_position.distance_to(far.dock_center(ferry.route.id))
 		expect(off < 60.0, "The ferry docked %d m from the far slip" % roundi(off))
-	elif docked and ferry.state == Ferry.State.LOADING:
+	elif docked and ferry.state == FerryVoyage.State.LOADING:
 		for car in ferry.aboard:
 			expect(not left_with.has(car.get_instance_id()), "A car that crossed is still aboard after unloading")
 		print("One crossing: %d cars carried, docked on frame %d" % [left_with.size(), frame])
@@ -242,7 +242,7 @@ func tick_meeting() -> void:
 		for c: MarineTraffic.Corridor in sim.marine.corridors[r.id]:
 			var inside: Array[String] = []
 			for f in boats:
-				if f.state != Ferry.State.SAILING or not c.span.has(f.route.id):
+				if f.state != FerryVoyage.State.SAILING or not c.span.has(f.route.id):
 					continue
 				var s := f._route_s(f.traveled)
 				var span: Vector2 = c.span[f.route.id]

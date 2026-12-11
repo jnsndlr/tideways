@@ -39,15 +39,18 @@ static func capture(ferry: Ferry) -> Dictionary:
 			return {}
 	elif not _ordinary_service(ferry):
 		return {}
-	if ferry.state not in [Ferry.State.SAILING, Ferry.State.LOADING, Ferry.State.UNLOADING]:
+	if (
+		ferry.state
+		not in [FerryVoyage.State.SAILING, FerryVoyage.State.LOADING, FerryVoyage.State.UNLOADING]
+	):
 		return {}
 	var walking := (
-		ferry.state == Ferry.State.LOADING
+		ferry.state == FerryVoyage.State.LOADING
 		and ferry.walk_ons.phase != FerryWalkOnBoarding.Phase.VEHICLES
 	)
 	if (
 		ferry.dock_service.casting_off
-		and (walking or ferry.state != Ferry.State.LOADING or ferry.boarding.count != 0)
+		and (walking or ferry.state != FerryVoyage.State.LOADING or ferry.boarding.count != 0)
 	):
 		return {}
 	if not walking and not ferry.walk_ons.walkers.is_empty():
@@ -58,7 +61,7 @@ static func capture(ferry: Ferry) -> Dictionary:
 	var record := {
 		"version": 5,
 		"service": service_record(ferry),
-		"phase": "crossing" if ferry.state == Ferry.State.SAILING else "boarding",
+		"phase": "crossing" if ferry.state == FerryVoyage.State.SAILING else "boarding",
 		"from": ferry.here().town.key,
 		"reversed": ferry.voyage.reversed,
 		"call": ferry.call,
@@ -99,13 +102,13 @@ static func capture(ferry: Ferry) -> Dictionary:
 	elif ferry.itinerary.edited:
 		record.version = 8
 		record.circuit = FerryCircuitSnapshot.capture(ferry)
-	if ferry.state == Ferry.State.SAILING:
+	if ferry.state == FerryVoyage.State.SAILING:
 		# _update_lie eases the simulation angle after place_underway applies this frame.
 		record.sailing_pose = {
 			"position": SnapshotVector3.encode(ferry.global_position),
 			"forward": SnapshotVector3.encode(ferry.global_basis.z),
 		}
-	if ferry.state == Ferry.State.UNLOADING:
+	if ferry.state == FerryVoyage.State.UNLOADING:
 		var ramp := ferry.ramp_at(ferry.here())
 		record.phase = "unloading"
 		record.unloading = {
@@ -145,7 +148,7 @@ static func _capture_passengers(aboard: Array[Dictionary], ferry: Ferry) -> Arra
 
 static func _ordinary_service(ferry: Ferry) -> bool:
 	return (
-		ferry.berth == Ferry.Berth.WORKING
+		ferry.berth == FerryLayUp.Berth.WORKING
 		and not ferry.manual
 		and not ferry.holding
 		and not ferry.voyage.positioning
@@ -235,10 +238,10 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 		ferry.dock_service.ramp_synced = true
 		if ramp:
 			ramp.resume_lift(record.lifting_ramp[0], record.lifting_ramp[1])
-	ferry.state = Ferry.State.SAILING if sailing else Ferry.State.LOADING
+	ferry.state = FerryVoyage.State.SAILING if sailing else FerryVoyage.State.LOADING
 	if unloading:
 		var off: Dictionary = record.unloading
-		ferry.state = Ferry.State.UNLOADING
+		ferry.state = FerryVoyage.State.UNLOADING
 		ferry.dock_service.ramp_synced = true
 		if ramp:
 			ramp.resume_landing(off.ramp[0], off.ramp[1])
@@ -276,7 +279,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry.voyage.slip_chosen = record.slip_chosen
 	if sailing:
 		if ferry.free_sail:
-			ferry.berth = Ferry.Berth.FREE
+			ferry.berth = FerryLayUp.Berth.FREE
 		else:
 			ferry.place_underway()
 		if record.has("sailing_pose"):
