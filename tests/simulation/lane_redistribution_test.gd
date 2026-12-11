@@ -48,6 +48,8 @@ func _depart(ferry: Ferry) -> void:
 
 
 func _check(sim: Simulation) -> String:
+	if sim.ferries.size() < 2 or sim.ferries[0].stops.size() < 3:
+		return "Lane redistribution requires the two-ferry fixture. Run with -- --scenario=lane_sharing"
 	var hiyu := sim.ferries[0]
 	var shuttle := sim.ferries[1]
 	var rosario := hiyu.here()
