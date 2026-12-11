@@ -474,7 +474,9 @@ func _booth_aisle_step(step: float) -> float:
 	if not entering_lot or path.is_empty() or trailer:
 		return step
 	var turn := path[-2] if path.size() > 1 else position
-	var to_gate := position.distance_to(turn) - length * 0.5 - center_offset - FOLLOW_WIDTH - FOLLOW_GAP
+	var to_gate := (
+		position.distance_to(turn) - length * 0.5 - center_offset - FOLLOW_WIDTH - FOLLOW_GAP
+	)
 	if to_gate > step:
 		return step
 	var frame := get_parent_node_3d()

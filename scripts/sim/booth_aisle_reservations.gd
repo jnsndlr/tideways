@@ -35,7 +35,8 @@ func allows(car: int, turn: Vector3, destination: Vector3) -> bool:
 	var request := _requests[car]
 	# After the turn only the remaining part of the aisle is occupied.
 	request.turn = turn
-	for prior: Request in _requests.values():
+	for id: int in _requests:
+		var prior := _requests[id]
 		if prior.order < request.order and request.conflicts(prior):
 			return false
 	return true
