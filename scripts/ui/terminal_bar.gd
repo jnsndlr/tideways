@@ -82,7 +82,7 @@ func refresh(term: Terminal, sim: Simulation) -> void:
 		var mins: float = nd[0]
 		var when := (
 			"Boarding now"
-			if f.state == Ferry.State.LOADING and f.here() == term
+			if f.state == FerryVoyage.State.LOADING and f.here() == term
 			else sim.clock_text(sim.minutes + mins)
 		)
 		var dest := f.term_b if f.term_a == term else f.term_a

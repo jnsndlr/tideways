@@ -18,7 +18,7 @@ func start(tow: DeliveryTow) -> void:
 func mid_tow(boat: Ferry) -> bool:
 	var tow := boat.tow
 	return (
-		boat.berth == Ferry.Berth.DELIVERING
+		boat.berth == FerryLayUp.Berth.DELIVERING
 		and tow != null
 		and tow.phase == DeliveryTow.Phase.TOWING
 		and tow.speed > 0
@@ -112,13 +112,13 @@ func completed(boat: Ferry) -> bool:
 	return (
 		deliveries.size() == 1
 		and deliveries[0].hull == boat.fleet_key
-		and deliveries[0].state == Ferry.Berth.TIED_UP
+		and deliveries[0].state == FerryLayUp.Berth.TIED_UP
 		and deliveries[0].berth == boat.tie_up
 		and not next_motion.is_empty()
 		and not after_arrival.is_empty()
 		and after_arrival.detached
 		and after_arrival.occupied_by_hull
-		and after_arrival.berth_state == Ferry.Berth.TIED_UP
+		and after_arrival.berth_state == FerryLayUp.Berth.TIED_UP
 		and after_arrival.hulls == 2
 		and after_arrival.purchases == 30000
 	)

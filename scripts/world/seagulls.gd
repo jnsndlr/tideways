@@ -115,7 +115,7 @@ class Perch:
 	func usable() -> bool:
 		if boat:
 			return boat.state == FishingBoat.State.ALONGSIDE
-		return ferry == null or ferry.state != Ferry.State.SAILING
+		return ferry == null or ferry.state != FerryVoyage.State.SAILING
 
 	func _across() -> Vector3:
 		var d := b - a
@@ -748,7 +748,7 @@ func _perch_time(p: Perch) -> float:
 ## on the water.
 func _escorting(v: Vessel) -> bool:
 	if v is Ferry:
-		return (v as Ferry).state == Ferry.State.SAILING
+		return (v as Ferry).state == FerryVoyage.State.SAILING
 	if v is FishingBoat:
 		return is_instance_valid(v) and (v as FishingBoat).free_nav
 	return false
@@ -829,7 +829,7 @@ func _claim_wake(g: Gull, b: FishingBoat) -> bool:
 func _ferry_near(p: Vector3, radius: float) -> Ferry:
 	for f in sim.ferries:
 		if (
-			f.state == Ferry.State.SAILING
+			f.state == FerryVoyage.State.SAILING
 			and f.global_position.distance_squared_to(p) < radius * radius
 		):
 			return f

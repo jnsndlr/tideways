@@ -297,7 +297,10 @@ func _rebuild() -> void:
 				if _draft == ferry.stops
 				else (
 					"Apply · she crosses empty to start them"
-					if ferry.here().town.id not in _draft and ferry.berth == Ferry.Berth.TIED_UP
+					if (
+						ferry.here().town.id not in _draft
+						and ferry.berth == FerryLayUp.Berth.TIED_UP
+					)
 					else "Apply · from her next call at %s" % _name(ferry.next_dock().town.id)
 				)
 			)

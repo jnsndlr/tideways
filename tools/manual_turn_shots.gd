@@ -32,8 +32,8 @@ func _process(_d: float) -> bool:
 		Engine.time_scale = 6.0
 	if not _ordered:
 		if (
-			rhodo.berth == Ferry.Berth.WORKING
-			and rhodo.state == Ferry.State.SAILING
+			rhodo.berth == FerryLayUp.Berth.WORKING
+			and rhodo.state == FerryVoyage.State.SAILING
 			and rhodo.traveled > 300.0
 			and rhodo.path_left() > 300.0
 		):

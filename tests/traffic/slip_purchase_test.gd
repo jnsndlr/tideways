@@ -75,7 +75,12 @@ func _process(_delta: float) -> bool:
 		print("Bought %s at v %.0f (first slip at %.0f)" % [slip.title, madrona.town.slip_offset(new_slip), madrona.town.slip_offset(0)])
 		Engine.time_scale = 8.0
 		return false
-	if new_slip >= 0 and built.has(new_slip) and madrona.refit_stage == Terminal.RefitStage.NONE and world_children > 0:
+	if (
+		new_slip >= 0
+		and built.has(new_slip)
+		and madrona.refit_stage == TerminalRefit.Stage.NONE
+		and world_children > 0
+	):
 		if madrona.town.working_slips() != 2:
 			return _fail("Madrona has %d working slips after the build" % madrona.town.working_slips())
 		var guide := madrona.slip_guides[new_slip]
@@ -105,7 +110,12 @@ func _process(_delta: float) -> bool:
 		print("Route %d moved to the new slip at %s" % [moved, sim.clock_text()])
 	if moved >= 0 and used_by == "":
 		for f in sim.ferries:
-			if f.route.id == moved and f.state != Ferry.State.SAILING and f.here() == madrona and f.berth == Ferry.Berth.WORKING:
+			if (
+				f.route.id == moved
+				and f.state != FerryVoyage.State.SAILING
+				and f.here() == madrona
+				and f.berth == FerryLayUp.Berth.WORKING
+			):
 				var off := Vector2(f.global_position.x, f.global_position.z).distance_to(
 					Vector2(madrona.town.berth_center(new_slip).x, madrona.town.berth_center(new_slip).z))
 				if off > 30.0:

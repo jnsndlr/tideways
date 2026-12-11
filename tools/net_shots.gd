@@ -39,7 +39,7 @@ func _process(_delta: float) -> bool:
 	if shot >= ferries.size():
 		return true
 	var f: Ferry = ferries[shot]
-	if f.state != Ferry.State.SAILING or f.speed < f.fc.cruise * 0.8:
+	if f.state != FerryVoyage.State.SAILING or f.speed < f.fc.cruise * 0.8:
 		# Run on until it's well under way.
 		Engine.time_scale = 8.0
 		return false

@@ -121,13 +121,24 @@ func _process(delta: float) -> bool:
 			sim.marine.corridors[route.id].map(func(c): return "%s %s" % [c.key, c.span[route.id]])])
 	# Never two at one slip.
 	for term: Terminal in sim.terminals.values():
-		var at := sim.ferries.filter(func(f): return f.berth == Ferry.Berth.WORKING and f.state != Ferry.State.SAILING and f.here() == term)
+		var at := sim.ferries.filter(
+			func(f):
+				return (
+					f.berth == FerryLayUp.Berth.WORKING
+					and f.state != FerryVoyage.State.SAILING
+					and f.here() == term
+				)
+		)
 		if at.size() > 1:
 			return _fail("%s and %s both at %s's slip" % [at[0].ferry_name, at[1].ferry_name, term.town.name])
 	# Never stuck.
 	var minutes := Units.game_minutes(delta)
 	var held := func(f: Ferry, by: Ferry) -> bool:
-		return f.state == Ferry.State.SAILING and f.speed < 0.3 and (f._waiting_for == by or f.blocker == by)
+		return (
+			f.state == FerryVoyage.State.SAILING
+			and f.speed < 0.3
+			and (f._waiting_for == by or f.blocker == by)
+		)
 	if held.call(hiyu, rhodo) and held.call(rhodo, hiyu):
 		_jam += minutes
 		if _jam > JAM:
@@ -136,13 +147,36 @@ func _process(delta: float) -> bool:
 		_jam = 0.0
 	for f: Ferry in sim.ferries:
 		# (Holding offshore for a boat lying at the slip is fine, however long she lies there.)
-		var at_slip := f._waiting_for != null and f._waiting_for.state != Ferry.State.SAILING
-		if f.state == Ferry.State.SAILING and f.speed < 0.3 and not at_slip:
+		var at_slip := f._waiting_for != null and f._waiting_for.state != FerryVoyage.State.SAILING
+		if f.state == FerryVoyage.State.SAILING and f.speed < 0.3 and not at_slip:
 			_still[f] = _still.get(f, 0.0) + minutes
 			if _still[f] > STUCK:
 				for g: Ferry in sim.ferries:
-					print("  %s: %s to %s, %.0f m left, route %d at_a %s, stops %s next %s, %s, clear %.0f hold %.0f blocker %s speed %.2f traveled %.0f wf %s" % [g.ferry_name, Ferry.State.keys()[g.state],
-						g.destination().town.name, g.path_left(), g.route.id, g.at_a, g.stops, g.next_stops, g.status_text(), g.clear, g.hold, g.blocker.vessel_name if g.blocker else "-", g.speed, g.traveled, g._waiting_for.ferry_name if g._waiting_for else "-"])
+					print(
+						(
+							(
+								"  %s: %s to %s, %.0f m left, route %d at_a %s, stops %s next %s, %s"
+								+ ", clear %.0f hold %.0f blocker %s speed %.2f traveled %.0f wf %s"
+							)
+							% [
+								g.ferry_name,
+								FerryVoyage.State.keys()[g.state],
+								g.destination().town.name,
+								g.path_left(),
+								g.route.id,
+								g.at_a,
+								g.stops,
+								g.next_stops,
+								g.status_text(),
+								g.clear,
+								g.hold,
+								g.blocker.vessel_name if g.blocker else "-",
+								g.speed,
+								g.traveled,
+								g._waiting_for.ferry_name if g._waiting_for else "-"
+							]
+						)
+					)
 				for id in sim.marine.corridors:
 					for c in sim.marine.corridors[id]:
 						print("  corridor %s on %d %s owner %s" % [c.key, id, c.span[id], c.owner.ferry_name if c.owner else "-"])
@@ -152,7 +186,11 @@ func _process(delta: float) -> bool:
 	if not _switched:
 		return false
 	# Passing: both under way on the route in opposite directions.
-	var sailing := hiyu.state == Ferry.State.SAILING and rhodo.state == Ferry.State.SAILING and rhodo.route == route
+	var sailing := (
+		hiyu.state == FerryVoyage.State.SAILING
+		and rhodo.state == FerryVoyage.State.SAILING
+		and rhodo.route == route
+	)
 	if sailing and hiyu.at_a != rhodo.at_a:
 		var gap := _gap(hiyu, rhodo)
 		min_gap = minf(min_gap, gap)

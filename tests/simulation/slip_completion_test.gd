@@ -52,13 +52,19 @@ func check_purchase(sim: Simulation, terminal: Terminal, boat: Ferry, kind: Term
 	var on_built := func(i: int) -> void: opened.append(i)
 	terminal.slip_built.connect(on_built)
 	terminal.advance_service(0.0)
-	check(terminal.refit_stage == Terminal.RefitStage.ARRIVING, "The unoccupied slip is clear")
+	check(terminal.refit_stage == TerminalRefit.Stage.ARRIVING, "The unoccupied slip is clear")
 	terminal.advance_service(
 		(terminal.refit_remaining + (0.0 if existing else 30.0)) / Units.MINUTES_PER_SECOND
 	)
 	terminal.advance_service(1.0)
-	check(terminal.refit_stage == Terminal.RefitStage.NONE and not terminal.tie_up_closed(index), "The crane releases the slip")
-	check(is_equal_approx(cash - sim.available_cash, offer.price), "The completed purchase is charged once")
+	check(
+		terminal.refit_stage == TerminalRefit.Stage.NONE and not terminal.tie_up_closed(index),
+		"The crane releases the slip"
+	)
+	check(
+		is_equal_approx(cash - sim.available_cash, offer.price),
+		"The completed purchase is charged once"
+	)
 	if existing:
 		check(slip.size == size_before + 1 and opened.is_empty(), "Widen the existing slip exactly one size")
 		check(slip.fits(MapData.Slip.LARGEST_BOAT[size_before + 1]), "The wider slip accepts the larger hull")

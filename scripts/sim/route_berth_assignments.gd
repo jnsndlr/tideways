@@ -143,7 +143,7 @@ func apply_when_clear() -> void:
 			continue
 		var clear := true
 		for f in sim.ferries:
-			if f.route.id in g and (f.state == Ferry.State.SAILING or f.here() == terminal):
+			if f.route.id in g and (f.state == FerryVoyage.State.SAILING or f.here() == terminal):
 				clear = false
 		if not clear:
 			continue

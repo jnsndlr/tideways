@@ -166,7 +166,7 @@ func _process(delta: float) -> bool:
 			stall[a] = 0.0
 			reported.erase(a)
 	for f in sim.ferries:
-		if f.state == Ferry.State.SAILING and f.speed < 0.6:
+		if f.state == FerryVoyage.State.SAILING and f.speed < 0.6:
 			if f.traveled < 1.5:
 				ferry_held_in += delta
 			else:

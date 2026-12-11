@@ -20,10 +20,10 @@ func _run() -> void:
 	_enqueue(destination, 4)
 	for frame in 8000:
 		_step(ferry)
-		if ferry.state == Ferry.State.SAILING and ferry.traveled >= ferry.run_length() * 0.45:
+		if ferry.state == FerryVoyage.State.SAILING and ferry.traveled >= ferry.run_length() * 0.45:
 			break
 	check(
-		ferry.state == Ferry.State.SAILING and ferry.aboard.size() == 1,
+		ferry.state == FerryVoyage.State.SAILING and ferry.aboard.size() == 1,
 		"Save an actual paid crossing"
 	)
 	ferry.assign_captain(Captain.roster()[0])

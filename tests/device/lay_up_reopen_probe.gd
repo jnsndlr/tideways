@@ -107,8 +107,8 @@ func _record_shift(session: WorldSession) -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		if (
-			ferry.state != Ferry.State.SAILING
-			or ferry.berth != Ferry.Berth.WORKING
+			ferry.state != FerryVoyage.State.SAILING
+			or ferry.berth != FerryLayUp.Berth.WORKING
 			or ferry.aboard.is_empty()
 		):
 			continue
@@ -152,7 +152,7 @@ func _save_mid_shift(session: WorldSession, ferry: Ferry) -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		if (
-			ferry.berth != Ferry.Berth.TO_TIE_UP
+			ferry.berth != FerryLayUp.Berth.TO_TIE_UP
 			or not ferry.shifting()
 			or ferry.lay_up.shift.distance < ferry.lay_up.shift.path.length * 0.35
 		):
@@ -208,7 +208,7 @@ func _shift_state(ferry: Ferry) -> Dictionary:
 
 
 func _arrival(ferry: Ferry) -> void:
-	if ferry.berth == Ferry.Berth.TIED_UP:
+	if ferry.berth == FerryLayUp.Berth.TIED_UP:
 		_arrivals.append(
 			{"minute": ferry.sim.abs_minutes(), "hull": ferry.fleet_key, "slip": ferry.tie_up}
 		)
@@ -239,7 +239,7 @@ func _finish_shift_probe(session: WorldSession) -> void:
 		_arrivals.size() != 1
 		or next_motion.is_empty()
 		or session.sim.abs_minutes() < float(_arrivals[0].minute) + 10
-		or ferry.berth != Ferry.Berth.TIED_UP
+		or ferry.berth != FerryLayUp.Berth.TIED_UP
 		or not _report.continuation.tied.occupies_berth
 	):
 		_fail_review("The ferry must move and complete its lay-up once in the reserved slip")
@@ -261,7 +261,7 @@ func _return_to_service(session: WorldSession) -> void:
 	var ferry := _find_ferry(session.sim, _report.purchase.new_hull)
 	if (
 		ferry == null
-		or ferry.berth != Ferry.Berth.TIED_UP
+		or ferry.berth != FerryLayUp.Berth.TIED_UP
 		or not await _service_click(session, ferry, "Return to service")
 	):
 		_fail_review("The restored tied ferry could not be returned to service through Operations")
@@ -271,7 +271,7 @@ func _return_to_service(session: WorldSession) -> void:
 		await process_frame
 		if (
 			ferry.in_service()
-			and ferry.state == Ferry.State.SAILING
+			and ferry.state == FerryVoyage.State.SAILING
 			and not ferry.aboard.is_empty()
 			and ferry.aboard.all(func(car: Vehicle): return car.fare_paid > 0)
 		):

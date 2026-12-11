@@ -71,12 +71,12 @@ func check_restored(first: String, second: String, distance: float, point: Vecto
 
 
 func docked(boat: Ferry) -> bool:
-	return boat.state != Ferry.State.SAILING and boat.here().town.key.begins_with(MADRONA)
+	return boat.state != FerryVoyage.State.SAILING and boat.here().town.key.begins_with(MADRONA)
 
 
 func holding(boat: Ferry) -> bool:
 	return (
-		boat.state == Ferry.State.SAILING
+		boat.state == FerryVoyage.State.SAILING
 		and boat.destination().town.key.begins_with(MADRONA)
 		and boat.speed < 0.2
 		and boat._waiting_for != null

@@ -31,6 +31,11 @@ func run() -> void:
 	check_invalid_parts()
 	check_queue_parking()
 	check_parking_trailer_clearance()
+	check_booth_crossing()
+	check_adjacent_turns(false)
+	check_adjacent_turns(true)
+	check_opposing_booth_turn(false)
+	check_opposing_booth_turn(true)
 	check_boarding_approaches()
 	check_merge_priority()
 	check_turning_pickup()
@@ -280,7 +285,10 @@ func make_world() -> Simulation:
 
 
 func moving_car(sim: Simulation, z: float) -> Vehicle:
-	var car := sim.make_vehicle()
+	# These clearance fixtures need a rigid body. A random rig measures its tail at the trailer.
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	car.road_traffic = sim.road_traffic
+	sim.traffic.add_child(car)
 	car.position.z = z
 	car.drive(PackedVector3Array([Vector3(0, 0, z + 50)]))
 	return car
@@ -374,6 +382,106 @@ func check_turning_pickup() -> void:
 	pickup.position.x -= pickup.length + 8
 	pickup._cache_ends()
 	expect(is_inf(sedan._room_ahead()), "Proceed once the pickup clears the approach")
+	sim.free()
+
+
+func check_booth_crossing() -> void:
+	var sim := make_world()
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_reefer", 0)
+	for car: Vehicle in [pickup, truck]:
+		car.road_traffic = sim.road_traffic
+		sim.traffic.add_child(car)
+	pickup.position.z = -pickup.center_offset - pickup.length * 0.5
+	pickup.drive(PackedVector3Array([Vector3(0, 0, 10), Vector3(20, 0, 12)]))
+	pickup.entering_lot = true
+	truck.position = Vector3(0, 0, 7)
+	truck.rotation.y = PI / 2.0
+	truck.drive(PackedVector3Array([truck.position + Vector3.RIGHT * 40.0]))
+	truck.entering_lot = true
+	var approach := pickup.position
+	pickup.advance_service(10.0 / pickup.speed)
+	var stopped := pickup.position
+	expect(
+		is_equal_approx(stopped.z - approach.z, 7.0 - Vehicle.FOLLOW_GAP),
+		"An unassigned booth arrival stops before a rigid truck crossing its exit"
+	)
+	pickup.advance_service(1.0 / pickup.speed)
+	expect(pickup.position == stopped, "Stay clear while the truck still spans the exit")
+	truck.advance_service(20.0 / truck.speed)
+	expect(truck.position.x > 19.9, "The vehicle already crossing has priority")
+	pickup.advance_service(1.0 / pickup.speed)
+	expect(pickup.position.z > stopped.z, "Resume as soon as the crossing clears")
+	sim.free()
+
+
+func check_adjacent_turns(long_body: bool) -> void:
+	const Contacts := preload("res://tests/traffic/vehicle_contact_samples.gd")
+	var sim := make_world()
+	var model := "truck_reefer" if long_body else "sedan_sport"
+	var first := VehicleFactory.from_parts(long_body, model, 0)
+	var second := VehicleFactory.from_parts(false, "sedan_modern", 0)
+	for car: Vehicle in [first, second]:
+		car.road_traffic = sim.road_traffic
+		sim.traffic.add_child(car)
+	first.position = Vector3(-6, 0, -2)
+	second.position = Vector3(0, 0, -6.6)
+	first.drive(PackedVector3Array([Vector3(-6, 0, 0), Vector3(14, 0, 2.4)]))
+	second.drive(PackedVector3Array([Vector3.ZERO, Vector3(20, 0, 2.4)]))
+	first.entering_lot = true
+	second.entering_lot = true
+	if long_body:
+		var start := second.position
+		var delta := 4.0 / 30.0
+		second.advance_service(delta)
+		expect(
+			is_equal_approx(second.position.distance_to(start), second.speed * delta),
+			"A truck spanning both booth approaches does not reserve an empty aisle"
+		)
+		sim.free()
+		return
+	var clear := true
+	for step in 10:
+		if first.path.is_empty():
+			break
+		second.advance_service(4.0 / 30.0)
+		clear = clear and not Contacts.surfaces_intersect(first, second)
+		first.advance_service(4.0 / 30.0)
+		clear = clear and not Contacts.surfaces_intersect(first, second)
+	expect(clear, "Cars turning from adjacent booths keep their bodies clear")
+	expect(first.path.is_empty(), "The car already turning can finish the crossing")
+	expect(second.position.z > 0.0, "The adjacent car follows into the aisle")
+	sim.free()
+
+
+func check_opposing_booth_turn(committed: bool) -> void:
+	var sim := make_world()
+	var incoming := VehicleFactory.from_parts(false, "suv_crossover", 0)
+	var crossing := VehicleFactory.from_parts(false, "suv_ev", 0)
+	for car: Vehicle in [incoming, crossing]:
+		car.road_traffic = sim.road_traffic
+		sim.traffic.add_child(car)
+	incoming.position.z = 3.0 if committed else -incoming.center_offset - incoming.length * 0.5
+	incoming.drive(PackedVector3Array([Vector3(0, 0, 4), Vector3(25, 0, 6)]))
+	incoming.entering_lot = true
+	crossing.rotation.y = -PI / 2.0
+	crossing.position = Vector3(6.5 + crossing.length * 0.5, 0, 4)
+	crossing.drive(PackedVector3Array([Vector3(-15, 0, 4)]))
+	crossing.entering_lot = true
+	var start := incoming.position
+	incoming.advance_service(3.2 / incoming.speed)
+	if committed:
+		expect(incoming.position != start, "Clear the turn when the nose is already in the aisle")
+		sim.free()
+		return
+	expect(
+		is_equal_approx(incoming.position.z - start.z, 4.0 - Vehicle.FOLLOW_GAP),
+		"Wait before the turn when the approaching noses would meet in the aisle"
+	)
+	crossing.advance_service(19.0 / crossing.speed)
+	var stopped := incoming.position
+	incoming.advance_service(3.2 / incoming.speed)
+	expect(incoming.position != stopped, "An opposing turn proceeds once the aisle clears")
 	sim.free()
 
 

@@ -35,7 +35,7 @@ static func normalize_opening_call(record: Dictionary, ferry: Ferry) -> Dictiona
 static func needed(f: Ferry) -> bool:
 	return (
 		f.manual
-		or f.berth != Ferry.Berth.WORKING
+		or f.berth != FerryLayUp.Berth.WORKING
 		or f.lay_up_requested
 		or f.voyage.positioning
 		or f.stranded_cars > 0
@@ -47,14 +47,18 @@ static func capture(f: Ferry) -> Dictionary:
 	var o := f.manual_orders
 	if (
 		not f.assigned
-		or f.berth == Ferry.Berth.DELIVERING
+		or f.berth == FerryLayUp.Berth.DELIVERING
 		or f.holding
 		or f.held_aboard()
 		or not o.between_orders()
 		or not f.next_stops.is_empty()
 	):
 		return {}
-	if f.manual and f.berth != Ferry.Berth.WORKING and (not o.landed or o.manual_slip != f.tie_up):
+	if (
+		f.manual
+		and f.berth != FerryLayUp.Berth.WORKING
+		and (not o.landed or o.manual_slip != f.tie_up)
+	):
 		return {}
 	if (
 		(f.voyage.positioning and not f.manual)
@@ -65,7 +69,7 @@ static func capture(f: Ferry) -> Dictionary:
 	):
 		return {}
 	var record := {
-		"berth": Ferry.Berth.keys()[f.berth],
+		"berth": FerryLayUp.Berth.keys()[f.berth],
 		"tie": f.tie_up,
 		"requested": f.lay_up_requested,
 		"returning": f.return_requested,
@@ -95,7 +99,7 @@ static func capture(f: Ferry) -> Dictionary:
 			"stops": plan.stops.map(func(i): return f.sim.map.towns[i].key),
 			"departures": plan.times.duplicate(),
 		}
-	if f.berth != Ferry.Berth.WORKING:
+	if f.berth != FerryLayUp.Berth.WORKING:
 		record.position = SnapshotVector3.encode(f.global_position)
 		record.forward = SnapshotVector3.encode(f.global_basis.z)
 		if f.shifting():
@@ -106,7 +110,7 @@ static func capture(f: Ferry) -> Dictionary:
 				"yaw": f.lay_up.shift.yaw,
 				"churn": f.lay_up.shift.churn,
 			}
-		if f.berth == Ferry.Berth.TO_TIE_UP and not f.shifting():
+		if f.berth == FerryLayUp.Berth.TO_TIE_UP and not f.shifting():
 			var ramp := f.ramp_at(f.here())
 			if ramp:
 				record.ramp = [ramp.span_fraction, ramp.apron_fraction]
@@ -164,8 +168,8 @@ static func prepare(r: Variant, service: Variant, f: Ferry) -> bool:
 
 
 static func install(r: Dictionary, f: Ferry) -> bool:
-	var berth := Ferry.Berth.keys().find(r.get("berth"))
-	if berth < 0 or berth == Ferry.Berth.DELIVERING:
+	var berth := FerryLayUp.Berth.keys().find(r.get("berth"))
+	if berth < 0 or berth == FerryLayUp.Berth.DELIVERING:
 		return false
 	for key in ["requested", "returning", "positioning"]:
 		if not r.get(key) is bool:
@@ -181,24 +185,27 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 	if (
 		f.manual
 		and f.manual_orders.landed
-		and (f.here().town.id != f.manual_orders.manual_target or f.state == Ferry.State.SAILING)
+		and (
+			f.here().town.id != f.manual_orders.manual_target
+			or f.state == FerryVoyage.State.SAILING
+		)
 	):
 		return false
 	if (
 		(r.positioning and not f.manual)
-		or (r.requested and (f.manual or berth != Ferry.Berth.WORKING))
-		or (r.returning and berth != Ferry.Berth.TIED_UP)
+		or (r.requested and (f.manual or berth != FerryLayUp.Berth.WORKING))
+		or (r.returning and berth != FerryLayUp.Berth.TIED_UP)
 	):
 		return false
 	if (
 		f.manual
-		and berth != Ferry.Berth.WORKING
+		and berth != FerryLayUp.Berth.WORKING
 		and (not f.manual_orders.landed or f.manual_orders.manual_slip != int(r.tie))
 	):
 		return false
 	if (
 		not f.manual
-		and berth == Ferry.Berth.WORKING
+		and berth == FerryLayUp.Berth.WORKING
 		and not r.requested
 		and r.stranded_cars == 0
 		and r.stranded_walkers == 0
@@ -210,7 +217,7 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 		and (
 			f.manual
 			or r.requested
-			or berth == Ferry.Berth.WORKING
+			or berth == FerryLayUp.Berth.WORKING
 			or f.call != 0
 			or not FerryCrossingSnapshot._number(r.departure_due)
 			or r.departure_due < 0
@@ -219,10 +226,10 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 		)
 	):
 		return false
-	if berth != Ferry.Berth.WORKING:
+	if berth != FerryLayUp.Berth.WORKING:
 		if (
 			not _slip(r.tie, f.here(), f)
-			or f.state != (Ferry.State.UNLOADING if scheduled else Ferry.State.LOADING)
+			or f.state != (FerryVoyage.State.UNLOADING if scheduled else FerryVoyage.State.LOADING)
 			or not f.aboard.is_empty()
 			or not f.passengers_aboard.is_empty()
 			or f.boarding.count != 0
@@ -236,7 +243,11 @@ static func install(r: Dictionary, f: Ferry) -> bool:
 	elif r.has("shift") or r.has("ramp") or r.has("position") or r.has("forward"):
 		return false
 	f.lay_up.restore_berth(
-		berth as Ferry.Berth, int(r.tie), r.requested, r.returning, r.get("departure_due", -1.0)
+		berth as FerryLayUp.Berth,
+		int(r.tie),
+		r.requested,
+		r.returning,
+		r.get("departure_due", -1.0)
 	)
 	f.voyage.positioning = r.positioning
 	f.manual_orders.stranded_cars = int(r.stranded_cars)
@@ -250,11 +261,11 @@ static func _install_berth(r: Dictionary, f: Ferry, berth: int) -> bool:
 	var working := f.slip_position(f.slip_at(f.here()))
 	var pos := SnapshotVector3.decode(r.position)
 	if (
-		(berth == Ferry.Berth.TO_WORKING and not r.has("shift"))
-		or (berth == Ferry.Berth.TIED_UP and r.has("shift"))
+		(berth == FerryLayUp.Berth.TO_WORKING and not r.has("shift"))
+		or (berth == FerryLayUp.Berth.TIED_UP and r.has("shift"))
 	):
 		return false
-	var toward_work := berth == Ferry.Berth.TO_WORKING
+	var toward_work := berth == FerryLayUp.Berth.TO_WORKING
 	# A ferry at the working ramp can still be leaning on its fenders.
 	var dock_allowance := 2.0 * f.fc.half_length * sin(Ferry.MAX_LIE * 0.5) + 0.2
 	if r.has("shift"):
@@ -262,7 +273,7 @@ static func _install_berth(r: Dictionary, f: Ferry, berth: int) -> bool:
 		var destination := working if toward_work else tie
 		if not _install_shift(r, f, origin, destination, 0.1 if toward_work else dock_allowance):
 			return false
-	elif berth == Ferry.Berth.TIED_UP:
+	elif berth == FerryLayUp.Berth.TIED_UP:
 		if pos.distance_to(tie) > 0.1:
 			return false
 	elif pos.distance_to(working) > dock_allowance:
@@ -270,7 +281,7 @@ static func _install_berth(r: Dictionary, f: Ferry, berth: int) -> bool:
 	if r.has("ramp"):
 		var ramp := f.ramp_at(f.here())
 		if (
-			berth != Ferry.Berth.TO_TIE_UP
+			berth != FerryLayUp.Berth.TO_TIE_UP
 			or r.has("shift")
 			or not ramp
 			or not FerryCrossingSnapshot._valid_lift(r.ramp, ramp)

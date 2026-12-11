@@ -2,6 +2,8 @@ class_name FareSchedule
 extends RefCounted
 ## Company defaults and player-set route overrides.
 
+enum VehicleTier { STANDARD = 1, VAN_OR_SMALL_TRUCK = 2, LARGE_TRUCK = 3 }
+
 const SETTING := "tideways/economy/fares"
 const DEFAULT_VEHICLE_FARE := 18.0
 const DEFAULT_PASSENGER_FARE := 6.0

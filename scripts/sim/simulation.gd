@@ -27,7 +27,6 @@ signal ferry_removed(ferry: Ferry)
 
 const WIND_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const SEASON_DAYS := 30
-const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 const FERRY_NAMES := [
 	"Cedar Star",
 	"Orca Spirit",
@@ -389,24 +388,28 @@ static func _occupies(boat: Ferry, term: Terminal, slip: int, except: Ferry) -> 
 	if (
 		not is_instance_valid(boat)
 		or boat == except
-		or boat.berth == Ferry.Berth.WORKING
-		or boat.berth == Ferry.Berth.FREE
+		or boat.berth == FerryLayUp.Berth.WORKING
+		or boat.berth == FerryLayUp.Berth.FREE
 	):
 		return false
 	if boat.tie_up != slip or boat.here() != term:
 		return false
-	return boat.berth != Ferry.Berth.DELIVERING or (boat.tow and boat.tow.committed)
+	return boat.berth != FerryLayUp.Berth.DELIVERING or (boat.tow and boat.tow.committed)
 
 
 ## Whether a working boat lies at slip `slip` of `term`, or is coming in to it
 ## within `near` metres (a tow waits offshore for her to clear).
 func slip_busy(term: Terminal, slip: int, near := 500.0) -> bool:
 	for f in ferries:
-		if f.berth != Ferry.Berth.WORKING or f.slip_at(term) != slip:
+		if f.berth != FerryLayUp.Berth.WORKING or f.slip_at(term) != slip:
 			continue
-		if f.state != Ferry.State.SAILING and f.here() == term:
+		if f.state != FerryVoyage.State.SAILING and f.here() == term:
 			return true
-		if f.state == Ferry.State.SAILING and f.destination() == term and f.path_left() < near:
+		if (
+			f.state == FerryVoyage.State.SAILING
+			and f.destination() == term
+			and f.path_left() < near
+		):
 			return true
 	return false
 
@@ -454,7 +457,7 @@ func reschedule(f: Ferry, ids: Array[int], times = null) -> bool:
 		f.itinerary.clear_pending()
 		if times_edited:
 			f.set_timetable(new_times)
-	elif f.berth == Ferry.Berth.TIED_UP and f.here().town.id not in ids:
+	elif f.berth == FerryLayUp.Berth.TIED_UP and f.here().town.id not in ids:
 		var target := positioning_stop(f, ids)
 		var to_first: Array[MapData.Route] = [route_between(f.here().town.id, target)]
 		_fit_routes(f, to_first)
@@ -799,11 +802,6 @@ func wind_yaw() -> float:
 	return _wind_heading
 
 
-## Commuter-shaped demand: morning and evening peaks, quiet nights.
-func demand_factor() -> float:
-	return TrafficDemand.factor(hour())
-
-
 func demand_rate(isl: MapData.Town, at_hour := hour()) -> float:
 	return (
 		TrafficDemand.vehicle_arrivals_per_minute(isl.population, at_hour, avg_vehicle_fare_at(isl))
@@ -822,13 +820,6 @@ func passenger_demand_rate(isl: MapData.Town, at_hour := hour()) -> float:
 
 func demand_label(isl: MapData.Town) -> String:
 	return TrafficDemand.label(demand_rate(isl))
-
-
-func total_passengers_waiting() -> int:
-	var total := 0
-	for term: Terminal in terminals.values():
-		total += term.passengers_queued()
-	return total
 
 
 func satisfaction() -> float:
@@ -865,10 +856,6 @@ func date_text() -> String:
 ## Seasons since the game began (day 1 opens the first spring).
 func season() -> int:
 	return floori((day - 1) / float(SEASON_DAYS))
-
-
-func season_name() -> String:
-	return SEASONS[season() % SEASONS.size()]
 
 
 func temperature() -> int:

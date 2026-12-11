@@ -86,6 +86,13 @@ func read(data: Variant, map: MapData) -> String:
 	var error := _match_records(saved.get("routes"), expected_routes, map.routes.size(), "route")
 	if not error.is_empty():
 		return error
+	error = _match_terminals(saved, map, legacy)
+	if not error.is_empty():
+		return error
+	return _replace_fleet(saved.get("ferries"), route_by_key)
+
+
+static func _match_terminals(saved: Dictionary, map: MapData, legacy: bool) -> String:
 	if legacy:
 		var islands := {}
 		for island in map.islands:
@@ -95,39 +102,50 @@ func read(data: Variant, map: MapData) -> String:
 			if not island.towns.is_empty():
 				record = _town_record(map, map.towns[island.towns[0]], true)
 			islands[island.key] = record
-		error = _match_records(saved.islands, islands, map.islands.size(), "island")
-	else:
-		var towns := {}
-		for town in map.towns:
-			towns[town.key] = _town_record(map, town)
-		error = _match_records(saved.get("towns"), towns, map.towns.size(), "town")
-	if not error.is_empty():
-		return error
-	if not saved.get("ferries") is Array:
+		return _match_records(saved.islands, islands, map.islands.size(), "island")
+
+	var towns := {}
+	for town in map.towns:
+		towns[town.key] = _town_record(map, town)
+	return _match_records(saved.get("towns"), towns, map.towns.size(), "town")
+
+
+## Publish the replacement only after the last assignment has been validated.
+func _replace_fleet(records: Variant, route_by_key: Dictionary) -> String:
+	if not records is Array:
 		return "Missing ferry records"
 	var restored: Array[Assignment] = []
 	var seen := {}
-	for record in saved.ferries:
-		if not record is Dictionary or not _valid_key(record.get("key")):
-			return "Missing ferry key"
-		if seen.has(record.key):
-			return "Duplicate ferry key: %s" % record.key
-		if not _valid_key(record.get("route")) or not route_by_key.has(record.route):
-			return "Ferry %s references an unknown route" % record.key
-		var size = record.get("size")
-		if not record.get("name") is String or not _valid_size(size):
-			return "Invalid name or size for ferry %s" % record.key
-		if record.has("purchased") and (not record.purchased is bool or not record.purchased):
-			return "Invalid purchase marker for %s" % record.key
+	for record in records:
+		var error := _assignment_error(record, seen, route_by_key)
+		if not error.is_empty():
+			return error
 		var hull := Assignment.new()
 		hull.purchased = record.has("purchased")
 		hull.key = record.key
 		hull.route = route_by_key[record.route]
 		hull.display_name = record.name
-		hull.size = int(size)
+		hull.size = int(record.size)
 		restored.append(hull)
 		seen[hull.key] = true
 	fleet = restored
+	return ""
+
+
+static func _assignment_error(
+	record: Variant, seen: Dictionary, route_by_key: Dictionary
+) -> String:
+	if not record is Dictionary or not _valid_key(record.get("key")):
+		return "Missing ferry key"
+	if seen.has(record.key):
+		return "Duplicate ferry key: %s" % record.key
+	if not _valid_key(record.get("route")) or not route_by_key.has(record.route):
+		return "Ferry %s references an unknown route" % record.key
+	var size = record.get("size")
+	if not record.get("name") is String or not _valid_size(size):
+		return "Invalid name or size for ferry %s" % record.key
+	if record.has("purchased") and (not record.purchased is bool or not record.purchased):
+		return "Invalid purchase marker for %s" % record.key
 	return ""
 
 

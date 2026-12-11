@@ -68,8 +68,8 @@ func set_passenger_fare(price: float) -> void:
 	_fares.set_passenger_fare(price)
 
 
-func vehicle_fare_for(route_id: int) -> float:
-	return _fares.vehicle_fare_for(route_id)
+func vehicle_fare_for(route_id: int, multiplier: int = FareSchedule.VehicleTier.STANDARD) -> float:
+	return _fares.vehicle_fare_for(route_id) * maxi(FareSchedule.VehicleTier.STANDARD, multiplier)
 
 
 func passenger_fare_for(route_id: int) -> float:
@@ -85,7 +85,7 @@ func set_route_passenger_fare(route_id: int, price: float) -> void:
 
 
 func credit_vehicle(multiplier: int, route_id := -1) -> float:
-	var fare := vehicle_fare_for(route_id) * maxi(1, multiplier)
+	var fare := vehicle_fare_for(route_id, multiplier)
 	_credit_fare(fare)
 	cars_today += 1
 	cars_total += 1

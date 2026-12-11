@@ -28,7 +28,7 @@ func _initialize() -> void:
 	boat.state = Sailboat.State.SAILING
 	check(Soak.stall_limit_seconds(boat) == 45.0, "An open-water stop has the ordinary limit")
 	var ferry := Ferry.new()
-	ferry.state = Ferry.State.SAILING
+	ferry.state = FerryVoyage.State.SAILING
 	ferry._waiting_for = other
 	check(
 		Soak.stall_limit_seconds(ferry) == 180.0,

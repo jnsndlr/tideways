@@ -49,7 +49,7 @@ func _run() -> void:
 			check(
 				(
 					docked.tows.is_empty()
-					and at_berth.berth == Ferry.Berth.TIED_UP
+					and at_berth.berth == FerryLayUp.Berth.TIED_UP
 					and not at_berth.assigned
 				),
 				"Resume the delivered hull without creating a new tug"

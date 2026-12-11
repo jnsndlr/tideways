@@ -96,7 +96,7 @@ func _continue_paid_boarding(session: WorldSession) -> bool:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var car := ferry.dock_service.dispatch_leader
-		if ferry.state != Ferry.State.LOADING or not is_instance_valid(car):
+		if ferry.state != FerryVoyage.State.LOADING or not is_instance_valid(car):
 			continue
 		if car.path.is_empty() or not is_instance_valid(car.leader):
 			continue
