@@ -1,7 +1,7 @@
 class_name BoothAisleReservations
 extends RefCounted
 ## Opposing turns that share a strip of the aisle take it in arrival order.
-## Same-direction traffic still follows the car ahead. Each simulation owns
+## A turn across another exit also holds that exit. Each simulation owns
 ## one queue. Instance IDs are only local lookup keys, never saved.
 
 
@@ -17,7 +17,15 @@ class Request:
 
 	func conflicts(other: Request) -> bool:
 		if (other.destination - other.turn).dot(destination - turn) >= 0.0:
-			return false
+			# A prior car turning the same way can still cross our exit.
+			# Hold before entering, while there is room for its full width.
+			var nearest := Geometry3D.get_closest_point_to_segment(
+				turn, other.turn, other.destination
+			)
+			return (
+				(turn - other.turn).dot(other.destination - other.turn) > 0.0
+				and nearest.distance_squared_to(turn) < Vehicle.FOLLOW_WIDTH * Vehicle.FOLLOW_WIDTH
+			)
 		var pair := Geometry3D.get_closest_points_between_segments(
 			turn, destination, other.turn, other.destination
 		)
