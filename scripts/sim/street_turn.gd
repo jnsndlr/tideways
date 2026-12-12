@@ -1,0 +1,63 @@
+extends RefCounted
+## A sharp turn at the square can make the right lane cross itself.
+## Splice out only a short loop at street level, keeping both endpoints.
+
+const MAX_LOOP := 30.0
+const HEIGHT_TOLERANCE := 1.0
+
+
+## Offsets a centre-line path onto the right-hand lane.
+static func keep_right(pts: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var last_dir := Vector3.FORWARD
+	for i in pts.size():
+		var d := pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]
+		d.y = 0.0
+		if d.length_squared() > 0.0001:
+			last_dir = d.normalized()
+		out.append(pts[i] + last_dir.cross(Vector3.UP) * 2.4)
+	return out
+
+
+static func trim(path: PackedVector3Array) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for point in path:
+		if result.size() >= 3:
+			_join_turn(result, point)
+		result.append(point)
+	return result
+
+
+static func _join_turn(path: PackedVector3Array, point: Vector3) -> void:
+	var start := path[-1]
+	var distance := 0.0
+	for j in range(path.size() - 2, 0, -1):
+		var end := path[j]
+		var previous := path[j - 1]
+		distance += end.distance_to(path[j + 1])
+		if distance >= MAX_LOOP:
+			return
+		var hit = Geometry2D.segment_intersects_segment(
+			_xz(start), _xz(point), _xz(previous), _xz(end)
+		)
+		if hit == null:
+			continue
+		var join := _at_height(start, point, hit)
+		var approach := _at_height(previous, end, hit)
+		if absf(join.y - approach.y) > HEIGHT_TOLERANCE:
+			continue
+		if distance + join.distance_to(start) + approach.distance_to(end) > MAX_LOOP:
+			continue
+		path.resize(j)
+		if not previous.is_equal_approx(join) and not point.is_equal_approx(join):
+			path.append(join)
+		return
+
+
+static func _xz(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+
+static func _at_height(a: Vector3, b: Vector3, hit: Vector2) -> Vector3:
+	var fraction := _xz(a).distance_to(hit) / _xz(a).distance_to(_xz(b))
+	return a.lerp(b, fraction)

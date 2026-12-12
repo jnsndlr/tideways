@@ -16,6 +16,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	_check_street_turn()
 	check_injected_spawner()
 	_check_profiles()
 	for authored: bool in [true, false]:
@@ -583,3 +584,31 @@ func check_boarding_approaches() -> void:
 		expect(left[-1].is_equal_approx(right[-1]), "Boarding vehicles should converge before the ferry")
 	terminal.free()
 	car.free()
+
+
+## Tern Island's offset outbound lane doubled back across itself at the square.
+func _check_street_turn() -> void:
+	const Turn = preload("res://scripts/sim/street_turn.gd")
+	var lane := PackedVector3Array(
+		[
+			Vector3(377, 9, -1360),
+			Vector3(365, 9, -1381),
+			Vector3(363, 9, -1385),
+			Vector3(362, 9, -1380),
+			Vector3(371, 9, -1373),
+			Vector3(382, 9, -1364),
+		]
+	)
+	var trimmed := Turn.trim(lane)
+	expect(trimmed.size() == 4, "The outbound lane takes the direct turn")
+	expect(trimmed[0] == lane[0] and trimmed[-1] == lane[-1], "Keep both endpoints")
+	expect(trimmed[1].distance_to(Vector3(368.43, 9, -1375)) < 0.1, "Join at the crossing")
+	expect(Turn.trim(trimmed) == trimmed, "A clear turn stays unchanged")
+	var bridge := lane.duplicate()
+	bridge[3].y += 5.0
+	bridge[4].y += 5.0
+	expect(Turn.trim(bridge) == bridge, "Do not join streets on different levels")
+	var block := lane.duplicate()
+	for i in block.size():
+		block[i] *= 10.0
+	expect(Turn.trim(block) == block, "Keep a circuit around the block")
