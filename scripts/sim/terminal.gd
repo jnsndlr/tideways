@@ -46,6 +46,7 @@ const MAX_VISIBLE_PASSENGERS := 24
 const WALK_V := -7.2  # lateral offset on the trestle's -v walkway (TRESTLE_V_WALK = -9.2)
 
 const Apron = preload("res://scripts/sim/terminal_apron.gd")
+const StreetTurn = preload("res://scripts/sim/street_turn.gd")
 const Lane = preload("res://scripts/sim/terminal_lane.gd")
 
 ## How far a driven road path may stray from the road's points every couple of
@@ -622,7 +623,7 @@ func _add_drive(b: PackedVector3Array) -> void:
 	var inbound := b.duplicate()
 	inbound.reverse()
 	inbound.append_array(to_lot)
-	var road_path := _keep_right(inbound)
+	var road_path := StreetTurn.keep_right(inbound)
 	var entrance := to_lot[-1]
 	var length := (entrance - to_lot[0]).dot(town.dock_dir)
 	for v: float in Layout.TICKET_LANES:
@@ -635,7 +636,7 @@ func _add_drive(b: PackedVector3Array) -> void:
 		_inbound.append(_simplify(ticket_path, ROAD_TOLERANCE))
 	var outbound := town.road_main_a.duplicate()
 	outbound.append_array(b)
-	_outbound.append(_keep_right(_simplify(outbound, ROAD_TOLERANCE)))
+	_outbound.append(StreetTurn.trim(StreetTurn.keep_right(_simplify(outbound, ROAD_TOLERANCE))))
 
 
 ## Douglas-Peucker: the fewest of `pts` (ends kept) that stay within `tol` of the rest.
@@ -668,19 +669,6 @@ static func _simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array
 	for i in pts.size():
 		if keep[i]:
 			out.append(pts[i])
-	return out
-
-
-## Offsets a centre-line path onto the right-hand lane.
-static func _keep_right(pts: PackedVector3Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var last_dir := Vector3.FORWARD
-	for i in pts.size():
-		var d := pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]
-		d.y = 0.0
-		if d.length_squared() > 0.0001:
-			last_dir = d.normalized()
-		out.append(pts[i] + last_dir.cross(Vector3.UP) * 2.4)
 	return out
 
 
