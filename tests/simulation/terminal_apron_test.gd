@@ -14,6 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_staging()
 	_check_merge()
+	_check_queue_entry()
 	_check_parked_pickup()
 	for side in [-1.0, 1.0]:
 		for speed in [1.0, 4.0, 8.0]:
@@ -124,6 +125,31 @@ func _check_parked_pickup() -> void:
 		car.advance_service(1.0 / 30.0)
 		clear = clear and not Contacts.surfaces_intersect(car, pickup)
 	_expect(clear and car.path.is_empty(), "SUV clears the parked pickup and reaches the ramp")
+	term.sim.free()
+
+
+## Northpoint, frame 1728. The SUV still faces across the aisle when its
+## parking path turns toward a pickup that has not yet moved up.
+func _check_queue_entry() -> void:
+	var term := _terminal()
+	var lane := TerminalLane.new(8.7)
+	var pickup := _park(term, lane, "pickup_midsize")
+	var suv := _park(term, lane, "suv_cherokee")
+	pickup.position = term.lot_point(lane.v, -67)
+	suv.position = term.lot_point(lane.v, -73.2)
+	suv.rotation.y = 1.43
+	pickup.park_in_lane(term.lot_point(lane.v, -54), 0.0)
+	suv.park_in_lane(term.lot_point(lane.v, -61.8), 0.0)
+	suv.leader = pickup
+	var clear := true
+	for tick in 20:
+		if tick > 0 and not pickup.path.is_empty():
+			pickup.advance_service(4.0 / 30.0)
+		if not suv.path.is_empty():
+			suv.advance_service(4.0 / 30.0)
+		clear = clear and not Contacts.surfaces_intersect(suv, pickup)
+	_expect(clear, "Turning into a queue must leave room behind the pickup")
+	_expect(suv.path.is_empty() and pickup.path.is_empty(), "Both cars finish closing up")
 	term.sim.free()
 
 

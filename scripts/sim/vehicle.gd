@@ -339,6 +339,13 @@ func _room_ahead() -> float:
 	if leader != null:
 		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
+			# At the aisle exit the nose still points sideways. Reserve the
+			# bumper gap along the lane before turning into the queue.
+			if not is_nan(_parking_yaw) and lane_v == leader.lane_v:
+				var axis := Vector3(sin(_parking_yaw), 0, cos(_parking_yaw))
+				var tail := get_parent_node_3d().to_local(leader.tail_position())
+				var gap := (tail - position).dot(axis)
+				room = minf(room, maxf(0.0, gap - length * 0.5 - center_offset - FOLLOW_GAP))
 			if leader.trailer and lane_v != leader.lane_v:
 				var hitch := leader.global_transform * leader._hitch
 				var size: Vector3 = VehicleData.VARIANTS[leader.trailer_model].size
