@@ -84,6 +84,27 @@ func check_drain(staging_count: int) -> String:
 	return ""
 
 
+func check_paving_routes() -> bool:
+	# Westcove, seed 32395. The road ends exactly on a sampled point.
+	var site := Terminal.new()
+	site.sim = game.sim
+	site.town = MapData.Town.new()
+	site.work_stage = Terminal.WorkStage.DRAINING
+	var end := Vector3(0, 0, -96)
+	site.town.road_main_a = PackedVector3Array([Vector3(0, 0, -94), end, end])
+	root.add_child(site)
+	var crew := PavingCrew.new()
+	site.add_child(crew)
+	crew.setup(site)
+	var valid := is_finite(crew.loader_wait) and is_finite(crew.roller_wait)
+	for route: Curve3D in [crew.loader_route, crew.roller_route]:
+		valid = valid and route.get_point_position(0).z == -96
+		valid = valid and route.get_point_position(1).z == -94
+		valid = valid and route.sample_baked(0).is_finite()
+	site.free()
+	return valid
+
+
 func _initialize() -> void:
 	game = load(Scenes.SANDBOX).instantiate()
 	root.add_child(game)
@@ -100,6 +121,8 @@ func _process(_dt: float) -> bool:
 			var error := check_drain(count)
 			if not error.is_empty():
 				return fail(error)
+		if not check_paving_routes():
+			return fail("Paving machines need distinct, finite road samples")
 		terminal = game.sim.terminals.values()[0]
 		original_capacity = terminal.capacity()
 		served_at_purchase = terminal.served_today
