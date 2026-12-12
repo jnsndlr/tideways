@@ -111,6 +111,8 @@ static func _vehicle_record(car: Vehicle, term: Terminal) -> Dictionary:
 	var record := VehiclePartsSnapshot.capture(car)
 	record.destination = _key(term, car.dest)
 	record.arrival = car.lot_arrival
+	if car.missed_sailing:
+		record.missed_sailing = true
 	return record
 
 
@@ -344,6 +346,7 @@ func _read_car(
 	_vehicles.append(car)
 	car.dest = term.sim.map.town_by_key(row.destination).id
 	car.lot_arrival = row.arrival
+	car.missed_sailing = row.get("missed_sailing", false)
 	if (
 		(row.has("motion") and not _read_motion(row.motion, car))
 		or (row.has("aisle") and not _stage_aisle(row, car, approaching))
@@ -466,6 +469,7 @@ static func _read_passenger_pose(row: Dictionary, pax: Dictionary, term: Termina
 static func _valid_waiter(row: Variant, term: Terminal, approaching := false) -> bool:
 	if (
 		not row is Dictionary
+		or not row.get("missed_sailing", false) is bool
 		or not _number(row.get("arrival"))
 		or not row.get("destination") is String
 	):

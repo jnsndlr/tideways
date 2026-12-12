@@ -20,6 +20,18 @@ func can_enter(lane: TerminalLane, ferry: Ferry) -> bool:
 	return tail.z >= term.town.lot_front_u() + Vehicle.FOLLOW_GAP
 
 
+## Only the head still waiting from the start of loading gets priority next time.
+## Check their actual destination because a shared lane can carry other traffic.
+func note_departure(term: Terminal, serves: Array[int], opened: float) -> void:
+	for group: Array in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.queue.is_empty():
+				continue
+			var car := instance_from_id(lane.queue.front().vehicle_id) as Vehicle
+			if car.dest in serves and car.lot_arrival <= opened:
+				car.missed_sailing = true
+
+
 func dispatch(ferry: Ferry, car: Vehicle, terminal: Terminal, slot: int) -> void:
 	var park := ferry._park_xform(slot, car)
 	car.drive(ferry.boarding_path(car, terminal, slot, park))

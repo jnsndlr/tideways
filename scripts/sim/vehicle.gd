@@ -40,6 +40,7 @@ var model := ""  # VehicleData key ("" for the code-built car and truck)
 var lane_v := 0.0  # lateral lane position while queued at a terminal
 ## Absolute game minute when this vehicle joined the queue.
 var lot_arrival := 0.0
+var missed_sailing := false
 ## True while driving from the road to a reserved holding lane.
 var entering_lot := false
 var length := 0.0  # bumper to bumper, rig included (game units)

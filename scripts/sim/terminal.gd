@@ -1081,9 +1081,9 @@ func board_next(serves: Array[int], fits: Callable, clear: Callable = Callable()
 			continue
 		var best: Lane
 		if work_stage == WorkStage.DRAINING and dest == lane_keys()[0]:
-			best = Lane.for_boarding(staging_lanes, eligible)
+			best = Lane.for_boarding(staging_lanes, eligible, Lane.missed_arrival)
 		if best == null:
-			best = Lane.for_boarding(lanes[dest], eligible)
+			best = Lane.for_boarding(lanes[dest], eligible, Lane.missed_arrival)
 		if best != null:
 			if clear.is_valid() and not clear.call(best):
 				return null

@@ -10,6 +10,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_missed_sailing()
 	_midnight()
 	_trailer_leaving_lane(false)
 	_trailer_leaving_lane(true)
@@ -18,6 +19,55 @@ func _run() -> void:
 	_run_case(false)
 	_run_case(true)
 	finish()
+
+
+func _missed_sailing() -> void:
+	var live := _world()
+	var ferry := live.ferries[0]
+	var port := ferry.here()
+	var truck := _enqueue(
+		port, VehicleFactory.from_parts(true, "tractor_day", 2, "trailer_container", 5)
+	)
+	var late := _enqueue(port, VehicleFactory.from_parts(false, "sedan_compact", 4))
+	var suv := _enqueue(port, VehicleFactory.from_parts(false, "suv_ev", 0), 1)
+	var opened := live.abs_minutes() - 2.0
+	truck.lot_arrival = opened + 1.0
+	late.lot_arrival = opened + 2.0
+	suv.lot_arrival = opened - 15.0
+	ferry.boarding.note_departure(port, [port.town.id], opened)
+	check(not suv.missed_sailing, "An unrelated sailing gives no priority")
+	ferry.boarding.note_departure(port, [suv.dest], opened)
+	check(
+		suv.missed_sailing and not truck.missed_sailing,
+		"Late arrivals have not missed a full sailing"
+	)
+	ferry.boarding.note_departure(port, [suv.dest], opened + 2.0)
+	check(truck.missed_sailing and not late.missed_sailing, "Only the lane head gains priority")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(TerminalHoldingSnapshot.capture(port)))
+	var copy := _world()
+	var other := copy.ferries[0]
+	var target := other.here()
+	var malformed := saved.duplicate(true)
+	malformed.lanes.values()[0][1].vehicles[0].missed_sailing = "false"
+	check(
+		not TerminalHoldingSnapshot.restore(malformed, target, VehicleFactory.from_parts),
+		"Reject non-boolean priority"
+	)
+	check(
+		TerminalHoldingSnapshot.restore(saved, target, VehicleFactory.from_parts),
+		"Restore a missed sailing"
+	)
+	for tick in LIMIT:
+		_step(ferry)
+		_step(other)
+		if live.cars_today or copy.cars_today:
+			break
+	check(suv.fare_paid > 0 and truck.fare_paid == 0, "Oldest eligible vehicle beats longer lane")
+	var first := other.dock_service.dispatch_leader
+	check(is_instance_valid(first) and first.model == suv.model, "Continue selects the same SUV")
+	check(copy.cars_today == 1 and copy.revenue_today == suv.fare_paid, "One fare on the same tick")
+	live.free()
+	copy.free()
 
 
 func _trailer_leaving_lane(follower_first: bool, merging := false) -> void:

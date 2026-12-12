@@ -1025,6 +1025,8 @@ func _tick_loading(delta: float) -> void:
 		late_by = maxf(now - due_at, 0.0) if timed else 0.0
 		if timed and call == 0:
 			itinerary.clock.leave_first_stop()
+		if not voyage.positioning:
+			boarding.note_departure(term, serves, dock_service.loading_since)
 		captain_assignment.depart()
 		_take_leg()
 		itinerary.advance()
@@ -1032,8 +1034,6 @@ func _tick_loading(delta: float) -> void:
 		voyage.depart()
 		voyage.slip_chosen = false
 		term.sort_overflow()
-		# The last crossing's wake has long faded by now, and it lies along the same
-		# water, so start a fresh trail.
 		wake.clear()
 
 
