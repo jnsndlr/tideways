@@ -13,6 +13,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_staging()
+	_check_merge()
 	for side in [-1.0, 1.0]:
 		for speed in [1.0, 4.0, 8.0]:
 			_check_turn(side, speed / 30.0)
@@ -100,6 +101,36 @@ func _check_staging() -> void:
 		var car := instance_from_id(inside.queue[i].vehicle_id) as Vehicle
 		var spot := term.queue_position(inside.v, i, car)
 		_expect(car.position.is_equal_approx(spot), "Each car reaches its own full-lane position")
+	ferry.free()
+	term.sim.free()
+
+
+func _check_merge() -> void:
+	var term := _terminal()
+	var ferry := Ferry.new()
+	ferry.term_a = term
+	ferry.at_a = true
+	ferry.voyage.end_slips[0] = 0
+	var inside := TerminalLane.new(-8.7)
+	var middle := TerminalLane.new(-15.9)
+	var outside := TerminalLane.new(-23.1)
+	term.lanes = {1: [inside, middle, outside]}
+	var leader := _park(term, middle, "pickup_squarebody")
+	var waiting := _park(term, inside, "pickup_midsize")
+	_park(term, outside, "sedan_modern")
+	term.board_next([1], func(car: Vehicle) -> bool: return car == leader)
+	ferry.dock_service.dispatch_leader = leader
+	ferry.boarding.count = 1
+	var clear := ferry.boarding.can_enter.bind(ferry)
+	var fits := func(_car: Vehicle) -> bool: return true
+	_expect(clear.call(middle), "Same lane can follow")
+	var other := Ferry.new()
+	_expect(other.boarding.can_enter(outside, other), "A separate ferry can keep loading")
+	other.free()
+	_expect(term.board_next([1], fits, clear) == null, "Do not skip a blocked lane head")
+	_expect(term.served_today == 1 and term.has_waiting([1], fits), "A hold is not a dispatch")
+	leader.position = term.lot_point(-3, Layout.LOT_FRONT + 10)
+	_expect(term.board_next([1], fits, clear) == waiting, "Release before the leader parks")
 	ferry.free()
 	term.sim.free()
 

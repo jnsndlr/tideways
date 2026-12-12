@@ -510,10 +510,10 @@ func check_queue_parking() -> void:
 			break
 		rig.advance_service(0.033)
 	expect(rig.position.is_equal_approx(spot), "Rig should arrive at the reserved queue position")
-	expect(absf(rig._tail().x - lane.v) < 0.01, "Parked trailer should fit in its own lane")
+	expect(absf(rig.tail_position().x - lane.v) < 0.01, "Parked trailer should fit in its own lane")
 	terminal._close_up(lane)
 	rig.advance_service(0.033)
-	expect(absf(rig._tail().x - lane.v) < 0.01, "Closing a queue should preserve the parked pose")
+	expect(absf(rig.tail_position().x - lane.v) < 0.01, "Closing up preserves the parked pose")
 	sim.free()
 
 

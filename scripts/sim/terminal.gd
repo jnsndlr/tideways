@@ -1072,7 +1072,7 @@ func passenger_exit_path(i: int) -> PackedVector3Array:
 ## The next car for a boat serving `serves` (town ids, her stops in order): from
 ## the lanes for her first stop first, so those cars park deepest and are first off.
 ## A lane whose front car she doesn't serve is blocked to her.
-func board_next(serves: Array[int], fits: Callable) -> Vehicle:
+func board_next(serves: Array[int], fits: Callable, clear: Callable = Callable()) -> Vehicle:
 	var eligible := func(id: int) -> bool:
 		var car := instance_from_id(id) as Vehicle
 		return car.dest in serves and fits.call(car)
@@ -1085,6 +1085,8 @@ func board_next(serves: Array[int], fits: Callable) -> Vehicle:
 		if best == null:
 			best = Lane.for_boarding(lanes[dest], eligible)
 		if best != null:
+			if clear.is_valid() and not clear.call(best):
+				return null
 			return _dispatch(best)
 	return null
 

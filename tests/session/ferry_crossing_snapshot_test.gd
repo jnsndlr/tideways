@@ -13,27 +13,29 @@ func _run() -> void:
 	_midnight()
 	_trailer_leaving_lane(false)
 	_trailer_leaving_lane(true)
+	_trailer_leaving_lane(false, true)
 	_castaway_pose()
 	_run_case(false)
 	_run_case(true)
 	finish()
 
 
-func _trailer_leaving_lane(follower_first: bool) -> void:
+func _trailer_leaving_lane(follower_first: bool, merging := false) -> void:
 	var live := _world()
 	var ferry := live.ferries[0]
 	var port := ferry.here()
 	var rig := _enqueue(
 		port, VehicleFactory.from_parts(true, "tractor_day", 2, "trailer_container", 5)
 	)
-	var next := _enqueue(port, VehicleFactory.from_parts(false, "sedan_compact", 4))
+	var next := _enqueue(port, VehicleFactory.from_parts(false, "sedan_compact", 4), int(merging))
 	if follower_first:
 		live.traffic.move_child(next, rig.get_index())
 	for frame in LIMIT:
 		_step(ferry)
 		if rig.fare_paid > 0:
 			break
-	check(next.leader == rig and not next.path.is_empty(), "The queue follows the paid truck")
+	if not merging:
+		check(next.leader == rig and not next.path.is_empty(), "The queue follows the paid truck")
 	var saved := _save(ferry)
 	var copy := _world()
 	var hull := copy.ferries[0]
@@ -58,15 +60,30 @@ func _trailer_leaving_lane(follower_first: bool) -> void:
 			instance_from_id(target.lane_at_offset(next.lane_v).queue.front().vehicle_id) as Vehicle
 		)
 		check(
-			follower.leader != null and follower.leader == hull.dock_service.dispatch_leader,
+			follower.leader == (null if merging else hull.dock_service.dispatch_leader),
 			"The lane head still follows the departing truck"
 		)
 		check(_save(hull).lots == saved.lots, "Continue preserves the moving queue")
 		check(copy.cars_today == 1 and copy.revenue_today == 54, "The truck remains paid once")
-		for i in 12:
+		var held := false
+		for i in 120:
+			if next.fare_paid > 0:
+				break
+			if (
+				merging
+				and ferry.dock_service.vehicle_dispatch <= 0
+				and port.to_local(rig.tail_position()).z < port.town.lot_front_u()
+			):
+				held = true
+				check(
+					copy.cars_today == 1 and copy.revenue_today == 54,
+					"Merge waits without charging"
+				)
 			_step(ferry)
 			_step(hull)
+			check(follower.fare_paid == next.fare_paid, "Continue dispatches on the same tick")
 			check(follower.position.is_equal_approx(next.position), "Match the next queue movement")
+		check(not merging or held, "A different lane waits for the trailer tail")
 		for frame in LIMIT:
 			if next in ferry.aboard and follower in hull.aboard:
 				break
@@ -269,9 +286,9 @@ func _world() -> Simulation:
 	return sim
 
 
-func _enqueue(term: Terminal, car: Vehicle) -> Vehicle:
+func _enqueue(term: Terminal, car: Vehicle, index := 0) -> Vehicle:
 	var dest := term.lane_keys()[0]
-	var lane: TerminalLane = term.lanes[dest][0]
+	var lane: TerminalLane = term.lanes[dest][index]
 	car.road_traffic = term.sim.road_traffic
 	term.sim.traffic.add_child(car)
 	car.position = term.queue_position(lane.v, lane.queued_slots(), car)

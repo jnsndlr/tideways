@@ -267,7 +267,7 @@ func _front() -> Vector3:
 
 
 ## The global point at the tail (the trailer's, for a rig).
-func _tail() -> Vector3:
+func tail_position() -> Vector3:
 	var p := get_parent() as Node3D
 	var t := p.global_transform if p else Transform3D()
 	if trailer:
@@ -279,7 +279,7 @@ func _tail() -> Vector3:
 ## Caches where its bumper, tail and heading lie (globally) for others to follow.
 func _cache_ends() -> void:
 	_g_front = _front()
-	_g_tail = _tail()
+	_g_tail = tail_position()
 	if _listed:
 		road_traffic.relocate(self, _g_tail)
 	var f := global_transform.basis.z

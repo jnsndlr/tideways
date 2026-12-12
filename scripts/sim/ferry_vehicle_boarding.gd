@@ -6,6 +6,20 @@ var count := 0
 var spaces := 0
 
 
+## Keep the selected lane in place until the previous lane clears the merge.
+## Same-lane followers already have a leader and keep their normal spacing.
+func can_enter(lane: TerminalLane, ferry: Ferry) -> bool:
+	var leader := ferry.dock_service.dispatch_leader
+	var term := ferry.here()
+	if not is_instance_valid(leader) or count == 0:
+		return true
+	var previous := term.boarding_lane_for(leader)
+	if previous == null or previous == lane:
+		return true
+	var tail := term.to_local(leader.tail_position())
+	return tail.z >= term.town.lot_front_u() + Vehicle.FOLLOW_GAP
+
+
 func dispatch(ferry: Ferry, car: Vehicle, terminal: Terminal, slot: int) -> void:
 	var park := ferry._park_xform(slot, car)
 	car.drive(ferry.boarding_path(car, terminal, slot, park))

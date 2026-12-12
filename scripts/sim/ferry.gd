@@ -800,7 +800,7 @@ func _try_lay_up() -> bool:
 func _last_vehicle_clear_of_lot() -> bool:
 	if not is_instance_valid(dock_service.dispatch_leader):
 		return true
-	return here().to_local(dock_service.dispatch_leader._tail()).z < Layout.LANE_HEAD
+	return here().to_local(dock_service.dispatch_leader.tail_position()).z < Layout.LANE_HEAD
 
 
 ## Seconds before the next car may follow `car`: long enough for it to pull its own
@@ -976,7 +976,7 @@ func _tick_loading(delta: float) -> void:
 					walk_ons.dispatch_timer = PAX_DISPATCH_GAP
 			FerryWalkOnBoarding.Phase.VEHICLES:
 				if dock_service.vehicle_dispatch <= 0.0:
-					var car := term.board_next(serves, fits)
+					var car := term.board_next(serves, fits, boarding.can_enter.bind(self))
 					if car != null:
 						dock_service.vehicle_dispatch = _gap_after(car)
 						_drive_on(car, term)
