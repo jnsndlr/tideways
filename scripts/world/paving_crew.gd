@@ -59,7 +59,11 @@ func setup(site: Terminal) -> void:
 	for i in range(road.size() - 1, -1, -1):
 		var point: Vector3 = get_parent().to_local(road[i])
 		if point.z < Layout.LOT_BACK - 15:
-			entrance.append(_ground(point.x - 6.7, point.z))
+			# The last road sample can coincide with the town square. A
+			# duplicate curve point makes Godot bake a zero-length interval.
+			var stop := _ground(point.x - 6.7, point.z)
+			if entrance.is_empty() or not entrance[-1].is_equal_approx(stop):
+				entrance.append(stop)
 	if entrance.is_empty():
 		entrance.append(_ground(-6.7, Layout.LOT_BACK - 22))
 	entrance.append(_ground(-10, Layout.LOT_BACK - 16))
