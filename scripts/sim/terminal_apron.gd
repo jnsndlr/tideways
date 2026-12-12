@@ -61,8 +61,8 @@ static func boarding_path(
 		var following := (
 			is_instance_valid(leader) and leader.trailer and absf(side) > Layout.EXIT_CLEAR
 		)
-		var turn := Layout.LOT_FRONT - SWING
-		path.append(term.lot_point(car.lane_v, turn if following else Layout.LANE_HEAD + 6.0))
+		var turn := Layout.LANE_HEAD + Vehicle.TURN_RADIUS
+		path.append(term.lot_point(car.lane_v, turn))
 		path.append(term.lot_point(entrance, turn if following else Layout.LOT_FRONT + 1.5))
 		path.append_array(term.trestle_path(entrance))
 	var ramp := term.slip_ramps[slip]

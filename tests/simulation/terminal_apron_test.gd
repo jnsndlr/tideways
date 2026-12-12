@@ -14,6 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_staging()
 	_check_merge()
+	_check_parked_pickup()
 	for side in [-1.0, 1.0]:
 		for speed in [1.0, 4.0, 8.0]:
 			_check_turn(side, speed / 30.0)
@@ -102,6 +103,27 @@ func _check_staging() -> void:
 		var spot := term.queue_position(inside.v, i, car)
 		_expect(car.position.is_equal_approx(spot), "Each car reaches its own full-lane position")
 	ferry.free()
+	term.sim.free()
+
+
+## Driftwood. A short vehicle following a trailer still has to clear a
+## full-size pickup at the ordinary stop line, without relying on a setback.
+func _check_parked_pickup() -> void:
+	var term := _terminal()
+	var outer := TerminalLane.new(30.3)
+	var inner := TerminalLane.new(15.9)
+	var rig := _park(term, outer, "tractor_day")
+	outer.take_front()
+	var car := _park(term, outer, "suv_ev")
+	var pickup := _park(term, inner, "pickup_fullsize")
+	car.drive(term.boarding_path(car, 0, rig))
+	var clear := true
+	for tick in 150:
+		if car.path.is_empty():
+			break
+		car.advance_service(1.0 / 30.0)
+		clear = clear and not Contacts.surfaces_intersect(car, pickup)
+	_expect(clear and car.path.is_empty(), "SUV clears the parked pickup and reaches the ramp")
 	term.sim.free()
 
 
