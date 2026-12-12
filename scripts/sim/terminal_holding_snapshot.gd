@@ -30,7 +30,9 @@ static func capture(term: Terminal) -> Dictionary:
 				if not car.path.is_empty():
 					_save_motion(record, car, motions)
 					record.follows_previous = (
-						is_instance_valid(car.leader) and car.leader.is_physics_processing()
+						not cars.is_empty()
+						and is_instance_valid(car.leader)
+						and car.leader.is_physics_processing()
 					)
 				cars.append(record)
 			var inbound := []
@@ -54,7 +56,10 @@ static func capture(term: Terminal) -> Dictionary:
 				reserved += car.slots
 			if reserved != lane.enroute:
 				return {}
-			rows.append({"offset": lane.v, "vehicles": cars, "approaching": inbound})
+			var saved := {"offset": lane.v, "vehicles": cars, "approaching": inbound}
+			if lane.stop_line > 0.0:
+				saved.stop_line = lane.stop_line
+			rows.append(saved)
 		groups[_key(term, dest)] = rows
 	# Vehicles evaluate following distance in scene order, even across lane groups.
 	motions.sort_custom(func(a: Dictionary, b: Dictionary): return a.order < b.order)
@@ -106,6 +111,8 @@ static func _vehicle_record(car: Vehicle, term: Terminal) -> Dictionary:
 	var record := VehiclePartsSnapshot.capture(car)
 	record.destination = _key(term, car.dest)
 	record.arrival = car.lot_arrival
+	if car.missed_sailing:
+		record.missed_sailing = true
 	return record
 
 
@@ -204,9 +211,11 @@ func _prepare(r: Dictionary, term: Terminal, make_vehicle: Callable) -> bool:
 			if index == -1:
 				return false
 			var lane := TerminalLane.new(offsets.pop_at(index))
+			var stop: Variant = row.get("stop_line", 0.0)
 			var approaching = [] if r.version == 1 else row.get("approaching")
 			if not (
-				_read_cars(row.get("vehicles"), lane, term, make_vehicle, false)
+				_read_stop_line(lane, stop)
+				and _read_cars(row.get("vehicles"), lane, term, make_vehicle, false)
 				and _read_cars(approaching, lane, term, make_vehicle, true)
 			):
 				return false
@@ -219,6 +228,13 @@ func _prepare(r: Dictionary, term: Terminal, make_vehicle: Callable) -> bool:
 		and _valid_job(r, term)
 		and _read_passengers(r.passengers, term, int(r.version))
 	)
+
+
+static func _read_stop_line(lane: TerminalLane, stop: Variant) -> bool:
+	if not _number(stop) or stop < 0 or stop > TerminalLane.MAX_STOP_LINE:
+		return false
+	lane.stop_line = stop
+	return true
 
 
 func _complete_motion_order() -> bool:
@@ -330,6 +346,7 @@ func _read_car(
 	_vehicles.append(car)
 	car.dest = term.sim.map.town_by_key(row.destination).id
 	car.lot_arrival = row.arrival
+	car.missed_sailing = row.get("missed_sailing", false)
 	if (
 		(row.has("motion") and not _read_motion(row.motion, car))
 		or (row.has("aisle") and not _stage_aisle(row, car, approaching))
@@ -344,7 +361,7 @@ func _read_car(
 			return false
 		car.lane_v = row.source_offset
 		lane.reserve_arrival(car.get_instance_id(), car.slots, row.transfer)
-		car.resume_drive(term._on_car_reached_lot.bind(lane, row.transfer))
+		car.resume_drive(term.arrive_at_lot.bind(lane, row.transfer))
 		car.entering_lot = not row.transfer
 		return true
 	return _place_in_queue(row, car, term, lane)
@@ -386,7 +403,7 @@ func _read_motion(motion: Variant, car: Vehicle) -> bool:
 func _place_in_queue(row: Dictionary, car: Vehicle, term: Terminal, lane: TerminalLane) -> bool:
 	car.lane_v = lane.v
 	var heading := atan2(term.town.dock_dir.x, term.town.dock_dir.z)
-	var spot := term.queue_position(lane.v, lane.queued_slots(), car)
+	var spot := term.queue_position(lane.v, lane.queued_slots(), car, lane.stop_line)
 	if car.path.is_empty():
 		car.position = spot
 		car.rotation.y = heading
@@ -452,6 +469,7 @@ static func _read_passenger_pose(row: Dictionary, pax: Dictionary, term: Termina
 static func _valid_waiter(row: Variant, term: Terminal, approaching := false) -> bool:
 	if (
 		not row is Dictionary
+		or not row.get("missed_sailing", false) is bool
 		or not _number(row.get("arrival"))
 		or not row.get("destination") is String
 	):

@@ -9,6 +9,9 @@ var _park_from_minus: Array[bool] = []
 var _slots: Array[int] = []
 var _leaders: Array[int] = []
 var _lanes: Array[TerminalLane] = []
+## A boarding trailer may still lead the first car waiting on shore.
+var _queue_followers: Dictionary[Vehicle, Vehicle] = {}
+var _advance_first: Array[Vehicle] = []
 var _last := -1
 
 
@@ -58,6 +61,9 @@ static func capture(ferry: Ferry) -> Variant:
 				return null
 			entry.boarding = VehicleMotionSnapshot.capture(car)
 			entry.boarding.lane = lane.v
+			var head := _moving_head(lane)
+			if head != null and head.leader == car:
+				entry.boarding.before_lane_head = car.get_index() < head.get_index()
 			entry.boarding.leader = cars.find(car.leader) if is_instance_valid(car.leader) else -1
 			if (
 				entry.boarding.leader == -1
@@ -76,6 +82,13 @@ static func capture(ferry: Ferry) -> Variant:
 	):
 		return null
 	return records
+
+
+static func _moving_head(lane: TerminalLane) -> Vehicle:
+	if lane.queue.is_empty():
+		return null
+	var head := instance_from_id(lane.queue[0].vehicle_id) as Vehicle
+	return head if head != null and not head.path.is_empty() else null
 
 
 static func _matches_pose(ferry: Ferry, car: Vehicle, slot: int, from_minus: bool) -> bool:
@@ -189,6 +202,19 @@ func _prepare_boarding(data: Variant, departure: Terminal) -> bool:
 	var lane := departure.lane_at_offset(data.lane)
 	if lane == null or not VehicleMotionSnapshot.restore(data, _cars[-1]):
 		return false
+	if data.has("before_lane_head"):
+		var head := _moving_head(lane)
+		if (
+			not data.before_lane_head is bool
+			or not _cars[-1].trailer
+			or head == null
+			or is_instance_valid(head.leader)
+			or _queue_followers.has(head)
+		):
+			return false
+		_queue_followers[head] = _cars[-1]
+		if data.before_lane_head:
+			_advance_first.append(head)
 	_lanes[-1] = lane
 	_leaders[-1] = int(data.leader)
 	return true
@@ -226,6 +252,11 @@ func install(ferry: Ferry) -> void:
 		else:
 			ferry.deck.reserve(_slots[i], car.slots, _park_from_minus[i], car.get_instance_id())
 			ferry.aboard.append(car)
+	for head: Vehicle in _queue_followers:
+		head.leader = _queue_followers[head]
+	# Restore which pose the follower samples on its first frame.
+	for head in _advance_first:
+		ferry.sim.traffic.move_child(head.leader, head.get_index())
 	ferry.dock_service.dispatch_leader = _cars[_last] if _last >= 0 else null
 	_cars.clear()
 

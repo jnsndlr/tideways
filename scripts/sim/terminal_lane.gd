@@ -3,6 +3,8 @@ extends RefCounted
 ## One holding lane. Runtime IDs connect waiting records to their vehicle nodes.
 ## Rules can also run with ordinary integer IDs, as on the ferry deck.
 
+const MAX_STOP_LINE := 13.0
+
 
 class WaitingVehicle:
 	var vehicle_id: int
@@ -14,6 +16,8 @@ class WaitingVehicle:
 
 
 var v: float
+## Temporary setback in metres from the normal waiting position during a wide turn.
+var stop_line := 0.0
 var queue: Array[WaitingVehicle] = []
 var enroute := 0
 ## Vehicles still driving toward this lane. A transfer retains its first lot arrival.
@@ -63,12 +67,27 @@ static func for_arrival(candidates: Array, closed: Array, capacity: int, need: i
 	return best
 
 
-## Count vehicles for dispatch; use occupied slots for admitting arrivals.
-## Ties keep the first eligible lane. Only the head may board.
-static func for_boarding(candidates: Array, fits: Callable) -> TerminalLane:
+## Keep the longest-line rule for ordinary traffic. Among eligible heads
+## left behind on an earlier sailing, the oldest arrival has first claim.
+static func for_boarding(candidates: Array, fits: Callable, priority := Callable()) -> TerminalLane:
 	var best: TerminalLane
+	var earliest := INF
 	for lane: TerminalLane in candidates:
-		if not lane.queue.is_empty() and (best == null or lane.queue.size() > best.queue.size()):
-			if fits.is_null() or fits.call(lane.queue[0].vehicle_id):
-				best = lane
+		if lane.queue.is_empty():
+			continue
+		var id := lane.queue[0].vehicle_id
+		if fits.is_valid() and not fits.call(id):
+			continue
+		var arrival: float = priority.call(id) if priority.is_valid() else INF
+		if (
+			arrival < earliest
+			or (arrival == earliest and (not best or lane.queue.size() > best.queue.size()))
+		):
+			best = lane
+			earliest = arrival
 	return best
+
+
+static func missed_arrival(id: int) -> float:
+	var car := instance_from_id(id) as Vehicle
+	return car.lot_arrival if car.missed_sailing else INF

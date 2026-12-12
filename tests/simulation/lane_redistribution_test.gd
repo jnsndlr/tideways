@@ -48,6 +48,8 @@ func _depart(ferry: Ferry) -> void:
 
 
 func _check(sim: Simulation) -> String:
+	if sim.ferries.size() < 2 or sim.ferries[0].stops.size() < 3:
+		return "Lane redistribution requires the two-ferry fixture. Run with -- --scenario=lane_sharing"
 	var hiyu := sim.ferries[0]
 	var shuttle := sim.ferries[1]
 	var rosario := hiyu.here()
@@ -107,7 +109,7 @@ func _check(sim: Simulation) -> String:
 	sim.traffic.add_child(late)
 	late.dest = gullrock
 	borrowed.enroute += late.slots
-	rosario._on_car_reached_lot(late, borrowed)
+	rosario.arrive_at_lot(late, borrowed)
 	if borrowed.enroute != 0 or borrowed.queue.size() != 1 or rosario.turned_recent != turns_before + 2:
 		return "An inbound guest should recheck its service when its ferry has already left"
 	return ""

@@ -800,7 +800,7 @@ func _try_lay_up() -> bool:
 func _last_vehicle_clear_of_lot() -> bool:
 	if not is_instance_valid(dock_service.dispatch_leader):
 		return true
-	return here().to_local(dock_service.dispatch_leader._tail()).z < Layout.LANE_HEAD
+	return here().to_local(dock_service.dispatch_leader.tail_position()).z < Layout.LANE_HEAD
 
 
 ## Seconds before the next car may follow `car`: long enough for it to pull its own
@@ -976,7 +976,7 @@ func _tick_loading(delta: float) -> void:
 					walk_ons.dispatch_timer = PAX_DISPATCH_GAP
 			FerryWalkOnBoarding.Phase.VEHICLES:
 				if dock_service.vehicle_dispatch <= 0.0:
-					var car := term.board_next(serves, fits)
+					var car := term.board_next(serves, fits, boarding.can_enter.bind(self))
 					if car != null:
 						dock_service.vehicle_dispatch = _gap_after(car)
 						_drive_on(car, term)
@@ -1025,6 +1025,8 @@ func _tick_loading(delta: float) -> void:
 		late_by = maxf(now - due_at, 0.0) if timed else 0.0
 		if timed and call == 0:
 			itinerary.clock.leave_first_stop()
+		if not voyage.positioning:
+			boarding.note_departure(term, serves, dock_service.loading_since)
 		captain_assignment.depart()
 		_take_leg()
 		itinerary.advance()
@@ -1032,8 +1034,6 @@ func _tick_loading(delta: float) -> void:
 		voyage.depart()
 		voyage.slip_chosen = false
 		term.sort_overflow()
-		# The last crossing's wake has long faded by now, and it lies along the same
-		# water, so start a fresh trail.
 		wake.clear()
 
 
@@ -1046,7 +1046,7 @@ func boarding_path(
 ) -> PackedVector3Array:
 	var local := park.origin
 	var entry_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
-	var path := term.boarding_path(car, slip_at(term))
+	var path := term.boarding_path(car, slip_at(term), dock_service.dispatch_leader)
 	var lane := fc.cols[slot % fc.lanes]
 	if fc.upper.has(slot % fc.lanes):
 		# Up to a tween deck: in over the end, up the ramp on its side, along to the slot.

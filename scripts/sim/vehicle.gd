@@ -40,6 +40,7 @@ var model := ""  # VehicleData key ("" for the code-built car and truck)
 var lane_v := 0.0  # lateral lane position while queued at a terminal
 ## Absolute game minute when this vehicle joined the queue.
 var lot_arrival := 0.0
+var missed_sailing := false
 ## True while driving from the road to a reserved holding lane.
 var entering_lot := false
 var length := 0.0  # bumper to bumper, rig included (game units)
@@ -267,7 +268,7 @@ func _front() -> Vector3:
 
 
 ## The global point at the tail (the trailer's, for a rig).
-func _tail() -> Vector3:
+func tail_position() -> Vector3:
 	var p := get_parent() as Node3D
 	var t := p.global_transform if p else Transform3D()
 	if trailer:
@@ -279,7 +280,7 @@ func _tail() -> Vector3:
 ## Caches where its bumper, tail and heading lie (globally) for others to follow.
 func _cache_ends() -> void:
 	_g_front = _front()
-	_g_tail = _tail()
+	_g_tail = tail_position()
 	if _listed:
 		road_traffic.relocate(self, _g_tail)
 	var f := global_transform.basis.z
@@ -338,7 +339,12 @@ func _room_ahead() -> float:
 	if leader != null:
 		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
-			if lane_v != leader.lane_v and not leader.trailer and leader.model != "":
+			if leader.trailer and lane_v != leader.lane_v:
+				var hitch := leader.global_transform * leader._hitch
+				var size: Vector3 = VehicleData.VARIANTS[leader.trailer_model].size
+				var width := FOLLOW_WIDTH + leader.scale.x * size.x * 0.5
+				room = minf(room, _crossing_room(leader._g_tail, hitch, width))
+			elif lane_v != leader.lane_v and leader.model != "":
 				var size: Vector3 = VehicleData.VARIANTS[leader.model].size
 				var clearance := FOLLOW_WIDTH + size.x * leader.scale.x * 0.5
 				room = minf(room, _crossing_room(leader._g_tail, leader._g_front, clearance))

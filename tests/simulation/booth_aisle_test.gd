@@ -14,6 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	root.add_child(lot)
 	_check_order()
+	_check_same_direction()
 	_check_tern_island()
 	_check_release(true)
 	_check_release(false)
@@ -71,6 +72,35 @@ func _check_tern_island() -> void:
 			traffic.booth_aisle.capture(car.get_instance_id()).is_empty(), "Finished turn releases"
 		)
 		car.free()
+
+
+## Seed 123, just before frame 5115 in booth coordinates. Both drivers turn right.
+## The pickup is already crossing the exit as the SUV starts rounding it.
+func _check_same_direction() -> void:
+	var traffic := RoadTraffic.new()
+	var suv := VehicleFactory.from_parts(false, "suv_luxury", 0)
+	var pickup := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+	for car: Vehicle in [pickup, suv]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	suv.position = Vector3(-1.19, 0, -10.47)
+	suv.drive(PackedVector3Array([Vector3.ZERO]))
+	suv.path = PackedVector3Array([Vector3(-1.19, 0, -1.2), Vector3.ZERO, Vector3(17.1, 0, 2.24)])
+	pickup.position = Vector3(-15.4, 0, -0.27)
+	pickup.rotation.y = atan2(40.51, 2.17)
+	pickup.drive(PackedVector3Array([Vector3(31.5, 0, 2.24)]))
+	pickup.entering_lot = true
+	suv.entering_lot = true
+	var clear := true
+	for tick in 24:
+		for car: Vehicle in [pickup, suv]:
+			if not car.path.is_empty():
+				car.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(suv, pickup)
+	_expect(clear, "SUV yields to the pickup crossing its exit in the same direction")
+	_expect(suv.path.is_empty() and pickup.path.is_empty(), "Both right turns finish")
+	suv.free()
+	pickup.free()
 
 
 func _check_release(despawn: bool) -> void:

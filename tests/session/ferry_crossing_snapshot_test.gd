@@ -10,11 +10,146 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_missed_sailing()
 	_midnight()
+	_trailer_leaving_lane(false)
+	_trailer_leaving_lane(true)
+	_trailer_leaving_lane(false, true)
 	_castaway_pose()
 	_run_case(false)
 	_run_case(true)
 	finish()
+
+
+func _missed_sailing() -> void:
+	var live := _world()
+	var ferry := live.ferries[0]
+	var port := ferry.here()
+	var truck := _enqueue(
+		port, VehicleFactory.from_parts(true, "tractor_day", 2, "trailer_container", 5)
+	)
+	var late := _enqueue(port, VehicleFactory.from_parts(false, "sedan_compact", 4))
+	var suv := _enqueue(port, VehicleFactory.from_parts(false, "suv_ev", 0), 1)
+	var opened := live.abs_minutes() - 2.0
+	truck.lot_arrival = opened + 1.0
+	late.lot_arrival = opened + 2.0
+	suv.lot_arrival = opened - 15.0
+	ferry.boarding.note_departure(port, [port.town.id], opened)
+	check(not suv.missed_sailing, "An unrelated sailing gives no priority")
+	ferry.boarding.note_departure(port, [suv.dest], opened)
+	check(
+		suv.missed_sailing and not truck.missed_sailing,
+		"Late arrivals have not missed a full sailing"
+	)
+	ferry.boarding.note_departure(port, [suv.dest], opened + 2.0)
+	check(truck.missed_sailing and not late.missed_sailing, "Only the lane head gains priority")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(TerminalHoldingSnapshot.capture(port)))
+	var copy := _world()
+	var other := copy.ferries[0]
+	var target := other.here()
+	var malformed := saved.duplicate(true)
+	malformed.lanes.values()[0][1].vehicles[0].missed_sailing = "false"
+	check(
+		not TerminalHoldingSnapshot.restore(malformed, target, VehicleFactory.from_parts),
+		"Reject non-boolean priority"
+	)
+	check(
+		TerminalHoldingSnapshot.restore(saved, target, VehicleFactory.from_parts),
+		"Restore a missed sailing"
+	)
+	for tick in LIMIT:
+		_step(ferry)
+		_step(other)
+		if live.cars_today or copy.cars_today:
+			break
+	check(suv.fare_paid > 0 and truck.fare_paid == 0, "Oldest eligible vehicle beats longer lane")
+	var first := other.dock_service.dispatch_leader
+	check(is_instance_valid(first) and first.model == suv.model, "Continue selects the same SUV")
+	check(copy.cars_today == 1 and copy.revenue_today == suv.fare_paid, "One fare on the same tick")
+	live.free()
+	copy.free()
+
+
+func _trailer_leaving_lane(follower_first: bool, merging := false) -> void:
+	var live := _world()
+	var ferry := live.ferries[0]
+	var port := ferry.here()
+	var rig := _enqueue(
+		port, VehicleFactory.from_parts(true, "tractor_day", 2, "trailer_container", 5)
+	)
+	var next := _enqueue(port, VehicleFactory.from_parts(false, "sedan_compact", 4), int(merging))
+	if follower_first:
+		live.traffic.move_child(next, rig.get_index())
+	for frame in LIMIT:
+		_step(ferry)
+		if rig.fare_paid > 0:
+			break
+	if not merging:
+		check(next.leader == rig and not next.path.is_empty(), "The queue follows the paid truck")
+	var saved := _save(ferry)
+	var copy := _world()
+	var hull := copy.ferries[0]
+	var target := hull.here()
+	copy.ledger = CompanyLedgerSnapshot.restore(saved.ledger, copy.map.routes)
+	check(CompanyClockSnapshot.restore(saved.clock, copy), "Reopen at the paid dispatch tick")
+	var ok := TerminalHoldingSnapshot.restore(
+		saved.lots[port.town.key], target, VehicleFactory.from_parts
+	)
+	check(ok, "Reopen the moving queue before installing the ferry")
+	if ok:
+		var bad: Dictionary = saved.voyage.duplicate(true)
+		bad.vehicles[0].boarding.before_lane_head = 2
+		check(
+			not FerryCrossingSnapshot.restore(bad, hull, VehicleFactory.from_parts),
+			"Reject malformed lane order before installing the paid truck"
+		)
+		ok = FerryCrossingSnapshot.restore(saved.voyage, hull, VehicleFactory.from_parts)
+		check(ok, "Reconnect the paid truck on the ramp")
+	if ok:
+		var follower := (
+			instance_from_id(target.lane_at_offset(next.lane_v).queue.front().vehicle_id) as Vehicle
+		)
+		check(
+			follower.leader == (null if merging else hull.dock_service.dispatch_leader),
+			"The lane head still follows the departing truck"
+		)
+		check(_save(hull).lots == saved.lots, "Continue preserves the moving queue")
+		check(copy.cars_today == 1 and copy.revenue_today == 54, "The truck remains paid once")
+		var held := false
+		for i in 120:
+			if next.fare_paid > 0:
+				break
+			if (
+				merging
+				and ferry.dock_service.vehicle_dispatch <= 0
+				and port.to_local(rig.tail_position()).z < port.town.lot_front_u()
+			):
+				held = true
+				check(
+					copy.cars_today == 1 and copy.revenue_today == 54,
+					"Merge waits without charging"
+				)
+			_step(ferry)
+			_step(hull)
+			check(follower.fare_paid == next.fare_paid, "Continue dispatches on the same tick")
+			check(follower.position.is_equal_approx(next.position), "Match the next queue movement")
+		check(not merging or held, "A different lane waits for the trailer tail")
+		for frame in LIMIT:
+			if next in ferry.aboard and follower in hull.aboard:
+				break
+			_step(ferry)
+			_step(hull)
+		check(next in ferry.aboard and follower in hull.aboard, "Both followers reach the deck")
+		check(
+			(
+				copy.cars_today == 2
+				and copy.revenue_today == 72
+				and copy.revenue_today == live.revenue_today
+			),
+			"Only the following sedan adds a fare after Continue"
+		)
+	copy.free()
+	live.free()
 
 
 func _castaway_pose() -> void:
@@ -201,9 +336,9 @@ func _world() -> Simulation:
 	return sim
 
 
-func _enqueue(term: Terminal, car: Vehicle) -> Vehicle:
+func _enqueue(term: Terminal, car: Vehicle, index := 0) -> Vehicle:
 	var dest := term.lane_keys()[0]
-	var lane: TerminalLane = term.lanes[dest][0]
+	var lane: TerminalLane = term.lanes[dest][index]
 	car.road_traffic = term.sim.road_traffic
 	term.sim.traffic.add_child(car)
 	car.position = term.queue_position(lane.v, lane.queued_slots(), car)

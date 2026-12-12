@@ -3,6 +3,7 @@ extends SceneTree
 ## pairs of vehicles (bumper-to-tail capsules a car wide) that overlap, printing a NEW
 ## line for each model pair, consecutive contacts for actual vehicles, and any vehicle
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
+## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --booth-contacts to inspect rigid inbound crossings every frame.
 ##
 ##   python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
@@ -17,6 +18,9 @@ var pairs := {}
 var proximity := ContactSamples.new()
 var surfaces := ContactSamples.new()
 var check_surfaces := false
+var check_boarding := false
+var boarding_samples := 0
+var boarding_hits := 0
 var check_booths := false
 var booth_contacts := 0
 var worst := 0.0
@@ -27,6 +31,7 @@ var stalls := 0
 
 
 func _initialize() -> void:
+	check_boarding = "--boarding-contacts" in OS.get_cmdline_user_args()
 	check_booths = "--booth-contacts" in OS.get_cmdline_user_args()
 	check_surfaces = "--mesh-contacts" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
@@ -61,6 +66,8 @@ func _process(_delta: float) -> bool:
 	frames += 1
 	if frames == 5:
 		Engine.time_scale = 4.0
+	if check_boarding:
+		_check_boarding()
 	if frames >= max_frames:
 		var ledger: CompanyLedger = main.sim.ledger
 		var trips: Array[int] = []
@@ -72,6 +79,12 @@ func _process(_delta: float) -> bool:
 		)
 		if check_booths:
 			print("Rigid booth contact frames ", booth_contacts)
+		if check_boarding:
+			print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
+			if boarding_hits > 0 or boarding_samples == 0:
+				push_error("Expected active boarding without vehicle contacts")
+				quit(1)
+				return false
 		print("stalls %d" % stalls)
 		print(
 			(
@@ -122,7 +135,7 @@ func _process(_delta: float) -> bool:
 	var seg := []
 	for v: Vehicle in vs:
 		var f := v._front()
-		var t := v._tail()
+		var t := v.tail_position()
 		# (Pulled in by the half-width at each end: the capsule then ends at the bumpers.)
 		var a := Vector2(f.x, f.z)
 		var b := Vector2(t.x, t.z)
@@ -196,3 +209,20 @@ func _check_booths() -> void:
 				booth_contacts += 1
 				var pair := "%s / %s" % [car.model, crossing.model]
 				print("BOOTH ", frames, " ", pair, " at ", car.global_position)
+
+
+func _check_boarding() -> void:
+	for car: Vehicle in main.sim.moving_vehicles:
+		for term: Terminal in main.sim.terminals.values():
+			if term.boarding_lane_for(car) == null:
+				continue
+			boarding_samples += 1
+			for other: Vehicle in main.sim.traffic.get_children():
+				if other == car:
+					continue
+				if car.global_position.distance_squared_to(other.global_position) > 36.0 * 36.0:
+					continue
+				if ContactSamples.surfaces_intersect(car, other):
+					boarding_hits += 1
+					print("BOARD ", frames, " ", term.town.name, " ", car.model, " / ", other.model)
+			break
