@@ -1539,10 +1539,8 @@ func _build_roads() -> void:
 		if isl.road_main_a.is_empty():
 			continue
 		_ticket_approach(aprons, mb, isl)
-		var plan := isl.street_plan
-		var by_plan := plan != null and plan.edges.size() == isl.road_lanes.size()
-		# Where plan streets (and the lot road into the square) meet: one plate each,
-		# and how far back each street stops for it.
+		var plan := StreetJunctionPlan.for_town(isl)
+		var by_plan := plan != null
 		var style := (
 			RoadMesh.Style.DOUBLE_EDGES
 			if isl.population >= DOUBLE_LINE_POP
@@ -1586,7 +1584,9 @@ func _build_roads() -> void:
 			RoadMesh.strip(mb, line, ROAD, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
 			lines.append(line)
 		for li in isl.road_lanes.size():
-			var line := isl.road_lanes[li]
+			var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
+			if line.size() < 2:
+				continue
 			var length := RoadGeometry.length_of(line)
 			var t0: float = trims.get("%d_0" % li, RoadMesh.HALF)
 			var t1: float = trims.get("%d_1" % li, RoadMesh.HALF)
@@ -1696,7 +1696,7 @@ func _junctions(
 			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			RoadMesh.junction(mb, at[n][0], mouths, tangents, styles, ROAD)
+			RoadMesh.junction(mb, at[n][0], mouths, tangents, styles, ROAD, keys.find("lot"))
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()

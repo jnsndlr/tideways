@@ -27,7 +27,9 @@ func _initialize() -> void:
 		for isl in map.towns:
 			if isl.road_main_a.is_empty():
 				continue
-			var failure := _check_holding_lot(isl, gen.terrain)
+			var failure := _check_square(isl)
+			if failure.is_empty():
+				failure = _check_holding_lot(isl, gen.terrain)
 			if failure.is_empty():
 				failure = _check(isl, gen.terrain)
 			if not failure.is_empty():
@@ -196,4 +198,27 @@ func _check_holding_lot(town: MapData.Town, terrain: Terrain) -> String:
 			var point := lot * Vector3(x, Layout.LOT_Y, u)
 			if terrain.height_v(point) > town.lot_y:
 				return "graded ground rises through the holding lot at %s" % point
+	return ""
+
+
+func _check_square(town: MapData.Town) -> String:
+	var plan := StreetJunctionPlan.for_town(town)
+	if plan == null:
+		return ""
+	var seen := {}
+	var square := town.road_main_a[-1]
+	for edge in plan.edges:
+		var line: PackedVector3Array = edge.pts
+		if line.is_empty():
+			continue
+		for at_start in [true, false]:
+			var point := line[0] if at_start else line[-1]
+			if point.distance_to(square) >= RoadGeometry.HALF_WIDTH * 2.0:
+				continue
+			if not point.is_equal_approx(square):
+				return "Two junctions occupy the ferry square"
+			var arm: int = edge.b if at_start else edge.a
+			if arm >= 0 and seen.has(arm):
+				return "Duplicate road into the ferry square"
+			seen[arm] = true
 	return ""

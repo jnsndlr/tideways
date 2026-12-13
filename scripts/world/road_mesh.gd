@@ -206,7 +206,8 @@ static func junction(
 	mouths: PackedVector3Array,
 	tangents: PackedVector3Array,
 	styles: Array[int],
-	col: Color
+	col: Color,
+	apron_arm := -1
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -233,12 +234,15 @@ static func junction(
 		# The corner from arm i's high side round to arm j's low side.
 		var walk := _walked(styles[i]) and _walked(styles[j])
 		var band_style: int = Style.CORE_WALK if walk else Style.DASHED
+		# The curved ticket apron replaces the incoming side of the lot road.
+		if i == apron_arm:
+			band_style = Style.NONE
 		var inner := _corner(
 			mouths[i] + ri * ASPHALT_HALF, tangents[i], mouths[j] - rj * ASPHALT_HALF, tangents[j]
 		)
 		var outer := _corner(mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j])
 		var s := 0.0
-		var d := Vector2(1.0, band_style)
+		var d := Vector2(0.0 if i == apron_arm else 1.0, band_style)
 		for k in inner.size():
 			if k > 0:
 				rim.append(inner[k])

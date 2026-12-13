@@ -18,6 +18,7 @@ func _run() -> void:
 	_check_tern_island()
 	_check_inbound_rig()
 	_check_street_bend()
+	_check_split_bend()
 	_check_release(true)
 	_check_release(false)
 	lot.free()
@@ -224,3 +225,50 @@ func _check_street_bend() -> void:
 	_expect(sedan.path.is_empty() and suv.path.is_empty(), "Both clear the bend without deadlock")
 	sedan.free()
 	suv.free()
+
+
+## Northpoint at frame 417. The cars share the bend but head to different booths.
+func _check_split_bend() -> void:
+	var traffic := RoadTraffic.new()
+	var first := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	var next := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	for car: Vehicle in [first, next]:
+		lot.add_child(car)
+		car.road_traffic = traffic
+	first.position = Vector3(0.2, 0, -1.55)
+	first.rotation.y = atan2(-0.64, -0.77)
+	next.position = Vector3(-8.45, 0, -0.95)
+	next.rotation.y = atan2(0.994, 0.111)
+	var bend := PackedVector3Array(
+		[
+			Vector3(0.18, 0, -1.57),
+			Vector3(-0.35, 0, -1.92),
+			Vector3(-0.8, 0, -1.38),
+			Vector3(-1.2, 0, -0.44),
+			Vector3(-1.76, 0, 0.41),
+			Vector3(-2.65, 0, 1.47),
+			Vector3(-3.64, 0, 2.44),
+			Vector3(-4.68, 0, 3.35),
+			Vector3(-8.24, 0, 6.21),
+		]
+	)
+	first.drive(bend)
+	next.drive(bend)
+	first.path = bend.duplicate()
+	first.path.append(Vector3(-15, 0, 16))
+	next.path = PackedVector3Array([Vector3(-6.3, 0, -0.7), Vector3.ZERO])
+	next.path.append_array(bend)
+	next.path.append_array(PackedVector3Array([Vector3(-9, 0, 12), Vector3(-9, 0, 18)]))
+	first.entering_lot = true
+	next.entering_lot = true
+	var before := next.position
+	next.advance_service(STEP)
+	_expect(next.position.distance_to(before) < Vehicle.FOLLOW_GAP, "Yield before the bend")
+	for tick in 28:
+		for car: Vehicle in [first, next]:
+			if not car.path.is_empty():
+				car.advance_service(STEP)
+				_expect(not Contacts.surfaces_intersect(first, next), "Sedans stay separate")
+	_expect(first.path.is_empty() and next.path.is_empty(), "Both booth paths release")
+	first.free()
+	next.free()
