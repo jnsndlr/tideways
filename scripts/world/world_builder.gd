@@ -1005,7 +1005,7 @@ func _build_slip(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	if SlipModel.authored_trestle:
 		_build_trestle(mb, isl, v)
 	else:
-		_build_plain_trestle(mb, isl, v, deck_end, mid)
+		SlipModel.append_plain_trestle(mb, isl, v, deck_end, mid)
 	# Tower lateral offset (the eagles sit over it) and how far the header's top runs.
 	var tower_x := 8.7
 	var beam_x := 8.7
@@ -1242,33 +1242,6 @@ static func _build_lot_foundation(mb: MeshBuilder, half_width: float) -> void:
 		mb.quad(outer[i], outer[j], outer[j] + down, outer[i] + down, CONCRETE, outward)
 
 
-## When the authored deck is unavailable, the concrete deck still follows the
-## same profile as the vehicles, including the join to the raised lot.
-static func _build_plain_trestle(
-	mb: MeshBuilder, isl: MapData.Town, v: float, end: float, mid: bool
-) -> void:
-	var front := isl.lot_front_u()
-	var deck := MeshBuilder.new()
-	var u := front
-	while u < end:
-		var next := minf(u + 4.0, end)
-		var center := (u + next) * 0.5
-		deck.box(Vector3(0, -0.6, center), Vector3(15.0, 1.2, next - u), CONCRETE)
-		deck.box(Vector3(0, 0.03, center), Vector3(0.36, 0.06, next - u), LINE_YELLOW)
-		u = next
-	SlipModel.append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y)
-	u = front + 3.0
-	while u < end:
-		for side: float in [-6.6, 6.6]:
-			var top := isl.road_y(u) - 1.2
-			mb.box(
-				Vector3(v + side, (top - 10.5) * 0.5, u),
-				Vector3(1.2, top + 10.5, 1.2),
-				ModelPalette.WOOD
-			)
-		u += 9.0 if not mid else 4.5
-
-
 ## The trestle from the lot's edge out to slip `v`'s span hinge (SlipModel.trestle_part):
 ## the abutment at the lot, deck bays lifted onto the road's profile (Island.road_y),
 ## the landing onto the hinge last, pile bents under the joints and light poles on the
@@ -1277,16 +1250,12 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	var n := isl.approach_bays
 	var u0 := isl.lot_front_u()
 	var road := isl.road_y
-	Models._append_part(
-		mb,
-		SlipModel.trestle_part("abutment"),
-		mb.xform * Transform3D(Basis.IDENTITY, Vector3(v, isl.lot_y, u0))
-	)
+	SlipModel.append_abutment(mb, isl, v)
 	var lamp := SlipModel.trestle_part("lamp")
 	for i in n:
 		var u := u0 + i * Layout.TRESTLE_BAY
 		var part := SlipModel.trestle_part("landing" if i == n - 1 else "bay")
-		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road)
+		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road, u0)
 		if i > 0:
 			Models._append_part(
 				mb,
@@ -1301,7 +1270,9 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		if i % 2 == 1 or n == 1:
 			var lu := u + Layout.TRESTLE_BAY * 0.5
 			var foot := Vector3(
-				v + Layout.TRESTLE_LAMP_V, isl.road_y(lu) + Layout.TRESTLE_LAMP_Y, lu
+				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0),
+				isl.road_y(lu) + Layout.TRESTLE_LAMP_Y,
+				lu
 			)
 			Models._append_part(mb, lamp, mb.xform * Transform3D(Basis.IDENTITY, foot))
 			var head := foot + Vector3(-3.75, 9.8, 0.0)
@@ -1329,7 +1300,7 @@ func _lot_edge(mb: MeshBuilder, isl: MapData.Town) -> void:
 		if isl.slips[i].tie_up:
 			gaps.append(Vector2(sv - 1.5, sv + 1.5))
 		else:
-			gaps.append(Vector2(sv + Layout.TRESTLE_V_WALK, sv + Layout.TRESTLE_V_OUT))
+			gaps.append(SlipModel.mouth(sv))
 	gaps.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	var runs: Array[Vector2] = []
 	var from := -hw - 1.8

@@ -19,6 +19,8 @@ func _run() -> void:
 	for side in [-1.0, 1.0]:
 		for speed in [1.0, 4.0, 8.0]:
 			_check_turn(side, speed / 30.0)
+			for start in [14.0, 15.0]:
+				_check_exit(side, speed / 30.0, start)
 	if not failures:
 		print("TEST PASSED")
 	quit(1 if failures else 0)
@@ -228,13 +230,49 @@ func _check_turn(side: float, delta: float) -> void:
 	term.sim.free()
 
 
-func _inside_rail(term: Terminal, car: Vehicle) -> bool:
+func _check_exit(side: float, delta: float, start: float) -> void:
+	var term := _terminal()
+	var sv := side * Layout.SLIP_SPACING * 0.5
+	term.town.slips[0].v = sv
+	var parked: Array[Vehicle] = []
+	for offset in [8.7, 15.9, 23.1, 30.3, -8.7]:
+		var lane := TerminalLane.new(side * offset)
+		lane.stop_line = Apron.stop_line(term, lane)
+		_expect(lane.stop_line == 0.0, "The exit does not consume a waiting space")
+		for i in 3:
+			parked.append(_park(term, lane, "sedan_luxury"))
+	var rig := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_flatbed", 0)
+	rig.road_traffic = term.sim.road_traffic
+	term.sim.traffic.add_child(rig)
+	rig.position = term.lot_point(sv + 3.0, start)
+	rig.rotation.y = PI
+	rig.straighten()
+	var path := term.trestle_path(sv + 3.0, true)
+	path.append_array(Apron.exit_turn(term, sv, true))
+	rig.drive(path)
+	var clear := true
+	var rail := true
+	for tick in ceili(10.0 / delta):
+		if rig.path.is_empty():
+			break
+		rig.advance_service(delta)
+		for other in parked:
+			clear = clear and not Contacts.surfaces_intersect(rig, other)
+		rail = rail and _inside_rail(term, rig, sv)
+	var context := " side %s, step %s" % [side, delta]
+	_expect(rig.path.is_empty(), "Trailer exits" + context)
+	_expect(clear, "Trailer clears parked cars" + context)
+	_expect(rail, "Trailer stays inside exit rail" + context)
+	term.sim.free()
+
+
+func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 	var front := term.town.lot_front_u()
 	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
 		var box := part.get_aabb()
 		for i in 8:
 			var a := part.global_transform * box.get_endpoint(i)
-			if a.z > front and (a.x < Layout.TRESTLE_V_WALK or a.x > Layout.TRESTLE_V_OUT):
+			if a.z > front and not _inside_mouth(sv, a.x, a.z - front):
 				return false
 			for bit in [1, 2, 4]:
 				if not i & bit:
@@ -242,6 +280,14 @@ func _inside_rail(term: Terminal, car: Vehicle) -> bool:
 				var b := part.global_transform * box.get_endpoint(i ^ bit)
 				if (a.z - front) * (b.z - front) < 0.0:
 					var x := lerpf(a.x, b.x, (front - a.z) / (b.z - a.z))
-					if x < Layout.TRESTLE_V_WALK or x > Layout.TRESTLE_V_OUT:
+					if not _inside_mouth(sv, x, 0.0):
 						return false
 	return true
+
+
+func _inside_mouth(sv: float, x: float, distance: float) -> bool:
+	if not Layout.paired_approach(sv):
+		return x >= sv + Layout.TRESTLE_V_WALK and x <= sv + Layout.TRESTLE_V_OUT
+	var left := Layout.trestle_edge(sv, -Layout.TRESTLE_ROAD_HALF, distance)
+	var right := Layout.trestle_edge(sv, Layout.TRESTLE_ROAD_HALF, distance)
+	return x >= sv + left and x <= sv + right

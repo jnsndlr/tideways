@@ -845,7 +845,7 @@ func _drive_off(car: Vehicle) -> void:
 	path.append(_over_apron(Vector3(x, Layout.DECK_Y, exit_z)))
 	car.reparent(sim.traffic)
 	car.reset_physics_interpolation()
-	path.append_array(here().exit_path(slip_at(here())))
+	path.append_array(here().exit_path(slip_at(here()), car.trailer != null))
 	_send(car, path, car.finish_road_exit)
 
 

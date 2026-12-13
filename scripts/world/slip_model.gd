@@ -47,14 +47,67 @@ static func trestle_part(part: String) -> MeshBuilder:
 ## and neighbours meet exactly (verticals stay vertical; the grades are gentle enough
 ## to keep the normals).
 static func append_on_profile(
-	mb: MeshBuilder, part: MeshBuilder, xf: Transform3D, v: float, u: float, height: Callable
+	mb: MeshBuilder,
+	part: MeshBuilder,
+	xf: Transform3D,
+	v: float,
+	u: float,
+	height: Callable,
+	front: float
 ) -> void:
 	var verts := PackedVector3Array()
 	verts.resize(part.verts.size())
 	for i in part.verts.size():
-		var p := part.verts[i] + Vector3(v, 0.0, u)
+		var p := part.verts[i]
+		p.z += u
+		if p.z < front + Layout.TRESTLE_BAY:
+			p.x = Layout.trestle_edge(v, p.x, p.z - front)
+		p.x += v
 		p.y += height.call(p.z)
 		verts[i] = xf * p
 	mb.verts.append_array(verts)
 	mb.normals.append_array(Transform3D(xf.basis.orthonormalized(), Vector3.ZERO) * part.normals)
 	mb.colors.append_array(part.colors)
+
+
+static func mouth(v: float) -> Vector2:
+	return Vector2(
+		v + Layout.trestle_edge(v, Layout.TRESTLE_V_WALK, 0.0),
+		v + Layout.trestle_edge(v, Layout.TRESTLE_V_OUT, 0.0)
+	)
+
+
+static func append_abutment(mb: MeshBuilder, town: MapData.Town, v: float) -> void:
+	var u := town.lot_front_u()
+	append_on_profile(
+		mb, trestle_part("abutment"), mb.xform, v, u, func(_z: float) -> float: return town.lot_y, u
+	)
+
+
+## When the authored deck is unavailable, the concrete deck still follows the
+## same profile as the vehicles, including the join to the raised lot.
+static func append_plain_trestle(
+	mb: MeshBuilder, isl: MapData.Town, v: float, end: float, mid: bool
+) -> void:
+	const CONCRETE := Color(0.62, 0.62, 0.6)
+	const LINE_YELLOW := Color(0.92, 0.78, 0.3)
+	var front := isl.lot_front_u()
+	var deck := MeshBuilder.new()
+	var u := front
+	while u < end:
+		var next := minf(u + 4.0, end)
+		var center := (u + next) * 0.5
+		deck.box(Vector3(0, -0.6, center), Vector3(15.0, 1.2, next - u), CONCRETE)
+		deck.box(Vector3(0, 0.03, center), Vector3(0.36, 0.06, next - u), LINE_YELLOW)
+		u = next
+	append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y, front)
+	u = front + 3.0
+	while u < end:
+		for side: float in [-6.6, 6.6]:
+			var top := isl.road_y(u) - 1.2
+			mb.box(
+				Vector3(v + side, (top - 10.5) * 0.5, u),
+				Vector3(1.2, top + 10.5, 1.2),
+				ModelPalette.WOOD
+			)
+		u += 9.0 if not mid else 4.5
