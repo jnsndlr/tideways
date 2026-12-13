@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	_check_street_turn()
+	_check_turning_leader()
 	check_injected_spawner()
 	_check_profiles()
 	for authored: bool in [true, false]:
@@ -612,3 +613,24 @@ func _check_street_turn() -> void:
 	for i in block.size():
 		block[i] *= 10.0
 	expect(Turn.trim(block) == block, "Keep a circuit around the block")
+
+
+## At Tern Island the box truck has turned across its departing follower.
+func _check_turning_leader() -> void:
+	var sim := make_world()
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	truck.road_traffic = sim.road_traffic
+	sim.traffic.add_child(truck)
+	truck.position = Vector3(3.8, 0, 6)
+	truck.rotation.y = PI / 2
+	truck.drive(PackedVector3Array([Vector3(50, 0, 6)]), truck.finish_road_exit)
+	var car := moving_car(sim, 0)
+	car.drive(PackedVector3Array([Vector3(0, 0, 50)]), car.finish_road_exit)
+	car.leader = truck
+	car.advance_service(0.2)
+	expect(car.position.z < 3.0, "Wait while a departing truck still spans the turn")
+	for i in 5:
+		truck.advance_service(0.2)
+		car.advance_service(0.2)
+	expect(car.position.z > 10.0, "Follow the truck once the turn clears")
+	sim.free()

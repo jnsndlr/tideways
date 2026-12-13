@@ -1,5 +1,5 @@
 extends SceneTree
-## Rigid vehicles crossing from adjacent ticket booths into holding lanes.
+## Crossing traffic on inbound streets and at the ticket booths.
 const Contacts := preload("res://tests/traffic/vehicle_contact_samples.gd")
 const STEP := 4.0 / 30.0
 
@@ -16,6 +16,7 @@ func _run() -> void:
 	_check_order()
 	_check_same_direction()
 	_check_tern_island()
+	_check_inbound_rig()
 	_check_release(true)
 	_check_release(false)
 	lot.free()
@@ -143,3 +144,38 @@ func _expect(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(message)
+
+
+## Seed 123, Northpoint at frame 218. The tractor is already crossing
+## the sedan's lane when it appears, with the trailer still behind it.
+func _check_inbound_rig() -> void:
+	var traffic := RoadTraffic.new()
+	var rig := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_van", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	for car: Vehicle in [sedan, rig]:
+		lot.add_child(car)
+		car.road_traffic = traffic
+	sedan.position = Vector3(0, 0, -8.4)
+	rig.position = Vector3(0.56, 0.47, 0)
+	var through := Vector3(-0.11, 0.07, 1)
+	var across := Vector3(-1, 0.09, 0.28)
+	sedan.rotation.y = atan2(through.x, through.z)
+	rig.rotation.y = atan2(across.x, across.z)
+	rig.straighten()
+	sedan.drive(PackedVector3Array([through * 24, through * 48]))
+	rig.drive(PackedVector3Array([across * 24, across * 48]))
+	sedan.entering_lot = true
+	rig.entering_lot = true
+	var clear := true
+	for tick in 32:
+		for car: Vehicle in [sedan, rig]:
+			if not car.path.is_empty():
+				car.advance_service(STEP)
+				clear = clear and not Contacts.surfaces_intersect(sedan, rig)
+		if tick == 2:
+			_expect(sedan.position.z < -3.0, "The sedan yields to the trailer")
+			_expect(rig.position.x < -6.0, "The tractor keeps moving")
+	_expect(clear, "The crossing rig clears the sedan")
+	_expect(sedan.path.is_empty() and rig.path.is_empty(), "Both vehicles finish the merge")
+	sedan.free()
+	rig.free()

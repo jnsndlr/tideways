@@ -351,7 +351,11 @@ func _room_ahead() -> float:
 				var size: Vector3 = VehicleData.VARIANTS[leader.trailer_model].size
 				var width := FOLLOW_WIDTH + leader.scale.x * size.x * 0.5
 				room = minf(room, _crossing_room(leader._g_tail, hitch, width))
-			elif lane_v != leader.lane_v and leader.model != "":
+			elif (
+				leader.model != ""
+				and not leader.trailer
+				and (lane_v != leader.lane_v or _following_wide_turn())
+			):
 				var size: Vector3 = VehicleData.VARIANTS[leader.model].size
 				var clearance := FOLLOW_WIDTH + size.x * leader.scale.x * 0.5
 				room = minf(room, _crossing_room(leader._g_tail, leader._g_front, clearance))
@@ -371,14 +375,29 @@ func _room_ahead() -> float:
 				room = minf(room, _turn_room(o))
 		elif is_nan(_parking_yaw):
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
-			var at_booths := (
-				entering_lot and path.size() > 1 and o.entering_lot and o.path.size() == 1
-			)
+			var approaching := entering_lot and path.size() > 1 and o.entering_lot
+			var at_booths := approaching and o.path.size() == 1
 			if o.trailer and (at_booths or not is_nan(o._parking_yaw)):
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
 			elif at_booths:
 				room = minf(room, _booth_room(o))
+			elif approaching and not trailer and o.trailer:
+				# A rig can enter a street across an approaching car's path.
+				# Only the rigid vehicle yields, even while the trailer bends.
+				var pin := o.global_transform * o._hitch
+				room = minf(room, _crossing_room(o._g_tail, pin))
+				room = minf(room, _crossing_room(pin, o._g_front))
 	return room
+
+
+## A long truck rounds a wider arc than a car. Its side can still block
+## a departing follower after its tail leaves the follower's lane.
+func _following_wide_turn() -> bool:
+	return (
+		leader.length * 0.5 > TURN_RADIUS
+		and is_leaving_terminal()
+		and _g_fwd.dot(leader._g_fwd) < SAME_WAY
+	)
 
 
 ## When both vehicles turn the same way, the car already entering the turn
