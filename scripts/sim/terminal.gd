@@ -1248,7 +1248,7 @@ func boarding_path(car: Vehicle, i: int, leader: Vehicle = null) -> PackedVector
 
 
 ## The way off a boat at slip `i`, out of the lot and home.
-func exit_path(i: int) -> PackedVector3Array:
+func exit_path(i: int, trailer := false) -> PackedVector3Array:
 	var sv := town.slip_offset(i)
 	var path := PackedVector3Array()
 	if slip_ramps[i]:
@@ -1259,18 +1259,7 @@ func exit_path(i: int) -> PackedVector3Array:
 	else:
 		path.append(to_global(Vector3(sv + 3.0, Layout.LOT_Y, Layout.PIER_END)))
 	path.append_array(trestle_path(sv + 3.0, true))
-	(
-		path
-		. append_array(
-			PackedVector3Array(
-				[
-					_local(sv + 3.0, Layout.LOT_FRONT + 1.5),
-					_local(Layout.EXIT_V, Layout.LANE_HEAD + 6.0),
-					_local(Layout.EXIT_V, Layout.LOT_BACK + 1.5),
-				]
-			)
-		)
-	)
+	path.append_array(Apron.exit_turn(self, sv, trailer))
 	path.append_array(_outbound[sim.rng.randi() % _outbound.size()])
 	return path
 

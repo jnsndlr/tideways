@@ -61,6 +61,10 @@ const DECK_Y := LOT_Y
 # trestle and the span meet without a step or a kink. The lot keeps its own frame
 # (Island.lot_offset()): this terminal frame moved inland and up.
 const TRESTLE_BAY := 12.0
+# Room for the trailing axle on the inside and rear overhang on the outside.
+const TRESTLE_FLARE := 21.25
+const TRESTLE_OUTER_FLARE := 0.75
+const TRESTLE_ROAD_HALF := 6.6
 const TRESTLE_VC := 18.0
 const TRESTLE_MAX_GRADE := 0.075
 const TRESTLE_MAX_BAYS := 8
@@ -197,3 +201,17 @@ static func in_slip_approach(map: MapData, p: Vector3) -> bool:
 		if a > -30.0 and a < 280.0 and lat < reach:
 			return true
 	return false
+
+
+## The paired working slips straddle the exit aisle. Their inside edges
+## widen at the lot, then meet the unmodified second bay or span hinge.
+static func paired_approach(v: float) -> bool:
+	return is_equal_approx(absf(v), SLIP_SPACING * 0.5)
+
+
+static func trestle_edge(v: float, x: float, distance: float) -> float:
+	if not paired_approach(v) or absf(x) < TRESTLE_ROAD_HALF - 0.5:
+		return x
+	var taper := clampf(1.0 - distance / TRESTLE_BAY, 0.0, 1.0)
+	var width := TRESTLE_FLARE if v * x < 0.0 else TRESTLE_OUTER_FLARE
+	return x + signf(x) * width * taper

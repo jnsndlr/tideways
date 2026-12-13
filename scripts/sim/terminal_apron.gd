@@ -71,3 +71,19 @@ static func boarding_path(
 	else:
 		path.append(term.to_global(Vector3(sv + ENTRY, Layout.LOT_Y, Layout.PIER_END)))
 	return path
+
+
+## A trailer needs to swing past the exit lane before straightening.
+## The offloading lane already starts to the right of the slip centre.
+static func exit_turn(term: Terminal, sv: float, trailer: bool) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	if trailer and Layout.paired_approach(sv):
+		var bend := -signf(sv) * SWING
+		path.append(term.lot_point(sv + 3.0, Layout.LOT_FRONT - 1.0))
+		path.append(term.lot_point(bend, Layout.LOT_FRONT - (2.5 if sv > 0.0 else 3.0)))
+		path.append(term.lot_point(bend, Layout.LANE_HEAD - 17.0))
+	else:
+		path.append(term.lot_point(sv + 3.0, Layout.LOT_FRONT + 1.5))
+		path.append(term.lot_point(Layout.EXIT_V, Layout.LANE_HEAD + 6.0))
+	path.append(term.lot_point(Layout.EXIT_V, Layout.LOT_BACK + 1.5))
+	return path

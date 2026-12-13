@@ -12,7 +12,7 @@ func _initialize() -> void:
 	if not lot_edge.is_equal_approx(Vector3(0, island.road_y(front), front)) or not is_equal_approx(island.road_y(hinge), Layout.LOT_Y):
 		return _fail("The road must join the raised lot and the slip hinge at their exact elevations")
 	var deck := MeshBuilder.new()
-	WorldBuilder._build_plain_trestle(deck, island, 0, Layout.PIER_END, false)
+	SlipModel.append_plain_trestle(deck, island, 0, Layout.PIER_END, false)
 	var samples := 0
 	for i in deck.verts.size():
 		var p := deck.verts[i]
