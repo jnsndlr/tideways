@@ -387,7 +387,22 @@ func _room_ahead() -> float:
 				var pin := o.global_transform * o._hitch
 				room = minf(room, _crossing_room(o._g_tail, pin))
 				room = minf(room, _crossing_room(pin, o._g_front))
+			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
+				room = minf(room, _street_turn_room(o))
 	return room
+
+
+## On a tight bend the car ahead can face back across the approach.
+## Only the follower still approaching the same waypoint must wait.
+func _street_turn_room(other: Vehicle) -> float:
+	const REACH := 2.0 * (TURN_RADIUS + FOLLOW_GAP)
+	var offset := other._g_front - _g_front
+	if offset.length_squared() > REACH * REACH:
+		return INF
+	var index := path.size() - other.path.size()
+	if index <= 0 or not path[index].is_equal_approx(other.path[0]):
+		return INF
+	return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
 
 
 ## A long truck rounds a wider arc than a car. Its side can still block
