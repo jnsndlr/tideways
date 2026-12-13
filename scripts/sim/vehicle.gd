@@ -400,9 +400,27 @@ func _street_turn_room(other: Vehicle) -> float:
 	if offset.length_squared() > REACH * REACH:
 		return INF
 	var index := path.size() - other.path.size()
-	if index <= 0 or not path[index].is_equal_approx(other.path[0]):
+	if index <= 0:
 		return INF
-	return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
+	if path[index].is_equal_approx(other.path[0]):
+		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
+	if not _approaching_shared_bend(other):
+		return INF
+	var room := _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
+	return room if room < TURN_RADIUS else INF
+
+
+## Different booth destinations change the remaining waypoint count.
+## Look for the leader doubling back over the end of our next straight,
+## while we still have space to yield before the rounded part of the turn.
+func _approaching_shared_bend(other: Vehicle) -> bool:
+	return (
+		_g_fwd.dot(other._g_fwd) < 0.0
+		and position.distance_to(path[0]) <= TURN_RADIUS
+		and path[0].distance_to(path[1]) >= TURN_RADIUS
+		and path[1].distance_to(other.path[0]) <= TURN_RADIUS
+		and path.find(other.path[0], 1) > 0
+	)
 
 
 ## A long truck rounds a wider arc than a car. Its side can still block
