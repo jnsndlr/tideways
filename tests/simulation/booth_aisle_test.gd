@@ -17,6 +17,7 @@ func _run() -> void:
 	_check_same_direction()
 	_check_tern_island()
 	_check_inbound_rig()
+	_check_street_bend()
 	_check_release(true)
 	_check_release(false)
 	lot.free()
@@ -179,3 +180,47 @@ func _check_inbound_rig() -> void:
 	_expect(sedan.path.is_empty() and rig.path.is_empty(), "Both vehicles finish the merge")
 	sedan.free()
 	rig.free()
+
+
+## Northpoint, frame 419. The sedan is already around the first corner.
+## Its follower must still see it while their headings are perpendicular.
+func _check_street_bend() -> void:
+	var traffic := RoadTraffic.new()
+	var sedan := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	var suv := VehicleFactory.from_parts(false, "suv_crossover", 0)
+	for car: Vehicle in [sedan, suv]:
+		lot.add_child(car)
+		car.road_traffic = traffic
+	sedan.rotation.y = PI
+	suv.position = Vector3(-7.75, 0, -0.5)
+	suv.rotation.y = PI / 2.0
+	var bend := PackedVector3Array(
+		[
+			Vector3(0, 0, -1),
+			Vector3(-1.9, 0, -1),
+			Vector3(-4, 0, 2),
+			Vector3(-12, 0, 9),
+			Vector3(-12, 0, 30),
+			Vector3(-20, 0, 34)
+		]
+	)
+	sedan.drive(bend)
+	suv.drive(bend)
+	suv.path = PackedVector3Array([Vector3(-1, 0, 0)])
+	suv.path.append_array(sedan.path)
+	sedan.entering_lot = true
+	suv.entering_lot = true
+	var clear := true
+	for tick in 28:
+		for car: Vehicle in [sedan, suv]:
+			if not car.path.is_empty():
+				car.advance_service(STEP)
+				if not sedan.path.is_empty():
+					clear = clear and not Contacts.surfaces_intersect(sedan, suv)
+		if tick == 0:
+			_expect(suv.position.x < -6.0, "SUV yields while the sedan crosses its approach")
+			_expect(sedan.position.x < -1.0, "The turning sedan keeps moving")
+	_expect(clear, "The SUV stays clear of the turning sedan")
+	_expect(sedan.path.is_empty() and suv.path.is_empty(), "Both clear the bend without deadlock")
+	sedan.free()
+	suv.free()
