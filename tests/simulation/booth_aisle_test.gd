@@ -19,6 +19,7 @@ func _run() -> void:
 	_check_inbound_rig()
 	_check_street_bend()
 	_check_split_bend()
+	_check_pickup_turn()
 	_check_release(true)
 	_check_release(false)
 	lot.free()
@@ -272,3 +273,56 @@ func _check_split_bend() -> void:
 	_expect(first.path.is_empty() and next.path.is_empty(), "Both booth paths release")
 	first.free()
 	next.free()
+
+
+## Seed 123 at Northpoint. The pickup has more route samples left even
+## though it entered the turn first. The booths round the turn differently.
+func _check_pickup_turn() -> void:
+	var traffic := RoadTraffic.new()
+	var pickup := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+	var suv := VehicleFactory.from_parts(false, "suv_crossover", 0)
+	for car: Vehicle in [pickup, suv]:
+		lot.add_child(car)
+		car.road_traffic = traffic
+	pickup.position = Vector3(0.45, 0, -1.25)
+	pickup.rotation.y = atan2(-0.64, -0.77)
+	suv.position = Vector3(-9.11, 0, -1.02)
+	suv.rotation.y = atan2(0.994, 0.111)
+	var bend := PackedVector3Array(
+		[
+			Vector3(0.17, 0, -1.59),
+			Vector3(-0.4, 0, -1.9),
+			Vector3(-1.26, 0, 0.55),
+			Vector3(-2.79, 0, 3.49),
+			Vector3(-4.64, 0, 6.41),
+			Vector3(-8, 0, 22),
+			Vector3(-8, 0, 34)
+		]
+	)
+	var approach := PackedVector3Array(
+		[
+			Vector3(-6.3, 0, -0.7),
+			Vector3.ZERO,
+			Vector3(0.18, 0, -1.57),
+			Vector3(-0.4, 0, -1.9),
+			Vector3(-1, 0, 20),
+			Vector3(4, 0, 32)
+		]
+	)
+	pickup.drive(bend)
+	suv.drive(approach)
+	pickup.path = bend
+	suv.path = approach
+	pickup.entering_lot = true
+	suv.entering_lot = true
+	for tick in 28:
+		for car: Vehicle in [suv, pickup]:
+			if not car.path.is_empty():
+				car.advance_service(STEP)
+				_expect(not Contacts.surfaces_intersect(pickup, suv), "Pickup clears SUV")
+		if tick == 0:
+			_expect(suv.position.x < -6.3, "SUV yields before the bend")
+			_expect(pickup.position.z > -1.25, "Pickup keeps moving")
+	_expect(pickup.path.is_empty() and suv.path.is_empty(), "Both drivers reach their booths")
+	pickup.free()
+	suv.free()

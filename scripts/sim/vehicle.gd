@@ -400,14 +400,30 @@ func _street_turn_room(other: Vehicle) -> float:
 	if offset.length_squared() > REACH * REACH:
 		return INF
 	var index := path.size() - other.path.size()
-	if index <= 0:
-		return INF
-	if path[index].is_equal_approx(other.path[0]):
+	if (index > 0 and path[index].is_equal_approx(other.path[0])) or _approaching_turn(other):
 		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
-	if not _approaching_shared_bend(other):
+	if index <= 0 or not _approaching_shared_bend(other):
 		return INF
 	var room := _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
 	return room if room < TURN_RADIUS else INF
+
+
+## Booth routes can round the same bend with different waypoints. Only
+## the car on the straight yields. A longer vehicle can swing back across
+## its approach even before the two centerlines meet.
+func _approaching_turn(other: Vehicle) -> bool:
+	var approach := path[1] - path[0]
+	if approach.length() < TURN_RADIUS or approach.normalized().dot(_g_fwd) < SAME_WAY:
+		return false
+	var remaining := position.distance_to(path[0])
+	if remaining > TURN_RADIUS:
+		return false
+	var distance := path[1].distance_to(other.position)
+	if distance < FOLLOW_WIDTH and other.path[0].distance_to(other.position) > TURN_RADIUS:
+		return true
+	if other.length > TURN_RADIUS * 2.0 and remaining < FOLLOW_GAP:
+		return distance <= other.length
+	return distance <= TURN_RADIUS and other.length > length and _g_fwd.dot(other._g_fwd) < 0.0
 
 
 ## Different booth destinations change the remaining waypoint count.
