@@ -251,8 +251,39 @@ static func _transition(
 	return points
 
 
-## Replace the last approach to the square, preserving the original drive and
-## its place in the demand stream. Each branch starts at the square.
+## A generated street can double back through the paved square.
+## Keep the final departure and its destination, leaving the source graph intact.
+func departure(branch: PackedVector3Array) -> PackedVector3Array:
+	if square_only or branch.size() < 3:
+		return branch
+	var origin := branch[0]
+	var last := 0
+	var outside := false
+	for i in range(1, branch.size()):
+		var d := origin.distance_to(branch[i])
+		if d >= SETBACK:
+			outside = true
+		elif outside and d <= RoadGeometry.HALF_WIDTH:
+			last = i
+	if last == 0 or last == branch.size() - 1:
+		return branch
+	var result := branch.slice(last)
+	result[0] = origin
+	return result
+
+
+## Match the actual approach at the setback. A short connector inside
+## the square can initially point opposite to the street it joins.
+static func _sample(branch: PackedVector3Array, distance: float) -> Vector3:
+	for i in range(1, branch.size()):
+		var delta := branch[i] - branch[i - 1]
+		var span := Vector2(delta.x, delta.z).length()
+		if span > 0 and span >= distance:
+			return branch[i - 1].lerp(branch[i], distance / span)
+		distance -= span
+	return branch[-1]
+
+
 func turns(branch: PackedVector3Array) -> Array[Movement]:
 	var result: Array[Movement] = []
 	if square_only:
@@ -264,9 +295,7 @@ func turns(branch: PackedVector3Array) -> Array[Movement]:
 	for m in movements:
 		if m.booth != 0:
 			continue
-		var d := m.line[0].distance_to(
-			branch[0] + (branch[1] - branch[0]).normalized() * setbacks[m.street]
-		)
+		var d := m.line[0].distance_to(_sample(branch, setbacks[m.street]))
 		if d < best:
 			arm = m.street
 			best = d
