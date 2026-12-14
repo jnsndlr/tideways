@@ -90,11 +90,19 @@ func _notification(what: int) -> void:
 func retry(term: Terminal) -> void:
 	_held.clear()
 	var protected := {}
+	# Exclude en-route turns before scoring, so an open alternative can win.
+	var blocked := term.staging_lanes.duplicate()
+	for group: Array in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.enroute > 0:
+				blocked.append(lane)
 	for car: Vehicle in waiting.keys():
 		if not term.lanes.has(car.dest):
 			# A schedule edit can temporarily withdraw a destination.
 			continue
-		elif not _admit(term, car, waiting[car]) and not protected.has(car.dest):
+		if _admit(term, car, waiting[car], blocked):
+			continue
+		if not protected.has(car.dest):
 			# Let contiguous space accumulate before smaller arrivals take it.
 			var reader := Attendant.new(term.town.plaza.gates)
 			var selected := waiting[car]
@@ -109,15 +117,18 @@ func retry(term: Terminal) -> void:
 			)
 			if reader.lane:
 				_held.append(reader.lane)
+				blocked.append(reader.lane)
 				protected[car.dest] = true
 
 
-func _admit(term: Terminal, car: Vehicle, selected: int) -> bool:
+func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) -> bool:
 	var choice := Attendant.new(term.town.plaza.gates)
 	var gate_count := choice.gates.size()
 	var long_vehicle := car.trailer != null
 	var heading := _heading(term, selected)
-	var closed := term.staging_lanes if _held.is_empty() else term.staging_lanes + _held
+	var closed := blocked
+	if not waiting.has(car):
+		closed = term.staging_lanes if _held.is_empty() else term.staging_lanes + _held
 	choice.consider(
 		term.lanes.get(car.dest, []),
 		closed,
@@ -147,10 +158,11 @@ func _admit(term: Terminal, car: Vehicle, selected: int) -> bool:
 	var path := paths[selected - selected % gate_count + choice.gate].duplicate()
 	choice.finish_path(path, term, long_vehicle)
 	path = term.town.plaza.place_square_arrival(path, car.length, car.center_offset)
+	# Fresh demand can share the street origin with a truck released this tick.
+	if not _clear(car, path):
+		return false
 	if waiting.has(car):
-		# A second turn into the same lane must wait for the first to park.
-		if choice.lane.enroute > 0 or not _clear(car, path):
-			return false
+		blocked.append(choice.lane)
 		waiting.erase(car)
 		term.sim.traffic.add_child(car)
 	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)

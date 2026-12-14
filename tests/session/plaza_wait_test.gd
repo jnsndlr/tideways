@@ -24,7 +24,56 @@ func _network() -> Simulation:
 	return sim
 
 
+func _street_queue() -> void:
+	var sim := _network()
+	_empty_queues(sim)
+	var port: Terminal = sim.terminals[0]
+	var dest := port.lane_keys()[0]
+	var group: Array = port.lanes[dest]
+	var lead := VehicleFactory.from_parts(true, "truck_box", 1)
+	var following := VehicleFactory.from_parts(true, "truck_step", 1)
+	var fresh := VehicleFactory.from_parts(false, "suv_offroad", 1)
+	for car: Vehicle in [lead, following, fresh]:
+		sim.traffic.add_child(car)
+		car.road_traffic = sim.road_traffic
+		car.dest = dest
+	check(port.admissions.request(port, lead, 0), "Send the first truck")
+	check(
+		port.admissions.request(port, following, 0) and port.admissions.waiting.has(following),
+		"Keep the second truck off the occupied approach"
+	)
+	check(
+		not port.admissions.request(port, fresh, 0),
+		"No new car may appear through a dispatched truck"
+	)
+	fresh.free()
+	var first: TerminalLane
+	for lane: TerminalLane in group:
+		if lane.approaching.has(lead.get_instance_id()):
+			first = lane
+		else:
+			var parked := _truck(null, null)
+			sim.traffic.add_child(parked)
+			parked.dest = dest
+			parked.lane_v = lane.v
+			parked.position = port.queue_position(lane.v, 0, parked)
+			lane.enqueue(parked.get_instance_id(), parked.slots)
+	for tick in 30:
+		lead.advance_service(1.0 / 30.0)
+	port.admissions.retry(port)
+	check(
+		(
+			first != null
+			and following.entering_lot
+			and not first.approaching.has(following.get_instance_id())
+		),
+		"Use an open alternative while the first truck is still en route"
+	)
+	sim.free()
+
+
 func _run() -> void:
+	_street_queue()
 	var sim := _network()
 	_empty_queues(sim)
 	var port: Terminal = sim.terminals[0]
