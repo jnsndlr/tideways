@@ -8,7 +8,7 @@ const ENTRY := -3.0
 
 ## Leave the trailer a turning margin at a paired slip even with all slots sold.
 static func head_margin(term: Terminal, lane: TerminalLane) -> float:
-	if term.town.plaza and term.town.slips.size() == 2:
+	if term.town and term.town.plaza and term.town.slips.size() == 2:
 		if absf(absf(lane.v) - Layout.SLIP_SPACING * .5) < Layout.LANE_WIDTH * .5:
 			return Layout.SLOT * 0.5
 	return 0.0
