@@ -36,7 +36,8 @@ func _process(_delta: float) -> bool:
 	if "--check-services" in OS.get_cmdline_user_args():
 		if checked < 6:
 			return fail("Expected multiple services")
-		print("TEST PASSED ", checked, " initial approach checks")
+		print(checked, " initial approach checks")
+		print("TEST PASSED")
 		quit()
 		return true
 	return advance_purchase(loading) if loading != null else fail("Missing Port Rosario")
@@ -59,7 +60,8 @@ func advance_purchase(loading: Terminal) -> bool:
 		if frames % 500 == 0:
 			print("Used lanes ", used.size(), " of ", purchased.size())
 		if used.size() == 6 and moving_checks > 0:
-			print("TEST PASSED ", checked, " service checks")
+			print(checked, " service checks")
+			print("TEST PASSED")
 			quit()
 			return true
 	if not loading.site_lanes.is_empty() and loading.buy_holding_lane():

@@ -52,7 +52,10 @@ func run() -> void:
 	print("MARGINS ", margins, " posts ", posts)
 	frame.free()
 	print("RIGS ", runs, " pavement ", worst, " height ", height, " ", where)
-	quit(0 if runs == 480 and worst >= .5 and height >= 0 and posts >= .25 else 1)
+	var passed := runs == 480 and worst >= .5 and height >= 0 and posts >= .25
+	if passed:
+		print("TEST PASSED")
+	quit(0 if passed else 1)
 
 
 func check(pose: Transform3D, size: Vector3) -> void:

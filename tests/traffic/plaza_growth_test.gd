@@ -69,7 +69,10 @@ func _initialize() -> void:
 								quit(1)
 								return
 	print("States ", states, " unsupported rig assignments ", incompatible)
-	quit(1 if incompatible > 0 else 0)
+	var passed := incompatible == 0
+	if passed:
+		print("TEST PASSED")
+	quit(0 if passed else 1)
 
 
 ## An occupied gate remains physically valid. Staging actually removes it.

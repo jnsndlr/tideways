@@ -108,4 +108,7 @@ func run() -> void:
 			frame.free()
 	if tested != 32:
 		push_error("Missing crossing cases")
-	quit(0 if tested == 32 and failed == 0 else 1)
+	var passed := tested == 32 and failed == 0
+	if passed:
+		print("TEST PASSED")
+	quit(0 if passed else 1)

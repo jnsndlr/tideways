@@ -35,4 +35,5 @@ func _initialize() -> void:
 				quit(1)
 				return
 	print("Passed 768 approach and availability cases")
+	print("TEST PASSED")
 	quit()

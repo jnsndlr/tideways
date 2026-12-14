@@ -48,7 +48,10 @@ func run() -> void:
 			term.free()
 	frame.free()
 	print("SWEEPS ", runs, " failures ", failed, " rear ", rear)
-	quit(1 if failed or rear < 0 or not is_finite(rear) or runs != 2000 or shifted == 0 else 0)
+	var passed := failed == 0 and rear >= 0 and is_finite(rear) and runs == 2000 and shifted > 0
+	if passed:
+		print("TEST PASSED")
+	quit(0 if passed else 1)
 
 
 func audit(term: Terminal, key: int) -> void:
