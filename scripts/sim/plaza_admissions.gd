@@ -2,8 +2,8 @@ extends RefCounted
 ## One terminal owns both the street choices and the trucks still awaiting a safe turn.
 const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
-## Give a truck a chance at the next loading window on a slow route.
-const WAIT_MINUTES := 240
+## Give a truck two loading windows on a slow route.
+const WAIT_MINUTES := 480
 var left_today := 0
 var paths: Array[PackedVector3Array] = []
 var waiting: Dictionary[Vehicle, int] = {}
