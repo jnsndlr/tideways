@@ -47,6 +47,7 @@ const WALK_V := -7.2  # lateral offset on the trestle's -v walkway (TRESTLE_V_WA
 
 const Apron = preload("res://scripts/sim/terminal_apron.gd")
 const StreetTurn = preload("res://scripts/sim/street_turn.gd")
+const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Lane = preload("res://scripts/sim/terminal_lane.gd")
 
 ## How far a driven road path may stray from the road's points every couple of
@@ -436,6 +437,8 @@ func extension_offset() -> float:
 func setup(s: Simulation, isl: MapData.Town) -> void:
 	sim = s
 	town = isl
+	if isl.plaza:
+		sim.road_traffic.plaza = isl.plaza
 	original_slip_count = isl.slips.size()
 	name = isl.name + " Terminal"
 	transform = isl.terminal_xform()
@@ -618,6 +621,8 @@ func refresh_road_paths() -> void:
 func _add_drive(b: PackedVector3Array) -> void:
 	if b.size() < 1 or town.road_main_a.size() < 1:
 		return
+	if town.plaza and _plaza_drive(b):
+		return
 	var to_lot := town.road_main_a.duplicate()
 	to_lot.reverse()
 	var inbound := b.duplicate()
@@ -626,7 +631,10 @@ func _add_drive(b: PackedVector3Array) -> void:
 	var road_path := StreetTurn.keep_right(inbound)
 	var entrance := to_lot[-1]
 	var length := (entrance - to_lot[0]).dot(town.dock_dir)
-	for v: float in Layout.TICKET_LANES:
+	var gates: PackedFloat32Array = (
+		town.plaza.gates if town.plaza else PackedFloat32Array(Layout.TICKET_LANES)
+	)
+	for v: float in gates:
 		var ticket_path := road_path.duplicate()
 		for j in to_lot.size():
 			var inland := (entrance - to_lot[j]).dot(town.dock_dir)
@@ -637,6 +645,45 @@ func _add_drive(b: PackedVector3Array) -> void:
 	var outbound := town.road_main_a.duplicate()
 	outbound.append_array(b)
 	_outbound.append(StreetTurn.trim(StreetTurn.keep_right(_simplify(outbound, ROAD_TOLERANCE))))
+
+
+func _plaza_drive(branch: PackedVector3Array) -> bool:
+	var turns: Array = town.plaza.turns(branch)
+	if turns.size() != town.plaza.gates.size() + 1:
+		return false
+	if town.plaza.square_only:
+		for m in turns:
+			if m.booth < 0:
+				_outbound.append(m.line)
+			else:
+				_inbound.append(m.line)
+		return true
+	if branch.size() < 2:
+		return false
+	var i := 1
+	var distance := 0.0
+	var setback: float = town.plaza.setbacks[turns[0].street]
+	while i < branch.size() and distance < setback + 2.0:
+		distance += branch[i - 1].distance_to(branch[i])
+		i += 1
+	var outward := branch.slice(i)
+	for m in turns:
+		if m.booth < 0:
+			var exit: PackedVector3Array = m.line.duplicate()
+			if outward.size() > 1:
+				exit.append_array(
+					StreetTurn.trim(StreetTurn.keep_right(_simplify(outward, ROAD_TOLERANCE)))
+				)
+			_outbound.append(exit)
+		else:
+			var approach := outward.duplicate()
+			approach.reverse()
+			var path := PackedVector3Array()
+			if approach.size() > 1:
+				path = _simplify(StreetTurn.keep_right(approach), ROAD_TOLERANCE)
+			path.append_array(m.line)
+			_inbound.append(path)
+	return true
 
 
 ## Douglas-Peucker: the fewest of `pts` (ends kept) that stay within `tol` of the rest.
@@ -803,6 +850,12 @@ func _spawn_car(source := sim.rng) -> void:
 		return
 	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town), source)
 	car.dest = _pick_destination(source)
+	if town.plaza:
+		var selected := int(source.randi() % _inbound.size())
+		if not _admit(car, selected):
+			turned_recent += 1.0
+			car.queue_free()
+		return
 	var lane := _pick_lane(car.dest, car.slots)
 	if lane == null:
 		lane = _shared_lane(car.dest, car.slots)
@@ -816,6 +869,54 @@ func _spawn_car(source := sim.rng) -> void:
 	var path := _inbound[source.randi() % _inbound.size()].duplicate()
 	path.append(_local(to_local(path[-1]).x, Layout.LOT_BACK + 2.4))
 	path.append(_local(lane.v, Layout.LOT_BACK + 4.8))
+	_depart_for_lot(car, lane, path)
+
+
+func _admit(car: Vehicle, selected: int) -> bool:
+	var choice := Attendant.new(town.plaza.gates)
+	var gate_count := choice.gates.size()
+	var long_vehicle := car.trailer != null
+	var entry := _inbound[selected]
+	var heading := (
+		(entry[-33] - entry[-34]).normalized().dot(town.lateral()) if entry.size() >= 34 else 0.0
+	)
+	choice.consider(
+		lanes.get(car.dest, []),
+		staging_lanes,
+		slots_per_lane,
+		car.slots,
+		long_vehicle,
+		heading,
+		selected % gate_count
+	)
+	if not choice.lane:
+		for key in lanes:
+			if key == car.dest or not MapData.is_route(key):
+				continue
+			var loader := next_loader(key)
+			if loader and car.dest in loader.serves_next_call_at(self):
+				choice.consider(
+					lanes[key],
+					staging_lanes,
+					slots_per_lane,
+					car.slots,
+					long_vehicle,
+					heading,
+					selected % gate_count
+				)
+	if not choice.lane:
+		return false
+	var path := _inbound[selected - selected % gate_count + choice.gate].duplicate()
+	choice.finish_path(path, self, long_vehicle)
+	path = town.plaza.place_square_arrival(path, car.length, car.center_offset)
+	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	if choice.lane == extra_lane:
+		_queue_changed()
+	_depart_for_lot(car, choice.lane, path)
+	return true
+
+
+func _depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
 	car.position = path[0]
 	if path.size() > 1:
 		var d := path[1] - path[0]
@@ -1200,7 +1301,10 @@ func _leave_path(from_v: float) -> PackedVector3Array:
 			_local(Layout.EXIT_V, Layout.LOT_BACK + 1.5),
 		]
 	)
-	path.append_array(_outbound[sim.rng.randi() % _outbound.size()])
+	var road := _outbound[sim.rng.randi() % _outbound.size()]
+	if town.plaza and not town.plaza.compact and not town.plaza.square_only and road.size() > 34:
+		path.remove_at(path.size() - 1)
+	path.append_array(road)
 	return path
 
 
@@ -1260,7 +1364,10 @@ func exit_path(i: int, trailer := false) -> PackedVector3Array:
 		path.append(to_global(Vector3(sv + 3.0, Layout.LOT_Y, Layout.PIER_END)))
 	path.append_array(trestle_path(sv + 3.0, true))
 	path.append_array(Apron.exit_turn(self, sv, trailer))
-	path.append_array(_outbound[sim.rng.randi() % _outbound.size()])
+	var road := _outbound[sim.rng.randi() % _outbound.size()]
+	if town.plaza and not town.plaza.compact and not town.plaza.square_only and road.size() > 34:
+		path.remove_at(path.size() - 1)
+	path.append_array(road)
 	return path
 
 

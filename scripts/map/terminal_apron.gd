@@ -1,0 +1,81 @@
+extends RefCounted
+## Distances run from the town square toward the lot. The central aisle
+## stays unobstructed when a reader is needed on either side.
+const FOOT = 1.35
+const SIGN_CENTER = 6.98
+const SIGN_HEIGHT = 1.45
+const LOWEST = SIGN_CENTER - SIGN_HEIGHT * .5
+## Calibrated swept envelope of the three-reader approach, in metres.
+const ROWS = [
+	[-1, -36, 42],
+	[3, -34, 43],
+	[5, -33, 36],
+	[6, -31, 33],
+	[7, -29.7, 30],
+	[9, -28, 23.6],
+	[10, -27.5, 21],
+	[12, -27, 17.6],
+	[14, -27, 15.9],
+	[16, -27.4, 15.6],
+	[18, -28, 17],
+	[20, -29, 20],
+	[22, -30.6, 24.4],
+	[24, -34.8, 29.5],
+	[26, -36, 36]
+]
+
+var rows: Array[Vector3] = []
+var posts := PackedFloat32Array()
+var canopy: float
+var stop: float
+var exit: float
+var readers: PackedFloat32Array
+var central: bool
+
+
+func _init(depth: float, half_width: float, gates: PackedFloat32Array, shared: bool) -> void:
+	readers = gates.duplicate()
+	readers.sort()
+	central = shared
+	exit = Layout.EXIT_V if central else 8.85
+	stop = depth + 18.0 if central else depth - 8.0
+	canopy = depth - 2.0
+	# Preserve a clear span for future assignments, even with a lane closed.
+	var left := -half_width + 2.3
+	var right := half_width - 2.3 if central else maxf(19.1, half_width - 16.9)
+	posts = PackedFloat32Array([left, right])
+	var left_gate := minf(0, readers[0]) if not readers.is_empty() else 0.0
+	var right_gate := maxf(0, readers[-1]) if not readers.is_empty() else 0.0
+	for row: Array in ROWS:
+		var d: float = row[0]
+		var lo: float = row[1]
+		var hi: float = row[2]
+		if d > 0:
+			d = d * depth / 26.0
+		if central:
+			lo = minf(lo, -half_width)
+			hi = maxf(hi, half_width)
+		else:
+			lo = minf(lo, left_gate - 10.0)
+			hi = maxf(hi, right_gate + 10.0)
+		if d >= canopy - FOOT:
+			lo = minf(lo, left - FOOT)
+			hi = maxf(hi, right + FOOT)
+		if row[0] == 26:
+			lo = -half_width
+			hi = half_width
+		rows.append(Vector3(d, lo, hi))
+
+
+func contains(point: Vector3) -> bool:
+	if point.z < rows[0].x or point.z > rows[-1].x:
+		return false
+	for i in range(1, rows.size()):
+		var a := rows[i - 1]
+		var b := rows[i]
+		if point.z <= b.x:
+			return (
+				point.x >= remap(point.z, a.x, b.x, a.y, b.y)
+				and point.x <= remap(point.z, a.x, b.x, a.z, b.z)
+			)
+	return false

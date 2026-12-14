@@ -102,6 +102,7 @@ class Town:
 	# Town
 	var town_center := Vector3.ZERO
 	var town_axis := Vector3.RIGHT
+	var plaza: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre
 	var road_main_b := PackedVector3Array()  # town centre → inland end
 	var road_cross: Array[PackedVector3Array] = []  # from the square: the front street, each way

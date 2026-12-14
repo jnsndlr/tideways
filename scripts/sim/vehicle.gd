@@ -60,6 +60,8 @@ var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model uni
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
 var _on_arrive := Callable()
+var _drive_pitch := 0.0
+var _grounded := false
 var _body: Node3D  # visual body, pitched to follow the ramp grade
 var _parking_yaw := NAN
 var _listed := false
@@ -177,6 +179,9 @@ func _drag_trailer() -> void:
 func _ready() -> void:
 	# Parked and queued cars are most of the traffic; only moving ones need a tick.
 	_set_moving(not path.is_empty())
+	# Continue attaches the shared road surface after restoring the drive.
+	if not path.is_empty():
+		_ground_visual()
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -210,7 +215,7 @@ func drive_motion() -> Dictionary:
 		"delay": delay,
 		"held": _held,
 		"creep": _creep,
-		"body_pitch": _body.rotation.x,
+		"body_pitch": _drive_pitch,
 		"axle": _trailer_axle,
 		"reach": _trailer_reach,
 		"trailer_yaw": trailer.rotation.y if trailer else 0.0,
@@ -222,7 +227,8 @@ func restore_drive_motion(motion: Dictionary) -> void:
 	delay = motion.delay
 	_held = motion.held
 	_creep = motion.creep
-	_body.rotation.x = motion.body_pitch
+	_drive_pitch = motion.body_pitch
+	_body.rotation.x = _drive_pitch
 	if trailer:
 		_trailer_axle = motion.axle
 		_trailer_reach = motion.reach
@@ -231,6 +237,8 @@ func restore_drive_motion(motion: Dictionary) -> void:
 
 func resume_drive(on_arrive: Callable) -> void:
 	_on_arrive = on_arrive
+	if is_inside_tree():
+		_ground_visual()
 
 
 ## Tips the body to a steep `slope` (rise over run: a ferry's tween-deck ramp), level
@@ -239,7 +247,29 @@ func _tip(slope: float, delta: float) -> void:
 	if _body == null:
 		return
 	var want := -atan(slope) if absf(slope) > 0.08 else 0.0
-	_body.rotation.x = lerp_angle(_body.rotation.x, want, minf(1.0, delta * 8.0))
+	_drive_pitch = lerp_angle(_drive_pitch, want, minf(1.0, delta * 8.0))
+	_body.rotation.x = _drive_pitch
+
+
+func _ground_visual() -> void:
+	if (
+		not path.is_empty()
+		and road_traffic.fit_wheels.is_valid()
+		and not model.is_empty()
+		and (entering_lot or is_leaving_terminal())
+		and _body is MeshInstance3D
+	):
+		if road_traffic.fit_wheels.call(self, _body):
+			_grounded = true
+			return
+	if _grounded:
+		_body.position.y = 0
+		_body.rotation.x = _drive_pitch
+		if trailer:
+			var tow: Node3D = trailer.get_child(0)
+			tow.rotation.x = 0
+			tow.position = -VehicleData.VARIANTS[trailer_model].pin
+		_grounded = false
 
 
 ## The final straight maneuver into a reserved holding lane. Long trailers need
@@ -571,6 +601,76 @@ func _booth_aisle_step(step: float) -> float:
 	return minf(step, maxf(0.0, to_gate))
 
 
+## A rig approaching from the right crosses the outbound lane. Give a
+## vehicle already past its stop line the crossing until its tail clears.
+func _plaza_step(step: float) -> float:
+	var frame: Transform3D = road_traffic.plaza.square_frame
+	var p: Vector3 = frame * _g_front
+	if road_traffic.plaza.compact:
+		return _compact_step(step, frame, p)
+	var gap: float = p.x - 21 if entering_lot else p.z - road_traffic.plaza.apron.stop
+	if gap < -0.01 or gap > step or absf(p.x) > 24 or absf(p.z) > 22:
+		return step
+	if entering_lot and (p.z > 3 or (frame.basis * _g_fwd).x > -.5):
+		return step
+	for other in road_traffic.nearby(_g_front, 4900):
+		if other == self:
+			continue
+		var front := frame * other._g_front
+		var tail := frame * other._g_tail
+		if entering_lot:
+			if (
+				other.is_leaving_terminal()
+				and front.z < road_traffic.plaza.apron.stop - .01
+				and tail.z > -6
+				and absf(tail.x) < 23
+			):
+				return maxf(0, gap)
+		elif (
+			other.entering_lot
+			and other.trailer
+			and front.x < 20.99
+			and tail.x > 3
+			and absf(tail.z) < 10
+			and tail.x < 55
+		):
+			return maxf(0, gap)
+	return step
+
+
+## Short approaches share a single exit. Hold the next stream outside
+## the turn until the last trailer axle and rear overhang are clear.
+func _compact_step(step: float, frame: Transform3D, p: Vector3) -> float:
+	var stop: float = road_traffic.plaza.apron.stop
+	var radius := 25.0
+	var gap := Vector2(p.x, p.z).length() - radius if entering_lot else p.z - stop
+	if gap < -.01 or gap > step or (entering_lot and p.z >= road_traffic.plaza.depth):
+		return step
+	for other in road_traffic.nearby(_g_front, 4900):
+		if other == self:
+			continue
+		var front := frame * other._g_front
+		var tail := frame * other._g_tail
+		if entering_lot:
+			if (
+				other.is_leaving_terminal()
+				and front.z < stop - .01
+				and absf(tail.x) < radius
+				and tail.z > -radius
+			):
+				return maxf(0, gap)
+		elif (
+			other.entering_lot
+			and tail.z < stop
+			and (
+				Vector2(front.x, front.z).length() < radius - .01
+				or front.z >= road_traffic.plaza.depth
+			)
+		):
+			return maxf(0, gap)
+	return step
+
+
 func advance_service(delta: float) -> void:
 	# At Real time, drive in metres per wall second without the map speed-up.
 	# Apply the same interval to steering, following and the start of a drive.
@@ -590,6 +690,8 @@ func advance_service(delta: float) -> void:
 			_creep = 1.0
 		step = minf(step, room)
 	step = _booth_aisle_step(step)
+	if road_traffic.plaza and (is_leaving_terminal() or (entering_lot and trailer)):
+		step = _plaza_step(step)
 	var parking_weight := 0.0
 	while step > 0.0 and not path.is_empty():
 		var target := path[0]
@@ -603,6 +705,8 @@ func advance_service(delta: float) -> void:
 				if not is_nan(_parking_yaw):
 					_align_in_lane(1.0)
 					_parking_yaw = NAN
+				# Reset visual offsets before arrival.
+				_ground_visual()
 				_set_moving(false)  # before the callback, which may drive() again
 				var cb := _on_arrive
 				_on_arrive = Callable()
@@ -624,4 +728,5 @@ func advance_service(delta: float) -> void:
 		_drag_trailer()
 	if parking_weight > 0.0:
 		_align_in_lane(parking_weight)
+	_ground_visual()
 	_cache_ends()

@@ -10,6 +10,16 @@ const HALF_LANE := Layout.EXIT_V
 ## Centre the approach between the island and the adjacent canopy support.
 const PLAZA_OFFSET := 0.45
 const EXIT := -1
+const BYPASS := 8.85
+const STOP := 18.0
+const Apron = preload("res://scripts/map/terminal_apron.gd")
+var apron: Apron
+var square_frame: Transform3D
+var depth: float
+var compact: bool
+var square_only := false
+var gates := standard_gates()
+var setbacks: Dictionary[int,float] = {}
 
 
 class Movement:
@@ -46,11 +56,106 @@ var street_for_edge: Dictionary[int,int] = {}
 var short_arms: Array[int] = []
 
 
+static func standard_gates() -> PackedFloat32Array:
+	var result := PackedFloat32Array()
+	for v: float in Layout.TICKET_LANES:
+		result.append(v - PLAZA_OFFSET)
+	return result
+
+
+## Ticket readers align with the innermost usable lane of each service.
+## Fixed posts must stay outside this envelope, even as the readers change.
+static func service_gates(groups: Array, closed: Array) -> PackedFloat32Array:
+	var result := PackedFloat32Array()
+	for group: Array in groups:
+		var best := INF
+		for lane in group:
+			if lane not in closed and absf(lane.v) < absf(best):
+				best = lane.v
+		if is_finite(best):
+			result.append(best)
+	result.sort()
+	return result
+
+
+## Where generation couldn't fit a grid, use the same graded roads as
+## Terminal.refresh_road_paths. A square-only origin has no street turn.
+func build_for_town(town: MapData.Town, readers: PackedFloat32Array = standard_gates()) -> void:
+	var square := town.road_main_a[-1]
+	var entrance := town.road_main_a[0]
+	var joined := StreetJunctionPlan.for_town(town)
+	var raw := town.street_plan if town.street_plan != null else StreetPlan.new()
+	build(
+		raw,
+		joined if joined != null else raw,
+		square,
+		entrance,
+		town.dock_dir,
+		readers,
+		town.lot_half_width
+	)
+	if (
+		not movements.is_empty()
+		or not short_arms.is_empty()
+		or not raw.drives_from_square(1, town.street_built).is_empty()
+	):
+		return
+	var roads := town.road_cross.duplicate()
+	if town.road_main_b.size() > 1:
+		roads.append(town.road_main_b)
+	for i in roads.size():
+		_add_arm(i, roads[i], entrance, town.dock_dir)
+	if not roads.is_empty():
+		return
+	square_only = true
+	for i in range(EXIT, gates.size()):
+		var offset := town.lateral() * (Layout.EXIT_V if i == EXIT else gates[i])
+		var path := PackedVector3Array([square + offset, entrance + offset])
+		if i == EXIT:
+			path.reverse()
+		movements.append(Movement.new(-1, i, path))
+
+
+## At a square without a feeder street, the entire vehicle must start on
+## the apron. Skip points behind its nose-facing origin so it never backs up.
+func place_square_arrival(
+	path: PackedVector3Array, length: float, center_offset: float
+) -> PackedVector3Array:
+	if not square_only or path.size() < 2:
+		return path
+	var origin := path[0]
+	var axis := (path[1] - origin).normalized()
+	var reach := length * .5 - center_offset + .25
+	var result := PackedVector3Array([origin + axis * reach])
+	for point in path:
+		if (point - origin).dot(axis) > reach + .01:
+			result.append(point)
+	return result
+
+
 ## Feed the joined plan, retaining the original edge indices even for a
 ## suppressed arm. Internal links wholly inside the square have no movement.
 func build(
-	raw: StreetPlan, joined: StreetPlan, square: Vector3, entrance: Vector3, axis: Vector3
+	raw: StreetPlan,
+	joined: StreetPlan,
+	square: Vector3,
+	entrance: Vector3,
+	axis: Vector3,
+	readers: PackedFloat32Array = standard_gates(),
+	half_width: float = 36.0
 ) -> void:
+	square_only = false
+	gates = readers.duplicate()
+	square_frame = (
+		Transform3D(Basis(Vector3.UP.cross(axis), Vector3.UP, axis), square).affine_inverse()
+	)
+	depth = (entrance - square).dot(axis)
+	compact = depth < BOOTH_STRAIGHT + MIN_TURN_DEPTH - .001
+	for reader in gates:
+		if reader > 0:
+			compact = true
+	apron = Apron.new(depth, half_width, gates, compact)
+	setbacks.clear()
 	movements.clear()
 	street_for_edge.clear()
 	short_arms.clear()
@@ -81,36 +186,53 @@ func build(
 
 
 func _add_arm(index: int, line: PackedVector3Array, entrance: Vector3, axis: Vector3) -> void:
-	var available := RoadGeometry.length_of(line)
-	var depth := (entrance - line[0]).dot(axis)
-	if available < SETBACK or depth < BOOTH_STRAIGHT + MIN_TURN_DEPTH - 0.001:
+	var available := 0.0
+	for i in range(1, line.size()):
+		var v := line[i] - line[i - 1]
+		available += Vector2(v.x, v.z).length()
+	if available < MIN_TURN_DEPTH or depth < MIN_TURN_DEPTH + 1:
 		short_arms.append(index)
 		return
+	var setback := minf(SETBACK, available)
+	setbacks[index] = setback
 	var distance := 0.0
 	for i in range(1, line.size()):
 		var delta := line[i] - line[i - 1]
 		var span := Vector2(delta.x, delta.z).length()
 		if span < 0.001:
 			continue
-		if distance + span < SETBACK:
+		if distance + span < setback:
 			distance += span
 			continue
 		var toward := -delta / span
-		var center := line[i - 1].lerp(line[i], (SETBACK - distance) / span)
+		var center := line[i - 1].lerp(line[i], (setback - distance) / span)
 		var side := toward.cross(Vector3.UP) * Layout.EXIT_V
 		var lateral := Vector3.UP.cross(axis)
-		for lane in range(EXIT, Layout.TICKET_LANES.size()):
+		for lane in range(EXIT, gates.size()):
 			var departure := lane == EXIT
 			var start := center - side if departure else center + side
-			var v: float = (
-				Layout.EXIT_V + PLAZA_OFFSET
-				if departure
-				else Layout.TICKET_LANES[lane] - PLAZA_OFFSET
-			)
-			var target := entrance + lateral * v
-			var points := _transition(start, toward, target, axis, BOOTH_STRAIGHT)
-			if departure:
+			var points: PackedVector3Array
+			if departure and compact:
+				# Stay in the central aisle on short sites. The two streams
+				# must take turns at the mouth instead of weaving in the lot.
+				points = _transition(
+					start, toward, entrance + lateral * Layout.EXIT_V, axis, depth - MIN_TURN_DEPTH
+				)
 				points.reverse()
+			elif departure:
+				# Leave the central aisle before reaching the canopy. Return to the
+				# street along a separate arc with room to stop before the crossing.
+				points = _transition(start, toward, entrance + lateral * BYPASS, axis, 14)
+				points.reverse()
+				points.remove_at(0)
+				for d in range(-12, 11, 2):
+					var x := lerpf(BYPASS, Layout.EXIT_V, smoothstep(-8, 10, d))
+					points.insert(0, entrance + axis * d + lateral * x)
+			else:
+				var target: Vector3 = entrance + lateral * gates[lane]
+				points = _transition(
+					start, toward, target, axis, minf(BOOTH_STRAIGHT, depth - MIN_TURN_DEPTH)
+				)
 			movements.append(Movement.new(index, lane, points))
 		return
 
@@ -127,3 +249,30 @@ static func _transition(
 		points.append(start.bezier_interpolate(a, b, finish, float(step) / SAMPLES))
 	points.append(target)
 	return points
+
+
+## Replace the last approach to the square, preserving the original drive and
+## its place in the demand stream. Each branch starts at the square.
+func turns(branch: PackedVector3Array) -> Array[Movement]:
+	var result: Array[Movement] = []
+	if square_only:
+		return movements
+	if branch.size() < 2:
+		return result
+	var best := INF
+	var arm := -1
+	for m in movements:
+		if m.booth != 0:
+			continue
+		var d := m.line[0].distance_to(
+			branch[0] + (branch[1] - branch[0]).normalized() * setbacks[m.street]
+		)
+		if d < best:
+			arm = m.street
+			best = d
+	if best > RoadGeometry.HALF_WIDTH * 2:
+		return result
+	for m in movements:
+		if m.street == arm:
+			result.append(m)
+	return result

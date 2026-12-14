@@ -29,7 +29,8 @@ static func strip(
 	style: Style,
 	show: Callable,
 	start := 0.0,
-	stop := INF
+	stop := INF,
+	plaza: RefCounted = null
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -71,6 +72,14 @@ static func strip(
 		var d0 := Vector2(show.call(along[i]), style)
 		var d1 := Vector2(show.call(along[i + 1]), style)
 		for k in 3:
+			var start_detail := d0
+			var end_detail := d1
+			if plaza and k != 1:
+				var edge := 0 if k == 0 else 3
+				if plaza.apron.contains(plaza.square_frame * row0[edge]):
+					start_detail.x = 0
+				if plaza.apron.contains(plaza.square_frame * row1[edge]):
+					end_detail.x = 0
 			_quad(
 				mb,
 				row0[k],
@@ -81,16 +90,18 @@ static func strip(
 				Vector2(xs[k + 1], along[i]),
 				Vector2(xs[k + 1], along[i + 1]),
 				Vector2(xs[k], along[i + 1]),
-				d0,
-				d0,
-				d1,
-				d1,
+				start_detail,
+				start_detail,
+				end_detail,
+				end_detail,
 				col,
 				Vector3.UP
 			)
 		# Skirts down the outer edges.
 		var down := Vector3(0, -SKIRT, 0)
 		for k: int in [0, 3]:
+			if plaza and plaza.apron.contains(plaza.square_frame * ((row0[k] + row1[k]) * .5)):
+				continue
 			var out := rights[i] * signf(xs[k])
 			_quad(
 				mb,
@@ -207,7 +218,8 @@ static func junction(
 	tangents: PackedVector3Array,
 	styles: Array[int],
 	col: Color,
-	apron_arm := -1
+	apron_arm := -1,
+	both_sides := false
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -235,14 +247,16 @@ static func junction(
 		var walk := _walked(styles[i]) and _walked(styles[j])
 		var band_style: int = Style.CORE_WALK if walk else Style.DASHED
 		# The curved ticket apron replaces the incoming side of the lot road.
-		if i == apron_arm:
+		if i == apron_arm or (both_sides and j == apron_arm):
 			band_style = Style.NONE
 		var inner := _corner(
 			mouths[i] + ri * ASPHALT_HALF, tangents[i], mouths[j] - rj * ASPHALT_HALF, tangents[j]
 		)
 		var outer := _corner(mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j])
 		var s := 0.0
-		var d := Vector2(0.0 if i == apron_arm else 1.0, band_style)
+		var d := Vector2(
+			0.0 if i == apron_arm or (both_sides and j == apron_arm) else 1.0, band_style
+		)
 		for k in inner.size():
 			if k > 0:
 				rim.append(inner[k])

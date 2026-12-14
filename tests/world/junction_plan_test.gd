@@ -25,9 +25,12 @@ func _initialize() -> void:
 		junction.street_for_edge.get(1) == 0 and not junction.street_for_edge.has(3),
 		"Duplicate maps to original and internal link is excluded"
 	)
-	check(junction.movements.size() == 8, "Skewed road and dead end each have four movements")
+	check(
+		junction.movements.size() == 12,
+		"Every arm including the short side street has four movements"
+	)
 	check(raw.edges[1].pts.size() == 2, "Raw street is intact")
-	check(junction.short_arms == [2], "Short side street cannot fit a full transition")
+	check(junction.setbacks[2] == 13, "Start at the end of a short street")
 	var gen := MapGenerator.new()
 	seed(123)
 	var region := gen.generate(123)
@@ -44,22 +47,35 @@ func _initialize() -> void:
 		if town.name == "Bramble Bay":
 			compact = true
 			check(
-				not junction.short_arms.is_empty() and junction.movements.is_empty(),
+				(
+					junction.compact
+					and junction.short_arms.is_empty()
+					and junction.movements.size() == 4
+				),
 				"Short apron needs a compact design"
 			)
-			continue
-		found = true
+		else:
+			found = true
 		check(
-			junction.movements.size() == 12 and junction.street_for_edge.get(9) == 49,
+			(
+				junction.compact
+				or (junction.movements.size() == 12 and junction.street_for_edge.get(9) == 49)
+			),
 			"Three paved arms, with duplicate street mapped"
 		)
 		var signatures := {}
 		for m in junction.movements:
 			var line: PackedVector3Array = m.line
 			var exit: bool = m.booth == Plan.EXIT
-			var v: float = 2.85 if exit else [-14.85, -8.85, -2.85][m.booth]
+			var v: float = Layout.EXIT_V if exit else [-14.85, -8.85, -2.85][m.booth]
 			check(
-				line[0 if exit else -1].is_equal_approx(entrance + town.lateral() * v),
+				line[0 if exit else -1].is_equal_approx(
+					(
+						entrance
+						+ town.lateral() * v
+						+ (town.dock_dir * 10.0 if exit and not junction.compact else Vector3.ZERO)
+					)
+				),
 				"Exact lane endpoint"
 			)
 			check(
@@ -67,7 +83,10 @@ func _initialize() -> void:
 				"No crossing %s/%s" % [m.street, m.booth]
 			)
 			signatures[Vector2i(m.street, m.booth)] = true
-		check(signatures.size() == 12, "Each street and booth pair appears once")
+		check(
+			signatures.size() == (4 if junction.compact else 12),
+			"Each street and booth pair appears once"
+		)
 		check(junction.movements[1].conflicts(junction.movements[2]), "Shared entry conflicts")
 	check(found and compact, "Both reference towns generated")
 	finish()

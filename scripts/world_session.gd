@@ -214,6 +214,13 @@ func _accept_region(gen: MapGenerator) -> bool:
 		_fail_start.call_deferred(SaveGame.INVALID)
 		return false
 	map = gen.map
+	if map.map_seed == 123 and Scenes.launch_options.values.has("northpoint-plaza"):
+		for town in map.terminal_towns():
+			if town.name == "Northpoint":
+				var junction = preload("res://scripts/map/terminal_junction.gd").new()
+				junction.build_for_town(town)
+				if junction.movements.size() == 12:
+					town.plaza = junction
 	terrain = gen.terrain
 	return true
 
@@ -314,6 +321,8 @@ func _setup_simulation(charts: MarineCharts) -> void:
 		PassengerView.create_view,
 		Scenes.launch_options.simulation
 	)
+	if builder.grounding:
+		sim.road_traffic.fit_wheels = builder.grounding.fit
 	sim.includes_tall_ship = ResourceLoader.exists(TallShipView.ART)
 	var saved := _resume_data
 	if not saved.is_empty() and not saved.has("snapshot"):
