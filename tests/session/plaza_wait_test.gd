@@ -127,13 +127,14 @@ func _run() -> void:
 		var routes := site.lane_keys()
 		var suspended: Array[int] = []
 		site.relane(suspended)
-		site.admissions.retry(site)
+		site.admissions.retry(site, truck.lot_arrival + 1)
 		check(site.admissions.waiting.size() == 1, "Keep the truck while service is suspended")
 		site.relane(routes)
 		abandoned.free()
 		check(pending.get_ref() == null, "Release a waiting rig at shutdown")
 	else:
 		check(false, "Restore before shutdown")
+	_check_timeout(saved)
 	var copy := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
 	check(copy != null, "Continue with a waiting truck")
 	if copy:
@@ -192,3 +193,60 @@ func _release(port: Terminal, truck: Vehicle, tick: int) -> void:
 			parked.queue.back().vehicle_id == truck.get_instance_id() and parked.enroute == 0,
 			"Convert the reservation into one parked truck"
 		)
+
+
+func _check_timeout(saved: Dictionary) -> void:
+	var sim := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
+	if not sim:
+		check(false, "Restore before timeout")
+		return
+	var term: Terminal = sim.terminals[0]
+	var truck: Vehicle = term.admissions.waiting.keys()[0]
+	var deadline := truck.lot_arrival + term.admissions.WAIT_MINUTES
+	var inspector := TerminalInspectorRows.new(term.town, term, sim, sim.wildlife, true)
+	var titles := []
+	var losses := []
+	inspector.layout_changed.connect(
+		func(rows: Array):
+			for row in rows:
+				titles.append(row[0])
+	)
+	inspector.value_changed.connect(
+		func(i: int, value: String):
+			if titles[i] == "Trucks left today":
+				losses.append(value)
+	)
+	inspector.refresh()
+	term.admissions.retry(term, deadline - .25)
+	check(
+		term.admissions.waiting.size() == 1 and term.admissions.left_today == 0,
+		"Wait through the final tick"
+	)
+	term.admissions.retry(term, deadline)
+	term.admissions.retry(term, deadline + .25)
+	check(
+		(
+			term.admissions.waiting.is_empty()
+			and term.admissions.left_today == 1
+			and term.turned_recent == 1.0
+		),
+		"Count an expired truck once"
+	)
+	sim.minutes += .25
+	inspector.refresh()
+	inspector.refresh()
+	check(losses == ["1"], "Report the lost truck once in the inspector")
+	inspector = null
+	var restored := CompanySnapshot.restore(_save(sim), _network, VehicleFactory.from_parts)
+	check(restored != null, "Continue after timeout")
+	if restored:
+		var site: Terminal = restored.terminals[0]
+		check(
+			site.admissions.left_today == 1 and site.admissions.waiting.is_empty(),
+			"No resurrection or second loss"
+		)
+		restored.minutes = 1439.99
+		restored.advance_service(0.02 / Units.MINUTES_PER_SECOND)
+		check(site.admissions.left_today == 0, "Reset the daily count at midnight")
+		restored.free()
+	sim.free()

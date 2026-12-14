@@ -646,6 +646,7 @@ func advance_service(delta: float) -> void:
 		for ferry in ferries:
 			ferry.start_day()
 		for term: Terminal in terminals.values():
+			term.admissions.left_today = 0
 			term.served_today = 0
 			term.passengers_served_today = 0
 		town_growth.start_day()

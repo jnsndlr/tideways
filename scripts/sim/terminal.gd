@@ -669,16 +669,16 @@ func advance_service(delta: float) -> void:
 
 
 func advance_arrivals(tick: int) -> void:
-	if not admissions.waiting.is_empty():
-		admissions.retry(self)
 	const STEP := 1.0 / Simulation.ARRIVAL_TICKS_PER_MINUTE
 	var minute := tick * STEP
+	if not admissions.waiting.is_empty():
+		admissions.retry(self, minute)
 	var hour := fmod(minute, 1440.0) / 60.0
 	_spawn_acc += sim.demand_rate(town, hour) * STEP
 	var cars := floori(_spawn_acc)
 	_spawn_acc -= cars
 	for i in cars:
-		_spawn_car(_arrival_rng(tick, false, i))
+		_spawn_car(_arrival_rng(tick, false, i), minute)
 	_pax_spawn_acc += sim.passenger_demand_rate(town, hour) * STEP
 	var passengers := floori(_pax_spawn_acc)
 	_pax_spawn_acc -= passengers
@@ -725,14 +725,14 @@ func _pick_lane(key: int, need := 1) -> Lane:
 	return Lane.for_arrival(lanes.get(key, []), staging_lanes, slots_per_lane, need)
 
 
-func _spawn_car(source := sim.rng) -> void:
+func _spawn_car(source := sim.rng, minute := sim.abs_minutes()) -> void:
 	if not has_service():
 		return
 	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town), source)
 	car.dest = _pick_destination(source)
 	if town.plaza:
 		var selected := int(source.randi() % admissions.paths.size())
-		if not admissions.request(self, car, selected):
+		if not admissions.request(self, car, selected, minute):
 			turned_recent += 1.0
 			car.queue_free()
 		return

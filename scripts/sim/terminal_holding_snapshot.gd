@@ -102,6 +102,8 @@ static func capture(term: Terminal) -> Dictionary:
 		"vehicle_demand": term._spawn_acc,
 		"passenger_demand": term._pax_spawn_acc
 	}
+	if term.admissions.left_today > 0:
+		site.trucks_left = term.admissions.left_today
 	if not term.admissions.waiting.is_empty():
 		var pending := []
 		for car: Vehicle in term.admissions.waiting:
@@ -185,6 +187,8 @@ static func _valid_header(r: Variant, term: Terminal) -> bool:
 	return (
 		_integer(r.get("served"))
 		and r.served >= 0
+		and _integer(r.get("trucks_left", 0))
+		and r.get("trucks_left", 0) >= 0
 		and _integer(r.get("passengers_served"))
 		and r.passengers_served >= 0
 		# JSON may round the highest subunit accumulator up to exactly one.
@@ -588,6 +592,7 @@ func _install(r: Dictionary, term: Terminal) -> void:
 		term.passenger_queue.append(pax)
 	term.avg_wait = r.average_wait
 	term.turned_recent = r.turned_recent
+	term.admissions.left_today = int(r.get("trucks_left", 0))
 	term.served_today = int(r.served)
 	term.passengers_served_today = int(r.passengers_served)
 	term._spawn_acc = r.vehicle_demand

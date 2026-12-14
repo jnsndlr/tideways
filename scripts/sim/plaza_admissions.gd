@@ -2,6 +2,9 @@ extends RefCounted
 ## One terminal owns both the street choices and the trucks still awaiting a safe turn.
 const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
+## Give a truck a chance at the next loading window on a slow route.
+const WAIT_MINUTES := 240
+var left_today := 0
 var paths: Array[PackedVector3Array] = []
 var waiting: Dictionary[Vehicle, int] = {}
 var _held: Array[TerminalLane] = []
@@ -56,11 +59,12 @@ static func _supported(gates: PackedFloat32Array, groups: Array, closed: Array) 
 	return true
 
 
-func request(term: Terminal, car: Vehicle, selected: int) -> bool:
+func request(term: Terminal, car: Vehicle, selected: int, minute := term.sim.abs_minutes()) -> bool:
 	if _admit(term, car, selected):
 		return true
 	if not car.is_truck:
 		return false
+	car.lot_arrival = minute
 	hold(car, selected)
 	return true
 
@@ -87,7 +91,7 @@ func _notification(what: int) -> void:
 
 ## Try in insertion order before drawing new demand. A blocked route cannot
 ## prevent another destination using its own lanes.
-func retry(term: Terminal) -> void:
+func retry(term: Terminal, minute := term.sim.abs_minutes()) -> void:
 	_held.clear()
 	var protected := {}
 	# Exclude en-route turns before scoring, so an open alternative can win.
@@ -97,6 +101,12 @@ func retry(term: Terminal) -> void:
 			if lane.enroute > 0:
 				blocked.append(lane)
 	for car: Vehicle in waiting.keys():
+		if minute - car.lot_arrival >= WAIT_MINUTES:
+			waiting.erase(car)
+			left_today += 1
+			term.turned_recent += 1.0
+			car.free()
+			continue
 		if not term.lanes.has(car.dest):
 			# A schedule edit can temporarily withdraw a destination.
 			continue
