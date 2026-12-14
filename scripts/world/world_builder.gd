@@ -1678,7 +1678,7 @@ func _junctions(
 				sqn = i
 		at[sqn] = [
 			end,
-			[_heading(lot_road, true)] as Array[Vector3],
+			[RoadGeometry.heading(lot_road, true)] as Array[Vector3],
 			["lot"],
 			[[lot_road, true, lot_style]]
 		]
@@ -1693,7 +1693,7 @@ func _junctions(
 				continue
 			if not at.has(n):
 				at[n] = [pts[0] if end == 0 else pts[pts.size() - 1], [] as Array[Vector3], [], []]
-			at[n][1].append(_heading(pts, end == 1))
+			at[n][1].append(RoadGeometry.heading(pts, end == 1))
 			at[n][3].append([pts, end == 1, zone_style[e.zone]])
 			at[n][2].append("%d_%d" % [li, end])
 	var trims := {}
@@ -1703,7 +1703,7 @@ func _junctions(
 			for k: String in at[n][2]:
 				trims[k] = 0.0  # a dead end or a street running straight on
 			continue
-		var reach := RoadMesh.junction_reach(arms)
+		var reach := RoadGeometry.junction_reach(arms)
 		var mouths := PackedVector3Array()
 		var tangents := PackedVector3Array()
 		var styles: Array[int] = []
@@ -1711,9 +1711,9 @@ func _junctions(
 			styles.append(at[n][3][i][2])
 			var pts: PackedVector3Array = at[n][3][i][0]
 			var from_end: bool = at[n][3][i][1]
-			var m := _point_along(pts, from_end, reach[i])
+			var m := RoadGeometry.point_along(pts, from_end, reach[i])
 			mouths.append(m)
-			var t := _point_along(pts, from_end, reach[i] + 1.0) - m
+			var t := RoadGeometry.point_along(pts, from_end, reach[i] + 1.0) - m
 			t.y = 0.0
 			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 		var keys: Array = at[n][2]
@@ -1745,31 +1745,6 @@ func _junctions(
 		for i in arms.size():
 			trims[at[n][2][i]] = reach[i]
 	return trims
-
-
-## Point on a line `dist` metres in from its start (or end).
-func _point_along(pts: PackedVector3Array, from_end: bool, dist: float) -> Vector3:
-	var s := 0.0
-	for k in pts.size() - 1:
-		var a := pts[pts.size() - 1 - k] if from_end else pts[k]
-		var b := pts[pts.size() - 2 - k] if from_end else pts[k + 1]
-		var seg := Vector2(b.x - a.x, b.z - a.z).length()
-		if s + seg >= dist:
-			return a.lerp(b, (dist - s) / maxf(seg, 0.001))
-		s += seg
-	return pts[0] if from_end else pts[pts.size() - 1]
-
-
-## Flat heading out of a line's start (or, with `from_end`, back out of its end),
-## taken ~8 m along so a curving street points the way it actually leaves.
-func _heading(pts: PackedVector3Array, from_end: bool) -> Vector3:
-	var p0 := pts[pts.size() - 1] if from_end else pts[0]
-	var p1 := p0
-	for i in pts.size():
-		p1 = pts[pts.size() - 1 - i] if from_end else pts[i]
-		if Vector2(p1.x - p0.x, p1.z - p0.z).length() > 8.0:
-			break
-	return Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
 
 
 func _street_lamps(
