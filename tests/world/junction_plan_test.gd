@@ -31,6 +31,34 @@ func _initialize() -> void:
 	)
 	check(raw.edges[1].pts.size() == 2, "Raw street is intact")
 	check(junction.setbacks[2] == 13, "Start at the end of a short street")
+	var bent := PackedVector3Array(
+		[Vector3.ZERO, Vector3(0, 0, 2), Vector3.ZERO, Vector3(48, 2, 3)]
+	)
+	var turns := junction.turns(bent)
+	check(turns.size() == 4 and turns[0].street == 0, "Ignore a short connector inside the square")
+	var loop := PackedVector3Array(
+		[Vector3.ZERO, Vector3(-13, 0, 0), Vector3(-45, 0, 0), Vector3(0, 0, 1), Vector3(48, 2, 3)]
+	)
+	var routes := preload("res://scripts/sim/terminal_drives.gd").new()
+	var site := MapData.Town.new()
+	site.road_main_a = PackedVector3Array([Vector3.BACK * 26, Vector3.ZERO])
+	site.road_main_b = loop
+	site.plaza = junction
+	var arrivals: Array[PackedVector3Array] = []
+	var exits: Array[PackedVector3Array] = []
+	routes.rebuild(site, arrivals, exits)
+	check(arrivals.size() == 3 and exits.size() == 1, "Preserve the route and booth count")
+	check(
+		(
+			turns.size() == 4
+			and exits.size() == 1
+			and arrivals.size() == 3
+			and exits[0] == turns[0].line
+			and arrivals[0] == turns[1].line
+		),
+		"Both directions take the final street"
+	)
+	check(site.road_main_b == loop, "Do not rewrite the town graph")
 	var gen := MapGenerator.new()
 	seed(123)
 	var region := gen.generate(123)

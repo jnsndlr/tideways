@@ -41,7 +41,7 @@ func rebuild(
 func _add_drive(b: PackedVector3Array) -> void:
 	if b.size() < 1 or town.road_main_a.size() < 1:
 		return
-	if town.plaza and _plaza_drive(b):
+	if town.plaza and _plaza_drive(town.plaza.departure(b)):
 		return
 	var to_lot := town.road_main_a.duplicate()
 	to_lot.reverse()
