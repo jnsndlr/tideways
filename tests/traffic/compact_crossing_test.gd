@@ -35,7 +35,7 @@ func run() -> void:
 						continue
 					for delay in [0.0, .45, 1.0, 1.35, 1.6, 1.96, 2.4, 3.1]:
 						var traffic := RoadTraffic.new()
-						traffic.plaza = plan
+						t.plaza = plan
 						var car := VehicleFactory.from_parts(
 							true, "tractor_classic", 1, "trailer_carhauler", 1
 						)
@@ -52,12 +52,14 @@ func run() -> void:
 							path.append(m.line[-1] + t.dock_dir * j)
 						path.append(path[-1] + t.dock_dir * 33)
 						car.drive(path)
+						car.approach(t)
 						car.entering_lot = true
 						out.position = t.road_main_a[-1] + t.dock_dir * 52 + t.lateral() * 2.4
 						out.rotation.y = atan2(-t.dock_dir.x, -t.dock_dir.z)
 						var road := exit.line.duplicate()
 						road.append(road[-1] + (road[-1] - road[-2]).normalized() * 160)
 						out.drive(road, out.finish_road_exit, delay)
+						out.approach(t)
 						var hits := 0
 						var waits := Vector2i.ZERO
 						for i in 2100:

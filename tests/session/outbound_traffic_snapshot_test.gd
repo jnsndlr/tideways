@@ -50,6 +50,7 @@ func _run() -> void:
 	)
 	live.free()
 	_overflow()
+	_two_sites()
 	finish()
 
 
@@ -163,3 +164,43 @@ func _overflow() -> void:
 		)
 	fresh.free()
 	sim.free()
+
+
+func _two_sites() -> void:
+	var live := _world()
+	var fresh := _world()
+	_empty_queues(live)
+	_empty_queues(fresh)
+	var sites := live.terminals.values()
+	for term: Terminal in sites:
+		var target := fresh.map.town_by_key(term.town.key)
+		term.town.plaza = RefCounted.new()
+		target.plaza = RefCounted.new()
+		var car := live.make_vehicle()
+		car.dest = term.lane_keys()[0]
+		car.drive(PackedVector3Array([Vector3(10, 0, 10)]), car.finish_road_exit)
+		car.approach(term.town)
+	var rows: Array = JSON.parse_string(JSON.stringify(OutboundTrafficSnapshot.capture(live)))
+	check(rows.size() >= 2, "Exercise distinct departure sites")
+	var bad := rows.duplicate(true)
+	bad[0].road_site = "missing"
+	check(
+		not OutboundTrafficSnapshot.restore(bad, fresh, VehicleFactory.from_parts),
+		"Reject an unknown road owner"
+	)
+	check(
+		OutboundTrafficSnapshot.restore(rows, fresh, VehicleFactory.from_parts),
+		"Restore simultaneous exits"
+	)
+	var active := _active_cars(fresh)
+	check(active.size() == sites.size(), "Restore one car per site")
+	for i in mini(active.size(), sites.size()):
+		var expected := fresh.map.town_by_key(sites[i].town.key)
+		check(
+			active[i].plaza == expected.plaza,
+			"Use the rebuilt departure junction, not the ticket destination"
+		)
+		active[i].drive(PackedVector3Array([Vector3.ZERO]))
+		check(active[i].plaza == null, "A new drive releases the old junction")
+	live.free()
+	fresh.free()

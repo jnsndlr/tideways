@@ -32,6 +32,8 @@ static func capture(sim: Simulation) -> Variant:
 		var row := VehiclePartsSnapshot.capture(car)
 		row.motion = VehicleMotionSnapshot.capture(car)
 		row.destination = sim.map.towns[car.dest].key if car.dest >= 0 else ""
+		if car.road_site != "":
+			row.road_site = car.road_site
 		row.fare_paid = car.fare_paid
 		row.lot_arrival = car.lot_arrival
 		row.lane_offset = car.lane_v
@@ -72,6 +74,8 @@ static func restore(rows: Array, sim: Simulation, make_vehicle: Callable) -> boo
 		if row.leader >= 0:
 			car.leader = restored[int(row.leader)]
 		car.resume_drive(car.finish_road_exit)
+		if row.has("road_site"):
+			car.approach(sim.map.town_by_key(row.road_site))
 		car.road_traffic = sim.road_traffic
 		sim.traffic.add_child(car)
 		previous = int(row.road_ahead)
@@ -92,6 +96,12 @@ static func restore(rows: Array, sim: Simulation, make_vehicle: Callable) -> boo
 static func _valid(row: Variant, sim: Simulation, previous: int, moving: int, index: int) -> bool:
 	if not row is Dictionary or not row.get("destination") is String:
 		return false
+	if row.has("road_site"):
+		if not row.road_site is String:
+			return false
+		var site := sim.map.town_by_key(row.road_site)
+		if site == null or not site.plaza:
+			return false
 	if row.destination != "" and sim.map.town_by_key(row.destination) == null:
 		return false
 	return (

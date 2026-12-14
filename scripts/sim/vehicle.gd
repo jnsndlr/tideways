@@ -22,6 +22,8 @@ const MAX_HOLD := 4.0
 ## behind: traffic on the same road, whoever sent it.
 const SAME_WAY := 0.7
 
+var plaza: RefCounted
+var road_site := ""
 var fare_paid := 0.0
 
 ## Vehicles under way in the same simulation. Shared before entering the scene tree.
@@ -184,11 +186,19 @@ func _ready() -> void:
 		_ground_visual()
 
 
+## The road owner differs from the ticket destination for turned-away traffic.
+func approach(site: MapData.Town) -> void:
+	plaza = site.plaza
+	road_site = site.key if plaza else ""
+
+
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
 	if entering_lot:
 		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
+	plaza = null
+	road_site = ""
 	path = _round_corners(points)
 	_on_arrive = on_arrive
 	delay = start_delay
@@ -604,24 +614,24 @@ func _booth_aisle_step(step: float) -> float:
 ## A rig approaching from the right crosses the outbound lane. Give a
 ## vehicle already past its stop line the crossing until its tail clears.
 func _plaza_step(step: float) -> float:
-	var frame: Transform3D = road_traffic.plaza.square_frame
+	var frame: Transform3D = plaza.square_frame
 	var p: Vector3 = frame * _g_front
-	if road_traffic.plaza.compact:
+	if plaza.compact:
 		return _compact_step(step, frame, p)
-	var gap: float = p.x - 21 if entering_lot else p.z - road_traffic.plaza.apron.stop
+	var gap: float = p.x - 21 if entering_lot else p.z - plaza.apron.stop
 	if gap < -0.01 or gap > step or absf(p.x) > 24 or absf(p.z) > 22:
 		return step
 	if entering_lot and (p.z > 3 or (frame.basis * _g_fwd).x > -.5):
 		return step
 	for other in road_traffic.nearby(_g_front, 4900):
-		if other == self:
+		if other == self or other.plaza != plaza:
 			continue
 		var front := frame * other._g_front
 		var tail := frame * other._g_tail
 		if entering_lot:
 			if (
 				other.is_leaving_terminal()
-				and front.z < road_traffic.plaza.apron.stop - .01
+				and front.z < plaza.apron.stop - .01
 				and tail.z > -6
 				and absf(tail.x) < 23
 			):
@@ -641,13 +651,13 @@ func _plaza_step(step: float) -> float:
 ## Short approaches share a single exit. Hold the next stream outside
 ## the turn until the last trailer axle and rear overhang are clear.
 func _compact_step(step: float, frame: Transform3D, p: Vector3) -> float:
-	var stop: float = road_traffic.plaza.apron.stop
+	var stop: float = plaza.apron.stop
 	var radius := 25.0
 	var gap := Vector2(p.x, p.z).length() - radius if entering_lot else p.z - stop
-	if gap < -.01 or gap > step or (entering_lot and p.z >= road_traffic.plaza.depth):
+	if gap < -.01 or gap > step or (entering_lot and p.z >= plaza.depth):
 		return step
 	for other in road_traffic.nearby(_g_front, 4900):
-		if other == self:
+		if other == self or other.plaza != plaza:
 			continue
 		var front := frame * other._g_front
 		var tail := frame * other._g_tail
@@ -662,10 +672,7 @@ func _compact_step(step: float, frame: Transform3D, p: Vector3) -> float:
 		elif (
 			other.entering_lot
 			and tail.z < stop
-			and (
-				Vector2(front.x, front.z).length() < radius - .01
-				or front.z >= road_traffic.plaza.depth
-			)
+			and (Vector2(front.x, front.z).length() < radius - .01 or front.z >= plaza.depth)
 		):
 			return maxf(0, gap)
 	return step
@@ -690,7 +697,7 @@ func advance_service(delta: float) -> void:
 			_creep = 1.0
 		step = minf(step, room)
 	step = _booth_aisle_step(step)
-	if road_traffic.plaza and (is_leaving_terminal() or (entering_lot and trailer)):
+	if plaza and (is_leaving_terminal() or (entering_lot and trailer)):
 		step = _plaza_step(step)
 	var parking_weight := 0.0
 	while step > 0.0 and not path.is_empty():

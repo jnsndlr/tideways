@@ -358,3 +358,93 @@ static func junction_reach(arms: Array[Vector3]) -> PackedFloat32Array:
 		var need := HALF / tan(maxf(tightest, 0.2) * 0.5) if tightest < PI * 0.5 else HALF
 		out.append(clampf(need + 1.0, HALF + 1.0, 30.0))
 	return out
+
+
+static func ticket_approach(
+	mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town, white: Color
+) -> void:
+	if isl.plaza:
+		return
+	# A rounded apron of plain road asphalt beside the inbound road: from the outer
+	# booth corner it runs straight inland, then sweeps round to the road's kerb
+	# where the road meets the square. `road` takes the road shader; `mb` the dividers.
+	var lateral := isl.lateral()
+	var entrance := isl.road_main_a[0]
+	var length := (entrance - isl.road_main_a[-1]).dot(isl.dock_dir)
+	var edge := TownGround.ticket_edge(isl)
+	const STEPS := TownGround.STEPS
+	var kerb0 := entrance - lateral * ASPHALT_HALF
+	var kerb1 := isl.road_main_a[-1] - lateral * ASPHALT_HALF
+	var lift := Vector3.UP * 0.015
+	var plain := Vector2(0.0, Style.NONE)
+	var prev_o := edge[0]
+	var prev_i := kerb0 + lift
+	for k in range(1, STEPS + 1):
+		var t := float(k) / STEPS
+		var o := edge[k]
+		var i := kerb0.lerp(kerb1, t) + lift
+		var ua := Vector2(0.0, (t - 1.0 / STEPS) * length)
+		var ub := Vector2(0.0, t * length)
+		_quad(
+			road,
+			prev_i,
+			prev_o,
+			o,
+			i,
+			ua,
+			ua,
+			ub,
+			ub,
+			plain,
+			plain,
+			plain,
+			plain,
+			ASPHALT_COLOR,
+			Vector3.UP
+		)
+		# A skirt down the outer edge into the graded ground.
+		var down := Vector3(0, -SKIRT * 2.5, 0)
+		var out := (prev_o - prev_i).normalized()
+		_quad(
+			road,
+			prev_o,
+			o,
+			o + down,
+			prev_o + down,
+			ua,
+			ub,
+			ub,
+			ua,
+			plain,
+			plain,
+			plain,
+			plain,
+			ASPHALT_COLOR,
+			out
+		)
+		prev_o = o
+		prev_i = i
+	# Broken white dividers lead from the road into the booth lanes.
+	for i in range(1, isl.road_main_a.size()):
+		var a := isl.road_main_a[i - 1]
+		var b := isl.road_main_a[i]
+		var sa := Layout.ticket_spread((entrance - a).dot(isl.dock_dir), length)
+		var sb := Layout.ticket_spread((entrance - b).dot(isl.dock_dir), length)
+		if sa <= 0.0:
+			break
+		if sa > 0.4 and (entrance - b).dot(isl.dock_dir) > 10.0:
+			for index in Layout.TICKET_LANES.size() - 1:
+				var divider: float = (
+					(Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
+				)
+				var p := a + lateral * lerpf(-Layout.EXIT_V, divider, sa) + Vector3.UP * 0.04
+				var q := b + lateral * lerpf(-Layout.EXIT_V, divider, sb) + Vector3.UP * 0.04
+				var tip := p.lerp(q, 0.55)
+				mb.quad(
+					p - lateral * 0.10,
+					p + lateral * 0.10,
+					tip + lateral * 0.10,
+					tip - lateral * 0.10,
+					white,
+					Vector3.UP
+				)

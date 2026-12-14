@@ -5,7 +5,6 @@ extends RefCounted
 const CELL_SIZE := 128.0
 const MIN_INDEXED_FLEET := 16
 
-var plaza: RefCounted
 var fit_wheels: Callable
 var booth_aisle := BoothAisleReservations.new()
 var moving: Array[Vehicle] = []
