@@ -146,15 +146,18 @@ func _advance_shot() -> bool:
 				if term == null:
 					print("NO TERMINAL")
 					return true
-				var keep: Array[PackedVector3Array] = term._inbound.duplicate()
-				term._inbound.clear()
-				term.add_drive(path)
-				print(
-					"INBOUND for store: ", term._inbound.size(), " has_service=", term.has_service()
-				)
+				if town.plaza or path.is_empty():
+					push_error("Store shots require a standard terminal with a store drive")
+					return true
+				var arrivals := Terminal.Drives.new().arrivals_for_drive(town, path)
+				if arrivals.is_empty():
+					push_error("No inbound drive for the store")
+					return true
+				var keep := term.admissions.paths
+				term.admissions.paths = arrivals
 				for k in 3:
 					term._spawn_car()
-				term._inbound = keep
+				term.admissions.paths = keep
 				step = 4
 				mark = frames
 		4:

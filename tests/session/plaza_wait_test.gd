@@ -217,6 +217,7 @@ func _check_timeout(saved: Dictionary) -> void:
 				losses.append(value)
 	)
 	inspector.refresh()
+	var before := sim.ledger.revenue_total
 	term.admissions.retry(term, deadline - .25)
 	check(
 		term.admissions.waiting.size() == 1 and term.admissions.left_today == 0,
@@ -224,6 +225,7 @@ func _check_timeout(saved: Dictionary) -> void:
 	)
 	term.admissions.retry(term, deadline)
 	term.admissions.retry(term, deadline + .25)
+	check(sim.ledger.revenue_total == before, "An expired truck pays no fare")
 	check(
 		(
 			term.admissions.waiting.is_empty()
