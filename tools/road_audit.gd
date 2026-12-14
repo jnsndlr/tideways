@@ -1,0 +1,159 @@
+extends SceneTree
+## Diagnostic only. Run with godot --headless --path . --script tools/road_audit.gd
+## Report candidates on both default and pilot routes. These are not observed contacts.
+## REVERSE is the first turn exceeding 120 degrees. PATH records the first
+## same-grade interior self-crossing of a rounded rigid route, or INF if clear.
+
+const Plan = preload("res://scripts/map/terminal_junction.gd")
+const Drives = preload("res://scripts/sim/terminal_drives.gd")
+const WALK = RoadMesh.Style.CORE_WALK
+const ZONES = [WALK, WALK, RoadMesh.Style.DASHED, WALK]
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	for key: String in ["123", "7", "42", "32395", "4242", "777", "opening"]:
+		var generator := MapGenerator.new()
+		var data := _region(key, generator)
+		await TownOpening.prepare_without_scenery(data, generator.terrain)
+		if data.dock_towns().is_empty():
+			push_error("No docks for " + key)
+			quit(1)
+			return
+		audit(data, key)
+		await process_frame
+	print("AUDIT COMPLETE")
+	quit()
+
+
+func audit(data: MapData, key: String) -> void:
+	var builder := WorldBuilder.new(data, null)
+	var docks := data.dock_towns()
+	for town: MapData.Town in data.towns:
+		if town.road_main_a.is_empty():
+			continue
+		var name := "%s|%s" % [key, town.name]
+		print("SQUARE|", name, "|", town.road_main_a[-1])
+		var plan := StreetJunctionPlan.for_town(town)
+		if plan == null:
+			print("NO_PLAN|", name)
+		else:
+			var mesh := MeshBuilder.new()
+			var trims := builder._junctions(
+				mesh, plan, town.road_main_a, RoadMesh.Style.DASHED_EDGES, ZONES
+			)
+			topology(name, town, plan, trims)
+		if town in docks:
+			paths(name + "|default", town)
+			var original := town.plaza
+			var pilot := Plan.new()
+			pilot.build_for_town(town)
+			town.plaza = pilot
+			paths(name + "|pilot", town)
+			town.plaza = original
+
+
+func topology(label: String, town: MapData.Town, plan: StreetPlan, trims: Dictionary) -> void:
+	var seen := {}
+	var nodes := {}
+	for i in plan.edges.size():
+		var e := plan.edges[i]
+		var pts: PackedVector3Array = e.pts
+		if pts != town.street_plan.edges[i].pts:
+			print("REMAP|", label, "|", i, "|", town.street_plan.edges[i].pts[0], "|", pts.size())
+		if pts.is_empty():
+			continue
+		if pts.size() < 2:
+			print("EMPTY_EDGE|", label, "|", i)
+			continue
+		var start: float = trims.get("%d_0" % i, RoadMesh.HALF)
+		var end: float = trims.get("%d_1" % i, RoadMesh.HALF)
+		if RoadGeometry.length_of(pts) <= start + end:
+			print("SHORT|", label, "|", i, "|", pts[0])
+		if e.b >= 0:
+			var pair := Vector2i(mini(e.a, e.b), maxi(e.a, e.b))
+			if seen.has(pair):
+				print("DUP|", label, "|", i, "|", pts[0])
+			seen[pair] = true
+		for side in 2:
+			var n: int = e.a if side == 0 else e.b
+			if n < 0:
+				continue  # contour cul-de-sac
+			var point := pts[0 if side == 0 else -1]
+			var incident: Array = nodes.get_or_add(n, [])
+			if incident.size() > 0 and point.distance_to(incident[0]) > 0.05:
+				print("GAP|", label, "|", i, "|", point, "|", incident[0])
+			incident.append(point)
+		for j in range(1, pts.size()):
+			var d := pts[j] - pts[j - 1]
+			if absf(d.y) > MapGenerator.ROAD_GRADE_STEEP * Vector2(d.x, d.z).length() + 0.001:
+				print("GRADE|", label, "|", i, "|", pts[j])
+				break
+	for n: int in nodes:
+		print("NODE|", label, "|", n, "|", nodes[n][0], "|", nodes[n].size())
+
+
+func paths(label: String, town: MapData.Town) -> void:
+	var arrivals: Array[PackedVector3Array] = []
+	var exits: Array[PackedVector3Array] = []
+	Drives.new().rebuild(town, arrivals, exits)
+	var car := Vehicle.new()
+	for direction: String in ["in", "out"]:
+		var routes := arrivals if direction == "in" else exits
+		for index in routes.size():
+			var route: PackedVector3Array = routes[index]
+			if route.size() < 2:
+				print("EMPTY|", label, "|", direction, "|", index)
+				continue
+			car.position = route[0]
+			var path := PackedVector3Array([route[0]])
+			for p in car._round_corners(route):
+				if p.distance_to(path[-1]) > 0.001:
+					path.append(p)
+			var crossing := first_crossing(path)
+			for i in range(1, route.size() - 1):
+				var a := route[i] - route[i - 1]
+				var b := route[i + 1] - route[i]
+				if a.normalized().dot(b.normalized()) < -0.5:
+					print("REVERSE|", label, "|", direction, "|", index, "|", route[i])
+					break
+			print("PATH|", label, "|", direction, "|", index, "|", crossing, "|", route[-1])
+	car.free()
+
+
+func first_crossing(path: PackedVector3Array) -> Vector3:
+	for i in range(1, path.size()):
+		var a := Vector2(path[i - 1].x, path[i - 1].z)
+		var b := Vector2(path[i].x, path[i].z)
+		for j in range(i + 2, path.size()):
+			var c := Vector2(path[j - 1].x, path[j - 1].z)
+			var d := Vector2(path[j].x, path[j].z)
+			var hit = Geometry2D.segment_intersects_segment(a, b, c, d)
+			if hit == null:
+				continue
+			if (
+				minf(
+					minf(a.distance_to(hit), b.distance_to(hit)),
+					minf(c.distance_to(hit), d.distance_to(hit))
+				)
+				<= 0.01
+			):
+				continue
+			var p := path[i - 1].lerp(path[i], a.distance_to(hit) / a.distance_to(b))
+			var q := path[j - 1].lerp(path[j], c.distance_to(hit) / c.distance_to(d))
+			if absf(p.y - q.y) < 1.0:
+				return p
+	return Vector3.INF
+
+
+func _region(label: String, generator: MapGenerator) -> MapData:
+	if label.is_valid_int():
+		seed(int(label))
+		return generator.generate(int(label))
+	var plan := Scenario.load_file("res://maps/opening.json").region_plan()
+	generator.route_cache_path = "res://maps/routes/main_story-opening.json"
+	generator.town_lots_cache_path = "user://road-audit-opening.bin"
+	return generator.generate_from(MapLayout.load_file(MapLayout.MAIN_STORY), plan)
