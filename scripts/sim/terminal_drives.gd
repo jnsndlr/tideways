@@ -36,6 +36,17 @@ func rebuild(
 		_add_drive(b)
 
 
+## Build a single store approach without changing the terminal's exit paths.
+func arrivals_for_drive(
+	site: MapData.Town, branch: PackedVector3Array
+) -> Array[PackedVector3Array]:
+	town = site
+	_inbound = []
+	_outbound = []
+	_add_drive(branch)
+	return _inbound
+
+
 ## Adds a drive (a street polyline out from the square) that town cars come from
 ## and go home along, to and from the ferry lot.
 func _add_drive(b: PackedVector3Array) -> void:
