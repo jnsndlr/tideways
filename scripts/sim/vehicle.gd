@@ -267,7 +267,6 @@ func _ground_visual() -> void:
 		and road_traffic.fit_wheels.is_valid()
 		and not model.is_empty()
 		and (entering_lot or is_leaving_terminal())
-		and _body is MeshInstance3D
 	):
 		if road_traffic.fit_wheels.call(self, _body):
 			_grounded = true

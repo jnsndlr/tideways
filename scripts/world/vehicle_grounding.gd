@@ -23,7 +23,10 @@ func axles(key: String, mesh: Mesh) -> Vector3:
 	return result
 
 
-func fit(car: Vehicle, body: MeshInstance3D) -> bool:
+func fit(car: Vehicle, visual: Node3D) -> bool:
+	var body := visual as MeshInstance3D
+	if body == null:
+		return false
 	var frame := car.global_transform
 	var scale := frame.basis.y.length()
 	var wheels := axles(car.model, body.mesh)
