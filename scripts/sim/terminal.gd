@@ -46,13 +46,9 @@ const MAX_VISIBLE_PASSENGERS := 24
 const WALK_V := -7.2  # lateral offset on the trestle's -v walkway (TRESTLE_V_WALK = -9.2)
 
 const Apron = preload("res://scripts/sim/terminal_apron.gd")
-const StreetTurn = preload("res://scripts/sim/street_turn.gd")
+const Drives = preload("res://scripts/sim/terminal_drives.gd")
+const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Lane = preload("res://scripts/sim/terminal_lane.gd")
-
-## How far a driven road path may stray from the road's points every couple of
-## metres: few enough points that Vehicle rounds the town's corners, enough that
-## cars keep to the road's rise and fall.
-const ROAD_TOLERANCE := 0.06
 
 var passengers_served_today := 0
 ## Walk-on passengers waiting at the passenger terminal: {dest, arrival, variant, node}.
@@ -594,82 +590,7 @@ func lane_keys() -> Array[int]:
 
 
 func refresh_road_paths() -> void:
-	_inbound.clear()
-	_outbound.clear()
-	var branches: Array[PackedVector3Array] = []
-	if town.road_main_b.size() > 1:
-		branches.append(town.road_main_b)
-	branches.append_array(town.road_cross)
-	if town.street_plan != null:
-		branches.append_array(town.street_plan.drives_from_square(10, town.street_built))
-	for lot in town.growth_lots:
-		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.completed:
-			var d := lot.store_drive
-			if d.size() > 1:
-				branches.append(d)
-	if branches.is_empty():
-		branches.append(PackedVector3Array([town.road_main_a[town.road_main_a.size() - 1]]))
-	for b in branches:
-		_add_drive(b)
-
-
-## Adds a drive (a street polyline out from the square) that town cars come from
-## and go home along, to and from the ferry lot.
-func _add_drive(b: PackedVector3Array) -> void:
-	if b.size() < 1 or town.road_main_a.size() < 1:
-		return
-	var to_lot := town.road_main_a.duplicate()
-	to_lot.reverse()
-	var inbound := b.duplicate()
-	inbound.reverse()
-	inbound.append_array(to_lot)
-	var road_path := StreetTurn.keep_right(inbound)
-	var entrance := to_lot[-1]
-	var length := (entrance - to_lot[0]).dot(town.dock_dir)
-	for v: float in Layout.TICKET_LANES:
-		var ticket_path := road_path.duplicate()
-		for j in to_lot.size():
-			var inland := (entrance - to_lot[j]).dot(town.dock_dir)
-			ticket_path[b.size() + j] += (
-				town.lateral() * (v + Layout.EXIT_V) * Layout.ticket_spread(inland, length)
-			)
-		_inbound.append(_simplify(ticket_path, ROAD_TOLERANCE))
-	var outbound := town.road_main_a.duplicate()
-	outbound.append_array(b)
-	_outbound.append(StreetTurn.trim(StreetTurn.keep_right(_simplify(outbound, ROAD_TOLERANCE))))
-
-
-## Douglas-Peucker: the fewest of `pts` (ends kept) that stay within `tol` of the rest.
-static func _simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array:
-	if pts.size() < 3:
-		return pts
-	var keep := PackedByteArray()
-	keep.resize(pts.size())
-	keep[0] = 1
-	keep[pts.size() - 1] = 1
-	var stack: Array[Vector2i] = [Vector2i(0, pts.size() - 1)]
-	while not stack.is_empty():
-		var span: Vector2i = stack.pop_back()
-		var a := pts[span.x]
-		var ab := pts[span.y] - a
-		var len2 := maxf(ab.length_squared(), 1e-9)
-		var worst := -1
-		var far := tol
-		for i in range(span.x + 1, span.y):
-			var t := clampf((pts[i] - a).dot(ab) / len2, 0.0, 1.0)
-			var d := pts[i].distance_to(a + ab * t)
-			if d > far:
-				far = d
-				worst = i
-		if worst >= 0:
-			keep[worst] = 1
-			stack.append(Vector2i(span.x, worst))
-			stack.append(Vector2i(worst, span.y))
-	var out := PackedVector3Array()
-	for i in pts.size():
-		if keep[i]:
-			out.append(pts[i])
-	return out
+	Drives.new().rebuild(town, _inbound, _outbound)
 
 
 ## A point on the lot (Layout's lot coordinates, in the lot's raised, set-back frame).
@@ -803,6 +724,12 @@ func _spawn_car(source := sim.rng) -> void:
 		return
 	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town), source)
 	car.dest = _pick_destination(source)
+	if town.plaza:
+		var selected := int(source.randi() % _inbound.size())
+		if not _admit(car, selected):
+			turned_recent += 1.0
+			car.queue_free()
+		return
 	var lane := _pick_lane(car.dest, car.slots)
 	if lane == null:
 		lane = _shared_lane(car.dest, car.slots)
@@ -816,6 +743,54 @@ func _spawn_car(source := sim.rng) -> void:
 	var path := _inbound[source.randi() % _inbound.size()].duplicate()
 	path.append(_local(to_local(path[-1]).x, Layout.LOT_BACK + 2.4))
 	path.append(_local(lane.v, Layout.LOT_BACK + 4.8))
+	_depart_for_lot(car, lane, path)
+
+
+func _admit(car: Vehicle, selected: int) -> bool:
+	var choice := Attendant.new(town.plaza.gates)
+	var gate_count := choice.gates.size()
+	var long_vehicle := car.trailer != null
+	var entry := _inbound[selected]
+	var heading := (
+		(entry[-33] - entry[-34]).normalized().dot(town.lateral()) if entry.size() >= 34 else 0.0
+	)
+	choice.consider(
+		lanes.get(car.dest, []),
+		staging_lanes,
+		slots_per_lane,
+		car.slots,
+		long_vehicle,
+		heading,
+		selected % gate_count
+	)
+	if not choice.lane:
+		for key in lanes:
+			if key == car.dest or not MapData.is_route(key):
+				continue
+			var loader := next_loader(key)
+			if loader and car.dest in loader.serves_next_call_at(self):
+				choice.consider(
+					lanes[key],
+					staging_lanes,
+					slots_per_lane,
+					car.slots,
+					long_vehicle,
+					heading,
+					selected % gate_count
+				)
+	if not choice.lane:
+		return false
+	var path := _inbound[selected - selected % gate_count + choice.gate].duplicate()
+	choice.finish_path(path, self, long_vehicle)
+	path = town.plaza.place_square_arrival(path, car.length, car.center_offset)
+	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	if choice.lane == extra_lane:
+		_queue_changed()
+	_depart_for_lot(car, choice.lane, path)
+	return true
+
+
+func _depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
 	car.position = path[0]
 	if path.size() > 1:
 		var d := path[1] - path[0]
@@ -823,6 +798,7 @@ func _spawn_car(source := sim.rng) -> void:
 		car.straighten()
 	car.reset_physics_interpolation()
 	car.drive(path, arrive_at_lot.bind(lane))
+	car.approach(town)
 	car.entering_lot = true
 
 
@@ -1177,6 +1153,7 @@ func _redirect_guest(car: Vehicle) -> void:
 	else:
 		turned_recent += 1.0
 		car.drive(_leave_path(car.lane_v), car.finish_road_exit)
+		car.approach(town)
 
 
 ## Out of lane `from_v`, round by the exit lane and back in at the tail of `to_v`.
@@ -1200,7 +1177,10 @@ func _leave_path(from_v: float) -> PackedVector3Array:
 			_local(Layout.EXIT_V, Layout.LOT_BACK + 1.5),
 		]
 	)
-	path.append_array(_outbound[sim.rng.randi() % _outbound.size()])
+	var road := _outbound[sim.rng.randi() % _outbound.size()]
+	if town.plaza and not town.plaza.compact and not town.plaza.square_only and road.size() > 34:
+		path.remove_at(path.size() - 1)
+	path.append_array(road)
 	return path
 
 
@@ -1260,7 +1240,10 @@ func exit_path(i: int, trailer := false) -> PackedVector3Array:
 		path.append(to_global(Vector3(sv + 3.0, Layout.LOT_Y, Layout.PIER_END)))
 	path.append_array(trestle_path(sv + 3.0, true))
 	path.append_array(Apron.exit_turn(self, sv, trailer))
-	path.append_array(_outbound[sim.rng.randi() % _outbound.size()])
+	var road := _outbound[sim.rng.randi() % _outbound.size()]
+	if town.plaza and not town.plaza.compact and not town.plaza.square_only and road.size() > 34:
+		path.remove_at(path.size() - 1)
+	path.append_array(road)
 	return path
 
 

@@ -1,0 +1,78 @@
+extends RefCounted
+## The pilot draws the wheel contacts on the road without moving the
+## simulation root, collision hull, hitch path or saved trailer yaw.
+const Surface = preload("res://scripts/world/road_surface.gd")
+var surface := Surface.new()
+var _axles: Dictionary[String,Vector3] = {}
+
+
+## Find tyre contact patches once per model, independent of paint.
+func axles(key: String, mesh: Mesh) -> Vector3:
+	if _axles.has(key):
+		return _axles[key]
+	var low := mesh.get_aabb().position.y
+	var rear := INF
+	var front := -INF
+	for i in mesh.get_surface_count():
+		for point: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if point.y <= low + .02:
+				rear = minf(rear, point.z)
+				front = maxf(front, point.z)
+	var result := Vector3(rear, front, low)
+	_axles[key] = result
+	return result
+
+
+func fit(car: Vehicle, visual: Node3D) -> bool:
+	var body := visual as MeshInstance3D
+	if body == null:
+		return false
+	var frame := car.global_transform
+	var scale := frame.basis.y.length()
+	var wheels := axles(car.model, body.mesh)
+	var rear := surface.height(frame.origin + frame.basis.z * wheels.x)
+	var front := surface.height(frame.origin + frame.basis.z * wheels.y)
+	if not is_finite(front) and not is_finite(rear):
+		if not car.trailer:
+			return false
+		var data: Dictionary = VehicleData.VARIANTS[car.trailer_model]
+		var axle := Vector3(0, 0, data.axle.z - data.pin.z)
+		if not is_finite(surface.height(car.trailer.global_transform * axle)):
+			return false
+	if not is_finite(front):
+		front = frame.origin.y
+	if not is_finite(rear):
+		rear = frame.origin.y
+	var pitch := -atan2(front - rear, (wheels.y - wheels.x) * scale)
+	body.rotation.x = pitch
+	body.position.y = (
+		(rear - frame.origin.y) / scale + sin(pitch) * wheels.x - cos(pitch) * wheels.z
+	)
+	if car.trailer:
+		_fit_trailer(car, body)
+	return true
+
+
+func _fit_trailer(car: Vehicle, body: MeshInstance3D) -> void:
+	var data: Dictionary = VehicleData.VARIANTS[car.trailer_model]
+	var pin: Vector3 = data.pin
+	var axle: Vector3 = data.axle
+	var tow := car.trailer.get_child(0) as MeshInstance3D
+	var hitch: Vector3 = VehicleData.VARIANTS[car.model].hitch
+	var pivot := car.trailer.global_transform
+	var origin := body.global_transform * hitch
+	var reach := pin.z - axle.z
+	var wheels := axles(car.trailer_model, tow.mesh)
+	var back := surface.height(origin - pivot.basis.z * (pin.z - wheels.x))
+	var forward := surface.height(origin - pivot.basis.z * (pin.z - wheels.y))
+	var contact := (
+		.5 * (back + forward) if is_finite(back) and is_finite(forward) else maxf(back, forward)
+	)
+	if not is_finite(contact):
+		contact = car.global_position.y
+	var rise := (contact - origin.y) / pivot.basis.y.length()
+	var pitch := (
+		asin(clampf(rise / sqrt(reach * reach + pin.y * pin.y), -1, 1)) + atan2(pin.y, reach)
+	)
+	tow.rotation.x = pitch
+	tow.position = pivot.affine_inverse() * origin - tow.basis * pin

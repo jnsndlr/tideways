@@ -45,6 +45,7 @@ const MULTIMESH_TILE := 192.0
 const EAGLE_SHORE := 45.0
 const EAGLE_CELL := 27.0
 
+const PlazaView := preload("res://scripts/world/northpoint_plaza.gd")
 const CoastalStorefront := preload("res://scripts/world/coastal_storefront.gd")
 const PIER_RESTAURANTS := ["sea_glass_grill", "red_net_kitchen"]
 ## Sailcloth awning stripes by storefront (the rest keep the authored vermilion).
@@ -93,6 +94,7 @@ var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_st
 
 var scenery: OpeningScenery
 var map: MapData
+var grounding: RefCounted
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
 ## Tree cards inside the map, on the mainland's shores (the Backdrop draws them).
@@ -129,6 +131,7 @@ var grass_lift := PackedByteArray()
 var lift_side := 0
 
 var ground: TownGround
+var _apron_caps: Dictionary[int, float] = {}
 var _lane_glows: Array[MeshInstance3D] = []
 
 var _frames := BuildFrameBudget.new()
@@ -480,6 +483,12 @@ static func _hash(x: float, z: float) -> float:
 
 
 func _build_terrain() -> void:
+	_apron_caps.clear()
+	for town in map.terminal_towns():
+		if town.plaza:
+			PlazaView.ground_caps(town, terrain, _apron_caps)
+	if not _apron_caps.is_empty():
+		scenery = null
 	_setup_cover()
 	var mat := ShaderMaterial.new()
 	mat.shader = load(TERRAIN_SHADER)
@@ -598,6 +607,8 @@ func _terrain_tile(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 				if local[li] < 0:
 					local[li] = verts.size()
 					var y := h[cj * vn + ci]
+					if not _apron_caps.is_empty():
+						y = _apron_caps.get(cj * vn + ci, y)
 					var x := -hs + ci * c
 					var z := -hs + cj * c
 					verts.append(Vector3(x, y, z))
@@ -890,7 +901,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 	for v in marked:
 		for side: float in [-3.6, 3.6]:
 			mb.box(Vector3(v + side, ly + 0.03, mark_u), Vector3(0.36, 0.06, mark_len), LINE_WHITE)
-	var u := Layout.LOT_BACK + 4.5
+	var u := Layout.LOT_BACK + (11.7 if isl.plaza else 4.5)
 	while u < Layout.LOT_FRONT - 3.0:
 		mb.box(Vector3(0, ly + 0.03, u), Vector3(0.42, 0.06, 3.6), LINE_YELLOW)
 		u += 7.2
@@ -924,37 +935,42 @@ func _terminal_for(isl: MapData.Town) -> void:
 	)
 	glows.pool(Vector3(bv - 11, ly + 0.15, -34), GlowBuilder.WARM, 13.5, 0.3)
 
-	var tu := Layout.TICKET_U
-	var plaza_y := ly
-	if isl.road_main_a.size() >= 2:
-		var near := mb.xform.affine_inverse() * isl.road_main_a[0]
-		for i in range(1, isl.road_main_a.size()):
-			var far := mb.xform.affine_inverse() * isl.road_main_a[i]
-			if far.z <= tu:
-				plaza_y = remap(tu, near.z, far.z, near.y, far.y)
-				break
-			near = far
-	_terminal_model(
-		preload("res://assets/models/ferry_ticket_plaza.glb"),
-		mb.xform.translated_local(Vector3(0, plaza_y, tu))
-	)
-	for v: float in Layout.TICKET_LANES:
-		mb.box(
-			Vector3(v, plaza_y + 6.12, tu),
-			Vector3(1.6, 0.12, 1.2),
-			ModelLights.lamp_glass(GlowBuilder.LED)
+	if isl.plaza:
+		if grounding == null:
+			grounding = preload("res://scripts/world/vehicle_grounding.gd").new()
+		PlazaView.build(mb, glows, isl.plaza, isl, grounding.surface)
+	else:
+		var tu := Layout.TICKET_U
+		var plaza_y := ly
+		if isl.road_main_a.size() >= 2:
+			var near := mb.xform.affine_inverse() * isl.road_main_a[0]
+			for i in range(1, isl.road_main_a.size()):
+				var far := mb.xform.affine_inverse() * isl.road_main_a[i]
+				if far.z <= tu:
+					plaza_y = remap(tu, near.z, far.z, near.y, far.y)
+					break
+				near = far
+		_terminal_model(
+			preload("res://assets/models/ferry_ticket_plaza.glb"),
+			mb.xform.translated_local(Vector3(0, plaza_y, tu))
 		)
-		glows.glow(
-			Vector3(v, plaza_y + 6.0, tu),
-			GlowBuilder.LED,
-			0.48,
-			4.0,
-			false,
-			0.0,
-			Vector3.ZERO,
-			ModelLights.LAMP_ON_AT
-		)
-	glows.pool(Vector3(-6, plaza_y + 0.15, tu), GlowBuilder.SODIUM, 16.5, 0.3)
+		for v: float in Layout.TICKET_LANES:
+			mb.box(
+				Vector3(v, plaza_y + 6.12, tu),
+				Vector3(1.6, 0.12, 1.2),
+				ModelLights.lamp_glass(GlowBuilder.LED)
+			)
+			glows.glow(
+				Vector3(v, plaza_y + 6.0, tu),
+				GlowBuilder.LED,
+				0.48,
+				4.0,
+				false,
+				0.0,
+				Vector3.ZERO,
+				ModelLights.LAMP_ON_AT
+			)
+		glows.pool(Vector3(-6, plaza_y + 0.15, tu), GlowBuilder.SODIUM, 16.5, 0.3)
 
 	# Light poles
 	for v: float in [-hw + 1.2, hw - 1.2]:
@@ -1538,7 +1554,8 @@ func _build_roads() -> void:
 	for isl in map.towns:
 		if isl.road_main_a.is_empty():
 			continue
-		_ticket_approach(aprons, mb, isl)
+		var first := mb.verts.size()
+		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
 		var plan := StreetJunctionPlan.for_town(isl)
 		var by_plan := plan != null
 		var style := (
@@ -1570,9 +1587,10 @@ func _build_roads() -> void:
 			var k := smoothstep(3.0, 9.0, s) * smoothstep(0.0, 4.0, main_stop - s)
 			k = k * smoothstep(6.0, 11.0, absf(s - centre)) if crossed else k
 			return 0.5 + 0.5 * k  # the sidewalk runs right up to the lot and the junction
-		RoadMesh.strip(
-			mb, main, ROAD, style, show_main, 0.0, main_stop if trims.has("lot") else INF
-		)
+		if not isl.plaza:
+			RoadMesh.strip(
+				mb, main, ROAD, style, show_main, 0.0, main_stop if trims.has("lot") else INF
+			)
 		var lines: Array[PackedVector3Array] = [main]
 		for line in isl.road_cross:
 			var length := RoadGeometry.length_of(line)
@@ -1600,11 +1618,13 @@ func _build_roads() -> void:
 			# Plan streets are their own nodes, hidden until a lot along them builds and
 			# paved by stages as it fills (refresh_streets).
 			var lane_mb := MeshBuilder.new()
-			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1)
+			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1, isl.plaza)
+			if isl.plaza:
+				grounding.surface.add(lane_mb.verts)
 			var lane_lamps := MeshBuilder.new()
 			var main_glows := glows
 			glows = GlowBuilder.new()
-			_street_lamps(lane_lamps, line, isl.road_main_a[isl.road_main_a.size() - 1])
+			_street_lamps(lane_lamps, line, isl.road_main_a[-1], isl.plaza)
 			var lane_glows := glows
 			glows = main_glows
 			var node := Node3D.new()
@@ -1629,6 +1649,8 @@ func _build_roads() -> void:
 			node.add_child(lmi)
 			root.add_child(node)
 			street_nodes[Vector2i(isl.id, li)] = node
+		if isl.plaza:
+			grounding.surface.add(mb.verts, first)
 		for line in lines:
 			_street_lamps(lamps, line, isl.road_main_a[isl.road_main_a.size() - 1])
 	_add_mesh(mb.commit(road_mat), "Roads", false)
@@ -1696,7 +1718,16 @@ func _junctions(
 			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			RoadMesh.junction(mb, at[n][0], mouths, tangents, styles, ROAD, keys.find("lot"))
+			RoadMesh.junction(
+				mb,
+				at[n][0],
+				mouths,
+				tangents,
+				styles,
+				ROAD,
+				keys.find("lot"),
+				tid >= 0 and map.towns[tid].plaza != null
+			)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
@@ -1741,82 +1772,14 @@ func _heading(pts: PackedVector3Array, from_end: bool) -> Vector3:
 	return Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
 
 
-func _ticket_approach(mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town) -> void:
-	# A rounded apron of plain road asphalt beside the inbound road: from the outer
-	# booth corner it runs straight inland, then sweeps round to the road's kerb
-	# where the road meets the square. `road` takes the road shader; `mb` the dividers.
-	var lateral := isl.lateral()
-	var entrance := isl.road_main_a[0]
-	var length := (entrance - isl.road_main_a[-1]).dot(isl.dock_dir)
-	var edge := TownGround.ticket_edge(isl)
-	const STEPS := TownGround.STEPS
-	var kerb0 := entrance - lateral * RoadMesh.ASPHALT_HALF
-	var kerb1 := isl.road_main_a[-1] - lateral * RoadMesh.ASPHALT_HALF
-	var lift := Vector3.UP * 0.015
-	var plain := Vector2(0.0, RoadMesh.Style.NONE)
-	var prev_o := edge[0]
-	var prev_i := kerb0 + lift
-	for k in range(1, STEPS + 1):
-		var t := float(k) / STEPS
-		var o := edge[k]
-		var i := kerb0.lerp(kerb1, t) + lift
-		var ua := Vector2(0.0, (t - 1.0 / STEPS) * length)
-		var ub := Vector2(0.0, t * length)
-		RoadMesh._quad(
-			road, prev_i, prev_o, o, i, ua, ua, ub, ub, plain, plain, plain, plain, ROAD, Vector3.UP
-		)
-		# A skirt down the outer edge into the graded ground.
-		var down := Vector3(0, -RoadMesh.SKIRT * 2.5, 0)
-		var out := (prev_o - prev_i).normalized()
-		RoadMesh._quad(
-			road,
-			prev_o,
-			o,
-			o + down,
-			prev_o + down,
-			ua,
-			ub,
-			ub,
-			ua,
-			plain,
-			plain,
-			plain,
-			plain,
-			ROAD,
-			out
-		)
-		prev_o = o
-		prev_i = i
-	# Broken white dividers lead from the road into the booth lanes.
-	for i in range(1, isl.road_main_a.size()):
-		var a := isl.road_main_a[i - 1]
-		var b := isl.road_main_a[i]
-		var sa := Layout.ticket_spread((entrance - a).dot(isl.dock_dir), length)
-		var sb := Layout.ticket_spread((entrance - b).dot(isl.dock_dir), length)
-		if sa <= 0.0:
-			break
-		if sa > 0.4 and (entrance - b).dot(isl.dock_dir) > 10.0:
-			for index in Layout.TICKET_LANES.size() - 1:
-				var divider: float = (
-					(Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
-				)
-				var p := a + lateral * lerpf(-Layout.EXIT_V, divider, sa) + Vector3.UP * 0.04
-				var q := b + lateral * lerpf(-Layout.EXIT_V, divider, sb) + Vector3.UP * 0.04
-				var tip := p.lerp(q, 0.55)
-				mb.quad(
-					p - lateral * 0.10,
-					p + lateral * 0.10,
-					tip + lateral * 0.10,
-					tip - lateral * 0.10,
-					LINE_WHITE,
-					Vector3.UP
-				)
-
-
-func _street_lamps(mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3) -> void:
+func _street_lamps(
+	mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3, plaza: RefCounted = null
+) -> void:
 	glows.xform = Transform3D.IDENTITY
 	for spot: Array in TownGround.street_lamp_spots(line, crossing):
 		var p: Vector3 = spot[0]
+		if plaza and plaza.apron.contains(plaza.square_frame * p):
+			continue
 		var out: Vector3 = spot[1]
 		var xf := Transform3D(
 			Basis(Vector3.UP, atan2(-out.z, out.x)).scaled(Vector3.ONE * LAMP_SCALE), p

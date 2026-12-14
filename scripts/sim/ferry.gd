@@ -809,12 +809,6 @@ func _gap_after(car: Vehicle) -> float:
 	return maxf(dwell.minimum_dispatch_gap, (car.length + Vehicle.FOLLOW_GAP) / car.speed)
 
 
-func _send(car: Vehicle, path: PackedVector3Array, on_arrive: Callable) -> void:
-	car.drive(path, on_arrive)
-	car.leader = dock_service.dispatch_leader
-	dock_service.dispatch_leader = car
-
-
 func _drive_off(car: Vehicle) -> void:
 	var exit_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
 	var path := PackedVector3Array()
@@ -846,7 +840,10 @@ func _drive_off(car: Vehicle) -> void:
 	car.reparent(sim.traffic)
 	car.reset_physics_interpolation()
 	path.append_array(here().exit_path(slip_at(here()), car.trailer != null))
-	_send(car, path, car.finish_road_exit)
+	car.drive(path, car.finish_road_exit)
+	car.approach(here().town)
+	car.leader = dock_service.dispatch_leader
+	dock_service.dispatch_leader = car
 
 
 func passenger_count() -> int:
