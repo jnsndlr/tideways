@@ -5,6 +5,8 @@ extends Node3D
 ## tows a trailer that pivots on its fifth wheel: the trailer's axles
 ## are dragged along after the hitch, so a rig cuts inside on the turns.
 
+const Crossing = preload("res://scripts/sim/plaza_priority.gd")
+
 ## Spacing of queued and parked vehicles (ferry rows; terminal queues are a little
 ## roomier): a vehicle takes as many as its length needs.
 const SLOT := FerryClass.ROW_SPACING
@@ -610,68 +612,23 @@ func _booth_aisle_step(step: float) -> float:
 	return minf(step, maxf(0.0, to_gate))
 
 
-## A rig approaching from the right crosses the outbound lane. Give a
-## vehicle already past its stop line the crossing until its tail clears.
+## An occupied crossing is its own reservation. Restoring vehicle poses
+## restores priority without rebuilding a second queue of object IDs.
 func _plaza_step(step: float) -> float:
 	var frame: Transform3D = plaza.square_frame
-	var p: Vector3 = frame * _g_front
-	if plaza.compact:
-		return _compact_step(step, frame, p)
-	var gap: float = p.x - 21 if entering_lot else p.z - plaza.apron.stop
-	if gap < -0.01 or gap > step or absf(p.x) > 24 or absf(p.z) > 22:
-		return step
-	if entering_lot and (p.z > 3 or (frame.basis * _g_fwd).x > -.5):
+	var gap := Crossing.stop_gap(plaza, entering_lot, frame * _g_front, frame.basis * _g_fwd)
+	if gap < -Crossing.EPSILON or gap > step:
 		return step
 	for other in road_traffic.nearby(_g_front, 4900):
-		if other == self or other.plaza != plaza:
+		if other == self or other.plaza != plaza or other.is_queued_for_deletion():
 			continue
-		var front := frame * other._g_front
-		var tail := frame * other._g_tail
 		if entering_lot:
-			if (
-				other.is_leaving_terminal()
-				and front.z < plaza.apron.stop - .01
-				and tail.z > -6
-				and absf(tail.x) < 23
-			):
-				return maxf(0, gap)
-		elif (
-			other.entering_lot
-			and other.trailer
-			and front.x < 20.99
-			and tail.x > 3
-			and absf(tail.z) < 10
-			and tail.x < 55
-		):
-			return maxf(0, gap)
-	return step
-
-
-## Short approaches share a single exit. Hold the next stream outside
-## the turn until the last trailer axle and rear overhang are clear.
-func _compact_step(step: float, frame: Transform3D, p: Vector3) -> float:
-	var stop: float = plaza.apron.stop
-	var radius := 25.0
-	var gap := Vector2(p.x, p.z).length() - radius if entering_lot else p.z - stop
-	if gap < -.01 or gap > step or (entering_lot and p.z >= plaza.depth):
-		return step
-	for other in road_traffic.nearby(_g_front, 4900):
-		if other == self or other.plaza != plaza:
+			if not other.is_leaving_terminal():
+				continue
+		elif not other.entering_lot or (not plaza.compact and not other.trailer):
 			continue
-		var front := frame * other._g_front
-		var tail := frame * other._g_tail
-		if entering_lot:
-			if (
-				other.is_leaving_terminal()
-				and front.z < stop - .01
-				and absf(tail.x) < radius
-				and tail.z > -radius
-			):
-				return maxf(0, gap)
-		elif (
-			other.entering_lot
-			and tail.z < stop
-			and (Vector2(front.x, front.z).length() < radius - .01 or front.z >= plaza.depth)
+		if Crossing.occupied(
+			plaza, entering_lot, frame * other._g_front, frame * other._g_tail, other.delay <= 0
 		):
 			return maxf(0, gap)
 	return step
