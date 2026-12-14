@@ -8,6 +8,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	_check_exit_queue()
 	for reverse in [false, true]:
 		for outbound_first in [false, true]:
 			for compact in [false, true]:
@@ -70,3 +71,39 @@ func exercise(reverse: bool, outbound_first: bool, compact: bool) -> void:
 	incoming.advance_service(.01)
 	check(incoming.position != a, "Removing the exit releases the waiting truck")
 	frame.free()
+
+
+## A follower must never use deadlock recovery to drive through the
+## vehicle waiting for a shared crossing, even after multiple timeouts.
+func _check_exit_queue() -> void:
+	var site := MapData.Town.new()
+	var plan := Plan.new()
+	site.plaza = plan
+	plan.compact = true
+	plan.depth = 26
+	plan.square_frame = Transform3D.IDENTITY
+	plan.apron = Plan.Apron.new(26, 36, Plan.standard_gates(), true)
+	var traffic := RoadTraffic.new()
+	var lead := VehicleFactory.from_parts(false, "sedan_exec", 0)
+	var follower := VehicleFactory.from_parts(false, "sedan_modern", 0)
+	for car: Vehicle in [lead, follower]:
+		car.road_traffic = traffic
+		root.add_child(car)
+		car.position.z = 50 if car == lead else 62
+		car.rotation.y = PI
+		car.drive(PackedVector3Array([Vector3(0, 0, -40)]), car.finish_road_exit)
+		car.approach(site)
+	follower.leader = lead
+	for i in 300:
+		follower.advance_service(1.0 / 30.0)
+	check(
+		follower.position.z >= lead.position.z + (follower.length + lead.length) * .5,
+		"Queue without creeping through a stopped exit"
+	)
+	var before := follower.position.z
+	for i in 15:
+		lead.advance_service(1.0 / 30.0)
+		follower.advance_service(1.0 / 30.0)
+	check(follower.position.z < before, "Resume as the exit clears")
+	follower.free()
+	lead.free()

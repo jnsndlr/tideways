@@ -194,6 +194,7 @@ check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apr
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
+check plaza-wait test --script tests/session/plaza_wait_test.gd
 check terminal-holding-restore test --script tests/session/terminal_holding_snapshot_test.gd
 check terminal-walking-queue-restore test --script tests/session/terminal_walking_queue_snapshot_test.gd
 check unloading-restore test --script tests/session/ferry_unloading_snapshot_test.gd

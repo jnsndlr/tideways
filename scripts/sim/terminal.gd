@@ -4,7 +4,7 @@ extends Node3D
 ## in the lanes for their destination, and board a ferry that serves it.
 ## The lot's lanes divide among the destinations its boats serve from here. When a
 ## destination's lanes are full, its cars may queue in another destination's lane
-## if the next boat to load that lane serves both; otherwise they are turned away. Arriving cars
+## if the next boat serves both. At a plaza, trucks can wait for a safe assignment. Arriving cars
 ## drive off the pier, out through the exit lane and back into town.
 ## The node's transform is the terminal frame (see Layout).
 
@@ -47,7 +47,7 @@ const WALK_V := -7.2  # lateral offset on the trestle's -v walkway (TRESTLE_V_WA
 
 const Apron = preload("res://scripts/sim/terminal_apron.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
-const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
+const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
 const Lane = preload("res://scripts/sim/terminal_lane.gd")
 
 var passengers_served_today := 0
@@ -132,6 +132,7 @@ var slots_per_lane := Layout.slots_per_lane()
 var avg_wait := 6.0  # minutes, moving average
 var turned_recent := 0.0
 var served_today := 0
+var admissions := Admissions.new()
 var _queue_summary: QueueSummary
 var _refit := TerminalRefit.new()
 ## Routes waiting to move to another working slip (route id -> slip index) once no
@@ -140,7 +141,6 @@ var _assignments: RouteBerthAssignments
 var _survey: SlipSiteSurvey
 # Cars dispatched from the terminal may still be driving through their old lane.
 var _boarding_from: Dictionary[int, Lane] = {}
-var _inbound: Array[PackedVector3Array] = []
 var _outbound: Array[PackedVector3Array] = []
 
 var _spawn_acc := 0.0
@@ -225,6 +225,7 @@ func _start_lane() -> void:
 	if site_lanes.is_empty():
 		for i in town.construction_staging_lanes:
 			staging_lanes.append(lanes[lane_keys()[0]][i])
+	admissions.align(self)
 	build_remaining = BUILD_MINUTES
 	_set_work_stage(WorkStage.DRAINING)
 
@@ -270,6 +271,7 @@ func _advance_construction(delta: float) -> void:
 			site_lanes.pop_front()
 		lanes[lane_keys()[0]].append(extra_lane)
 		staging_lanes.clear()
+		admissions.align(self)
 		_queue_changed()
 		_set_work_stage(WorkStage.OPEN)
 	elif build_remaining <= DEPARTURE_MINUTES and work_stage != WorkStage.LEAVING:
@@ -480,6 +482,7 @@ func build_lanes(dests: Array[int]) -> void:
 		for v in lane_sets[i]:
 			arr.append(Lane.new(v))
 		lanes[keys[i]] = arr
+	admissions.align(self)
 	_queue_changed()
 
 
@@ -505,6 +508,7 @@ func relane(dests: Array[int]) -> void:
 		arr.assign(all.slice(start, start + n))
 		lanes[keys[i]] = arr
 		start += n
+	admissions.align(self)
 	_redirect_overflow()
 	_prune_unserved_passengers(dests)
 	_queue_changed()
@@ -590,7 +594,7 @@ func lane_keys() -> Array[int]:
 
 
 func refresh_road_paths() -> void:
-	Drives.new().rebuild(town, _inbound, _outbound)
+	Drives.new().rebuild(town, admissions.paths, _outbound)
 
 
 ## A point on the lot (Layout's lot coordinates, in the lot's raised, set-back frame).
@@ -665,6 +669,8 @@ func advance_service(delta: float) -> void:
 
 
 func advance_arrivals(tick: int) -> void:
+	if not admissions.waiting.is_empty():
+		admissions.retry(self)
 	const STEP := 1.0 / Simulation.ARRIVAL_TICKS_PER_MINUTE
 	var minute := tick * STEP
 	var hour := fmod(minute, 1440.0) / 60.0
@@ -725,8 +731,8 @@ func _spawn_car(source := sim.rng) -> void:
 	var car := sim.make_vehicle(null, sim.town_growth.commercial_truck_share(town), source)
 	car.dest = _pick_destination(source)
 	if town.plaza:
-		var selected := int(source.randi() % _inbound.size())
-		if not _admit(car, selected):
+		var selected := int(source.randi() % admissions.paths.size())
+		if not admissions.request(self, car, selected):
 			turned_recent += 1.0
 			car.queue_free()
 		return
@@ -738,59 +744,15 @@ func _spawn_car(source := sim.rng) -> void:
 		car.queue_free()
 		return
 	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
-	if lane == extra_lane:
-		_queue_changed()
-	var path := _inbound[source.randi() % _inbound.size()].duplicate()
+	var path := admissions.paths[source.randi() % admissions.paths.size()].duplicate()
 	path.append(_local(to_local(path[-1]).x, Layout.LOT_BACK + 2.4))
 	path.append(_local(lane.v, Layout.LOT_BACK + 4.8))
-	_depart_for_lot(car, lane, path)
+	depart_for_lot(car, lane, path)
 
 
-func _admit(car: Vehicle, selected: int) -> bool:
-	var choice := Attendant.new(town.plaza.gates)
-	var gate_count := choice.gates.size()
-	var long_vehicle := car.trailer != null
-	var entry := _inbound[selected]
-	var heading := (
-		(entry[-33] - entry[-34]).normalized().dot(town.lateral()) if entry.size() >= 34 else 0.0
-	)
-	choice.consider(
-		lanes.get(car.dest, []),
-		staging_lanes,
-		slots_per_lane,
-		car.slots,
-		long_vehicle,
-		heading,
-		selected % gate_count
-	)
-	if not choice.lane:
-		for key in lanes:
-			if key == car.dest or not MapData.is_route(key):
-				continue
-			var loader := next_loader(key)
-			if loader and car.dest in loader.serves_next_call_at(self):
-				choice.consider(
-					lanes[key],
-					staging_lanes,
-					slots_per_lane,
-					car.slots,
-					long_vehicle,
-					heading,
-					selected % gate_count
-				)
-	if not choice.lane:
-		return false
-	var path := _inbound[selected - selected % gate_count + choice.gate].duplicate()
-	choice.finish_path(path, self, long_vehicle)
-	path = town.plaza.place_square_arrival(path, car.length, car.center_offset)
-	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)
-	if choice.lane == extra_lane:
+func depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
+	if lane == extra_lane:
 		_queue_changed()
-	_depart_for_lot(car, choice.lane, path)
-	return true
-
-
-func _depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
 	car.position = path[0]
 	if path.size() > 1:
 		var d := path[1] - path[0]
@@ -837,6 +799,7 @@ func prefill(frames: BuildFrameBudget = null) -> void:
 		if not MapData.is_route(rid):
 			continue
 		for lane: Lane in lanes[rid]:
+			lane.stop_line = Apron.head_margin(self, lane)
 			var want := sim.rng.randi_range(1, slots_per_lane - 2)
 			var k := 0
 			while k < want:
@@ -846,7 +809,7 @@ func prefill(frames: BuildFrameBudget = null) -> void:
 				if k + car.slots > slots_per_lane:
 					car.queue_free()
 					break
-				car.position = queue_position(lane.v, k, car)
+				car.position = queue_position(lane.v, k, car, lane.stop_line)
 				car.rotation.y = atan2(town.dock_dir.x, town.dock_dir.z)
 				car.straighten()
 				car.reset_physics_interpolation()

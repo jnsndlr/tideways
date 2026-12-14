@@ -648,7 +648,9 @@ func advance_service(delta: float) -> void:
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		if _held > MAX_HOLD:
+		# A shared exit can legitimately queue behind a long crossing.
+		# Never apply deadlock recovery through the car stopped ahead.
+		if _held > MAX_HOLD and not (plaza and plaza.compact and is_leaving_terminal()):
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
