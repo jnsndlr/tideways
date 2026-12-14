@@ -1,0 +1,76 @@
+extends RefCounted
+## Seed 123, 30 FPS at 4x. Probe actual moving meshes between the map-wide
+## samples. Do not infer swept clearance between frames from an empty window.
+const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+const WINDOWS := [
+	Vector2i(390, 539), Vector2i(1480, 1719), Vector2i(4500, 4539), Vector2i(5180, 5279)
+]
+const SITES := {
+	"Northpoint square": Vector3(-2012.5, 3.6, 276),
+	"Bramble Bay canopy": Vector3(-467, 9, -280),
+	"Bramble Bay uphill": Vector3(-374, 19, -296)
+}
+var frames := 0
+var observations := 0
+var seen := {}
+
+
+static func active(frame: int) -> bool:
+	for window: Vector2i in WINDOWS:
+		if frame >= window.x and frame <= window.y:
+			return true
+	return false
+
+
+func inspect(frame: int, moving: Array[Vehicle]) -> void:
+	if not active(frame):
+		return
+	frames += 1
+	var nearby: Array[Vehicle] = []
+	for car in moving:
+		var site := _site(car.global_position)
+		if site.is_empty():
+			continue
+		nearby.append(car)
+		seen[site] = true
+	for i in nearby.size():
+		var a := nearby[i]
+		for j in range(i):
+			var b := nearby[j]
+			if a.global_position.distance_squared_to(b.global_position) >= 36.0 * 36.0:
+				continue
+			if not Samples.surfaces_intersect(a, b):
+				continue
+			var center := (a.global_position + b.global_position) * 0.5
+			observations += 1
+			print(
+				"CONTACT|123|",
+				frame,
+				"|",
+				_site(center),
+				"|",
+				center,
+				"|",
+				_state(a),
+				"|",
+				_state(b)
+			)
+
+
+func covered() -> bool:
+	var count := 0
+	for window: Vector2i in WINDOWS:
+		count += window.y - window.x + 1
+	return frames == count and seen.size() == SITES.size()
+
+
+static func _site(point: Vector3) -> String:
+	for site: String in SITES:
+		if point.distance_squared_to(SITES[site]) <= 35.0 * 35.0:
+			return site
+	return ""
+
+
+static func _state(car: Vehicle) -> String:
+	var phase := "in" if car.entering_lot else ("out" if car.is_leaving_terminal() else "other")
+	return "%s,%s,offset=%.2f,remaining=%d" % [car.model, phase, car.lane_v, car.path.size()]
