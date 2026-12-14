@@ -49,7 +49,13 @@ func _initialize() -> void:
 	routes.rebuild(site, arrivals, exits)
 	check(arrivals.size() == 3 and exits.size() == 1, "Preserve the route and booth count")
 	check(
-		exits[0] == turns[0].line and arrivals[0] == turns[1].line,
+		(
+			turns.size() == 4
+			and exits.size() == 1
+			and arrivals.size() == 3
+			and exits[0] == turns[0].line
+			and arrivals[0] == turns[1].line
+		),
 		"Both directions take the final street"
 	)
 	check(site.road_main_b == loop, "Do not rewrite the town graph")
