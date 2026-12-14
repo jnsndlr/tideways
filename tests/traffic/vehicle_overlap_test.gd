@@ -3,14 +3,17 @@ extends SceneTree
 ## pairs of vehicles (bumper-to-tail capsules a car wide) that overlap, printing a NEW
 ## line for each model pair, consecutive contacts for actual vehicles, and any vehicle
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
+## Add --junction-windows with --seed=123 for every-frame moving mesh diagnostics.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --booth-contacts to inspect rigid inbound crossings every frame.
 ##
 ##   python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
 
 const ContactSamples := preload("res://tests/traffic/vehicle_contact_samples.gd")
+const Windows = preload("res://tests/traffic/junction_windows.gd")
 const HALF_W := 0.9
 
+var windows: Windows
 var main: Node
 var frames := 0
 var max_frames := 6000
@@ -37,6 +40,12 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--frames="):
 			max_frames = int(a.substr(9))
+	if "--junction-windows" in OS.get_cmdline_user_args():
+		if "--seed=123" not in OS.get_cmdline_user_args() or max_frames < 5280:
+			push_error("Junction windows require seed 123 and at least 5280 frames")
+			quit(1)
+			return
+		windows = Windows.new()
 	var scene := load("res://scenes/sandbox.tscn") as PackedScene
 	if scene == null:
 		push_error("Could not load the traffic sandbox.")
@@ -66,6 +75,8 @@ func _process(_delta: float) -> bool:
 	frames += 1
 	if frames == 5:
 		Engine.time_scale = 4.0
+	if windows:
+		windows.inspect(frames, main.sim.moving_vehicles)
 	if check_boarding:
 		_check_boarding()
 	if frames >= max_frames:
@@ -79,12 +90,9 @@ func _process(_delta: float) -> bool:
 		)
 		if check_booths:
 			print("Rigid booth contact frames ", booth_contacts)
-		if check_boarding:
-			print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
-			if boarding_hits > 0 or boarding_samples == 0:
-				push_error("Expected active boarding without vehicle contacts")
-				quit(1)
-				return false
+		if not _coverage_ok():
+			quit(1)
+			return false
 		print("stalls %d" % stalls)
 		print(
 			(
@@ -189,6 +197,20 @@ func _report_episodes(label: String, samples: ContactSamples) -> void:
 			]
 		)
 	)
+
+
+func _coverage_ok() -> bool:
+	if windows:
+		print("Junction frames ", windows.frames, ", contacts ", windows.observations)
+		if not windows.covered():
+			push_error("Incomplete junction windows or missing site traffic")
+			return false
+	if check_boarding:
+		print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
+		if boarding_hits > 0 or boarding_samples == 0:
+			push_error("Expected active boarding without vehicle contacts")
+			return false
+	return true
 
 
 ## The five-frame sampling interval can skip a whole booth crossing. Check actual
