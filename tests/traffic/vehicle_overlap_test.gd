@@ -15,6 +15,7 @@ const Windows = preload("res://tests/traffic/junction_windows.gd")
 const HALF_W := 0.9
 
 var windows: Windows
+var lumber: Windows
 var main: Node
 var frames := 0
 var max_frames := 6000
@@ -50,6 +51,8 @@ func _initialize() -> void:
 			quit(1)
 			return
 		windows = Windows.new(max_frames if continuous else 0)
+		if "--terminal-pair" in OS.get_cmdline_user_args():
+			lumber = Windows.new(Windows.LUMBER_END, Windows.LUMBER_START, Windows.LUMBER)
 	if "--junction-sweep" in OS.get_cmdline_user_args():
 		if not windows:
 			push_error("Choose junction windows or all frames for sweeps")
@@ -95,6 +98,8 @@ func _process(_delta: float) -> bool:
 		Engine.time_scale = 4.0
 	if windows:
 		windows.inspect(frames, main.sim.moving_vehicles)
+	if lumber:
+		lumber.inspect(frames, main.sim.moving_vehicles)
 	if check_boarding:
 		_check_boarding()
 	if frames >= max_frames:
@@ -234,6 +239,11 @@ func _coverage_ok() -> bool:
 			return false
 		if paired and windows.observations > 0:
 			push_error("Expected clear paired terminal junctions")
+			return false
+	if lumber:
+		print("Lumber Bay frames ", lumber.frames, ", contacts ", lumber.observations)
+		if not lumber.covered() or not lumber.crossing_active or lumber.observations > 0:
+			push_error("Expected active, clear Lumber Bay exit")
 			return false
 	if check_boarding:
 		print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
