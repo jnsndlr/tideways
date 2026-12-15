@@ -19,21 +19,26 @@ func rebuild(
 	_outbound = exits
 	_inbound.clear()
 	_outbound.clear()
+	for branch in branches_for(site):
+		_add_drive(branch)
+
+
+## Keep the inventory and the actual traffic sources in lockstep.
+static func branches_for(site: MapData.Town) -> Array[PackedVector3Array]:
 	var branches: Array[PackedVector3Array] = []
-	if town.road_main_b.size() > 1:
-		branches.append(town.road_main_b)
-	branches.append_array(town.road_cross)
-	if town.street_plan != null:
-		branches.append_array(town.street_plan.drives_from_square(10, town.street_built))
-	for lot in town.growth_lots:
+	if site.road_main_b.size() > 1:
+		branches.append(site.road_main_b)
+	branches.append_array(site.road_cross)
+	if site.street_plan != null:
+		branches.append_array(site.street_plan.drives_from_square(10, site.street_built))
+	for lot in site.growth_lots:
 		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.completed:
 			var d := lot.store_drive
 			if d.size() > 1:
 				branches.append(d)
 	if branches.is_empty():
-		branches.append(PackedVector3Array([town.road_main_a[town.road_main_a.size() - 1]]))
-	for b in branches:
-		_add_drive(b)
+		branches.append(PackedVector3Array([site.road_main_a[site.road_main_a.size() - 1]]))
+	return branches
 
 
 ## Adds a drive (a street polyline out from the square) that town cars come from
@@ -71,7 +76,7 @@ func _plaza_drive(branch: PackedVector3Array) -> bool:
 	var turns: Array = town.plaza.turns(branch)
 	if turns.size() != town.plaza.gates.size() + 1:
 		return false
-	if town.plaza.square_only:
+	if town.plaza.square_only or branch.size() == 1:
 		for m in turns:
 			if m.booth < 0:
 				_outbound.append(m.line)
