@@ -9,7 +9,8 @@ const HZ := 30
 ## The ferry consumes the previous clearance. Then refresh the marine picture
 ## and move vessels in fleet order. A locked tender follows its ship.
 const CLEARANCE_PRIORITY := 10
-const MARINE_PRIORITY := CLEARANCE_PRIORITY + 1
+const WILDLIFE_PRIORITY := CLEARANCE_PRIORITY + 1
+const MARINE_PRIORITY := WILDLIFE_PRIORITY + 1
 
 static var step_seconds := 0.0
 var _phase := 0
