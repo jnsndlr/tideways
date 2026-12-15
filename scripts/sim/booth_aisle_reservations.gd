@@ -50,6 +50,10 @@ func allows(car: int, turn: Vector3, destination: Vector3) -> bool:
 	return true
 
 
+func has_request(car: int) -> bool:
+	return _requests.has(car)
+
+
 func release(car: int) -> void:
 	_requests.erase(car)
 
@@ -65,3 +69,34 @@ func capture(car: int) -> Dictionary:
 func restore(car: int, record: Dictionary) -> void:
 	_requests[car] = Request.new(record.order, record.turn, record.destination)
 	_next = maxi(_next, int(record.order) + 1)
+
+
+## At a conventional booth the last leg crosses the exit lane. Wait short
+## of it until the departing stream clears. Once committed, finish the turn.
+static func exit_room(
+	car: Vehicle,
+	nose: Vector3,
+	heading: Vector3,
+	front: Vector3,
+	tail: Vector3,
+	axis: Vector3,
+	exit_speed: float
+) -> float:
+	if absf(heading.dot(axis)) > .4:
+		return INF
+	var side := axis.cross(Vector3.UP)
+	var distance := (front - nose).dot(side) / heading.dot(side)
+	var gap := distance - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP
+	if gap < -.01 or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[0])):
+		return INF
+	var point := nose + heading * distance
+	if (
+		absf(point.y - front.y) > Vehicle.FOLLOW_WIDTH
+		or (tail - point).dot(axis) > Vehicle.FOLLOW_WIDTH
+	):
+		return INF
+	var travel := (point - front).dot(axis)
+	var clearance := distance + car.length + Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
+	if travel > clearance * exit_speed / car.speed + Vehicle.FOLLOW_GAP:
+		return INF
+	return maxf(0, gap)
