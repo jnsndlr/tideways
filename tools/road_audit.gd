@@ -55,6 +55,8 @@ func audit(data: MapData, key: String, service: bool, baseline: SurfaceAudit) ->
 				mesh, plan, town.road_main_a, RoadMesh.Style.DASHED_EDGES, ZONES
 			)
 			topology(name, town, plan, trims)
+			if town in docks:
+				_store_access(town, plan, name)
 		if town in docks:
 			paths(name + "|default", town, null, baseline)
 			var original := town.plaza
@@ -214,3 +216,38 @@ func _region(label: String, generator: MapGenerator) -> MapData:
 	generator.route_cache_path = "res://maps/routes/main_story-opening.json"
 	generator.town_lots_cache_path = "user://road-audit-opening.bin"
 	return generator.generate_from(MapLayout.load_file(MapLayout.MAIN_STORY), plan)
+
+
+## Check reserved stores too, without opening their streets or changing service.
+## BigBoxes.drive ends with the road turn, aisle entrance and parking point.
+func _store_access(town: MapData.Town, plan: StreetPlan, label: String) -> void:
+	for lot in town.growth_lots:
+		if lot.kind != MapData.TownLot.Kind.BIG_BOX:
+			continue
+		var drive := lot.store_drive
+		var site := "%s|%s|%d" % [label, lot.model, lot.street]
+		if lot.street < 0 or lot.street >= plan.edges.size() or drive.size() < 3:
+			push_error("Missing store access " + site)
+			continue
+		var street: PackedVector3Array = plan.edges[lot.street].pts
+		var turn := drive[-3]
+		var offset := INF
+		for i in street.size() - 1:
+			var nearest := Geometry3D.get_closest_point_to_segment(turn, street[i], street[i + 1])
+			offset = minf(offset, turn.distance_to(nearest))
+		if offset > RoadMesh.ASPHALT_HALF:
+			push_error("Store turn outside its street " + site)
+		for spot in TownGround.street_lamp_spots(street, town.road_main_a[-1]):
+			if _blocks_aisle(spot[0], drive):
+				push_error("Lamp inside store aisle " + site)
+		print("DRIVEWAY|", site)
+
+
+func _blocks_aisle(post: Vector3, drive: PackedVector3Array) -> bool:
+	var p := Vector2(post.x, post.z)
+	for i in [-3, -2]:
+		var a := Vector2(drive[i].x, drive[i].z)
+		var b := Vector2(drive[i + 1].x, drive[i + 1].z)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < BigBoxes.LANE * 0.5:
+			return true
+	return false
