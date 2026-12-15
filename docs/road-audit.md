@@ -107,6 +107,32 @@ versus outbound) and 2832–2834 (two inbound trucks). Northpoint has an
 inbound box truck and tractor at 4332. A site label identifies proximity,
 not the object struck.
 
+## Find contacts away from the known junctions
+
+Run the wider diagnostic before accepting a relocated entrance. Compare the
+same seed and flags with the proposed fix. For example, repeat this run
+with `--tern-exit --tern-merge --freight-approach` appended.
+
+```sh
+python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 \
+  --terminal-pair --uphill-roads --road-scan --junction-all \
+  --boarding-contacts --booth-contacts
+```
+
+`--road-scan` checks every frame for visible vehicles under Traffic. At least
+one vehicle in each pair must be entering or leaving a terminal. The other
+can be parked. Each vehicle occupies every 32 m grid cell touched by its
+world-space mesh bounds, including its trailer. Only overlapping bounds
+reach the triangle test. Use `--deck-contacts` separately for ferry decks.
+
+Each `ROAD_HIT` gives the frame, two model and phase pairs, the centre of
+the overlapping bounds and consecutive frames for those two vehicles.
+Use that centre to place a camera. It approximates the location of the hit.
+A run must cover both directions and test actual candidates. The diagnostic
+reports contacts even when the existing checks pass. Inspect the reported
+turns in motion before deciding whether to change priority or geometry.
+This check cannot establish clearance between frames.
+
 ## Compare the readers assigned by the opening schedules
 
 Append `-- --service` to the Godot command above. Run the same Python

@@ -4,6 +4,7 @@ extends SceneTree
 ## line for each model pair, consecutive contacts for actual vehicles, and any vehicle
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
 ## With --seed=123 use --junction-windows for selected intervals or --junction-all for all frames.
+## Add --road-scan to report every-frame contacts outside and inside terminal approaches.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --deck-contacts to check moving vehicles against parked bodies on every service tick.
 ## Add --booth-contacts to inspect rigid inbound crossings every frame.
@@ -14,6 +15,8 @@ const ContactSamples := preload("res://tests/traffic/vehicle_contact_samples.gd"
 const Windows = preload("res://tests/traffic/junction_windows.gd")
 const HALF_W := 0.9
 
+const RoadScan = preload("res://tests/traffic/road_contact_scan.gd")
+var roads: RoadScan
 var windows: Windows
 var lumber: Windows
 var main: Node
@@ -38,6 +41,8 @@ var stalls := 0
 
 
 func _initialize() -> void:
+	if "--road-scan" in OS.get_cmdline_user_args():
+		roads = RoadScan.new()
 	check_boarding = "--boarding-contacts" in OS.get_cmdline_user_args()
 	check_booths = "--booth-contacts" in OS.get_cmdline_user_args()
 	check_surfaces = "--mesh-contacts" in OS.get_cmdline_user_args()
@@ -96,6 +101,8 @@ func _process(_delta: float) -> bool:
 	frames += 1
 	if frames == 5:
 		Engine.time_scale = 4.0
+	if roads:
+		roads.inspect(main.sim.traffic)
 	if windows:
 		windows.inspect(frames, main.sim.moving_vehicles)
 	if lumber:
@@ -223,6 +230,9 @@ func _report_episodes(label: String, samples: ContactSamples) -> void:
 
 
 func _coverage_ok() -> bool:
+	if roads and not roads.report(max_frames):
+		push_error("Incomplete road contact scan")
+		return false
 	# The ordinary map is compared to its recorded contacts by the CI runner.
 	# All paired checks require zero contacts, including outside the scheduled windows.
 	var paired := "--terminal-pair" in OS.get_cmdline_user_args()
