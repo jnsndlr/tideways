@@ -249,6 +249,47 @@ Northpoint from 29% to 35% through 1505–1506 (TID-507). It found none at
 508–509 or 1676–1677. Use `--cam=-2010.85,302.90,26,0,70` at 4× and three
 rendered frames per physics tick to see the pickups at one third of the turn.
 
+## Check a flagged approach against moving traffic
+
+Use the live logs above with the fixture from the same checkout. For example,
+
+```sh
+python3 -B tools/live_road_report.py 123 123.log --sites
+python3 -B tools/live_road_report.py 42 42.log --sites
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- --seed=123 --buried-in=-1713,15,37
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- --seed=42 --buried-in=-1754,16,1529
+```
+
+The site report lists inbound surface flags for the observed town and route
+mode. Each arrival counts once per flag at a location. All origins means
+every compatible path index has that flag there. Some origins means only a
+subset does. One trip can match several flags. The frame and model identify
+the first matching assignment, which can occur before the vehicle reaches
+the location. The fixture records the first flag of each kind along a
+reference path. Wheel positions can differ from that path.
+
+For a default inbound terrain flag, pass its rounded XYZ from the report
+to `--buried-in`. The probe samples all inbound tyre patches within seven
+metres, including vehicles from adjacent routes. BURIED_IN reports the
+layout, town, site, vehicles seen, supported samples, missing samples and
+signed tyre height with greatest magnitude. Negative means below the top
+road triangle. LAYERS reports overlapping roads and terrain cover separately.
+Use the normal layout without pilot flags. A missing or ambiguous site
+fails the probe.
+
+On c5a4d21d the seven default runs matched 4,118 assignments to routes.
+167 inbound surface flag rows had traffic, including 18 terrain flags.
+Two examples show why the fixed route and moving tyre checks both matter.
+
+| Site | Matching assignments | Vehicles sampled | Patches over road | Terrain above road by more than 5 cm | Largest signed tyre error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Northpoint 123 | 11 | 11 | 338 | 0 | −0.699 m, refrigerated truck, frame 4334 |
+| Bramble Bay 42 | 87 | 84 | 3,897 | 2,176 | +0.530 m, box truck, frame 3187 |
+
+Neither sample had missing pavement or overlapping layers. At Bramble Bay
+the maximum terrain cover was 0.127 m. Compare the rendered terrain and
+vehicle pose before deciding which surface to change.
+
 ## Storefront clearance trial
 
 Use `--store-access` after the argument separator to fit the starting point
