@@ -300,3 +300,29 @@ and returns toward the square. Inspect the connector chosen in StreetPlan
 and its join in StreetJunctionPlan before adjusting individual wheel poses.
 The first two locations were checked on Metal at noon, pitch 26 degrees,
 yaw 1.45 radians and distance 36. Follow the geometry fix in TID-513.
+
+### Distinguish overlapping pavement from buried streets
+
+Run the same probe with `--controlled --both` for each of `--seed=123`,
+`--seed=42` and `--opening`. CONTROL_ENTRY uses the CONTROL_EXIT fields.
+Each direction must finish every drive and reach the flagged area on every
+route. The two directions have independent counts. The controlled runs
+use one compact sedan at a time and do not measure traffic priority.
+
+LAYERS reports layout, town, location, direction, number of tyre samples
+with overlapping triangles more than 5 cm apart, largest such separation
+in metres, number with terrain more than 5 cm above the highest triangle,
+and greatest such cover in metres. A zero maximum means no sample passed
+that threshold. Gaps are counted separately. A folded junction can overlap
+itself, so inspect the owning meshes before inferring two distinct roads.
+
+Controlled measurements on a4d799fe with the probe enabled
+
+| Site | Out / in routes | Worst tyre offset out / in | Largest layer separation out / in | Deepest cover out / in |
+| --- | ---: | ---: | ---: | ---: |
+| Bramble Bay | 11 / 33 | −2.139 / −0.358 m | 0 / 0.235 m | 0 / 0 m |
+| Orca Point | 10 / 30 | −1.524 / −0.092 m | 1.512 / 0 m | 0.504 / 0 m |
+| Cattle Head Point | 10 / 30 | −1.596 / +0.083 m | 1.608 / 0 m | 0.097 / 0 m |
+
+A large tyre offset can occur on a single surface. Check both the street
+profile and the driven path even where the two layer counts are zero.
