@@ -749,7 +749,26 @@ func _physics_process(_delta: float) -> void:
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
-	if not entering_lot or path.is_empty() or trailer:
+	if not entering_lot or path.is_empty():
+		return step
+	if not plaza and path.size() == 1:
+		# A stream of departing vehicles can take longer than MAX_HOLD.
+		# Keep the crossing gate active during deadlock recovery, too.
+		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
+			if other.is_leaving_terminal():
+				step = minf(
+					step,
+					BoothAisleReservations.exit_room(
+						self,
+						_g_front,
+						_g_fwd,
+						other._g_front,
+						other._g_tail,
+						other._g_fwd,
+						other.speed
+					)
+				)
+	if trailer:
 		return step
 	var turn := path[-2] if path.size() > 1 else position
 	var to_gate := (
@@ -833,6 +852,11 @@ func advance_service(delta: float) -> void:
 		# Never apply deadlock recovery through the car stopped ahead.
 		if (
 			_held > MAX_HOLD
+			and not (
+				entering_lot
+				and not plaza
+				and (path.size() == 1 or road_traffic.booth_aisle.has_request(get_instance_id()))
+			)
 			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
 		):
 			_held = 0.0
