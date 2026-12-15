@@ -28,6 +28,7 @@ const MAX_HOLD := 4.0
 const SAME_WAY := 0.7
 
 var plaza: RefCounted
+var trial_merge := false
 var road_site := ""
 var fare_paid := 0.0
 
@@ -197,6 +198,7 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town) -> void:
+	trial_merge = site.trial_merge
 	plaza = site.plaza
 	road_site = site.key if plaza else ""
 
@@ -206,6 +208,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
+	trial_merge = false
 	plaza = null
 	road_site = ""
 	path = _round_corners(points)
@@ -440,6 +443,8 @@ func _room_ahead() -> float:
 			):
 				room = minf(room, _parking_room(o))
 		if entering_lot and o.entering_lot:
+			if trial_merge and o.trial_merge:
+				room = minf(room, StreetPriority.inbound_room(self, o))
 			room = minf(room, _returning_nose_room(o))
 		if plaza and entering_lot and o.entering_lot:
 			room = minf(room, Crossing.reader_room(self, o, _g_fwd))
