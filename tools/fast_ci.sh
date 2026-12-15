@@ -291,6 +291,7 @@ check tie-up-pier test --script tests/world/tie_up_pier_test.gd
 check trestle-profile test --script tests/world/trestle_profile_test.gd
 check slip-guide-mesh test --script tests/world/slip_guide_mesh_test.gd
 check lane-redistribution test --script tests/simulation/lane_redistribution_test.gd -- --scenario=lane_sharing
+check timetable-lanes test --script tests/simulation/timetable_lanes_test.gd -- --scenario=lane_sharing
 check terminal-inspector test --script tests/ui/terminal_inspector_test.gd
 check opening-scenario test --script tests/session/opening_scenario_test.gd
 check full-network-opening test --script tests/session/opening_scenario_test.gd -- --full-network

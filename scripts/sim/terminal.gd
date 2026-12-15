@@ -494,7 +494,7 @@ func relane(dests: Array[int]) -> void:
 	var keys := dests.duplicate()
 	if keys.is_empty():
 		keys.append(MapData.NO_ROUTE)
-	if keys == lane_keys():
+	if Lane.keep_groups(lanes, keys):
 		return
 	var all: Array[Lane] = []
 	for key in lanes:
