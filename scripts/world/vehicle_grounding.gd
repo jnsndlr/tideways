@@ -11,19 +11,9 @@ var _axles: Dictionary[String,Vector3] = {}
 
 ## Find tyre contact patches once per model, independent of paint.
 func axles(key: String, mesh: Mesh) -> Vector3:
-	if _axles.has(key):
-		return _axles[key]
-	var low := mesh.get_aabb().position.y
-	var rear := INF
-	var front := -INF
-	for i in mesh.get_surface_count():
-		for point: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			if point.y <= low + .02:
-				rear = minf(rear, point.z)
-				front = maxf(front, point.z)
-	var result := Vector3(rear, front, low)
-	_axles[key] = result
-	return result
+	if not _axles.has(key):
+		_axles[key] = RoadVehicleModel.wheel_contacts(key, mesh.get_aabb().position.y)
+	return _axles[key]
 
 
 func fit(car: Vehicle, visual: Node3D) -> bool:
