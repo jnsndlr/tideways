@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	_check_reader_trailer()
 	_check_queue(false)
 	_check_queue(true)
 	for reverse in [false, true]:
@@ -407,4 +408,37 @@ func _check_parallel_street(indexed: bool) -> void:
 	check(incoming in traffic.nearby(start, 4900), "Exercise a broad-phase candidate")
 	outgoing.advance_service(1.0 / 30)
 	check(outgoing.position.z < start.z, "Distant traffic must not reserve the crossing")
+	frame.free()
+
+
+## A compact booth exit crosses the trailer before its cab reaches the reader.
+func _check_reader_trailer() -> void:
+	var site := MapData.Town.new()
+	site.plaza = Plan.new()
+	site.plaza.compact = true
+	site.plaza.depth = 12
+	site.plaza.square_frame = Transform3D.IDENTITY
+	site.plaza.apron = Plan.Apron.new(12, 36, Plan.standard_gates(), true)
+	var traffic := RoadTraffic.new()
+	var rig := VehicleFactory.from_parts(true, "tractor_aero", 1, "trailer_container", 1)
+	var suv := VehicleFactory.from_parts(false, "suv_crossover", 0)
+	var frame := Node3D.new()
+	root.add_child(frame)
+	for car: Vehicle in [rig, suv]:
+		frame.add_child(car)
+		car.road_traffic = traffic
+		car.position = Vector3(9, 0, 21) if car == rig else Vector3(0, 0, 15)
+		car.rotation.y = 0 if car == rig else PI * .5
+		car.straighten()
+		var route := PackedVector3Array([Vector3(9, 0, 32), Vector3(9, 0, 60)])
+		car.drive(route if car == rig else PackedVector3Array([Vector3(22, 0, 15)]))
+		car.approach(site)
+		car.entering_lot = true
+	for tick in 8:
+		suv.advance_service(4.0 / 30)
+	check(suv.position.x < 5, "Hold before the trailer at the adjacent reader")
+	for tick in 12:
+		rig.advance_service(4.0 / 30)
+		suv.advance_service(4.0 / 30)
+	check(suv.position.x > 12, "Release after the trailer clears")
 	frame.free()
