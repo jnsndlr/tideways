@@ -33,6 +33,7 @@ func run() -> void:
 			for fps in [30, 60]:
 				exercise(t, arrivals[21], exits[1], "pickup_compact", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
+				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
 	check(found, "Bramble Bay exists")
 	finish()
@@ -44,7 +45,8 @@ func exercise(
 	departure: PackedVector3Array,
 	model: String,
 	reverse: bool,
-	fps: int
+	fps: int,
+	approaching := false
 ) -> void:
 	var truck := model != "sedan_sport"
 	var traffic := RoadTraffic.new()
@@ -72,6 +74,13 @@ func exercise(
 			)
 		if car == outgoing and model == "suv_threerow":
 			start = Vector3(-381.7907, 19.34556, -302.2299)
+		if approaching:
+			# Same SUV farther back in the convoy, still able to stop.
+			start = (
+				Vector3(-355.9065, 16.97973, -301.4779)
+				if inbound
+				else Vector3(-387.9413, 19.3408, -310.3052)
+			)
 		var fwd := Vector3(.605914, 0, .795531)
 		if inbound:
 			fwd = Vector3(-.997723, 0, .06744) if truck else -fwd
@@ -85,7 +94,7 @@ func exercise(
 		car.entering_lot = inbound
 	var hits := 0
 	var waits := 0
-	for tick in fps / 2:
+	for tick in fps * 2 / 3:
 		var prev := outgoing.position
 		for car: Vehicle in [incoming, outgoing] if reverse else [outgoing, incoming]:
 			car.advance_service(4.0 / fps)
@@ -97,6 +106,9 @@ func exercise(
 		"%s vs %s, %d FPS, inbound first %s" % [incoming.model, outgoing.model, fps, reverse]
 	)
 	check(hits == 0, label + " clear throughout")
-	check((waits == 0) == (model == "suv_threerow"), label + " committed SUV clears first")
+	check(
+		(waits == 0) == (model == "suv_threerow" and not approaching),
+		label + " committed SUV clears first"
+	)
 	check(outgoing.position.x > -370 and incoming.position.x < -380, label + " both clear")
 	frame.free()

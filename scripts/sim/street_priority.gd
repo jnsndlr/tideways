@@ -22,19 +22,19 @@ static func room(car: Vehicle, other: Vehicle, forward: Vector3, other_heading: 
 		# Stop before turning left across an occupied through lane.
 		for point in car.path:
 			var to := point - car.position
-			if to.dot(forward) > LOOK_AHEAD:
+			if to.dot(forward) > LOOK_AHEAD + HALF:
 				break
-			if to.dot(left) > 3 and car.plaza.street_center(point).is_finite():
-				return maxf(0, to.dot(forward) - nose - HALF - Vehicle.FOLLOW_GAP)
+			if to.dot(left) >= lateral and car.plaza.street_center(point).is_finite():
+				return maxf(0, to.dot(forward) - nose - 2 * HALF - Vehicle.FOLLOW_GAP)
 	# A long rigid body joining from the side can sweep over the centre
 	# line. A departing vehicle already inside the junction must finish.
 	if ahead <= nose + 4 or other.length < 2 * HALF or facing >= -.3 or facing <= -.9:
 		return INF
-	if lateral <= HALF or lateral >= 14 or other_heading.dot(left) >= -.5:
+	if lateral <= HALF or lateral >= 22 or other_heading.dot(left) >= -.5:
 		return INF
 	for point in other.path:
 		var to := point - other.position
-		if to.length_squared() > LOOK_AHEAD * LOOK_AHEAD:
+		if to.length_squared() > 22.0 * 22.0:
 			break
 		var offset := rel + to
 		if offset.dot(left) < HALF and offset.dot(forward) > 0:
@@ -42,7 +42,9 @@ static func room(car: Vehicle, other: Vehicle, forward: Vector3, other_heading: 
 			if not center.is_finite():
 				continue
 			var gap: float = (center - car.global_position).dot(forward) - nose
-			if gap < HALF:
+			if gap < HALF + Vehicle.FOLLOW_GAP:
 				return INF
-			return maxf(0, offset.dot(forward) - nose - other.length * .5 - Vehicle.FOLLOW_GAP - .5)
+			return maxf(
+				0, offset.dot(forward) - nose - other.length * .5 - Vehicle.FOLLOW_GAP - 1.5
+			)
 	return INF
