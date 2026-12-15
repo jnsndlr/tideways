@@ -160,6 +160,28 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 		"never stop after crossing"
 	)
 	other.free()
+	var box := VehicleFactory.from_parts(true, "truck_box", 0)
+	box.plaza = town.plaza
+	var heading := Vector3(1., 0., .65).normalized()
+	var front := center + heading * 5.
+	var room := Street.tail_room(
+		nose, Vector3.FORWARD, box, front, front - heading * box.length, heading
+	)
+	check(is_equal_approx(room, 12. - RoadGeometry.HALF_WIDTH), "hold before truck tail")
+	check(
+		is_inf(
+			Street.tail_room(
+				nose,
+				Vector3.FORWARD,
+				box,
+				center + heading * (box.length + 4.),
+				center + heading * 4.,
+				heading
+			)
+		),
+		"release after tail clears"
+	)
+	box.free()
 	check(Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 2), "hold during turn")
 	check(not Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 1), "release on final leg")
 	check(

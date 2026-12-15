@@ -1541,6 +1541,8 @@ func _build_roads() -> void:
 		lights.connector = isl.exit_connector
 		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
 		var plan := StreetJunctionPlan.visible_plan(isl)
+		if grade_trial:
+			plan = grade_trial.street_plan(isl, plan)
 		if store_grades and plan:
 			plan = Frontage.graded_plan(isl, plan)
 		var by_plan := plan != null

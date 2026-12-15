@@ -447,9 +447,12 @@ func _room_ahead() -> float:
 			and o.is_leaving_terminal()
 			and o.plaza == plaza
 			and plaza.trial_approach
-			and StreetPriority.yield_at_bend(true, _g_front, _g_fwd, o, o._g_fwd)
 		):
-			room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
+			room = minf(
+				room, StreetPriority.tail_room(_g_front, _g_fwd, o, o._g_front, o._g_tail, o._g_fwd)
+			)
+			if StreetPriority.yield_at_bend(true, _g_front, _g_fwd, o, o._g_fwd):
+				room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
 		if plaza and entering_lot and o.entering_lot:
 			room = minf(room, Crossing.reader_room(self, o, _g_fwd))
 			room = minf(room, StreetPriority.merge_room(self, o, _g_fwd, o._g_fwd))

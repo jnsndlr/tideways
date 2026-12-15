@@ -111,3 +111,19 @@ static func yield_at_bend(
 	if inbound:
 		return absf(facing) < .85 and (center - other.global_position).dot(heading) < 0
 	return (center - front).dot(forward) > 0. and facing < -.3
+
+
+## A rigid truck's nose can leave the junction before its rear clears the
+## incoming lane. Hold the arrival at the near edge until the tail passes.
+static func tail_room(
+	front: Vector3, forward: Vector3, truck: Vehicle, nose: Vector3, tail: Vector3, heading: Vector3
+) -> float:
+	if truck.trailer or truck.length <= Vehicle.TURN_RADIUS * 2. or forward.dot(heading) >= -.3:
+		return INF
+	var center: Vector3 = truck.plaza.street_center(nose)
+	if not center.is_finite():
+		return INF
+	var ahead := (center - front).dot(forward)
+	if ahead <= 0. or ahead >= 13. or (center - tail).dot(heading) <= -3.:
+		return INF
+	return maxf(0., ahead - HALF)
