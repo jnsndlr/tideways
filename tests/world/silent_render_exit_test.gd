@@ -17,6 +17,13 @@ func _run() -> void:
 		push_error("Silent rendering started soundtrack playback")
 		quit(1)
 		return
+	var ambience := Ambience.new()
+	root.add_child(ambience)
+	if ambience.is_processing() or ambience.get_child_count() != 0:
+		push_error("Silent rendering started ambient playback")
+		quit(1)
+		return
+	ambience.queue_free()
 	for cycle in 3:
 		var spray := Blows.new()
 		root.add_child(spray)
