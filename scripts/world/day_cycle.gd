@@ -135,7 +135,8 @@ func _ready() -> void:
 	_sky_sun.name = "SkySun"
 	_sky_sun.sky_mode = DirectionalLight3D.SKY_MODE_SKY_ONLY
 	_sky_sun.shadow_enabled = false
-	sun.add_sibling.call_deferred(_sky_sun)
+	# A session can close before deferred sibling attachment runs.
+	add_child(_sky_sun)
 
 
 func _process(_delta: float) -> void:
