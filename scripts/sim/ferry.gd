@@ -724,9 +724,7 @@ func _queue_disembarking() -> void:
 	passengers_aboard = pax_stay
 	unloading.queue_passengers(pax_off, PAX_DISPATCH_GAP, PAX_UNLOAD_SECONDS)
 	var exit_sign := -1.0 if voyage.minus_end_at_port() else 1.0
-	unloading.vehicles.sort_custom(
-		func(a: Vehicle, b: Vehicle): return a.position.z * exit_sign > b.position.z * exit_sign
-	)
+	unloading.order_for_exit(fc, exit_sign)
 	for car in newly_unloading:
 		deck.release(car.get_instance_id())
 
@@ -834,8 +832,8 @@ func _drive_off(car: Vehicle) -> void:
 		path.append_array(_arc_path(lane, nose.z, exit_z))
 		x = fc.arc_x(lane, exit_z)
 	elif absf(x) > fc.throat_x:
-		# Out of a wing lane: turn in to the apron's opening past the fork's end.
-		path.append(to_global(Vector3(x, Layout.DECK_Y, signf(exit_z) * fc.turn_z)))
+		if fc.needs_wing_turn(car.position, signf(exit_z)):
+			path.append(to_global(Vector3(x, Layout.DECK_Y, signf(exit_z) * fc.turn_z)))
 		x = clampf(x, -fc.throat_x, fc.throat_x)
 	path.append(_over_apron(Vector3(x, Layout.DECK_Y, exit_z)))
 	car.reparent(sim.traffic)
@@ -1067,7 +1065,7 @@ func boarding_path(
 	else:
 		var mouth := clampf(local.x, -fc.throat_x, fc.throat_x)
 		path.append(_over_apron(Vector3(mouth, Layout.DECK_Y, entry_z)))
-		if mouth != local.x:
+		if fc.needs_wing_turn(local, signf(entry_z)):
 			# Into a wing lane: in through the apron's opening, then out round the fork's end.
 			path.append(to_global(Vector3(local.x, Layout.DECK_Y, signf(entry_z) * fc.turn_z)))
 	path.append(to_global(local))
