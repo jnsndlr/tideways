@@ -86,3 +86,13 @@ func contains(point: Vector3) -> bool:
 				and point.x <= remap(point.z, a.x, b.x, a.z, b.z)
 			)
 	return false
+
+
+## Include side and corner contacts even when the centre is clear.
+func overlaps_footprint(footprint: PackedVector2Array) -> bool:
+	var outline := PackedVector2Array()
+	for row in rows:
+		outline.append(Vector2(row.y, row.x))
+	for i in range(rows.size() - 1, -1, -1):
+		outline.append(Vector2(rows[i].z, rows[i].x))
+	return not Geometry2D.intersect_polygons(outline, footprint).is_empty()
