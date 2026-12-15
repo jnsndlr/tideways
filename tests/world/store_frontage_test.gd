@@ -32,6 +32,34 @@ func _initialize() -> void:
 			check(
 				is_equal_approx(ground.surface.height(Vector3(x, 0, z)), deck), "Supported approach"
 			)
+	# Seed 4242 Northpoint has less than 18 m from the junction to the turn.
+	var short := path.slice(16)
+	var town := MapData.Town.new()
+	town.growth_lots.append(lot)
+	var plan := StreetPlan.new()
+	plan.edges.append({"pts": path.slice(0, 17)})
+	plan.edges.append({"pts": short})
+	var visual := Frontage.graded_plan(town, plan)
+	var ramp: PackedVector3Array = visual.edges[1].pts
+	check(
+		ramp[0] == visual.edges[0].pts[-1] and ramp[0].y > 0,
+		"Both streets meet at one raised junction"
+	)
+	check(
+		plan.edges[1].pts[0] == Vector3(-18, 0, 0) and not plan.edges[0].has("raise_by"),
+		"Traffic keeps the original elevation"
+	)
+	check(visual.edges[0].raise_by >= ramp[0].y, "Raise retaining wall to match")
+	lot.completed = false
+	check(Frontage.graded_plan(town, plan) == plan, "Unfinished lots use the original streets")
+	lot.completed = true
+	check(is_equal_approx(ramp[7].y, deck), "Reach the pad before the near aisle edge")
+	check(not is_finite(ground.surface.height(Vector3(0, 0, -2))), "Street owns its own slope")
+	var visible := Ground.Surface.new()
+	visible.add(patch.verts)
+	var seam := Vector3(0, 0, -4.5)
+	check(is_equal_approx(ground.surface.height(seam), visible.height(seam)), "Use drawn lip")
+	check_late_open(lot, short)
 	var standard := BigBoxes.mesh_of(lot.model)
 	var open := BigBoxes.mesh_of(lot.model, true)
 	check(standard[0] != open[0], "Open aisle uses a separate mesh")
@@ -41,3 +69,28 @@ func _initialize() -> void:
 	)
 	check(BigBoxes.mesh_of(lot.model)[0] == standard[0], "Default cache stays independent")
 	finish()
+
+
+func check_late_open(lot: MapData.TownLot, line: PackedVector3Array) -> void:
+	var node := preload("res://scripts/world/street_view.gd").create(1, 2, BoxMesh.new())
+	var ground := Ground.new()
+	var frontage := Frontage.new(
+		line, RoadMesh.Style.DASHED, func(_s: float) -> float: return 1.0, 0.0, INF
+	)
+	frontage.refresh(node, lot, ground)
+	var visible := Ground.Surface.new()
+	visible.add(node.get_node("Road").mesh.get_faces())
+	visible.add(node.get_node("Join").mesh.get_faces())
+	check(
+		is_zero_approx(visible.height(line[0])),
+		"Keep the existing junction when a shop opens later"
+	)
+	var shoulder := Vector3(-6, 0, 6.25)
+	check(
+		(
+			is_finite(visible.height(shoulder))
+			and absf(visible.height(shoulder) - ground.surface.height(shoulder)) < .001
+		),
+		"Trailer shoulder is drawn and supports wheels"
+	)
+	node.free()

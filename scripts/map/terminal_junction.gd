@@ -252,6 +252,7 @@ func _add_arm(index: int, line: PackedVector3Array, entrance: Vector3, axis: Vec
 			continue
 		var toward := -delta / span
 		var center := line[i - 1].lerp(line[i], (setback - distance) / span)
+		apron.flare_arrival(square_frame * center)
 		var side := toward.cross(Vector3.UP) * Layout.EXIT_V
 		var lateral := Vector3.UP.cross(axis)
 		for lane in range(EXIT, gates.size()):

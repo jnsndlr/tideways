@@ -33,7 +33,8 @@ static func strip(
 	start := 0.0,
 	stop := INF,
 	plaza: RefCounted = null,
-	retaining_wall: Callable = Callable()
+	retaining_wall: Callable = Callable(),
+	skirt := SKIRT
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -112,7 +113,7 @@ static func strip(
 				Vector3.UP
 			)
 		# Skirts down the outer edges.
-		var down := Vector3(0, -SKIRT, 0)
+		var down := Vector3(0, -skirt, 0)
 		for k: int in [0, 3]:
 			if plaza and plaza.apron.contains(plaza.square_frame * ((row0[k] + row1[k]) * .5)):
 				continue
@@ -120,6 +121,8 @@ static func strip(
 			if retaining_wall.is_valid():
 				retaining_wall.call(row0[k], row1[k], out)
 				continue
+			var detail0 := Vector2.ZERO if skirt > SKIRT else d0
+			var detail1 := Vector2.ZERO if skirt > SKIRT else d1
 			_quad(
 				mb,
 				row0[k],
@@ -130,10 +133,10 @@ static func strip(
 				Vector2(xs[k], along[i + 1]),
 				Vector2(xs[k] * 1.02, along[i + 1]),
 				Vector2(xs[k] * 1.02, along[i]),
-				d0,
-				d1,
-				d1,
-				d0,
+				detail0,
+				detail1,
+				detail1,
+				detail0,
 				col,
 				out
 			)
@@ -141,7 +144,7 @@ static func strip(
 	var last := centres.size() - 1
 	var end_d := Vector2(0.0, style)
 	var fwd := -rights[last].cross(Vector3.UP)
-	var down := Vector3(0, -SKIRT, 0)
+	var down := Vector3(0, -skirt, 0)
 	for k in 3:
 		var a := centres[last] + rights[last] * xs[k] + Vector3(0, -drops[k], 0)
 		var b := centres[last] + rights[last] * xs[k + 1] + Vector3(0, -drops[k + 1], 0)
@@ -236,7 +239,8 @@ static func junction(
 	styles: Array[int],
 	col: Color,
 	apron_arm := -1,
-	plaza: RefCounted = null
+	plaza: RefCounted = null,
+	skirt := SKIRT
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -260,6 +264,29 @@ static func junction(
 		var j := order[(oi + 1) % n]
 		var ri := tangents[i].cross(Vector3.UP)
 		var rj := tangents[j].cross(Vector3.UP)
+		# The junction is visible when any one street opens. Seal the
+		# exposed mouths of raised streets until their neighbours appear.
+		if skirt > SKIRT:
+			var down := Vector3.DOWN * skirt
+			var a := mouths[i] - ri * HALF
+			var b := mouths[i] + ri * HALF
+			_quad(
+				mb,
+				a,
+				b,
+				b + down,
+				a + down,
+				Vector2.ZERO,
+				Vector2.ZERO,
+				Vector2.ZERO,
+				Vector2.ZERO,
+				none,
+				none,
+				none,
+				none,
+				col,
+				tangents[i]
+			)
 		rim.append(mouths[i] - ri * asphalt)
 		rim.append(mouths[i] + ri * asphalt)
 		# The corner from arm i's high side round to arm j's low side.
@@ -297,7 +324,7 @@ static func junction(
 				if plaza.apron.contains(plaza.square_frame * point):
 					paved = true
 					break
-		var d := none if paved else Vector2(1.0, band_style)
+		var d := none if paved or skirt > SKIRT else Vector2(1.0, band_style)
 		for k in inner.size():
 			if k > 0:
 				rim.append(inner[k])
@@ -322,13 +349,13 @@ static func junction(
 				col,
 				Vector3.UP
 			)
-			var down := Vector3(0, -SKIRT, 0)
+			var down := Vector3(0, -skirt, 0)
 			var away := outer[k] - inner[k]
 			away.y = 0.0
 			_quad(
 				mb,
-				outer[k] + drop,
-				outer[k + 1] + drop,
+				outer[k] + drop + (lift if skirt > SKIRT else Vector3.ZERO),
+				outer[k + 1] + drop + (lift if skirt > SKIRT else Vector3.ZERO),
 				outer[k + 1] + down,
 				outer[k] + down,
 				Vector2(HALF, s),

@@ -74,6 +74,20 @@ func _init(depth: float, half_width: float, gates: PackedFloat32Array, shared: b
 		rows.append(Vector3(d, lo, hi))
 
 
+## A street angled toward the lot leaves less room for an inbound trailer
+## to straighten. Ease the inside edge into the canopy foot on that side.
+func flare_arrival(arm: Vector3) -> void:
+	if central or arm.x >= 0 or arm.z <= 0 or arm.z >= canopy:
+		return
+	var reach := minf(-rows[-1].y, absf(arm.x) + RoadGeometry.HALF_WIDTH + Layout.LANE_WIDTH)
+	for i in rows.size():
+		var row := rows[i]
+		if row.x <= arm.z or row.x >= canopy:
+			continue
+		var blend := smoothstep(arm.z, canopy, row.x)
+		rows[i].y = minf(row.y, lerpf(arm.x, -reach, blend))
+
+
 func contains(point: Vector3) -> bool:
 	if point.z < rows[0].x or point.z > rows[-1].x:
 		return false
