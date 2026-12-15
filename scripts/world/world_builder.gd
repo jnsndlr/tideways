@@ -73,6 +73,7 @@ const FENCES := [
 ]
 # (chain link's diamond mesh is a texture, which baking loses: left out for now)
 const FENCE_SPAN := 2.4
+const StreetView = preload("res://scripts/world/street_view.gd")
 const DockKit := preload("res://scripts/world/dock_kit.gd")
 ## How much further the tall ship's marina runs its head, and how far her centre
 ## lies off its face.
@@ -89,6 +90,7 @@ var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_st
 
 var scenery: OpeningScenery
 var map: MapData
+var show_routes := false
 var grounding: RefCounted
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -1516,28 +1518,13 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	var stages := TownStreetSurface.stages(isl)
+	var stages := TownStreetSurface.stages(isl, show_routes)
 	for li in isl.street_plan.edges.size():
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
 			continue
-		var stage := stages[li]
-		node.visible = stage >= 0
-		(node.get_node("Road") as GeometryInstance3D).set_instance_shader_parameter(
-			"road_stage", float(maxi(stage, 0))
-		)
-		(node.get_node("Lamps") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
-		if node.has_meta("glow"):
-			(node.get_meta("glow") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
-	for key: Vector2i in junction_nodes:
-		if key.x != isl.id:
-			continue
-		var j: Array = junction_nodes[key]
-		var best := -1
-		for li: int in j[1]:
-			best = maxi(best, stages[li])
-		(j[0] as MeshInstance3D).visible = best >= 0
-		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
+		StreetView.set_stage(node, stages[li])
+	StreetView.refresh_junctions(isl.id, junction_nodes, stages)
 
 
 func _build_roads() -> void:
@@ -1617,14 +1604,7 @@ func _build_roads() -> void:
 			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1, isl.plaza)
 			if isl.plaza:
 				grounding.surface.add(lane_mb.verts)
-			var node := Node3D.new()
-			node.name = "Street_%d_%d" % [isl.id, li]
-			node.visible = false
-			var rmi := MeshInstance3D.new()
-			rmi.name = "Road"
-			rmi.mesh = lane_mb.commit(road_mat)
-			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.add_child(rmi)
+			var node := StreetView.create(isl.id, li, lane_mb.commit(road_mat))
 			root.add_child(node)
 			street_nodes[Vector2i(isl.id, li)] = node
 		if isl.plaza:
