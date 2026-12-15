@@ -174,10 +174,18 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 	if not choice.lane:
 		return false
 	var path := arrival_path(selected - selected % gate_count + choice.gate, car)
+	var original := path
+	var approach_time := 0.
+	if long_vehicle and term.town.freight_turn.is_finite():
+		path = freight_path(original, term.town.freight_turn)
+		approach_time = (
+			(RoadGeometry.length_of(original) - RoadGeometry.length_of(path)) / car.speed
+		)
 	choice.finish_path(path, term, long_vehicle)
 	path = term.town.plaza.place_square_arrival(path, car.length, car.center_offset)
 	# Fresh demand can share the street origin with a truck released this tick.
-	if not _clear(car, path):
+	var origin := original if approach_time > 0. else path
+	if not car.road_traffic.entry_clear(car, origin[0], origin[1]):
 		return false
 	if waiting.has(car):
 		blocked.append(choice.lane)
@@ -185,23 +193,8 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 		term.sim.traffic.add_child(car)
 	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)
 	term.depart_for_lot(car, choice.lane, path)
-	return true
-
-
-## A turn becoming available does not imply that the feeder street is clear.
-static func _clear(car: Vehicle, path: PackedVector3Array) -> bool:
-	var axis := (path[1] - path[0]).normalized()
-	var nose := path[0] + axis * (car.length * .5 + car.center_offset)
-	var tail := nose - axis * car.length
-	for other in car.road_traffic.nearby(nose, 80.0 * 80.0):
-		var back := other.tail_position()
-		var front := (
-			other.global_position
-			+ other.global_basis.z.normalized() * (other.length * .5 + other.center_offset)
-		)
-		var points := Geometry3D.get_closest_points_between_segments(tail, nose, back, front)
-		if points[0].distance_to(points[1]) < Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP:
-			return false
+	if approach_time > 0.:
+		car.defer_entry(approach_time)
 	return true
 
 
@@ -246,3 +239,30 @@ static func _tail_fits(line: PackedVector3Array, index: int, room: float) -> boo
 			return true
 		progress = behind
 	return false
+
+
+## Replace only the tight return through the marked junction. Through traffic
+## also passes that point, but its incoming and outgoing headings agree.
+static func freight_path(line: PackedVector3Array, turn: Vector3) -> PackedVector3Array:
+	const RUN_IN := Plan.SAMPLES + 4
+	if line.size() <= RUN_IN:
+		return line
+	var first := -1
+	var last := -1
+	for i in line.size() - RUN_IN:
+		if line[i].distance_squared_to(turn) < 144.:
+			if first < 0:
+				first = i
+			last = i
+	if first < 1 or last <= first or last + 1 >= line.size():
+		return line
+	var approach := (line[first] - line[first - 1]).normalized()
+	var departure := (line[last + 1] - line[last]).normalized()
+	if approach.dot(departure) > .5:
+		return line
+	var run := line.slice(line.size() - RUN_IN)
+	var across := (run[1] - run[0]).cross(Vector3.UP).normalized()
+	# Leave the outer tyres on asphalt, easing back before the reader.
+	for i in 25:
+		run[i] -= across * .36 * (1. - smoothstep(10, 25, i))
+	return run
