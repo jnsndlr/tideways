@@ -20,14 +20,32 @@ func _run() -> void:
 	var live := _network()
 	_empty_queues(live)
 	var port: Terminal = live.terminals[0]
-	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	# The same sharp turn feeds every reader. Drive the production admission
+	# path, including the travel time to the covered entrance.
+	var paths := port.admissions.paths
+	paths.clear()
+	for gate in port.town.plaza.gates:
+		paths.append(
+			PackedVector3Array(
+				[
+					Vector3.LEFT * 80,
+					Vector3.LEFT * 4,
+					Vector3.ZERO,
+					Vector3.FORWARD * 5,
+					Vector3.FORWARD * 80,
+					port.lot_point(gate, Layout.LOT_BACK)
+				]
+			)
+		)
+	port.admissions.street_count = paths.size()
 	var rig := VehicleFactory.from_parts(true, "tractor_classic", 1, "trailer_carhauler", 1)
 	rig.road_traffic = live.road_traffic
 	live.traffic.add_child(rig)
 	rig.dest = port.lane_keys()[0]
-	lane.reserve_arrival(rig.get_instance_id(), rig.slots, false)
-	port.depart_for_lot(rig, lane, PackedVector3Array([Vector3.ZERO, Vector3.BACK * 100.]))
-	rig.defer_entry(2.)
+	check(port.admissions.request(port, rig, 0), "Accept articulated delivery")
+	check(rig.pending_entry and rig.delay > .5, "Preserve upstream travel time")
+	var spawn := rig.position
+	var travel := rig.delay
 	rig.advance_service(.5)
 	var saved := _save(live)
 	var fresh := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
@@ -43,8 +61,9 @@ func _run() -> void:
 			var car := VehicleFactory.from_parts(false, "sedan_boxy", 0)
 			car.road_traffic = sim.road_traffic
 			sim.traffic.add_child(car)
-			car.drive(PackedVector3Array([Vector3.BACK * 50.]))
-			for tick in 30:
+			car.position = spawn
+			car.drive(PackedVector3Array([spawn + Vector3.BACK * 50.]))
+			for tick in ceili(travel * 10) + 2:
 				truck.advance_service(.1)
 			check(truck.pending_entry, "Occupied entrance stays blocked")
 			car.free()

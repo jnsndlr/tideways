@@ -47,6 +47,7 @@ func align(term: Terminal) -> void:
 	for truck: Vehicle in waiting.keys():
 		var index := waiting[truck]
 		waiting[truck] = (index / width) * gates.size() + mini(index % width, gates.size() - 1)
+	plan.apron.extensions = term.town.plaza.apron.extensions
 	term.town.plaza = plan
 	term.refresh_road_paths()
 
