@@ -108,6 +108,7 @@ if [[ $suite == traffic ]]; then
   check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
+  check reader-priority test --fixed-fps 30 --script tests/traffic/reader_priority_test.gd
   check lot-lanes test --fixed-fps 30 --script tests/traffic/lot_lanes_test.gd
   check lane-sharing test --fixed-fps 30 --script tests/traffic/lane_sharing_test.gd -- --scenario=lane_sharing
   check schedule-edit test --fixed-fps 30 --script tests/traffic/schedule_edit_test.gd

@@ -4,6 +4,7 @@ const View = preload("res://scripts/world/northpoint_plaza.gd")
 
 
 func _initialize() -> void:
+	_check_street_corners()
 	var count := 0
 	for depth in [12., 18., 26., 40.]:
 		for width in [72., 90., 150.]:
@@ -57,3 +58,26 @@ func _initialize() -> void:
 				count += 1
 	print("Closure layouts ", count)
 	finish()
+
+
+func _check_street_corners() -> void:
+	var plan := Plan.new()
+	plan.build(StreetPlan.new(), StreetPlan.new(), Vector3.ZERO, Vector3.BACK * 26, Vector3.BACK)
+	var directions := PackedVector3Array(
+		[Vector3.LEFT, Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD]
+	)
+	var mouths := PackedVector3Array()
+	var styles: Array[int] = []
+	for direction in directions:
+		mouths.append(direction * 9.0)
+		styles.append(RoadMesh.Style.CORE_WALK)
+	for pilot in [false, true]:
+		var mesh := MeshBuilder.new()
+		RoadMesh.junction(
+			mesh, Vector3.ZERO, mouths, directions, styles, Color.WHITE, 1, plan if pilot else null
+		)
+		var sidewalk := false
+		for i in mesh.verts.size():
+			if mesh.verts[i].z < 0 and mesh.uv2s[i].x > 0 and plan.apron.contains(mesh.verts[i]):
+				sidewalk = true
+		check(sidewalk != pilot, "Only the pilot paves the opposite kerbs inside its footprint")
