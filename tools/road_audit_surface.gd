@@ -6,16 +6,20 @@ const Plaza = preload("res://scripts/world/northpoint_plaza.gd")
 const CELL := 6.0
 const COVER_TOLERANCE := 0.05
 var cells := {}
+var grounding: Ground
 var _terrain: Terrain
 
 
-func _init(data: MapData = null, terrain: Terrain = null) -> void:
+func _init(data: MapData = null, terrain: Terrain = null, show_routes := false) -> void:
 	_terrain = terrain
 	if not data:
 		return
 	var builder := WorldBuilder.new(data, terrain)
 	builder.root = Node3D.new()
 	builder.grounding = Ground.new()
+	builder.show_routes = show_routes
+	if show_routes:
+		grounding = builder.grounding
 	builder._build_roads()
 	for town in data.towns:
 		builder.refresh_streets(town)
