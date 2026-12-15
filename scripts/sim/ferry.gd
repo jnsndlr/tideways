@@ -246,6 +246,7 @@ var _tracking := false
 var _waiting_for: Ferry = null  # holding off a corridor this ferry has reserved
 var _giving_way := false  # (holding in at the dock for _waiting_for to come in)
 var _base_xf := Transform3D.IDENTITY
+var _lie_fit := FerryLanding.GuideFit.new()
 var _runs := {}  # "route id|at_a" -> _corridor_runs() for that direction
 # Route curves run between where a 90 m hull's centre lies docked
 # (Layout.DOCK_U); a shorter one docks this much further in at both ends, a
@@ -1606,24 +1607,22 @@ func _let_go_of_slip() -> void:
 			w.target = 0.0
 
 
-## A fender's face (`f`) in her unswung frame: x across her (signed), z along her.
-func _fender_local(g: SlipGuides, f: SlipGuides.Fender) -> Vector3:
-	return (
-		_straight_xf().affine_inverse() * (g.global_transform * Vector3(f.side * f.face, 0.0, f.u))
-	)
-
-
 ## How far she swings to lie against the dolphins on the side the tide sets her: until
 ## the first fender that side she reaches has her LIE_PRESS into it.
 func _lie_target(g: SlipGuides) -> float:
-	var sea := 1.0 if voyage.minus_end_at_port() else -1.0
+	var minus := voyage.minus_end_at_port()
+	var tide := here().lie_side()
+	if _lie_fit.matches(g, fc, _base_xf, landing.askew, minus, tide):
+		return _lie_fit.angle
+	var sea := 1.0 if minus else -1.0
 	var pivot_z := -sea * fc.half_length
 	# The tide's side of the slip, as a side of her.
 	var across := _base_xf.basis.inverse() * (g.global_basis * Vector3.RIGHT)
-	var side := signf(across.x) * here().lie_side()
+	var side := signf(across.x) * tide
 	var best := INF
+	var unswung := _straight_xf().affine_inverse()
 	for f in g.fenders:
-		var at := _fender_local(g, f)
+		var at := unswung * (g.global_transform * Vector3(f.side * f.face, 0.0, f.u))
 		var arm := at.z - pivot_z
 		if signf(at.x) != side or arm * sea < 6.0:
 			continue
@@ -1645,6 +1644,7 @@ func _lie_target(g: SlipGuides) -> float:
 			if _max_wall_pen(g, best) <= WALL_GIVE:
 				break
 			best *= 0.85
+	_lie_fit.record(g, fc, _base_xf, landing.askew, minus, tide, best)
 	return best
 
 
