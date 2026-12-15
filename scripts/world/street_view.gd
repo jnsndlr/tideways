@@ -89,14 +89,60 @@ func build_lanes(
 		)
 		# Plan streets are their own nodes, hidden until a lot along them builds and
 		# paved by stages as it fills (refresh_streets).
+		var rise: float = plan.edges[li].get("raise_by", 0.0) if by_plan and store_grades else 0.0
 		var lane_mb := MeshBuilder.new()
 		RoadMesh.strip(
-			lane_mb, line, RoadMesh.ASPHALT_COLOR, lane_style, show, t0, length - t1, isl.plaza
+			lane_mb,
+			line,
+			RoadMesh.ASPHALT_COLOR,
+			lane_style,
+			show,
+			t0,
+			length - t1,
+			isl.plaza,
+			Callable(),
+			RoadMesh.SKIRT + rise
 		)
 		if isl.plaza or store_grades:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
 		if store_grades:
-			_frontages[Vector2i(isl.id, li)] = Frontage.new(line, lane_style, show, t0, length - t1)
+			_frontages[Vector2i(isl.id, li)] = Frontage.new(
+				line, lane_style, show, t0, length - t1, rise
+			)
 		root.add_child(node)
 		street_nodes[Vector2i(isl.id, li)] = node
+
+
+static func junction_arms(
+	plan: StreetPlan, lot_road: PackedVector3Array, lot_style: int, zone_style: Array
+) -> Dictionary:
+	# node → [centre, arms, keys]: key "li_end" names which street end each arm is.
+	var at := {}
+	if lot_road.size() > 2:
+		var sqn := 0
+		var end := lot_road[lot_road.size() - 1]
+		for i in plan.nodes.size():
+			if plan.nodes[i].distance_to(end) < plan.nodes[sqn].distance_to(end):
+				sqn = i
+		at[sqn] = [
+			end,
+			[RoadGeometry.heading(lot_road, true)] as Array[Vector3],
+			["lot"],
+			[[lot_road, true, lot_style]]
+		]
+	for li in plan.edges.size():
+		var e: Dictionary = plan.edges[li]
+		var pts: PackedVector3Array = e.pts
+		if pts.size() < 2:
+			continue
+		for end: int in [0, 1]:
+			var n: int = e.a if end == 0 else e.b
+			if n < 0:
+				continue
+			if not at.has(n):
+				at[n] = [pts[0] if end == 0 else pts[pts.size() - 1], [] as Array[Vector3], [], []]
+			at[n][1].append(RoadGeometry.heading(pts, end == 1))
+			at[n][3].append([pts, end == 1, zone_style[e.zone]])
+			at[n][2].append("%d_%d" % [li, end])
+	return at
