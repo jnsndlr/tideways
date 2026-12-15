@@ -32,7 +32,8 @@ static func strip(
 	show: Callable,
 	start := 0.0,
 	stop := INF,
-	plaza: RefCounted = null
+	plaza: RefCounted = null,
+	skirt_depth := SKIRT
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -103,7 +104,7 @@ static func strip(
 				Vector3.UP
 			)
 		# Skirts down the outer edges.
-		var down := Vector3(0, -SKIRT, 0)
+		var down := Vector3(0, -skirt_depth, 0)
 		for k: int in [0, 3]:
 			if plaza and plaza.apron.contains(plaza.square_frame * ((row0[k] + row1[k]) * .5)):
 				continue

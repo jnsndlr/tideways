@@ -1613,7 +1613,7 @@ func _build_roads() -> void:
 			# paved by stages as it fills (refresh_streets).
 			var lane_mb := MeshBuilder.new()
 			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1, isl.plaza)
-			if isl.plaza:
+			if isl.plaza or store_grades:
 				grounding.surface.add(lane_mb.verts)
 			var node := StreetView.create(isl.id, li, lane_mb.commit(road_mat))
 			if store_grades:
@@ -1622,7 +1622,7 @@ func _build_roads() -> void:
 				)
 			root.add_child(node)
 			street_nodes[Vector2i(isl.id, li)] = node
-		if isl.plaza:
+		if isl.plaza or store_grades:
 			grounding.surface.add(mb.verts, first)
 		# Build lamps after indexing all streets, including future approaches.
 		for li in isl.road_lanes.size():
@@ -1719,7 +1719,7 @@ func _junctions(
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
 			RoadMesh.junction(jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza)
-			if plaza:
+			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
 			var jmi := MeshInstance3D.new()
 			jmi.name = "Junction_%d_%d" % [tid, n]

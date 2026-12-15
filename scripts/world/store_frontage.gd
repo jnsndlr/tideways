@@ -21,7 +21,12 @@ func _init(
 
 
 static func accepts(lot: MapData.TownLot) -> bool:
-	if lot.model != "mega_mart" or lot.store_drive.size() < 3 or not lot.completed:
+	if (
+		lot.kind != MapData.TownLot.Kind.BIG_BOX
+		or lot.model != "mega_mart"
+		or lot.store_drive.size() < 3
+		or not lot.completed
+	):
 		return false
 	var turn := lot.store_drive[-3]
 	var right := Vector3(cos(lot.yaw), 0, -sin(lot.yaw))
@@ -33,7 +38,10 @@ func refresh(node: Node3D, lot: MapData.TownLot, ground: RefCounted) -> void:
 	var line := grade(lot, _line)
 	var road := node.get_node("Road") as MeshInstance3D
 	var strip := MeshBuilder.new()
-	RoadMesh.strip(strip, line, WorldBuilder.ROAD, _style, _show, _start, _stop)
+	var depth := RoadMesh.SKIRT
+	for i in line.size():
+		depth = maxf(depth, RoadMesh.SKIRT + line[i].y - _line[i].y)
+	RoadMesh.strip(strip, line, WorldBuilder.ROAD, _style, _show, _start, _stop, null, depth)
 	road.mesh = strip.commit(road.mesh.surface_get_material(0))
 	ground.surface.add(strip.verts)
 	var patch := MeshInstance3D.new()
