@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	check_model_contacts()
 	for slope in [-.14, -.10, -.05, 0.0, .05, .10, .14]:
 		ground = Ground.new()
 		var a := Vector3(-20, -40 * slope, -40)
@@ -191,7 +192,8 @@ func check_single_contact() -> void:
 func check_grade_break(crossfall: float) -> void:
 	for key in VehicleSpec.TRAILERS:
 		var road := Ground.new()
-		var car := VehicleFactory.from_parts(true, "tractor_day", 1, key, 0)
+		var paint := 0 if crossfall < 0 else RoadVehicleModel.PAINTS.size() - 1
+		var car := VehicleFactory.from_parts(true, "tractor_day", 1, key, paint)
 		root.add_child(car)
 		car.road_traffic.fit_wheels = road.fit
 		var tow := car.trailer.get_child(0) as MeshInstance3D
@@ -222,6 +224,7 @@ func check_grade_break(crossfall: float) -> void:
 				check(absf(gap) < .025, key + " road contact " + str(gap))
 				touching += 1
 		check(touching > 0 and total == original.get_faces().size(), "Keep all triangles")
+		check_parts(tow, original)
 		check_bogie_restore(car, road, tow)
 		car.entering_lot = false
 		car.advance_service(.01)
@@ -230,7 +233,7 @@ func check_grade_break(crossfall: float) -> void:
 
 
 func check_bogie_restore(car: Vehicle, road: RefCounted, tow: MeshInstance3D) -> void:
-	var copy := VehicleFactory.from_parts(true, car.model, 1, car.trailer_model, 0)
+	var copy := VehicleFactory.from_parts(true, car.model, 1, car.trailer_model, car.trailer_paint)
 	copy.transform = car.transform
 	copy.restore_drive_motion(car.drive_motion())
 	copy.entering_lot = true
@@ -254,3 +257,37 @@ func check_bogie_restore(car: Vehicle, road: RefCounted, tow: MeshInstance3D) ->
 		copy.advance_service(.01)
 		check(other.get_child_count() == 0 and a.transform == before, "Independent suspension")
 	copy.free()
+
+
+## Compare the unpainted source with complete drawn meshes, including lights
+## and both painted and fixed trailers. A new asset must still carry tyres.
+func check_model_contacts() -> void:
+	for key: String in VehicleData.VARIANTS:
+		for paint in [0, RoadVehicleModel.PAINTS.size() - 1]:
+			var mesh := RoadVehicleModel.body_mesh(key, paint)
+			var low := mesh.get_aabb().position.y
+			var expected := Vector3(INF, -INF, low)
+			for surface in mesh.get_surface_count():
+				for p: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					if p.y <= low + .02:
+						expected.x = minf(expected.x, p.z)
+						expected.y = maxf(expected.y, p.z)
+			check(expected.is_finite() and expected.x < expected.y, key + " has wheel contacts")
+			check(ground.axles(key, mesh) == expected, key + " matches the rendered tyres")
+
+
+func check_parts(tow: MeshInstance3D, original: Mesh) -> void:
+	var source := original.surface_get_arrays(0)
+	var indices := PackedInt32Array()
+	for part: MeshInstance3D in tow.get_parent().find_children("*", "MeshInstance3D", true, false):
+		var drawn := part.mesh.surface_get_arrays(0)
+		for attribute in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
+			check(drawn[attribute] == source[attribute], "Keep positions, normals and paint")
+		check(part.mesh.surface_get_material(0) == original.surface_get_material(0), "Same finish")
+		if drawn[Mesh.ARRAY_INDEX] != null:
+			indices.append_array(drawn[Mesh.ARRAY_INDEX])
+	indices.sort()
+	check(
+		indices == PackedInt32Array(range(source[Mesh.ARRAY_VERTEX].size())),
+		"Split once per vertex"
+	)
