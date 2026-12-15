@@ -70,6 +70,14 @@ func request(term: Terminal, car: Vehicle, selected: int, minute := term.sim.abs
 	return true
 
 
+## Count lost demand when the trip is abandoned, whether the truck was
+## waiting for dispatch or had already borrowed another destination's lane.
+func record_loss(term: Terminal, car: Vehicle) -> void:
+	term.turned_recent += 1.0
+	if car.is_truck and term.town and term.town.plaza:
+		left_today += 1
+
+
 func hold(car: Vehicle, selected: int) -> void:
 	# Keep the dispatch queue out of live road space. A stopped rig at the
 	# spawn point would be inside every subsequent vehicle from that street.
@@ -104,8 +112,7 @@ func retry(term: Terminal, minute := term.sim.abs_minutes()) -> void:
 	for car: Vehicle in waiting.keys():
 		if minute - car.lot_arrival >= WAIT_MINUTES:
 			waiting.erase(car)
-			left_today += 1
-			term.turned_recent += 1.0
+			record_loss(term, car)
 			car.free()
 			continue
 		if not term.lanes.has(car.dest):

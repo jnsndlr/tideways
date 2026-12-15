@@ -733,14 +733,14 @@ func _spawn_car(source := sim.rng, minute := sim.abs_minutes()) -> void:
 	if town.plaza:
 		var selected := int(source.randi() % admissions.paths.size())
 		if not admissions.request(self, car, selected, minute):
-			turned_recent += 1.0
+			admissions.record_loss(self, car)
 			car.queue_free()
 		return
 	var lane := _pick_lane(car.dest, car.slots)
 	if lane == null:
 		lane = _shared_lane(car.dest, car.slots)
 	if lane == null:
-		turned_recent += 1.0
+		admissions.record_loss(self, car)
 		car.queue_free()
 		return
 	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
@@ -1114,7 +1114,7 @@ func _redirect_guest(car: Vehicle) -> void:
 		own.reserve_arrival(car.get_instance_id(), car.slots, true)
 		car.drive(_lot_path(car.lane_v, own.v), arrive_at_lot.bind(own, true))
 	else:
-		turned_recent += 1.0
+		admissions.record_loss(self, car)
 		car.drive(_leave_path(car.lane_v), car.finish_road_exit)
 		car.approach(town)
 
