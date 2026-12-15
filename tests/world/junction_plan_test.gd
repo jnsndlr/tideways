@@ -4,6 +4,7 @@ const Plan = preload("res://scripts/map/terminal_junction.gd")
 
 
 func _initialize() -> void:
+	_check_grade_trial()
 	_check_street_growth()
 	var raw := StreetPlan.new()
 	raw.nodes = PackedVector3Array(
@@ -194,3 +195,55 @@ func _check_street_growth() -> void:
 	check(arrivals[0] == plan.movements[1].line, "New frontage activates its approach")
 	check(exits[0] == plan.movements[0].line, "Exit follows the new street")
 	check(plan.place_square_arrival(arrivals[0], 22, 0) == arrivals[0], "Keep the street turn")
+
+
+func _check_grade_trial() -> void:
+	const Trial = preload("res://scripts/world/street_grade_trial.gd")
+	check(Trial.select(123, {}) == null, "Default streets unchanged")
+	check(Trial.select(7, {"street-grades": ""}) == null, "Other seeds unchanged")
+	check(
+		Trial.select(123, {"street-grades": "", "terminal-pair": ""}) == null, "Do not mix pilots"
+	)
+	var town := MapData.Town.new()
+	town.id = 7
+	var plan := StreetPlan.new()
+	var end := Vector3(30, 3, 0)
+	plan.nodes = PackedVector3Array([Vector3.ZERO, end])
+	var points := PackedVector3Array([Vector3.ZERO, Vector3(5, .5, 0), Vector3(12, 1.2, 0), end])
+	plan.edges.append({"a": 0, "b": 1, "pts": points})
+	var reverse := points.duplicate()
+	reverse.reverse()
+	plan.edges.append({"a": 1, "b": 0, "pts": reverse})
+	plan.edges.append({"a": 1, "b": -1, "pts": reverse})
+	var key := Vector2i(7, 0)
+	var trial := Trial.new(key, Vector3.ZERO)
+	var view := trial.street_plan(town, plan)
+	check(view.edges[0].pts[1] == Vector3(5, 0, 0), "Level the crossing")
+	check(view.edges[1].pts[2] == Vector3(5, 0, 0), "Reverse arm shares the grade")
+	check(view.edges[0].pts[2].y > 0 and view.edges[0].pts[2].y < 1.2, "Blend into existing slope")
+	check(view.edges[0].pts[-1] == end and view.edges[2].pts == reverse, "Preserve links")
+	check(plan.edges[0].pts == points and plan.edges[1].pts == reverse, "Do not move traffic")
+	var terrain := Terrain.new(123, Terrain.CELL * 2)
+	terrain.h_grid.resize(25)
+	terrain.h_grid.fill(1.0)
+	terrain.pinned.resize(25)
+	terrain.pinned[13] = 1
+	var crossing := MeshInstance3D.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+		[Vector3(-6, 0, -6), Vector3(0, 0, 6), Vector3(12, 0, -6)]
+	)
+	crossing.mesh = ArrayMesh.new()
+	crossing.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var caps: Dictionary[int,float] = {}
+	var surface := preload("res://scripts/world/road_surface.gd").new()
+	var joins := {key: [crossing, []]}
+	crossing.visible = false
+	trial.prepare({}, joins, terrain, caps, surface)
+	check(caps.is_empty(), "Ignore hidden crossings")
+	crossing.visible = true
+	trial.prepare({}, joins, terrain, caps, surface)
+	check(caps.has(12) and caps[12] < 0 and not caps.has(13), "Clear pavement but preserve pads")
+	check(terrain.h_grid[12] == 1.0, "No change to terrain used by simulation")
+	crossing.free()

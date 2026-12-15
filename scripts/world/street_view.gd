@@ -2,6 +2,13 @@ extends RefCounted
 ## A street and its lamps appear in stages. A junction inherits the most
 ## advanced surface among the connected streets.
 const Frontage = preload("res://scripts/world/store_frontage.gd")
+# road_lanes holds the plan's edges in order: each street's zone picks its look.
+const ZONE_STYLES := [
+	RoadMesh.Style.CORE_WALK,
+	RoadMesh.Style.CORE_WALK,
+	RoadMesh.Style.DASHED,
+	RoadMesh.Style.CORE_WALK
+]
 var _frontages: Dictionary[Vector2i, Frontage] = {}
 
 
