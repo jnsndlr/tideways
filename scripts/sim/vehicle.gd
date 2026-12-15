@@ -448,6 +448,18 @@ func _room_ahead() -> float:
 				room = minf(room, _parking_room(o))
 		if entering_lot and o.entering_lot:
 			room = minf(room, _returning_nose_room(o))
+		if (
+			plaza
+			and entering_lot
+			and o.is_leaving_terminal()
+			and o.plaza == plaza
+			and plaza.trial_approach
+		):
+			room = minf(
+				room, StreetPriority.tail_room(_g_front, _g_fwd, o, o._g_front, o._g_tail, o._g_fwd)
+			)
+			if StreetPriority.yield_at_bend(true, _g_front, _g_fwd, o, o._g_fwd):
+				room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
 		if plaza and entering_lot and o.entering_lot:
 			room = minf(room, Crossing.reader_room(self, o, _g_fwd))
 			room = minf(room, StreetPriority.merge_room(self, o, _g_fwd, o._g_fwd))
@@ -458,6 +470,12 @@ func _room_ahead() -> float:
 		elif is_nan(_parking_yaw):
 			if plaza and o.entering_lot and is_leaving_terminal():
 				room = minf(room, StreetPriority.room(self, o, _g_fwd, o._g_fwd))
+				if (
+					plaza.trial_approach
+					and o.plaza == plaza
+					and StreetPriority.yield_at_bend(false, _g_front, _g_fwd, o, o._g_fwd)
+				):
+					room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
 			var approaching := entering_lot and path.size() > 1 and o.entering_lot
 			var at_booths := approaching and o.path.size() == 1
@@ -777,6 +795,12 @@ func _plaza_step(step: float) -> float:
 	const RANGE_SQUARED := 70.0 * 70.0
 	for other in road_traffic.nearby(_g_front, RANGE_SQUARED):
 		if other == self or other.plaza != plaza or other.is_queued_for_deletion():
+			continue
+		if plaza.trial_approach and entering_lot and plaza.compact and other.entering_lot:
+			if Crossing.turning_in(
+				frame * other._g_front, frame * other._g_tail, other.path.size()
+			):
+				return maxf(0, gap)
 			continue
 		if entering_lot:
 			if not other.is_leaving_terminal():

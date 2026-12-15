@@ -58,6 +58,20 @@ func take_initial_entry() -> Entry:
 	return requested
 
 
+## Select only the reviewed fixture for this isolated road experiment.
+func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) -> void:
+	generator.approach_site = ""
+	if not values.has("uphill-roads"):
+		return
+	if authored:
+		if seed_value == 6839 and generator.town_lots_cache_path.contains("main_story-opening"):
+			generator.approach_site = "Cattle Head Point"
+	elif seed_value == 123:
+		generator.approach_site = "Bramble Bay"
+	elif seed_value == 42:
+		generator.approach_site = "Orca Point"
+
+
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
 	if values.has("tern-exit") and map.map_seed == 123:
@@ -70,9 +84,16 @@ func prepare_terminal_pilot(map: MapData) -> void:
 		for town in map.terminal_towns():
 			town.trial_store_access = true
 	var pair := values.has("terminal-pair")
+	if values.has("uphill-roads"):
+		for town in map.dock_towns():
+			if town.street_plan and town.street_plan.trial_approach:
+				preload("res://scripts/sim/plaza_admissions.gd").prepare_uphill(town)
 	if map.map_seed == 123 and (pair or values.has("northpoint-plaza")):
 		for town in map.terminal_towns():
-			if town.name == "Northpoint" or (pair and town.name == "Bramble Bay"):
+			if (
+				town.name == "Northpoint"
+				or (pair and town.name == "Bramble Bay" and not town.plaza)
+			):
 				var junction = preload("res://scripts/map/terminal_junction.gd").new()
 				junction.build_for_town(town)
 				if not junction.movements.is_empty() and junction.short_arms.is_empty():

@@ -68,12 +68,20 @@ static func strip(
 	var xs: Array[float] = [-HALF, -ASPHALT_HALF, ASPHALT_HALF, HALF]
 	var drops: Array[float] = [SHOULDER_DROP, 0.0, 0.0, SHOULDER_DROP]
 	var flare := _approach_widths(points, centres, plaza, style)
+	var side: int = plaza.truck_corner.shoulder_side(points) if plaza and plaza.truck_corner else 0
+	var run := RoadGeometry.length_of(points) if side < 0 else 0.
 	for i in centres.size() - 1:
 		var row0: Array[Vector3] = []
 		var row1: Array[Vector3] = []
 		for k in 4:
 			var v0 := signf(xs[k]) * flare[i] if k == 1 or k == 2 else xs[k]
 			var v1 := signf(xs[k]) * flare[i + 1] if k == 1 or k == 2 else xs[k]
+			if side > 0 and k >= 2:
+				v0 += plaza.truck_corner.shoulder(along[i])
+				v1 += plaza.truck_corner.shoulder(along[i + 1])
+			elif side < 0 and k < 2:
+				v0 -= plaza.truck_corner.shoulder(run - along[i])
+				v1 -= plaza.truck_corner.shoulder(run - along[i + 1])
 			row0.append(centres[i] + rights[i] * v0 + Vector3(0, -drops[k], 0))
 			row1.append(centres[i + 1] + rights[i + 1] * v1 + Vector3(0, -drops[k], 0))
 		var d0 := Vector2(show.call(along[i]), style)
@@ -294,6 +302,19 @@ static func junction(
 		var outer := _corner(
 			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], street_bend
 		)
+		if (
+			plaza
+			and plaza.truck_corner
+			and centre.is_equal_approx(plaza.truck_corner.center)
+			and tangents[i].dot(plaza.truck_corner.outward) > .95
+			and tangents[j].dot(plaza.truck_corner.inbound) > .95
+		):
+			for k in inner.size():
+				var u := float(k) / (inner.size() - 1)
+				var delta: Vector3 = plaza.truck_corner.flare(u, tangents[i])
+				inner[k] += delta
+				outer[k] += delta
+			rim[-1] = inner[0]
 		var s := 0.0
 		# A pilot apron can also reach the opposite kerb. Do not leave
 		# isolated triangles of sidewalk in the turning area.
