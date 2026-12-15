@@ -176,3 +176,43 @@ static func tail_room(
 	if ahead <= 0. or ahead >= 13. or (center - tail).dot(heading) <= -3.:
 		return INF
 	return maxf(0., ahead - HALF)
+
+
+## For approaches to the same terminal, compare distance left to the booth.
+## A car already rounding a short bend can be across the follower's route
+## before their headings align. Trace the route instead of the current tangent.
+static func inbound_room(car: Vehicle, other: Vehicle) -> float:
+	if car.trailer or other.trailer or car.path.size() < 3 or other.path.size() < 3:
+		return INF
+	if car.position.distance_squared_to(other.position) > 24. * 24.:
+		return INF
+	var fwd := car.transform.basis.z.normalized()
+	var other_fwd := other.transform.basis.z.normalized()
+	if fwd.dot(other_fwd) >= Vehicle.SAME_WAY:
+		return INF
+	var mine := _remaining(car)
+	var theirs := _remaining(other)
+	if mine < theirs or (mine == theirs and car.position < other.position):
+		return INF
+	var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_WIDTH * .5
+	var from := car.position
+	var distance := 0.
+	for to in car.path:
+		var nearest := Geometry3D.get_closest_point_to_segment(other.position, from, to)
+		var clearance := gap * gap - nearest.distance_squared_to(other.position)
+		if clearance > 0.:
+			return maxf(0., distance + from.distance_to(nearest) - sqrt(clearance))
+		distance += from.distance_to(to)
+		if distance > 22.:
+			break
+		from = to
+	return INF
+
+
+static func _remaining(car: Vehicle) -> float:
+	var prev := car.position
+	var remaining := 0.
+	for i in car.path.size() - 2:
+		remaining += prev.distance_to(car.path[i])
+		prev = car.path[i]
+	return remaining

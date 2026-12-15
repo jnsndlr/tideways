@@ -118,9 +118,10 @@ if [[ $suite == traffic ]]; then
   check uphill-road test --script tests/traffic/uphill_road_test.gd
   check uphill-continue test --fixed-fps 30 --script tests/session/uphill_continue_test.gd -- --uphill-roads
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
+  check inbound-merge-continue test --script tests/session/inbound_merge_continue_test.gd
   check plaza-exit-pavement test --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
   check tern-lots test --script tests/traffic/tern_lots_test.gd
-  check tern-exit-continue test --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --seed=123 --tern-exit
+  check tern-exit-continue test --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --seed=123 --tern-exit --tern-merge
   check street-bend test --fixed-fps 30 --script tests/traffic/street_bend_test.gd
   check tanker-pavement test --fixed-fps 30 --script tests/traffic/tanker_pavement_test.gd -- --seed=123 --terminal-pair
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd

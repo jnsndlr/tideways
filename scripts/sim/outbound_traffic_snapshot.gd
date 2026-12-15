@@ -100,7 +100,7 @@ static func _valid(row: Variant, sim: Simulation, previous: int, moving: int, in
 		if not row.road_site is String:
 			return false
 		var site := sim.map.town_by_key(row.road_site)
-		if site == null or not site.plaza:
+		if site == null or not (site.plaza or site.trial_merge):
 			return false
 	if row.destination != "" and sim.map.town_by_key(row.destination) == null:
 		return false
