@@ -76,7 +76,7 @@ func _process(_dt: float) -> bool:
 
 func index_meshes(lot: MapData.TownLot) -> void:
 	for node in game.builder.root.get_children():
-		if not node.visible:
+		if not node is Node3D or not node.visible:
 			continue
 		if node.name.begins_with("Street_") or node.name.begins_with("Junction_"):
 			for road in [node] if node is MeshInstance3D else node.get_children():
