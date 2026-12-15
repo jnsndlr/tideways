@@ -88,6 +88,16 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SUITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'traffic' || 'fast' }}
         run: bash tools/fast_ci.sh "$SUITE" "$SHARD"
+      - name: Compare seven road layouts
+        if: "!cancelled() && matrix.shard == 'all'"
+        run: bash tools/check_road_layouts.sh "$RUNNER_TEMP/road-layouts.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled() && matrix.shard == 'all'"
+        with:
+          name: road-layouts
+          path: ${{ runner.temp }}/road-layouts.log
+          if-no-files-found: error
+          retention-days: 7
       - name: Compare the CPU budget with the PR base
         if: failure() && github.event_name == 'pull_request' && steps.game.outputs.frame_budget_exceeded == 'true'
         timeout-minutes: 8
