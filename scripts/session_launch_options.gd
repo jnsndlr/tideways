@@ -7,10 +7,12 @@ enum Entry { MENU, MAIN_MAP, SANDBOX }
 var models: ModelSelection
 var simulation: SimulationLaunchSettings
 var values: Dictionary[String, String] = {}
+var _with_audio: bool
 var _initial_entry := Entry.MENU
 
 
 func _init(arguments: PackedStringArray) -> void:
+	_with_audio = "--with-audio" in arguments
 	models = ModelSelection.new(arguments)
 	var raw_sizes := ""
 	var force_sizes := false
@@ -36,6 +38,11 @@ func _init(arguments: PackedStringArray) -> void:
 		traffic_profile(models, ResourceLoader.exists(ModelSelection.ROAD_VEHICLES))
 	)
 	values.make_read_only()
+
+
+## Local release playtests use a preset feature. Shipping releases follow player settings.
+func mute_development_audio(debug_build: bool, playtest: bool) -> bool:
+	return (debug_build or playtest) and not _with_audio
 
 
 static func traffic_profile(selection: ModelSelection, has_art: bool) -> VehicleSpec.Profile:

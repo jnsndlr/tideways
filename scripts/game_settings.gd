@@ -87,4 +87,12 @@ static func _apply(bus: String) -> void:
 	var i := AudioServer.get_bus_index(bus)
 	var v := volume(bus)
 	AudioServer.set_bus_volume_linear(i, v)
-	AudioServer.set_bus_mute(i, v <= 0.001)
+	var muted := v <= 0.001
+	if bus == "Master":
+		muted = (
+			muted
+			or Scenes.launch_options.mute_development_audio(
+				OS.is_debug_build(), OS.has_feature("tideways_playtest")
+			)
+		)
+	AudioServer.set_bus_mute(i, muted)
