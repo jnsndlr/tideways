@@ -5,6 +5,7 @@ extends Node3D
 ## tows a trailer that pivots on its fifth wheel: the trailer's axles
 ## are dragged along after the hitch, so a rig cuts inside on the turns.
 
+const StreetPriority = preload("res://scripts/sim/street_priority.gd")
 const Crossing = preload("res://scripts/sim/plaza_priority.gd")
 
 ## Spacing of queued and parked vehicles (ferry rows; terminal queues are a little
@@ -412,11 +413,15 @@ func _room_ahead() -> float:
 			continue
 		if entering_lot and o.entering_lot:
 			room = minf(room, _returning_nose_room(o))
+		if plaza and entering_lot and o.entering_lot:
+			room = minf(room, Crossing.reader_room(self, o, _g_fwd))
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
 			if entering_lot and o.entering_lot and path.size() > 1 and o.path.size() > 1:
 				room = minf(room, _turn_room(o))
 		elif is_nan(_parking_yaw):
+			if plaza and o.entering_lot and is_leaving_terminal():
+				room = minf(room, StreetPriority.room(self, o, _g_fwd, o._g_fwd))
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
 			var approaching := entering_lot and path.size() > 1 and o.entering_lot
 			var at_booths := approaching and o.path.size() == 1

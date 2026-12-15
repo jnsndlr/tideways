@@ -106,7 +106,9 @@ if [[ $suite == traffic ]]; then
   check northpoint-crossing test --fixed-fps 30 --script tests/traffic/northpoint_crossing_test.gd
   check plaza-trailer-sweep test --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd
   check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
+  check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
+  check reader-priority test --fixed-fps 30 --script tests/traffic/reader_priority_test.gd
   check lot-lanes test --fixed-fps 30 --script tests/traffic/lot_lanes_test.gd
   check lane-sharing test --fixed-fps 30 --script tests/traffic/lane_sharing_test.gd -- --scenario=lane_sharing
   check schedule-edit test --fixed-fps 30 --script tests/traffic/schedule_edit_test.gd
@@ -194,6 +196,7 @@ check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
+check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
