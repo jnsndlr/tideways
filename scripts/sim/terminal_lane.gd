@@ -95,3 +95,16 @@ static func for_boarding(candidates: Array, fits: Callable, priority := Callable
 static func missed_arrival(id: int) -> float:
 	var car := instance_from_id(id) as Vehicle
 	return car.lot_arrival if car.missed_sailing else INF
+
+
+## A purchase adds its lane to the first group. Even with unchanged stops,
+## redistribute when a spare lane can give a shared destination its own queue.
+static func keep_groups(lanes: Dictionary, keys: Array[int]) -> bool:
+	if keys != lanes.keys():
+		return false
+	var empty := false
+	var spare := false
+	for group in lanes.values():
+		empty = empty or group.is_empty()
+		spare = spare or group.size() > 1
+	return not (empty and spare)
