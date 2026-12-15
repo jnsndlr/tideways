@@ -40,10 +40,11 @@ static func parking_for(model: String) -> String:
 
 ## The store with its car park in front (+Z) and a foundation under the store.
 ## Returns [mesh, footprint Rect2 in store-local XZ, car park centre].
-static func mesh_of(model: String) -> Array:
-	if _meshes.has(model):
-		return _meshes[model]
-	var parking := parking_for(model)
+static func mesh_of(model: String, open_aisle := false) -> Array:
+	var key := model + "_open" if open_aisle else model
+	if _meshes.has(key):
+		return _meshes[key]
+	var parking := "parking_medium_open" if open_aisle else parking_for(model)
 	var store_path := "res://assets/models/retail_stores/%s.glb" % model
 	var park_path := "res://assets/models/retail_stores/%s.glb" % parking
 	var mb := MeshBuilder.new()
@@ -70,8 +71,8 @@ static func mesh_of(model: String) -> Array:
 	var mesh := mb.commit()
 	var bb := mesh.get_aabb()
 	var foot := Rect2(bb.position.x, bb.position.z, bb.size.x, at.z + park.end.z - bb.position.z)
-	_meshes[model] = [mesh, foot, at]
-	return _meshes[model]
+	_meshes[key] = [mesh, foot, at]
+	return _meshes[key]
 
 
 ## Reserves this town's big-box lots, building those its population already has.
@@ -287,8 +288,8 @@ static func level(terrain: Terrain, lot: MapData.TownLot) -> void:
 
 
 ## The finished store, car park and parked cars, as one node at the lot.
-static func spawn(lot: MapData.TownLot) -> Node3D:
-	var got := mesh_of(lot.model)
+static func spawn(lot: MapData.TownLot, open_aisle := false) -> Node3D:
+	var got := mesh_of(lot.model, open_aisle)
 	var node := Node3D.new()
 	node.name = "BigBox_%s_%d_%d" % [lot.model, roundi(lot.pos.x), roundi(lot.pos.z)]
 	node.transform = Transform3D(

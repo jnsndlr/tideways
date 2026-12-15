@@ -49,7 +49,11 @@ var lane_v := 0.0  # lateral lane position while queued at a terminal
 var lot_arrival := 0.0
 var missed_sailing := false
 ## True while driving from the road to a reserved holding lane.
-var entering_lot := false
+var entering_lot := false:
+	set(value):
+		entering_lot = value
+		if value and is_inside_tree():
+			_ground_visual()
 var length := 0.0  # bumper to bumper, rig included (game units)
 var slots := 1  # queue / deck slots it takes
 var dest := -1  # island id it is travelling to (-1: not set)

@@ -78,7 +78,7 @@ def builders():
     sign('LUMBER PICKUP', 20.65, -11.67, 4.82, .84, navy)
 
 
-def parking(columns, rows):
+def parking(columns, rows, planted_sides=(-1, 1)):
     pitch, stall, lane = 2.75, 5.1, 6.3
     block = 2*stall+lane
     depth = stall+lane if rows == 1 else rows//2*block
@@ -96,7 +96,7 @@ def parking(columns, rows):
         for i in range(columns):
             x = -width/2+(i+.5)*pitch
             box('Wheel stop', (x, head+direction*.62, .24), (1.55, .21, .20), sand)
-    for side in (-1, 1):
+    for side in planted_sides:
         x, y = side*(width/2+lane/2), depth/2-1
         box('Planted curb', (x, y, .25), (4.65, 1.54, .28), sand)
         box('Planting bed', (x, y, .4), (4.28, 1.22, .12), green)
@@ -116,6 +116,9 @@ for name, columns, rows, pos in [
     ('parking_large', 14, 4, (36, -30)),
 ]:
     export_model(name, lambda: parking(columns, rows), pos)
+
+# Leave the active driveway free of the planting bed and lamp.
+export_model('parking_medium_open', lambda: parking(8, 2, (1,)), (0, -52))
 
 # The neighborhood grocery gives the six-space lot a familiar scale.
 bpy.ops.import_scene.gltf(filepath=str(OUT/'saltwater_grocery.glb'))
