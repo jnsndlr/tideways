@@ -1696,7 +1696,15 @@ func _junctions(
 			# Leave room for a second bend at the other end of a short link.
 			for i in arms.size():
 				var length := RoadGeometry.length_of(at[n][3][i][0])
-				reach[i] = maxf(reach[i], minf(12.0, length * .4))
+				# Stop before a second turn changes the mouth tangent by over 18 degrees.
+				var extended := minf(12.0, length * .4)
+				var line: PackedVector3Array = at[n][3][i][0]
+				var reverse: bool = at[n][3][i][1]
+				var end := RoadGeometry.point_along(line, reverse, extended)
+				var direction := RoadGeometry.point_along(line, reverse, extended + 1.0) - end
+				direction.y = 0.0
+				if direction.normalized().dot(arms[i]) > .95:
+					reach[i] = maxf(reach[i], extended)
 		var mouths := PackedVector3Array()
 		var tangents := PackedVector3Array()
 		var styles: Array[int] = []
