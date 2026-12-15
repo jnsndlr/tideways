@@ -48,3 +48,48 @@ static func room(car: Vehicle, other: Vehicle, forward: Vector3, other_heading: 
 				0, offset.dot(forward) - nose - other.length * .5 - Vehicle.FOLLOW_GAP - 1.5
 			)
 	return INF
+
+
+## Two inbound approaches can merge before the normal following check
+## sees aligned headings. Leave the crossing clear for the nearer driver.
+static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3) -> float:
+	if car.plaza != other.plaza or car.trailer or other.trailer:
+		return INF
+	var facing := forward.dot(heading)
+	# Only shallow merges (up to 60 degrees) overlap the following corridor.
+	if facing < .5 or facing >= Vehicle.SAME_WAY:
+		return INF
+	var offset := other.global_position - car.global_position
+	if offset.length_squared() > 4 * LOOK_AHEAD * LOOK_AHEAD or absf(offset.y) > MAX_RISE:
+		return INF
+	var cross := forward.cross(heading).y
+	var ahead := offset.cross(heading).y / cross
+	var to_cross := offset.cross(forward).y / cross
+	if ahead < 0 or ahead > LOOK_AHEAD or to_cross < -other.length * .5 - Vehicle.FOLLOW_GAP:
+		return INF
+	# Break simultaneous arrivals by approach side, independent of object IDs.
+	if is_equal_approx(ahead, to_cross):
+		if cross > 0:
+			return INF
+	elif ahead < to_cross:
+		return INF
+	var meeting := car.global_position + ahead * forward
+	if not car.plaza.street_center(meeting).is_finite():
+		return INF
+	var exit := _exit_axis(car, meeting, forward)
+	var other_exit := _exit_axis(other, meeting, heading)
+	if exit.dot(other_exit) < .98 or maxf(exit.dot(forward), other_exit.dot(heading)) < .98:
+		return INF
+	return maxf(0, ahead - car.length * .5 - car.center_offset - HALF - Vehicle.FOLLOW_GAP)
+
+
+## Check that the two approaches actually join the same through street.
+## Rounded paths have different sample points even along the shared leg.
+static func _exit_axis(car: Vehicle, meeting: Vector3, approach: Vector3) -> Vector3:
+	var parent := car.get_parent_node_3d()
+	for point in car.path:
+		var offset := parent.to_global(point) - meeting
+		offset.y = 0
+		if offset.dot(approach) > 0 and offset.length_squared() >= 4 * HALF * HALF:
+			return offset.normalized()
+	return Vector3.ZERO

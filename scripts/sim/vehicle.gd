@@ -418,6 +418,7 @@ func _room_ahead() -> float:
 			room = minf(room, _returning_nose_room(o))
 		if plaza and entering_lot and o.entering_lot:
 			room = minf(room, Crossing.reader_room(self, o, _g_fwd))
+			room = minf(room, StreetPriority.merge_room(self, o, _g_fwd, o._g_fwd))
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
 			if entering_lot and o.entering_lot and path.size() > 1 and o.path.size() > 1:
