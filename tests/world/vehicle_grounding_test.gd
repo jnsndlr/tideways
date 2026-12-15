@@ -29,6 +29,7 @@ func run() -> void:
 		for cab in VehicleSpec.TRACTORS:
 			for tow in VehicleSpec.TRAILERS:
 				exercise(true, cab, tow, slope)
+	check_grade_break()
 	check_single_contact()
 	check_surface_exit()
 	print("Grounding cases ", cases, " worst wheel error ", worst)
@@ -184,3 +185,71 @@ func check_single_contact() -> void:
 	check(is_finite(road.surface.height(point)), "Rear contact remains on road")
 	check(absf(point.y + 2.0) < .01, "Anchor the covered wheel instead of the axle centre")
 	car.free()
+
+
+func check_grade_break() -> void:
+	for key in VehicleSpec.TRAILERS:
+		var road := Ground.new()
+		var car := VehicleFactory.from_parts(true, "tractor_day", 1, key, 0)
+		root.add_child(car)
+		car.road_traffic.fit_wheels = road.fit
+		var tow := car.trailer.get_child(0) as MeshInstance3D
+		var wheels := road.axles(key, tow.mesh)
+		var original := tow.mesh
+		var mid := (wheels.x + wheels.y) * .5
+		var start := tow.global_transform * Vector3(0, wheels.z, mid)
+		var a := Vector3(-8, 1.2, start.z - 8)
+		var b := Vector3(8, 1.2, start.z - 8)
+		var c := Vector3(8, -.6, start.z + 4)
+		var d := Vector3(-8, -.6, start.z + 4)
+		road.surface.add(PackedVector3Array([a, b, c, a, c, d]))
+		road.surface.add(
+			PackedVector3Array([Vector3(-15, 0, -5), Vector3(15, 0, -5), Vector3(0, 0, 15)])
+		)
+		car.drive(PackedVector3Array([Vector3(0, 0, 40)]))
+		car.entering_lot = true
+		car.advance_service(.001)
+		var touching := 0
+		var total := 0
+		for part: MeshInstance3D in car.trailer.find_children("*", "MeshInstance3D", true, false):
+			for p: Vector3 in part.mesh.get_faces():
+				total += 1
+				if p.y > .001:
+					continue
+				var point := part.global_transform * p
+				var gap := point.y - road.surface.height(point)
+				check(absf(gap) < .025, key + " road contact " + str(gap))
+				touching += 1
+		check(touching > 0 and total == original.get_faces().size(), "Keep all triangles")
+		check_bogie_restore(car, road, tow)
+		car.entering_lot = false
+		car.advance_service(.01)
+		check(tow.mesh == original and tow.get_child_count() == 0, "Reset for the deck")
+		car.free()
+
+
+func check_bogie_restore(car: Vehicle, road: RefCounted, tow: MeshInstance3D) -> void:
+	var copy := VehicleFactory.from_parts(true, car.model, 1, car.trailer_model, 0)
+	copy.transform = car.transform
+	copy.restore_drive_motion(car.drive_motion())
+	copy.entering_lot = true
+	copy.road_traffic = car.road_traffic
+	copy.resume_drive(Callable())
+	root.add_child(copy)
+	var other := copy.trailer.get_child(0) as MeshInstance3D
+	check(
+		tow.mesh == other.mesh and tow.get_child_count() == 1 and other.get_child_count() == 1,
+		"Share split geometry on Continue"
+	)
+	if tow.get_child_count() and other.get_child_count():
+		var a := tow.get_child(0) as MeshInstance3D
+		var b := other.get_child(0) as MeshInstance3D
+		check(
+			a.mesh == b.mesh and a.global_transform.is_equal_approx(b.global_transform),
+			"Same axle pose on Continue"
+		)
+		var before := a.transform
+		road.surface.cells.clear()
+		copy.advance_service(.01)
+		check(other.get_child_count() == 0 and a.transform == before, "Independent suspension")
+	copy.free()
