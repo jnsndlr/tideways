@@ -16,6 +16,13 @@ func run() -> void:
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
 	var found := false
 	for town in region.dock_towns():
+		if town.name == "Bramble Bay":
+			town.plaza = Plan.new()
+			town.plaza.build_for_town(town)
+			for truck in [false, true]:
+				for reverse in [false, true]:
+					for fps in [30, 60]:
+						_check_parking(town, truck, reverse, fps)
 		if town.name != "Northpoint":
 			continue
 		found = true
@@ -165,4 +172,76 @@ func _check_adjacent(town: MapData.Town, reverse: bool, fps: int) -> void:
 		waits > 0 and box.path.is_empty() and rig.path.is_empty(),
 		"Hold before turning and release both trucks"
 	)
+	frame.free()
+
+
+## Bramble Bay 1202 and 5365. Start while the first vehicle is leaving
+## the aisle and watch its tail rotate into the lane on the next drive.
+func _check_parking(town: MapData.Town, truck: bool, reverse: bool, fps: int) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var lead := VehicleFactory.from_parts(truck, "truck_tank" if truck else "pickup_fullsize", 0)
+	var next := VehicleFactory.from_parts(truck, "truck_box" if truck else "pickup_midsize", 0)
+	var order: Array[Vehicle] = [lead, next]
+	if reverse:
+		order.reverse()
+	for car in order:
+		car.road_traffic = traffic
+		frame.add_child(car)
+		car.speed = 20 if truck else 24
+	lead.position = Vector3(-465.5072, 9, -297.8905) if truck else Vector3(-466.2763, 9, -297.4567)
+	lead.rotation.y = atan2(.694484, -.719508) if truck else atan2(.840699, -.541502)
+	var spot := Vector3(-469.9691, 9, -307.0352) if truck else Vector3(-481.2647, 9, -329.0011)
+	lead.drive(
+		PackedVector3Array([Vector3(-465.3502, 9, -298.0532)]),
+		func(car: Vehicle) -> void: car.park_in_lane(spot, atan2(town.dock_dir.x, town.dock_dir.z))
+	)
+	next.position = (
+		Vector3(-458.954, 9.220757, -286.7083) if truck else Vector3(-468.4979, 9, -288.7599)
+	)
+	next.rotation.y = atan2(-.853687, -.520787) if truck else atan2(-.482524, -.875883)
+	var route := (
+		PackedVector3Array(
+			[
+				Vector3(-461.1035, 9.067101, -288.4862),
+				Vector3(-463.1743, 9, -291.5258),
+				Vector3(-464.6376, 9, -294.3716),
+				Vector3(-466.2776, 9, -294.9394),
+				Vector3(-512.8391, 9, -273.6327)
+			]
+		)
+		if truck
+		else PackedVector3Array(
+			[
+				Vector3(-469.9734, 9, -291.6277),
+				Vector3(-470.1648, 9, -292.3674),
+				Vector3(-469.5046, 9, -293.3307),
+				Vector3(-446.1412, 9, -307.9312)
+			]
+		)
+	)
+	next.drive(route.duplicate())
+	next.path = route
+	for car in order:
+		car.approach(town)
+		car.entering_lot = true
+	var hits := 0
+	for tick in fps:
+		var a := lead.transform
+		var b := next.transform
+		for car in order:
+			if not car.path.is_empty():
+				car.advance_service(4.0 / fps)
+		var end_a := lead.transform
+		var end_b := next.transform
+		for n in range(1, 13):
+			lead.transform = a.interpolate_with(end_a, n / 12.0)
+			next.transform = b.interpolate_with(end_b, n / 12.0)
+			if Samples.surfaces_intersect(lead, next):
+				hits += 1
+		lead.transform = end_a
+		next.transform = end_b
+	check(hits == 0, "Parking %s reverse %s rate %d hits %d" % [lead.model, reverse, fps, hits])
+	check(lead.path.is_empty() and next.path.is_empty(), "Both clear parking entrance")
 	frame.free()
