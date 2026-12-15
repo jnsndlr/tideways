@@ -84,7 +84,9 @@ if [[ $suite == traffic ]]; then
   check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
   check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows |
+    tee "$logs/road-traffic.log"
+  python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
   for exit_mode in menu quit; do
     for phase in "$exit_mode" reopen; do
