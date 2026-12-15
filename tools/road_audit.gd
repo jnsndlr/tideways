@@ -8,6 +8,7 @@ extends SceneTree
 
 const SurfaceAudit = preload("res://tools/road_audit_surface.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
+const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const WALK = RoadMesh.Style.CORE_WALK
 const ZONES = [WALK, WALK, RoadMesh.Style.DASHED, WALK]
@@ -221,6 +222,9 @@ func _region(label: String, generator: MapGenerator) -> MapData:
 ## Check reserved stores too, without opening their streets or changing service.
 ## BigBoxes.drive ends with the road turn, aisle entrance and parking point.
 func _store_access(town: MapData.Town, plan: StreetPlan, label: String) -> void:
+	var rig := VehicleFactory.from_parts(true, "tractor_longnose", 0, "trailer_container", 0)
+	var routes := Admissions.new()
+	routes.street_count = 0
 	for lot in town.growth_lots:
 		if lot.kind != MapData.TownLot.Kind.BIG_BOX:
 			continue
@@ -240,7 +244,15 @@ func _store_access(town: MapData.Town, plan: StreetPlan, label: String) -> void:
 		for spot in TownGround.street_lamp_spots(street, town.road_main_a[-1]):
 			if _blocks_aisle(spot[0], drive):
 				push_error("Lamp inside store aisle " + site)
+		routes.paths = Drives.new().arrivals_for_drive(town, drive)
+		if routes.paths.is_empty():
+			push_error("No store readers " + site)
+		for reader in routes.paths.size():
+			var fitted := routes.arrival_path(reader, rig)
+			if fitted.size() >= routes.paths[reader].size() or fitted.size() < 3:
+				push_error("No trailer space %s reader %d" % [site, reader])
 		print("DRIVEWAY|", site)
+	rig.free()
 
 
 func _blocks_aisle(post: Vector3, drive: PackedVector3Array) -> bool:

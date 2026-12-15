@@ -238,6 +238,27 @@ Northpoint from 29% to 35% through 1505–1506 (TID-507). It found none at
 508–509 or 1676–1677. Use `--cam=-2010.85,302.90,26,0,70` at 4× and three
 rendered frames per physics tick to see the pickups at one third of the turn.
 
+## Storefront clearance trial
+
+Use `--store-access` after the argument separator to fit the starting point
+of trucks and leave room at the store end of a shared exit. Add
+`--street-approaches` to show the connecting streets. Both flags are optional.
+Keep both settings the same when checking Continue.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/store_origin_test.gd
+godot --headless --audio-driver Dummy --script tests/traffic/store_frontage_sweep.gd
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --seed=32395 --store-access --street-approaches
+```
+
+Repeat the last command without the two trial flags. Compare ARRIVAL fields
+through the lane reservation, then trip counts, boardings and fares. The
+last ARRIVAL field is the position and can change for trucks. On seed 32395
+follow the Heron Key container truck from frame 4853. On 777 follow the
+Tern Island reefer from 3784. The sweep checks the store building at 30
+and 60 FPS, including the trailer. Review parking fixtures, wheel support
+and the later street bends separately in motion.
+
 ## Outbound grade sites
 
 Run on an imported checkout using Godot 4.7.2. These commands sample the

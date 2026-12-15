@@ -13,32 +13,67 @@ var _outbound: Array[PackedVector3Array]
 
 func rebuild(
 	site: MapData.Town, arrivals: Array[PackedVector3Array], exits: Array[PackedVector3Array]
-) -> void:
+) -> int:
 	town = site
 	_inbound = arrivals
 	_outbound = exits
 	_inbound.clear()
 	_outbound.clear()
-	for branch in branches_for(site):
+	for branch in _streets(site):
 		_add_drive(branch)
+	var street_count := arrivals.size()
+	for drive in _stores(site):
+		var before := exits.size()
+		_add_drive(drive)
+		if site.trial_store_access and exits.size() > before:
+			var box: Vector3 = VehicleData.VARIANTS.truck_box.size
+			fit_aisle(exits[-1], box.z * Units.VEHICLE_MODEL_SCALE, false)
+	if arrivals.is_empty():
+		_add_drive(_fallback(site))
+	return street_count if site.trial_store_access else -1
 
 
-## Keep the inventory and the actual traffic sources in lockstep.
 static func branches_for(site: MapData.Town) -> Array[PackedVector3Array]:
+	var branches := _streets(site)
+	branches.append_array(_stores(site))
+	if branches.is_empty():
+		branches.append(_fallback(site))
+	return branches
+
+
+static func _fallback(site: MapData.Town) -> PackedVector3Array:
+	return PackedVector3Array([site.road_main_a[-1]])
+
+
+static func _streets(site: MapData.Town) -> Array[PackedVector3Array]:
 	var branches: Array[PackedVector3Array] = []
 	if site.road_main_b.size() > 1:
 		branches.append(site.road_main_b)
 	branches.append_array(site.road_cross)
 	if site.street_plan != null:
 		branches.append_array(site.street_plan.drives_from_square(10, site.street_built))
+	return branches
+
+
+static func _stores(site: MapData.Town) -> Array[PackedVector3Array]:
+	var branches: Array[PackedVector3Array] = []
 	for lot in site.growth_lots:
 		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.completed:
 			var d := lot.store_drive
 			if d.size() > 1:
 				branches.append(d)
-	if branches.is_empty():
-		branches.append(PackedVector3Array([site.road_main_a[site.road_main_a.size() - 1]]))
 	return branches
+
+
+## Between the nominal parking point and storefront are 3.5 m of
+## aisle, half a metre of pad and a 1 m walk. Reserve 35 cm at the bumper.
+## Exits are shared and must fit the largest box truck. Incoming vehicles
+## have their own copy so smaller cars retain their start and travel time.
+static func fit_aisle(line: PackedVector3Array, length: float, inbound: bool) -> void:
+	var extra := length * .5 + .35 - 5.0
+	if extra > 0 and line.size() >= 3:
+		var i := 0 if inbound else -1
+		line[i] = line[i].move_toward(line[1 if inbound else -2], extra)
 
 
 ## Build a single store approach without changing the terminal's exit paths.
