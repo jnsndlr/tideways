@@ -198,8 +198,8 @@ func _ready() -> void:
 
 
 ## The road owner differs from the ticket destination for turned-away traffic.
-func approach(site: MapData.Town) -> void:
-	trial_merge = site.trial_merge
+func approach(site: MapData.Town, inbound := false) -> void:
+	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	plaza = site.plaza
 	road_site = site.key if plaza or trial_merge else ""
 
