@@ -3,6 +3,7 @@ extends RefCounted
 ## planned road surface before placing a post, even on a future street.
 const STREETLIGHT := "res://assets/models/streetlight.glb"
 const LAMP_SCALE := 1.8
+var connector: RefCounted
 var _grounding: RefCounted
 var _perch: Callable
 
@@ -43,6 +44,8 @@ func build(
 	glows.xform = Transform3D.IDENTITY
 	for spot: Array in TownGround.street_lamp_spots(line, crossing):
 		var p: Vector3 = spot[0]
+		if connector and is_finite(_grounding.surface.height(p)):
+			continue
 		if (
 			plaza
 			and (

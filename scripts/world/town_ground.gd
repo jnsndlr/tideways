@@ -147,6 +147,8 @@ func _reserve_roads(isl: MapData.Town) -> void:
 	if isl.road_main_b.size() > 1:
 		main.append_array(isl.road_main_b.slice(1))
 	var lines := isl.road_lanes.duplicate()
+	if isl.exit_connector:
+		lines.append(isl.exit_connector.line)
 	lines.append(main)
 	lines.append_array(isl.road_cross)
 	for line in lines:
