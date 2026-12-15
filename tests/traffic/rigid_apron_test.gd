@@ -1,5 +1,6 @@
 extends "res://tests/rule_test_case.gd"
 ## Sweep actual tyre patches on the production apron, including reader realignment.
+const Tyres = preload("res://tools/tyre_samples.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const View = preload("res://scripts/world/northpoint_plaza.gd")
 const Surface = preload("res://scripts/world/road_surface.gd")
@@ -109,7 +110,7 @@ func audit(town: MapData.Town, builder: WorldBuilder) -> void:
 		var car := VehicleFactory.from_parts(key in VehicleSpec.TRUCKS, key, 0)
 		root.add_child(car)
 		var mesh := (car.get_child(0) as MeshInstance3D).mesh
-		var wheels := patches(mesh)
+		var wheels := Tyres.patches(mesh)
 		var bounds := mesh.get_aabb()
 		check(not wheels.is_empty(), key + " wheel patches")
 		for path in arrivals:
@@ -192,16 +193,6 @@ func sweep(
 		)
 	)
 	runs += 1
-
-
-func patches(mesh: Mesh) -> PackedVector3Array:
-	var result := PackedVector3Array()
-	var low := mesh.get_aabb().position.y
-	for i in mesh.get_surface_count():
-		for p: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			if p.y <= low + .02 and not result.has(p):
-				result.append(p)
-	return result
 
 
 func check_posts(pose: Transform3D, size: Vector3, apron: Plan.Apron) -> void:
