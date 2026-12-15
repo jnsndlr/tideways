@@ -1,6 +1,8 @@
 extends "res://tests/rule_test_case.gd"
-## Northpoint's oblique exit on seed 32395. Follow the front wheels beyond
-## the path endpoint where the cab overhangs the street-side handoff.
+## Northpoint's oblique street on seed 32395. Check the front overhang at
+## the end of the turn and the trailing axle after the tractor has cleared it.
+const PlazaView = preload("res://scripts/world/northpoint_plaza.gd")
+const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Apron = preload("res://scripts/sim/terminal_apron.gd")
 const Tyres = preload("res://tools/tyre_samples.gd")
@@ -56,10 +58,11 @@ func run() -> void:
 				for cab in VehicleSpec.TRACTORS:
 					for tow in VehicleSpec.TRAILERS:
 						sweep(cab, tow, path, plan, surface)
+				connected_street(term, plan, surface, turn)
 		builder.root.free()
 		term.free()
-	print("Northpoint cab sweeps ", runs, " tyre samples ", samples, " misses ", misses)
-	check(runs == 40 and misses == 0, "All rigs reach the street on asphalt")
+	print("Northpoint sweeps ", runs, " tyre samples ", samples, " misses ", misses)
+	check(runs == 200 and misses == 0, "All rigs reach the street on asphalt")
 	finish()
 
 
@@ -107,5 +110,80 @@ func sweep(
 					print(cab, " ", tow, " off asphalt at ", local)
 				misses += 1
 	check(samples > before, cab + " reached the street beyond the apron")
+	car.free()
+	runs += 1
+
+
+## The opening does not send traffic down this future street. Stage the existing
+## edge only for the drive builder, after the road mesh has been generated.
+func connected_street(term: Terminal, plan: Plan, surface: Surface, turn: Plan.Movement) -> void:
+	var mesh := MeshBuilder.new()
+	mesh.xform = term.town.lot_xform()
+	var town := term.town
+	PlazaView.build(mesh, GlowBuilder.new(), plan, town, surface)
+	var branch: PackedVector3Array = (
+		StreetJunctionPlan.for_town(town).edges[turn.street].pts.duplicate()
+	)
+	branch.reverse()
+	town.road_cross.push_front(branch)
+	var arrivals: Array[PackedVector3Array] = []
+	var exits: Array[PackedVector3Array] = []
+	Drives.new().rebuild(town, arrivals, exits)
+	town.road_cross.pop_front()
+	var arm := int(town.road_main_b.size() > 1)
+	var exit := PackedVector3Array()
+	Apron.append_exit(term, exit, town.slip_offset(0), true, exits[arm], plan)
+	var inbound := arrivals[arm * plan.gates.size()]
+	check(
+		exit.has(turn.line[-1]) and inbound[0].distance_to(branch[-1]) < 6,
+		"Use the oblique street in both directions"
+	)
+	for cab in VehicleSpec.TRACTORS:
+		for tow in VehicleSpec.TRAILERS:
+			for step: float in [4.0 / 30, 4.0 / 60]:
+				through_street(cab, tow, exit, plan, surface, step, false)
+				through_street(cab, tow, inbound, plan, surface, step, true)
+
+
+func through_street(
+	cab: String,
+	tow: String,
+	path: PackedVector3Array,
+	plan: Plan,
+	surface: Surface,
+	step: float,
+	inbound: bool
+) -> void:
+	var car := VehicleFactory.from_parts(true, cab, 0, tow, 0)
+	root.add_child(car)
+	var body := car.get_child(0) as MeshInstance3D
+	var trailer := car.trailer.get_child(0) as MeshInstance3D
+	var tyres := {body: Tyres.patches(body.mesh), trailer: Tyres.patches(trailer.mesh)}
+	car.position = path[0]
+	var heading := path[1] - path[0]
+	car.rotation.y = atan2(heading.x, heading.z)
+	car.straighten()
+	car.drive(path, Callable() if inbound else car.finish_road_exit)
+	car.entering_lot = inbound
+	var crossed := {}
+	for tick in 1000:
+		if car.path.is_empty():
+			break
+		car.advance_service(step)
+		for part: MeshInstance3D in tyres:
+			for point: Vector3 in tyres[part]:
+				var p := part.global_transform * point
+				var local := plan.square_frame * p
+				# Check the union of the street and apron up to the next junction.
+				if local.x > -20 or local.length() > 68:
+					continue
+				if local.length() > plan.SETBACK:
+					crossed[part] = true
+				samples += 1
+				if not is_finite(surface.height(p)):
+					if misses == 0:
+						print("Miss ", cab, " ", tow, " ", local, " inbound ", inbound)
+					misses += 1
+	check(car.path.is_empty() and crossed.size() == 2, "Both cab and trailer cross the handoff")
 	car.free()
 	runs += 1
