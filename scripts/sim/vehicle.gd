@@ -457,7 +457,10 @@ func _room_ahead() -> float:
 			and plaza.trial_approach
 		):
 			room = minf(
-				room, StreetPriority.tail_room(_g_front, _g_fwd, o, o._g_front, o._g_tail, o._g_fwd)
+				room,
+				StreetPriority.tail_room(
+					_g_front, _g_fwd, o, o._g_front, o._g_tail, o._g_fwd, length
+				)
 			)
 			if StreetPriority.yield_at_bend(true, _g_front, _g_fwd, o, o._g_fwd):
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))

@@ -257,6 +257,36 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 		"release after tail clears"
 	)
 	box.free()
+	# A minivan can enter the diagonal approach while a pickup is still
+	# short of the centre. Protect the pickup's whole crossing.
+	var pickup := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+	pickup.plaza = town.plaza
+	var entry := center + Vector3(6, 0, 5)
+	var direction := Vector3(-.6, 0, -.8)
+	var front_edge := center + Vector3(-4, 0, 2)
+	var back := front_edge - Vector3.RIGHT * pickup.length
+	var allowed := Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 6.)
+	check(allowed < 1., "Short arrival waits before an oblique crossing")
+	var clear := center + Vector3(9, 0, 2)
+	check(
+		is_inf(
+			Street.tail_room(
+				entry,
+				direction,
+				pickup,
+				clear + Vector3.RIGHT * pickup.length,
+				clear,
+				Vector3.RIGHT,
+				6.
+			)
+		),
+		"Short arrival resumes when the pickup clears"
+	)
+	check(
+		is_inf(Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 11.)),
+		"A tanker retains its own priority"
+	)
+	pickup.free()
 	check(Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 2), "hold during turn")
 	check(not Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 1), "release on final leg")
 	check(
