@@ -20,6 +20,7 @@ func _run() -> void:
 	_check_street_bend()
 	_check_split_bend()
 	_check_pickup_turn()
+	_check_reader_departure()
 	_check_release(true)
 	_check_release(false)
 	lot.free()
@@ -326,3 +327,60 @@ func _check_pickup_turn() -> void:
 	_expect(pickup.path.is_empty() and suv.path.is_empty(), "Both drivers reach their booths")
 	pickup.free()
 	suv.free()
+
+
+## Northpoint, tick 1505. A pickup turns away as the next pickup
+## approaches the same reader. Neither endpoint alone shows the contact.
+func _check_reader_departure() -> void:
+	for prior_first in [true, false]:
+		var traffic := RoadTraffic.new()
+		var lead := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+		# Reproduce the 2.65 m step limited by traffic ahead of the lead pickup.
+		lead.speed = 2.65 / STEP
+		var next := VehicleFactory.from_parts(false, "pickup_midsize", 1)
+		var plan = preload("res://scripts/map/terminal_junction.gd").new()
+		for car: Vehicle in [lead, next]:
+			car.road_traffic = traffic
+			car.position = (
+				Vector3(-2010.571, 3.6, 304.0646)
+				if car == lead
+				else Vector3(-2013.469, 3.6, 297.838)
+			)
+			car.rotation.y = atan2(.963239, .268647) if car == lead else atan2(-.067071, .997748)
+			var state := car.drive_motion()
+			state.path = (
+				PackedVector3Array([Vector3(-2002.463, 3.6, 306.3258)])
+				if car == lead
+				else PackedVector3Array(
+					[
+						Vector3(-2013.665, 3.6, 300.7621),
+						Vector3(-2013.746, 3.6, 301.9594),
+						Vector3(-2015.026, 3.6, 303.1808),
+						Vector3(-2041.375, 3.6, 303.7104)
+					]
+				)
+			)
+			car.restore_drive_motion(state)
+			car.entering_lot = true
+			car.plaza = plan
+			lot.add_child(car)
+		for tick in 15:
+			var a := lead.transform
+			var b := next.transform
+			for car: Vehicle in [lead, next] if prior_first else [next, lead]:
+				if not car.path.is_empty():
+					car.advance_service(STEP)
+			var moved_a := lead.transform
+			var moved_b := next.transform
+			for i in range(1, 13):
+				lead.transform = a.interpolate_with(moved_a, i / 12.0)
+				next.transform = b.interpolate_with(moved_b, i / 12.0)
+				_expect(
+					not Contacts.surfaces_intersect(lead, next),
+					"Separate pickups through the turn at tick %d sample %d" % [tick, i]
+				)
+			lead.transform = moved_a
+			next.transform = moved_b
+		_expect(lead.path.is_empty() and next.path.is_empty(), "Release both pickups")
+		lead.free()
+		next.free()
