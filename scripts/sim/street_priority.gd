@@ -92,7 +92,7 @@ static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: 
 	return maxf(0, ahead - car.length * .5 - car.center_offset - HALF - Vehicle.FOLLOW_GAP)
 
 
-## At a sharp uphill merge, yield to the through truck. The assigned
+## At a sharp uphill merge, a truck already entering clears first. The assigned
 ## booth can change the remaining route length well beyond this junction.
 static func _turning_room(
 	car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3
@@ -104,7 +104,18 @@ static func _turning_room(
 	if not center.is_finite() or (center - car.global_position).dot(forward) <= 0:
 		return INF
 	var exit := _outgoing(car, center)
-	if exit.dot(heading) < .9 or exit.dot(_outgoing(other, center)) < .98:
+	if exit.dot(_outgoing(other, center)) < .98:
+		return INF
+	var cross := forward.cross(heading).y
+	var ahead := offset.cross(heading).y / cross
+	var theirs := offset.cross(forward).y / cross
+	# The through lane wins a close call. Once the turn has a full
+	# bumper gap of lead, keep the through truck short of the bend.
+	if exit.dot(forward) >= .9:
+		if ahead > theirs + Vehicle.FOLLOW_GAP:
+			return maxf(0., ahead - car.length * .5 - HALF - Vehicle.FOLLOW_GAP)
+		return INF
+	if exit.dot(heading) < .9 or theirs > ahead + Vehicle.FOLLOW_GAP:
 		return INF
 	return _path_room(car, other)
 
