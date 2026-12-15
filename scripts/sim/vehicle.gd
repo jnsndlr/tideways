@@ -783,6 +783,9 @@ func _plaza_step(step: float) -> float:
 
 
 func advance_service(delta: float) -> void:
+	# Even a stationary step can claim an aisle or reset the queue timer.
+	if delta <= 0.0:
+		return
 	# At Real time, drive in metres per wall second without the map speed-up.
 	# Apply the same interval to steering, following and the start of a drive.
 	if is_equal_approx(Engine.time_scale, Units.REAL_TIME_SCALE):
