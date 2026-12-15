@@ -103,6 +103,26 @@ The service and generic pilot modes each reported 896 first crossings at
 The audit checks the opening configuration. It does not measure which
 routes are used later or establish that streets or sidewalks are clear.
 
+## Check truck access while buying lanes
+
+Run `tests/traffic/plaza_assignment_test.gd` with the pinned Godot at fixed
+30 FPS. It exercises the terminal's actual grouping and reader selection
+on 72, 90 and 150 metre lots. Destinations are distinct service IDs for
+this test, independent of the number of slips. It checks approach choices
+for a four-space rig, not the swept footprint of a particular model.
+
+* With individually paved lanes, check every count from two to capacity
+  and one through as many destinations as lanes. Reassignment distributes
+  leftover lanes. At capacity, 19 layouts can close lanes for a crew.
+* Initially full lots split evenly at startup. The first group must keep
+  a lane after staging. With 8, 10 and 18 lanes and crews occupying 1, 2
+  and 2 lanes, respectively, 4 + 3 + 6 group counts allow a purchase.
+  Check access during the closure, after opening and across service changes.
+* More destinations than lanes require checking which stops the same boat
+  serves before returning. They cannot be classified from lane counts
+  alone. See TID-523 and the shared service cases in
+  `tests/session/plaza_schedule_test.gd`.
+
 ## Scheduled layout comparison
 
 After a clean import, run the nightly check locally with the pinned engine.
