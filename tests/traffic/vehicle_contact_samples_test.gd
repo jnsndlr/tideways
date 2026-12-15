@@ -39,6 +39,7 @@ func run() -> void:
 	trailer.rotation.y = 0.4
 	check(ContactSamples.surfaces_intersect(first, second), "Detect a rotated trailer body")
 	_check_windows(first, second)
+	_check_full_run(first, second)
 	trailer.hide()
 	check(not ContactSamples.surfaces_intersect(first, second), "Skip hidden geometry")
 	first.free()
@@ -73,3 +74,23 @@ func _check_windows(first: Vehicle, second: Vehicle) -> void:
 			not Windows.active(interval.x - 1) and not Windows.active(interval.y + 1),
 			"Exclude adjacent frames"
 		)
+
+
+func _check_full_run(first: Vehicle, second: Vehicle) -> void:
+	var scan := Windows.new(6000)
+	var cars: Array[Vehicle] = [first, second]
+	var sites := {809: "Bramble Bay uphill", 1102: "Bramble Bay canopy", 4332: "Northpoint square"}
+	for frame in range(1, 6001):
+		if frame in sites:
+			first.position = Windows.SITES[sites[frame]]
+			second.position = first.position
+			scan.inspect(frame, cars)
+		else:
+			scan.inspect(frame, [])
+	check(scan.observations == 3, "Find contacts at all three sites outside scheduled windows")
+	check(scan.frames == 6000 and scan.covered(), "Cover the entire replay")
+	var skipped := Windows.new(3)
+	skipped.inspect(1, cars)
+	skipped.inspect(1, cars)
+	skipped.inspect(3, cars)
+	check(skipped.frames == 1, "A duplicate cannot replace a skipped frame")

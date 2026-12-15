@@ -3,7 +3,7 @@ extends SceneTree
 ## pairs of vehicles (bumper-to-tail capsules a car wide) that overlap, printing a NEW
 ## line for each model pair, consecutive contacts for actual vehicles, and any vehicle
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
-## Add --junction-windows with --seed=123 for every-frame moving mesh diagnostics.
+## With --seed=123 use --junction-windows for selected intervals or --junction-all for all frames.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --booth-contacts to inspect rigid inbound crossings every frame.
 ##
@@ -40,12 +40,13 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--frames="):
 			max_frames = int(a.substr(9))
-	if "--junction-windows" in OS.get_cmdline_user_args():
+	var continuous := "--junction-all" in OS.get_cmdline_user_args()
+	if continuous or "--junction-windows" in OS.get_cmdline_user_args():
 		if "--seed=123" not in OS.get_cmdline_user_args() or max_frames < 5280:
-			push_error("Junction windows require seed 123 and at least 5280 frames")
+			push_error("Junction checks require seed 123 and at least 5280 frames")
 			quit(1)
 			return
-		windows = Windows.new()
+		windows = Windows.new(max_frames if continuous else 0)
 	var scene := load("res://scenes/sandbox.tscn") as PackedScene
 	if scene == null:
 		push_error("Could not load the traffic sandbox.")
@@ -201,7 +202,7 @@ func _report_episodes(label: String, samples: ContactSamples) -> void:
 
 func _coverage_ok() -> bool:
 	# The ordinary map is compared to its recorded contacts by the CI runner.
-	# The paired pilot starts clean and must never inherit that allowance.
+	# All paired checks require zero contacts, including outside the scheduled windows.
 	var paired := "--terminal-pair" in OS.get_cmdline_user_args()
 	if paired and check_booths and booth_contacts > 0:
 		push_error("Expected clear paired terminal booths")
