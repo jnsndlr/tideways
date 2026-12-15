@@ -12,7 +12,7 @@ func _network() -> Simulation:
 	var town := region.map.towns[0]
 	town.plaza = Plan.new()
 	town.plaza.build_for_town(town)
-	town.freight_turn = Vector3.ZERO
+	town.freight_entry = preload("res://scripts/map/freight_entry.gd").new(town, Vector3.ZERO)
 	return region.start(root)
 
 

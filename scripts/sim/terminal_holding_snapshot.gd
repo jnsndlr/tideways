@@ -419,7 +419,7 @@ static func _valid_entry(row: Dictionary, term: Terminal, car: Vehicle, approach
 		and row.get("transfer") is bool
 		and not row.transfer
 		and car.trailer != null
-		and term.town.freight_turn.is_finite()
+		and term.town.freight_entry != null
 	)
 
 

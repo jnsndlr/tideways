@@ -176,8 +176,8 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 	var path := arrival_path(selected - selected % gate_count + choice.gate, car)
 	var original := path
 	var approach_time := 0.
-	if long_vehicle and term.town.freight_turn.is_finite():
-		path = freight_path(original, term.town.freight_turn)
+	if long_vehicle and term.town.freight_entry:
+		path = term.town.freight_entry.route(original)
 		approach_time = (
 			(RoadGeometry.length_of(original) - RoadGeometry.length_of(path)) / car.speed
 		)
@@ -239,30 +239,3 @@ static func _tail_fits(line: PackedVector3Array, index: int, room: float) -> boo
 			return true
 		progress = behind
 	return false
-
-
-## Replace only the tight return through the marked junction. Through traffic
-## also passes that point, but its incoming and outgoing headings agree.
-static func freight_path(line: PackedVector3Array, turn: Vector3) -> PackedVector3Array:
-	const RUN_IN := Plan.SAMPLES + 4
-	if line.size() <= RUN_IN:
-		return line
-	var first := -1
-	var last := -1
-	for i in line.size() - RUN_IN:
-		if line[i].distance_squared_to(turn) < 144.:
-			if first < 0:
-				first = i
-			last = i
-	if first < 1 or last <= first or last + 1 >= line.size():
-		return line
-	var approach := (line[first] - line[first - 1]).normalized()
-	var departure := (line[last + 1] - line[last]).normalized()
-	if approach.dot(departure) > .5:
-		return line
-	var run := line.slice(line.size() - RUN_IN)
-	var across := (run[1] - run[0]).cross(Vector3.UP).normalized()
-	# Leave the outer tyres on asphalt, easing back before the reader.
-	for i in 25:
-		run[i] -= across * .36 * (1. - smoothstep(10, 25, i))
-	return run

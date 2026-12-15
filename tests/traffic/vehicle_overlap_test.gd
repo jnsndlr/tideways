@@ -69,6 +69,12 @@ func _initialize() -> void:
 func _collect(n: Node, out: Array) -> void:
 	for c in n.get_children():
 		if c is Vehicle:
+			# A reservation has no road footprint until the rig enters.
+			if c.pending_entry:
+				if c.visible or c in main.sim.moving_vehicles or c.path.is_empty():
+					push_error("Deferred truck visible, indexed or missing its route")
+					quit(1)
+				continue
 			out.append(c)
 		elif c is Node3D:
 			_collect(c, out)
