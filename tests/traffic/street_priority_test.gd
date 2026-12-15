@@ -46,6 +46,7 @@ func run() -> void:
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
+	_driftwood(region)
 	check(found and lumber, "Bramble Bay and Lumber Bay exist")
 	finish()
 
@@ -270,3 +271,34 @@ func _lumber_turn(
 	check(hits == 0, label + " clear")
 	check(maxf(truck.position.x, other.position.x) < -570., label + " both released")
 	frame.free()
+
+
+func _driftwood(region: MapData) -> void:
+	var town: MapData.Town
+	for t in region.dock_towns():
+		check(not t.trial_street_entry, "No street entry changes with Lumber alone")
+		if t.name == "Driftwood":
+			town = t
+	check(town != null, "Driftwood fixture")
+	if not town:
+		return
+	var original := Admissions.new()
+	var old_exits: Array[PackedVector3Array] = []
+	original.refresh(town, old_exits)
+	SessionLaunchOptions.new(["--driftwood-merge"]).prepare_terminal_pilot(region)
+	var pilot := Admissions.new()
+	var exits: Array[PackedVector3Array] = []
+	pilot.refresh(town, exits)
+	check(
+		exits == old_exits and original.paths.size() == pilot.paths.size(),
+		"Same branches and exits"
+	)
+	var changed := 0
+	for i in pilot.paths.size():
+		var before := original.paths[i]
+		var after := pilot.paths[i]
+		check(before[0] == after[0] and before[-1] == after[-1], "Keep origin and assigned booth")
+		if before != after:
+			changed += 1
+			check(after.size() < before.size(), "Remove folded lane sections")
+	check(changed > 0, "Exercise a folded approach")

@@ -425,8 +425,10 @@ static func _valid_entry(row: Dictionary, term: Terminal, car: Vehicle, approach
 		and not row.has("aisle")
 		and row.get("transfer") is bool
 		and not row.transfer
-		and car.trailer != null
-		and term.town.freight_entry != null
+		and (
+			(car.trailer != null and term.town.freight_entry != null)
+			or (term.town.trial_street_entry and car.delay == 0. and not car.path.is_empty())
+		)
 	)
 
 

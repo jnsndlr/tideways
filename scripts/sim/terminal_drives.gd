@@ -117,7 +117,8 @@ func _add_drive(b: PackedVector3Array) -> void:
 			ticket_path[b.size() + j] += (
 				town.lateral() * (v + Layout.EXIT_V) * Layout.ticket_spread(inland, length)
 			)
-		_inbound.append(_simplify(ticket_path, ROAD_TOLERANCE))
+		var route := _simplify(ticket_path, ROAD_TOLERANCE)
+		_inbound.append(StreetTurn.trim(route) if town.trial_street_entry else route)
 	_outbound.append(_outbound_path(town, b))
 
 
