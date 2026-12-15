@@ -226,7 +226,7 @@ func ahead(d: float) -> Vector2:
 		if direction.is_zero_approx():
 			direction = lead.heading2()
 		return point + _station(direction)
-	return path.sample(s + d) + starboard(path.tangent(s + d, spec.half_length * 0.4)) * dodge_at(d)
+	return rail_ahead(path, s, d, spec.half_length * 0.4)
 
 
 func _station(direction: Vector2) -> Vector2:

@@ -47,6 +47,16 @@ func dodge_at(d: float) -> float:
 	return move_toward(dodge, dodge_want, d * DODGE_SLOPE + 0.5)
 
 
+## A centreline prediction needs no tangent. Only a lateral offset
+## depends on the orientation of the rail at the predicted position.
+func rail_ahead(track: NavPath, at: float, distance: float, span: float) -> Vector2:
+	var center := track.sample(at + distance)
+	var offset := dodge_at(distance)
+	if offset == 0.0:
+		return center
+	return center + starboard(track.tangent(at + distance, span)) * offset
+
+
 ## Pose on a rail path with the sidestep: [centre, heading].
 func rail_pose(path: NavPath, at: float, span: float) -> Array:
 	var t := path.tangent(at, span)

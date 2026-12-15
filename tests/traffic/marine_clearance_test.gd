@@ -39,6 +39,17 @@ class Track:
 		return minf(100.0, clear)
 
 
+class StraightTrack:
+	extends Track
+	var advertised := 100.0
+
+	func shown_look() -> float:
+		return advertised
+
+	func straight_prediction_direction() -> Vector2:
+		return direction
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -147,6 +158,7 @@ func run() -> void:
 	check(follower.blocker == peer, "reassigned stationary slot identifies the current blocker")
 	for boat in [follower, crossing, peer]:
 		boat.free()
+	check_straight_clearance()
 	check_fast_ferry_turn()
 	check_ferry_yield_timer()
 	finish()
@@ -223,3 +235,36 @@ func check_ferry_yield_timer() -> void:
 				"Ferry override window at tick %d with %d renders" % [tick, draws_per_tick]
 			)
 	ferry.free()
+
+
+func check_straight_clearance() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var follower := Track.new()
+	var crossing := StraightTrack.new()
+	follower.direction = Vector2.DOWN
+	crossing.free_nav = true
+	crossing.rank = 2
+	crossing.direction = Vector2.LEFT
+	var boats: Array[Vessel] = [follower, crossing]
+	var index := VesselNeighborhood.new(world)
+	var clearance := MarineClearance.new()
+	for boat in boats:
+		world.add_child(boat)
+		index.add(boat)
+	for x: float in [90, 2000, 500, 90]:
+		crossing.advertised = 510.0 if x == 500 else 100.0
+		crossing.origin = Vector2(x, 28)
+		crossing.farthest_sample = 0.0
+		crossing.clear = INF
+		clearance.update(boats, 1.0 / 30.0, index)
+		if x != 2000:
+			check(follower.blocker == crossing, "Advertised path beyond stopping range crosses")
+			check(
+				crossing.farthest_sample == crossing.advertised, "Sample the full advertised path"
+			)
+		else:
+			check(follower.blocker == null, "Distant vessel is clear")
+			if FleetKernel.available:
+				check(crossing.farthest_sample == 0, "Distant straight path needs no samples")
+	world.free()

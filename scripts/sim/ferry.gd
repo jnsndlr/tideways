@@ -972,7 +972,7 @@ func _tick_loading(delta: float) -> void:
 						_walk_on(pax, term)
 					walk_ons.dispatch_timer = PAX_DISPATCH_GAP
 			FerryWalkOnBoarding.Phase.VEHICLES:
-				if dock_service.vehicle_dispatch <= 0.0:
+				if dock_service.vehicle_dispatch <= 0.0 and not boarding.forecourt_busy(term):
 					var car := term.board_next(serves, fits, boarding.can_enter.bind(self))
 					if car != null:
 						dock_service.vehicle_dispatch = _gap_after(car)
