@@ -197,6 +197,7 @@ check authored-pilot test --script tests/world/pilot_boat_model_test.gd
 check classic-pilot test --script tests/world/pilot_boat_model_test.gd -- --classic-pilot
 check authored-tug test --script tests/world/tug_model_test.gd
 check classic-tug test --script tests/world/tug_model_test.gd -- --classic-tug
+check day-cycle-lifetime test --script tests/world/day_cycle_lifetime_test.gd
 check vessel-night-lights test --script tests/world/vessel_night_lights_test.gd
 check trawler-gear test --script tests/world/trawler_gear_test.gd
 check classic-trawler-gear test --script tests/world/trawler_gear_test.gd -- --classic-trawler
