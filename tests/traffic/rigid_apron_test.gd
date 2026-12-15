@@ -1,5 +1,6 @@
 extends "res://tests/rule_test_case.gd"
 ## Sweep actual tyre patches on the production apron, including reader realignment.
+const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const Tyres = preload("res://tools/tyre_samples.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const View = preload("res://scripts/world/northpoint_plaza.gd")
@@ -105,7 +106,8 @@ func audit(town: MapData.Town, builder: WorldBuilder) -> void:
 		surface.add(asphalt)
 	var arrivals: Array[PackedVector3Array] = []
 	var exits: Array[PackedVector3Array] = []
-	preload("res://scripts/sim/terminal_drives.gd").new().rebuild(town, arrivals, exits)
+	Drives.new().rebuild(town, arrivals, exits)
+	check_joins(town, arrivals, exits)
 	for key: String in MODELS:
 		var car := VehicleFactory.from_parts(key in VehicleSpec.TRUCKS, key, 0)
 		root.add_child(car)
@@ -211,3 +213,40 @@ func check_posts(pose: Transform3D, size: Vector3, apron: Plan.Apron) -> void:
 			)
 			separation = maxf(separation, absf(axis.dot(delta)) - extent)
 		clearance = minf(clearance, separation)
+
+
+## The wheel sweep alone cannot detect a fallback drive across a paved square.
+## Check the actual street-to-turn splice after the terminal assigns its readers.
+func check_joins(
+	town: MapData.Town, arrivals: Array[PackedVector3Array], exits: Array[PackedVector3Array]
+) -> void:
+	var plan: Plan = town.plaza
+	var branches := Drives.branches_for(town)
+	var gates := plan.gates.size()
+	check(exits.size() == branches.size(), town.name + " one exit per street route")
+	check(arrivals.size() == branches.size() * gates, town.name + " all readers reachable")
+	for i in branches.size():
+		var turns := plan.turns(plan.departure(branches[i]))
+		check(turns.size() == gates + 1, town.name + " no legacy fallback")
+		for turn in turns:
+			var outbound := turn.booth == Plan.EXIT
+			var path := exits[i] if outbound else arrivals[i * gates + turn.booth]
+			var label := "%s route %d booth %d" % [town.name, i, turn.booth]
+			check(joined(path, turn.line, outbound), label + " follows its planned turn")
+
+
+static func joined(path: PackedVector3Array, turn: PackedVector3Array, outbound: bool) -> bool:
+	var split := turn.size() if outbound else path.size() - turn.size()
+	if split < 2 or split + 1 >= path.size():
+		return false
+	var actual := path.slice(0, split) if outbound else path.slice(split)
+	if actual != turn:
+		return false
+	var bridge := path[split] - path[split - 1]
+	var run := Vector2(bridge.x, bridge.z).length()
+	if run < .001 or absf(bridge.y) > MapGenerator.ROAD_GRADE_STEEP * run:
+		return false
+	# Seed 123 changes heading by at most 2.35 degrees on either side.
+	var before := path[split - 1] - path[split - 2]
+	var after := path[split + 1] - path[split]
+	return maxf(before.angle_to(bridge), bridge.angle_to(after)) < deg_to_rad(3)
