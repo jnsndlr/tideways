@@ -115,3 +115,39 @@ and StreetTurn.keep_right, then Vehicle corner rounding. Both the default
 and pilot share this street beyond the terminal setback. Compare the driven
 line with the rendered street join before changing booth placement or
 widening the terminal. Check both directions and other two-edge bends.
+
+## Which approaches reached a reader assignment?
+
+Run each mode on an imported Godot 4.7.2 checkout. Use a fixed 30 FPS so
+the observer sees the start of each drive before its first waypoint is consumed.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --seed=123
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --seed=123 --terminal-pair
+```
+
+Each ARRIVAL row gives frame, town, route mode, compatible inbound PATH indices,
+tractor or car model, trailer, reserved lane offset and initial position. USED
+counts each observed assignment once. The diagnostic requires the same origin
+and complete rounded path, including the turn into the reserved lane. It exits
+with an error if no vehicles were seen or any approach was unmatched. Check
+the log for engine errors too. A group of equal drives cannot identify the
+randomly chosen source street. An assignment does not prove a vehicle reached
+the gate or boarded.
+
+The seed 123 replay on 02e77bdc ran 6,000 frames at 4× from frame 5. All
+596 default and 587 paired arrivals matched. Every group agreed on the reader
+(index modulo three for these sites). The holding lane can differ from the
+reader. The following counts are ordered by reader index, starting at zero.
+
+| Site | Default | Paired pilot |
+| --- | --- | --- |
+| Northpoint | 26 / 45 / 39 | 29 / 34 / 33 |
+| Bramble Bay | 35 / 44 / 40 | 38 / 48 / 38 |
+
+At Northpoint in the pilot, the dump trailer at frame 4062 and container
+trailer at 4339 both used reader 1 and the −8.7 m lane. Their identical
+approaches match indices 1, 4, 7, 10 and 13, all in the flagged downhill
+group near (−1806, 27, 61). The van trailers at frames 218 and 1478 instead
+started farther along the street on indices 25 and 24. Matching just the
+last section of a drive would incorrectly count these vans on the downhill turn.
