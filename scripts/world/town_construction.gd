@@ -414,7 +414,12 @@ func _spawn_finished_building(job: TownGrowth.BuildJob) -> void:
 				)
 
 		MapData.TownLot.Kind.BIG_BOX:
-			add_child(BigBoxes.spawn(lot))
+			add_child(
+				BigBoxes.spawn(
+					lot,
+					builder != null and builder.store_grades and WorldBuilder.Frontage.accepts(lot)
+				)
+			)
 
 		MapData.TownLot.Kind.RADIO_TOWER:
 			var mesh := builder.landmarks.mesh_for("radio_tower")

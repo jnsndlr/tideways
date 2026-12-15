@@ -83,6 +83,8 @@ const DockKit := preload("res://scripts/world/dock_kit.gd")
 const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
 
 const MARINA_HEAD_C := MarinaDockLayout.HEAD_C
+const Frontage = preload("res://scripts/world/store_frontage.gd")
+const Grounding = preload("res://scripts/world/vehicle_grounding.gd")
 var airfields: Array[AirTraffic.Field] = []
 var seaplane_docks: Array[AirTraffic.WaterDock] = []
 var junction_nodes := {}  # Vector2i(town id, plan node) -> [MeshInstance3D, plan edges]
@@ -90,6 +92,7 @@ var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_st
 
 var scenery: OpeningScenery
 var map: MapData
+var store_grades := false
 var show_routes := false
 var grounding: RefCounted
 var terrain: Terrain
@@ -131,6 +134,7 @@ var ground: TownGround
 var _apron_caps: Dictionary[int, float] = {}
 var _lane_glows: Array[MeshInstance3D] = []
 
+var _streets := StreetView.new()
 var _frames := BuildFrameBudget.new()
 var _tie_up_piers := {}  # town id -> TieUpPier node
 # Card picks by the edge, kept apart from `rng` so the rest of the woods don't reshuffle.
@@ -934,7 +938,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 
 	if isl.plaza:
 		if grounding == null:
-			grounding = preload("res://scripts/world/vehicle_grounding.gd").new()
+			grounding = Grounding.new()
 		PlazaView.build(mb, glows, isl.plaza, isl, grounding.surface)
 	else:
 		var tu := Layout.TICKET_U
@@ -1518,13 +1522,7 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	var stages := TownStreetSurface.stages(isl, show_routes)
-	for li in isl.street_plan.edges.size():
-		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
-		if node == null:
-			continue
-		StreetView.set_stage(node, stages[li])
-	StreetView.refresh_junctions(isl.id, junction_nodes, stages)
+	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
 
 
 func _build_roads() -> void:
@@ -1532,6 +1530,8 @@ func _build_roads() -> void:
 	road_mat.shader = load(ROAD_SHADER)
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
+	if store_grades and grounding == null:
+		grounding = Grounding.new()
 	var lights := StreetLights.new(grounding, _perch)
 	var aprons := MeshBuilder.new()
 	for isl in map.towns:
@@ -1584,30 +1584,10 @@ func _build_roads() -> void:
 				)
 			RoadMesh.strip(mb, line, ROAD, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
 			lines.append(line)
-		for li in isl.road_lanes.size():
-			var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
-			if line.size() < 2:
-				continue
-			var length := RoadGeometry.length_of(line)
-			var t0: float = trims.get("%d_0" % li, RoadMesh.HALF)
-			var t1: float = trims.get("%d_1" % li, RoadMesh.HALF)
-			var show := func(s: float) -> float:
-				return (
-					0.5 + 0.5 * smoothstep(t0, t0 + 5.0, s) * smoothstep(t1, t1 + 5.0, length - s)
-				)
-			var lane_style: RoadMesh.Style = (
-				zone_style[plan.edges[li].zone] if by_plan else RoadMesh.Style.DASHED
-			)
-			# Plan streets are their own nodes, hidden until a lot along them builds and
-			# paved by stages as it fills (refresh_streets).
-			var lane_mb := MeshBuilder.new()
-			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1, isl.plaza)
-			if isl.plaza:
-				grounding.surface.add(lane_mb.verts)
-			var node := StreetView.create(isl.id, li, lane_mb.commit(road_mat))
-			root.add_child(node)
-			street_nodes[Vector2i(isl.id, li)] = node
-		if isl.plaza:
+		_streets.build_lanes(
+			isl, plan, trims, zone_style, road_mat, grounding, store_grades, root, street_nodes
+		)
+		if isl.plaza or store_grades:
 			grounding.surface.add(mb.verts, first)
 		# Build lamps after indexing all streets, including future approaches.
 		for li in isl.road_lanes.size():
@@ -1704,7 +1684,7 @@ func _junctions(
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
 			RoadMesh.junction(jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza)
-			if plaza:
+			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
 			var jmi := MeshInstance3D.new()
 			jmi.name = "Junction_%d_%d" % [tid, n]
@@ -1776,7 +1756,7 @@ func _build_towns() -> void:
 	for town in map.towns:
 		for lot in town.growth_lots:
 			if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
-				root.add_child(BigBoxes.spawn(lot))
+				root.add_child(BigBoxes.spawn(lot, store_grades and Frontage.accepts(lot)))
 	for isl in map.towns:
 		refresh_streets(isl)
 	_add_mesh(yards.commit(), "Yards")

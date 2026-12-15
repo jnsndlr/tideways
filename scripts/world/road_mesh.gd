@@ -32,7 +32,8 @@ static func strip(
 	show: Callable,
 	start := 0.0,
 	stop := INF,
-	plaza: RefCounted = null
+	plaza: RefCounted = null,
+	retaining_wall: Callable = Callable()
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -108,6 +109,9 @@ static func strip(
 			if plaza and plaza.apron.contains(plaza.square_frame * ((row0[k] + row1[k]) * .5)):
 				continue
 			var out := rights[i] * signf(xs[k])
+			if retaining_wall.is_valid():
+				retaining_wall.call(row0[k], row1[k], out)
+				continue
 			_quad(
 				mb,
 				row0[k],

@@ -132,6 +132,9 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	add_child(rig)
 	_setup_camera_rendering()
 	builder = WorldBuilder.new(map, terrain, nav_aids)
+	builder.store_grades = (
+		Scenes.launch_options.values.has("store-grades") and map.map_seed in [32395, 4242]
+	)
 	builder.show_routes = Scenes.launch_options.values.has("street-approaches")
 	builder.scenery = scenery
 	if async_build:

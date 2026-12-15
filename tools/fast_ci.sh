@@ -214,6 +214,7 @@ check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check live-road-audit test --script tests/tooling/live_road_audit_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
+check store-frontage test --script tests/world/store_frontage_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
 check plaza-site-growth test --script tests/session/plaza_site_growth_test.gd
