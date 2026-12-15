@@ -45,6 +45,8 @@ static func capture(term: Terminal) -> Dictionary:
 				var record := _vehicle_record(car, term)
 				_save_motion(record, car, motions)
 				record.transfer = lane.approaching[id]
+				if car.pending_entry:
+					record.pending_entry = true
 				record.source_offset = car.lane_v
 				var request := car.road_traffic.booth_aisle.capture(id)
 				if not request.is_empty():
@@ -386,6 +388,7 @@ func _read_car(
 	if (
 		(row.has("motion") and not _read_motion(row.motion, car))
 		or (row.has("aisle") and not _stage_aisle(row, car, approaching))
+		or (row.has("pending_entry") and not _valid_entry(row, term, car, approaching))
 	):
 		return false
 	if approaching:
@@ -395,6 +398,8 @@ func _read_car(
 			or not _number(row.get("source_offset"))
 		):
 			return false
+		if row.has("pending_entry"):
+			car.defer_entry(car.delay)
 		car.lane_v = row.source_offset
 		lane.reserve_arrival(car.get_instance_id(), car.slots, row.transfer)
 		car.resume_drive(term.arrive_at_lot.bind(lane, row.transfer))
@@ -403,6 +408,19 @@ func _read_car(
 		car.entering_lot = not row.transfer
 		return true
 	return _place_in_queue(row, car, term, lane)
+
+
+static func _valid_entry(row: Dictionary, term: Terminal, car: Vehicle, approaching: bool) -> bool:
+	return (
+		approaching
+		and row.pending_entry is bool
+		and row.pending_entry
+		and not row.has("aisle")
+		and row.get("transfer") is bool
+		and not row.transfer
+		and car.trailer != null
+		and term.town.freight_entry != null
+	)
 
 
 ## Requests may arrive in a different order from the saved lane or scene order.

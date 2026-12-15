@@ -41,6 +41,7 @@ var road_traffic: RoadTraffic:
 var path := PackedVector3Array()
 var speed := 24.0
 var delay := 0.0
+var pending_entry := false
 var is_truck := false
 var is_tall := false  # wants a ferry lane with headroom: trucks and high-roof vans
 var model := ""  # VehicleData key ("" for the code-built car and truck)
@@ -680,7 +681,7 @@ func _booth_room(crossing: Vehicle) -> float:
 
 func _set_moving(on: bool) -> void:
 	set_physics_process(on)
-	_list(on and is_inside_tree())
+	_list(on and is_inside_tree() and not pending_entry)
 
 
 func _list(on: bool) -> void:
@@ -696,7 +697,7 @@ func _list(on: bool) -> void:
 
 # (Reparenting takes it out of the tree and back.)
 func _enter_tree() -> void:
-	_list(not path.is_empty())
+	_list(not path.is_empty() and not pending_entry)
 
 
 func _exit_tree() -> void:
@@ -797,6 +798,14 @@ func _plaza_step(step: float) -> float:
 	return step
 
 
+## A reserved truck still travelling to the freight entrance is not on the road yet.
+func defer_entry(seconds: float) -> void:
+	delay = seconds
+	pending_entry = true
+	visible = false
+	_list(false)
+
+
 func advance_service(delta: float) -> void:
 	# Even a stationary step can claim an aisle or reset the queue timer.
 	if delta <= 0.0:
@@ -808,6 +817,12 @@ func advance_service(delta: float) -> void:
 	if delay > 0.0:
 		delay -= delta
 		return
+	if pending_entry:
+		if not road_traffic.entry_clear(self, position, path[0]):
+			return
+		pending_entry = false
+		visible = true
+		_list(true)
 	var step := speed * delta
 	if _creep > 0.0:
 		_creep -= delta
