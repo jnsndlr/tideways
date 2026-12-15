@@ -212,6 +212,7 @@ check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apr
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
+check plaza-site-growth test --script tests/session/plaza_site_growth_test.gd
 check plaza-wait test --script tests/session/plaza_wait_test.gd
 check plaza-continue test --script tests/session/plaza_continue_test.gd
 check plaza-landmark test --script tests/session/plaza_landmark_test.gd
