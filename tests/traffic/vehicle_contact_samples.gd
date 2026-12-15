@@ -37,13 +37,18 @@ static func surfaces_intersect(a: Vehicle, b: Vehicle) -> bool:
 			if target.mesh == null or not target.is_visible_in_tree():
 				continue
 			var relative := target.global_transform.affine_inverse() * source.global_transform
-			if not (relative * source.get_aabb()).intersects(target.get_aabb()):
-				continue
-			if _cuts_surface(source.mesh, relative, target.mesh):
-				return true
-			if _cuts_surface(target.mesh, relative.affine_inverse(), source.mesh):
+			if meshes_intersect(source.mesh, relative, target.mesh):
 				return true
 	return false
+
+
+static func meshes_intersect(source: Mesh, relative: Transform3D, target: Mesh) -> bool:
+	if not (relative * source.get_aabb()).intersects(target.get_aabb()):
+		return false
+	return (
+		_cuts_surface(source, relative, target)
+		or _cuts_surface(target, relative.affine_inverse(), source)
+	)
 
 
 static func _cuts_surface(source: Mesh, relative: Transform3D, target: Mesh) -> bool:
