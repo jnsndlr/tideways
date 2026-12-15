@@ -75,15 +75,13 @@ const FENCES := [
 const FENCE_SPAN := 2.4
 const StreetView = preload("res://scripts/world/street_view.gd")
 const DockKit := preload("res://scripts/world/dock_kit.gd")
-## How much further the tall ship's marina runs its head, and how far her centre
-## lies off its face.
-
 ## Where the pier meets the land: an archway over the deck (one of the two kit
 ## arches, at random) and the marina office on the shore beside it.
 const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
 
 const MARINA_HEAD_C := MarinaDockLayout.HEAD_C
 const Frontage = preload("res://scripts/world/store_frontage.gd")
+const GradeTrial = preload("res://scripts/world/street_grade_trial.gd")
 const Grounding = preload("res://scripts/world/vehicle_grounding.gd")
 var airfields: Array[AirTraffic.Field] = []
 var seaplane_docks: Array[AirTraffic.WaterDock] = []
@@ -92,6 +90,7 @@ var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_st
 
 var scenery: OpeningScenery
 var map: MapData
+var grade_trial: GradeTrial
 var store_grades := false
 var show_routes := false
 var grounding: RefCounted
@@ -485,6 +484,9 @@ static func _hash(x: float, z: float) -> float:
 
 func _build_terrain() -> void:
 	_apron_caps.clear()
+	if grade_trial and grounding == null:
+		grounding = Grounding.new()
+		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
 	for town in map.terminal_towns():
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
@@ -1546,6 +1548,8 @@ func _build_roads() -> void:
 		var first := mb.verts.size()
 		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
 		var plan := StreetJunctionPlan.for_town(isl)
+		if grade_trial:
+			plan = grade_trial.street_plan(isl, plan)
 		if store_grades and plan:
 			plan = Frontage.graded_plan(isl, plan)
 		var by_plan := plan != null
@@ -1554,13 +1558,7 @@ func _build_roads() -> void:
 			if isl.population >= DOUBLE_LINE_POP
 			else RoadMesh.Style.DASHED_EDGES
 		)
-		# road_lanes holds the plan's edges in order: each street's zone picks its look.
-		var zone_style := [
-			RoadMesh.Style.CORE_WALK,
-			RoadMesh.Style.CORE_WALK,
-			RoadMesh.Style.DASHED,
-			RoadMesh.Style.CORE_WALK
-		]
+		var zone_style := StreetView.ZONE_STYLES
 		var trims := (
 			_junctions(mb, plan, isl.road_main_a, style, zone_style, isl.id, road_mat)
 			if by_plan
