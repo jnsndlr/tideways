@@ -195,7 +195,10 @@ func audit(term: Terminal, key: String) -> void:
 				)
 				var danger := drive(car, plan, lane.v, mouth)
 				var target := term.queue_position(
-					lane.v, Layout.slots_per_lane() - car.slots, car, setback
+					Apron.queue_lateral(term, lane.v),
+					Layout.slots_per_lane() - car.slots,
+					car,
+					setback
 				)
 				car.park_in_lane(target, atan2(term.town.dock_dir.x, term.town.dock_dir.z))
 				danger = maxf(danger, drive(car, plan, lane.v, mouth))

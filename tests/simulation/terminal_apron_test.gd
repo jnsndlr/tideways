@@ -16,7 +16,8 @@ func _run() -> void:
 		for speed in [1.0, 4.0, 8.0]:
 			for offset in [8.7, 15.9]:
 				_paired(side, speed / 30.0, offset)
-	_check_full_queues()
+	_check_full_queues(2)
+	_check_full_queues(3)
 	_check_staging()
 	_check_merge()
 	_check_queue_entry()
@@ -65,7 +66,7 @@ func _park(term: Terminal, lane: TerminalLane, model: String) -> Vehicle:
 	car.lane_v = lane.v
 	car.road_traffic = term.sim.road_traffic
 	term.sim.traffic.add_child(car)
-	car.position = term.queue_position(lane.v, lane.queued_slots(), car, lane.stop_line)
+	car.position = term.queue_position(lane.parking_v, lane.queued_slots(), car, lane.stop_line)
 	car.straighten()
 	lane.enqueue(car.get_instance_id(), car.slots)
 	return car
@@ -277,7 +278,7 @@ func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 		var box := part.get_aabb()
 		for i in 8:
 			var a := part.global_transform * box.get_endpoint(i)
-			if a.z > front and not _inside_mouth(sv, a.x, a.z - front):
+			if a.z > front and not _inside_mouth(sv, a.x, a.z - front, term.town.plaza != null):
 				return false
 			for bit in [1, 2, 4]:
 				if not i & bit:
@@ -285,16 +286,16 @@ func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 				var b := part.global_transform * box.get_endpoint(i ^ bit)
 				if (a.z - front) * (b.z - front) < 0.0:
 					var x := lerpf(a.x, b.x, (front - a.z) / (b.z - a.z))
-					if not _inside_mouth(sv, x, 0.0):
+					if not _inside_mouth(sv, x, 0.0, term.town.plaza != null):
 						return false
 	return true
 
 
-func _inside_mouth(sv: float, x: float, distance: float) -> bool:
-	if not Layout.paired_approach(sv):
+func _inside_mouth(sv: float, x: float, distance: float, pilot: bool) -> bool:
+	if not Layout.flared_approach(sv, pilot):
 		return x >= sv + Layout.TRESTLE_V_WALK and x <= sv + Layout.TRESTLE_V_OUT
-	var left := Layout.trestle_edge(sv, -Layout.TRESTLE_ROAD_HALF, distance)
-	var right := Layout.trestle_edge(sv, Layout.TRESTLE_ROAD_HALF, distance)
+	var left := Layout.trestle_edge(sv, -Layout.TRESTLE_ROAD_HALF, distance, pilot)
+	var right := Layout.trestle_edge(sv, Layout.TRESTLE_ROAD_HALF, distance, pilot)
 	return x >= sv + left and x <= sv + right
 
 
@@ -327,15 +328,16 @@ func _paired(side: float, delta: float, offset: float) -> void:
 
 ## Enter from the span so trailer yaw is established before the turn.
 ## The canopy sweep starts in the lot and cannot see these contacts.
-func _check_full_queues() -> void:
+func _check_full_queues(count: int) -> void:
 	var term := _terminal()
 	term.town.plaza = Apron.Plan.new()
-	term.town.slips.append(MapData.Slip.new())
+	for i in range(1, count):
+		term.town.slips.append(MapData.Slip.new())
 	term.town.lot_half_width = 75.0
 	var parked: Array[Vehicle] = []
 	for v in Layout.lane_positions(term.town.lot_half_width, 1)[0]:
 		var lane := TerminalLane.new(v)
-		lane.stop_line = Apron.head_margin(term, lane)
+		Apron.start_line(term, lane, true)
 		for i in term.slots_per_lane:
 			var car := _park(term, lane, "pickup_dually")
 			if i:
@@ -344,7 +346,7 @@ func _check_full_queues() -> void:
 		_expect(lane.queued_slots() == term.slots_per_lane, "Keep every waiting slot")
 		_expect(Apron.stop_line(term, lane) == lane.stop_line, "Full lane keeps its margin")
 	var runs := 0
-	for slip in 2:
+	for slip in count:
 		var sv := term.town.slip_offset(slip)
 		var path := term.trestle_path(sv + 3., true)
 		path.append_array(Apron.exit_turn(term, sv, true))
@@ -363,7 +365,7 @@ func _check_full_queues() -> void:
 					_expect(false, "%s %s at %s m: %s" % [cab, tow, sv, result])
 					term.sim.free()
 					return
-	_expect(runs == 80, "Both slips and every tractor and trailer")
+	_expect(runs == count * 40, "All slips and every tractor and trailer")
 	term.sim.free()
 
 
