@@ -623,8 +623,8 @@ func trestle_path(v: float, reverse := false) -> PackedVector3Array:
 ## Where `car` waits with `ahead` slots taken in front of it: the middle of its slots,
 ## shifted for a rig (whose tractor is ahead of its middle).
 func queue_position(v: float, ahead: int, car: Vehicle, stop_line := 0.0) -> Vector3:
-	var mid := Layout.LANE_HEAD - (ahead + (car.slots - 1) * 0.5) * Layout.SLOT
-	return _local(v, mid - car.center_offset - stop_line)
+	var u := Apron.queue_center(self, ahead, car.slots, stop_line)
+	return _local(v, u - car.center_offset - stop_line)
 
 
 func _park_in_queue(car: Vehicle, lane: Lane, ahead: int) -> void:
@@ -642,8 +642,7 @@ static func _car(waiting: Lane.WaitingVehicle) -> Vehicle:
 func _close_up(lane: Lane, departed: Vehicle = null) -> void:
 	var k := 0
 	var ahead: Vehicle = departed if departed and departed.trailer else null
-	var room := lane.stop_line + (departed.slots * Layout.SLOT if departed else 0.0)
-	lane.stop_line = minf(Apron.stop_line(self, lane), room)
+	lane.stop_line = Apron.after_departure(self, lane, departed)
 	for waiting in lane.queue:
 		var c := _car(waiting)
 		_park_in_queue(c, lane, k)
