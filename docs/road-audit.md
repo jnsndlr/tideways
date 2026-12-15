@@ -39,6 +39,21 @@ Inspect the Bramble Bay uphill CONTACT rows around frame 5200.
 The windows only cover selected frames. A passing traffic check can
 still report contacts.
 
+For every frame at these three sites, replace `--junction-windows` with
+`--junction-all`. Both vehicles must be moving-list members within the
+site radii. This checks mesh intersections at frame boundaries, not
+swept motion between frames. The ordinary run reports observations for
+comparison. The paired run fails on any hit. Keep the scheduled windows
+and their existing checks until the full paired replay is clear.
+
+At `02e77bdc` the 6,000-frame run reported 93 ordinary and 18 paired
+pair-frame observations. These are reproductions, not allowances.
+In the paired run, inspect Bramble Bay uphill at 809–812 and 1144–1145
+(inbound merge), then the canopy at 1100–1104, 1250 and 2378 (inbound
+versus outbound) and 2832–2834 (two inbound trucks). Northpoint has an
+inbound box truck and tractor at 4332. A site label identifies proximity,
+not the object struck.
+
 ## Compare the readers assigned by the opening schedules
 
 Append `-- --service` to the Godot command above. Run the same Python

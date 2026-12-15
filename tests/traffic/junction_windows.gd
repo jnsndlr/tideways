@@ -13,6 +13,11 @@ const SITES := {
 var frames := 0
 var observations := 0
 var seen := {}
+var _last_frame: int
+
+
+func _init(last_frame := 0) -> void:
+	_last_frame = last_frame
 
 
 static func active(frame: int) -> bool:
@@ -23,7 +28,10 @@ static func active(frame: int) -> bool:
 
 
 func inspect(frame: int, moving: Array[Vehicle]) -> void:
-	if not active(frame):
+	if _last_frame > 0:
+		if frame != frames + 1 or frame > _last_frame:
+			return
+	elif not active(frame):
 		return
 	frames += 1
 	var nearby: Array[Vehicle] = []
@@ -58,6 +66,8 @@ func inspect(frame: int, moving: Array[Vehicle]) -> void:
 
 
 func covered() -> bool:
+	if _last_frame > 0:
+		return frames == _last_frame and seen.size() == SITES.size()
 	var count := 0
 	for window: Vector2i in WINDOWS:
 		count += window.y - window.x + 1
