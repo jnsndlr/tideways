@@ -43,6 +43,8 @@ func _run() -> void:
 		push_error("One session must not be able to change the next session's launch options")
 	elif not _sandbox_seed_used_once(sandbox):
 		push_error("One generated entry must not replace the explicit seed for later launches")
+	elif not _check_audio():
+		push_error("Only development runs without an exact listening opt-in should be muted")
 	elif not _check_model_selection():
 		push_error("Model selection leaked between configurations or changed launch flag semantics")
 	elif not _check_simulation_options():
@@ -52,6 +54,20 @@ func _run() -> void:
 		quit(0)
 		return
 	quit(1)
+
+
+func _check_audio() -> bool:
+	var normal := SessionLaunchOptions.new([])
+	var listening := SessionLaunchOptions.new(["--with-audio"])
+	return (
+		normal.mute_development_audio(true, false)
+		and normal.mute_development_audio(false, true)
+		and not normal.mute_development_audio(false, false)
+		and not listening.mute_development_audio(true, false)
+		and not listening.mute_development_audio(false, true)
+		and not listening.mute_development_audio(true, true)
+		and SessionLaunchOptions.new(["--with-audio=false"]).mute_development_audio(true, false)
+	)
 
 
 func _sandbox_seed_used_once(launch: SessionLaunchOptions) -> bool:

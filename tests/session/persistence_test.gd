@@ -71,6 +71,7 @@ func check_settings(path: String) -> void:
 	GameSettings._path = path
 	GameSettings._cfg = null
 	check(GameSettings.flag("show_routes"), "Missing settings use defaults")
+	check_audio(path)
 	check(GameSettings.set_volume("Radio", 0.36) == OK, "Write first audio setting")
 	var good := FileAccess.get_file_as_string(path)
 	# Block the destination itself so staging can succeed but replacement must fail.
@@ -108,3 +109,20 @@ func check_settings(path: String) -> void:
 	GameSettings._cfg = null
 	GameSettings._path = GameSettings.PATH
 	DirAccess.remove_absolute(path)
+
+
+func check_audio(path: String) -> void:
+	var quiet := (
+		(OS.is_debug_build() or OS.has_feature("tideways_playtest"))
+		and "--with-audio" not in OS.get_cmdline_user_args()
+	)
+	check(AudioServer.is_bus_mute(0) == quiet, "Apply launch mute before playback")
+	check(not FileAccess.file_exists(path), "Launch mute must not save a preference")
+	check(
+		GameSettings.set_volume("Master", 0.0) == OK and AudioServer.is_bus_mute(0),
+		"Honor player mute"
+	)
+	check(
+		GameSettings.set_volume("Master", 0.6) == OK and AudioServer.is_bus_mute(0) == quiet,
+		"Respect launch policy after a slider change"
+	)
