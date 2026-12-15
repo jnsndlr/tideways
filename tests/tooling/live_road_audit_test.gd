@@ -1,4 +1,5 @@
 extends "res://tests/rule_test_case.gd"
+const Probe = preload("res://tools/road_grade_probe.gd")
 const Audit = preload("res://tools/live_road_audit.gd")
 
 
@@ -8,6 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_layers()
+	_check_ground()
 	var port := Terminal.new()
 	port.town = MapData.Town.new()
 	port.transform = port.town.terminal_xform()
@@ -39,7 +41,7 @@ func _run() -> void:
 
 
 func _check_layers() -> void:
-	var layers := preload("res://tools/road_grade_probe.gd").Layers.new()
+	var layers := Probe.Layers.new()
 	var road := PackedVector3Array([Vector3.ZERO, Vector3(4, 2, 0), Vector3(0, 0, 4)])
 	var sample := Vector3(1, 9, 1)
 	layers.add(road)
@@ -54,3 +56,26 @@ func _check_layers() -> void:
 	check(not is_finite(layers.sample(Vector3(7, 1, 7), 3)), "Missing triangles remain gaps")
 	check(layers.layered == 0 and layers.buried == 0, "Independent direction counts")
 	check(layers.sample(sample, 1) == 2.5 and layers.buried == 0, "Keep roads across resets")
+
+
+func _check_ground() -> void:
+	var ground := preload("res://scripts/world/road_surface.gd").new()
+	var tile := MeshInstance3D.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+		[Vector3.ZERO, Vector3(4, 2, 0), Vector3(0, 0, 4), Vector3(4, 2, 4)]
+	)
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 1, 2, 3])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	tile.mesh = mesh
+	root.add_child(tile)
+	tile.position = Vector3(60, 4, 20)
+	Probe.index_ground(ground, tile, Vector3.ZERO)
+	check(ground.cells.is_empty(), "Skip distant terrain")
+	Probe.index_ground(ground, tile, Vector3(68, 20, 20))
+	check(ground.height(Vector3(61, 0, 21)) == 4.5, "Include adjacent transformed tile")
+	check(ground.height(Vector3(63, 0, 23)) == 5.5, "Use second indexed face")
+	check(not is_finite(ground.height(Vector3(65, 0, 23))), "Missing terrain is unknown")
+	tile.free()
