@@ -78,3 +78,32 @@ static func _reader(plan: RefCounted, point: Vector3) -> int:
 			distance = gap
 			closest = i
 	return closest
+
+
+## A rigid truck's rear swings toward the adjacent reader as its
+## nose turns away. Hold it on the straight until the trailer passes.
+static func swing_room(car: Vehicle, rig: Vehicle) -> float:
+	if car.trailer or car.path.size() < 2 or car.length <= Vehicle.TURN_RADIUS * 2:
+		return INF
+	var frame: Transform3D = car.plaza.square_frame
+	var turn := frame * car.get_parent_node_3d().to_global(car.path[-2])
+	var destination := frame * car.get_parent_node_3d().to_global(car.path[-1])
+	var sideways := destination.x - turn.x
+	var here := frame * car.global_position
+	var adjacent := frame * rig.global_position
+	if (
+		here.z < car.plaza.depth - car.length
+		or adjacent.z <= here.z
+		or absf(here.y - adjacent.y) > Vehicle.FOLLOW_WIDTH
+	):
+		return INF
+	if absf(sideways) < car.length or (adjacent.x - here.x) * sideways >= 0:
+		return INF
+	var tail := frame * rig.tail_position()
+	if (
+		tail.z > turn.z + Vehicle.FOLLOW_WIDTH
+		or absf(adjacent.x - here.x) > car.length * .5 + Vehicle.FOLLOW_WIDTH
+	):
+		return INF
+	var gap := turn.z - here.z - car.length * .5 - car.center_offset
+	return maxf(0, gap) if gap >= -EPSILON else INF
