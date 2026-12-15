@@ -258,3 +258,45 @@ follow the Heron Key container truck from frame 4853. On 777 follow the
 Tern Island reefer from 3784. The sweep checks the store building at 30
 and 60 FPS, including the trailer. Review parking fixtures, wheel support
 and the later street bends separately in motion.
+
+## Outbound grade sites
+
+Run on an imported checkout using Godot 4.7.2. These commands sample the
+default roads, without a terminal pilot or any changes to company demand.
+
+```sh
+for seed in 123 42; do
+  godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- --seed="$seed" || exit 1
+done
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- --opening --controlled
+```
+
+The probe reads the first outbound grade location from the fixture for a
+layout with exactly one such default site. GRADE_EXIT reports layout, town,
+location, distinct vehicles, tyre samples over roads, samples without road
+triangles, and the signed difference in metres with the largest magnitude.
+Positive values are above the highest road at that point. Overlapping roads
+can put a tyre below the upper surface even when it touches the lower one.
+Check the PEAK frames in motion. A successful exit means coverage only.
+
+On 5c7826ba at 4× from frame 5, fixed 30 FPS through frame 6000:
+
+| Site | Vehicles | Samples | Largest difference | Motion evidence |
+| --- | ---: | ---: | ---: | --- |
+| Bramble Bay, 123 | 143 | 9,206 | +4.806 m | SUV sinks under another street at 1074, roof visible through pavement at 1089 |
+| Orca Point, 42 | 212 | 14,562 | +1.922 m | Van trailer wheels above the road at 866 |
+
+Neither live run missed a road triangle in the 7 m radius. Cattle Head
+Point had no live exits in the authored opening. The live invocation
+without --controlled exits nonzero for absent coverage. CONTROL_EXIT adds
+the number of available routes before the vehicle count and drives a
+detached compact sedan down each route. All 10 passed the site, with 340
+samples, zero misses and a worst difference of −1.596 m at step 12.
+This is a geometry check only.
+
+The nearby plan edges are 10 and 1 at Bramble Bay, 30 and 9 at Orca Point,
+and 46 and 2 at Cattle Head Point. Each pair shares a distant endpoint
+and returns toward the square. Inspect the connector chosen in StreetPlan
+and its join in StreetJunctionPlan before adjusting individual wheel poses.
+The first two locations were checked on Metal at noon, pitch 26 degrees,
+yaw 1.45 radians and distance 36. Follow the geometry fix in TID-513.
