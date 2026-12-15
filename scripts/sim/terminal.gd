@@ -594,7 +594,7 @@ func lane_keys() -> Array[int]:
 
 
 func refresh_road_paths() -> void:
-	admissions.street_count = Drives.new().rebuild(town, admissions.paths, _outbound)
+	admissions.refresh(town, _outbound)
 
 
 ## A point on the lot (Layout's lot coordinates, in the lot's raised, set-back frame).

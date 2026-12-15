@@ -85,6 +85,7 @@ func _start() -> void:
 	if busy_harbor:
 		seed(123)
 		var generator := MapGenerator.new()
+		launch.prepare_roads(generator, 123)
 		map = generator.generate(123)
 		terrain = generator.terrain
 		launch.prepare_terminal_pilot(map)

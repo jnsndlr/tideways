@@ -12,6 +12,7 @@ extends RefCounted
 
 enum Zone { CORE, MIDDLE, OUTER, MAIN }
 
+const TruckCorner = preload("res://scripts/map/truck_corner.gd")
 const BLOCK_ALONG := 90.0  # between cross streets (along the shore)
 const BLOCK_DEEP := 60.0  # between along-shore streets: two 30 m lots back to back
 const COLS := 4  # grid columns each way from the square
@@ -36,12 +37,15 @@ var node_zone := PackedInt32Array()
 ## Each edge: {a, b, zone, pts: PackedVector3Array}; b is -1 for a dead end.
 var edges: Array[Dictionary] = []
 
+var trial_approach := false
+var truck_corner: TruckCorner
 var _t: Terrain
 var _others: Array[Vector3] = []  # other towns: each keeps to the land nearer itself
 var _isl: MapData.Town
 var _sq: Vector3
 
 var _reach := {}
+var _bypass_node := -1
 
 
 func square_position() -> Vector3:
@@ -49,14 +53,28 @@ func square_position() -> Vector3:
 
 
 static func build(
-	isl: MapData.Town, terrain: Terrain, square: Vector3, others: Array[Vector3] = []
+	isl: MapData.Town,
+	terrain: Terrain,
+	square: Vector3,
+	others: Array[Vector3] = [],
+	trial := false
 ) -> StreetPlan:
 	var plan := StreetPlan.new()
 	plan._others = others
 	plan._t = terrain
 	plan._isl = isl
 	plan._sq = square
+	plan.trial_approach = trial
 	plan._lay_out(isl, square)
+	if trial:
+		plan._connect(square)
+		if plan._bypass_node >= 0:
+			plan.truck_corner = TruckCorner.at_node(
+				plan.edges,
+				plan._bypass_node,
+				plan.nodes[plan._bypass_node],
+				plan.nodes.find(square)
+			)
 	# The town keeps its plan, so let go of it (and the terrain) once laid out.
 	plan._isl = null
 	plan._t = null
@@ -168,12 +186,26 @@ func _lay_out(isl: MapData.Town, sq: Vector3) -> void:
 		func(x: int, y: int) -> bool: return nodes[x].distance_to(sq) < nodes[y].distance_to(sq)
 	)
 	var linked: Array = []
+	var bypass := false
+	var fallback := -1
+	var original := PackedVector3Array()
 	for n: int in near:
-		var pts := _square_link(sq, nodes[n])
-		if not pts.is_empty() and not _crosses(pts, square, n):
-			edges.append({a = square, b = n, zone = Zone.CORE, pts = pts})
-			linked.append(n)
-			break
+		var pts := _square_link(sq, nodes[n], bypass)
+		if pts.is_empty() or _crosses(pts, square, n):
+			continue
+		if trial_approach and not bypass and _doubles_back(pts, n, sq):
+			fallback = n
+			original = pts
+			bypass = true
+			continue
+		edges.append({a = square, b = n, zone = Zone.CORE, pts = pts})
+		linked.append(n)
+		if bypass:
+			_bypass_node = n
+		break
+	if linked.is_empty() and fallback >= 0:
+		edges.append({a = square, b = fallback, zone = Zone.CORE, pts = original})
+		linked.append(fallback)
 	near = linked
 	grid[Vector2i(0, -1)] = square
 	_keep_connected(square)
@@ -304,7 +336,7 @@ func _add_node(p: Vector3, zone: int) -> int:
 
 
 ## Ground points along a to b, or empty if the street would leave land or climb too steeply.
-func _square_link(a: Vector3, b: Vector3) -> PackedVector3Array:
+func _square_link(a: Vector3, b: Vector3, bypass := false) -> PackedVector3Array:
 	# A candidate node can be beside the terminal while the street to it cuts
 	# across the holding lanes. Bend that link inland before grading the road.
 	var back := _isl.lot_xform() * Vector3(0, Layout.LOT_Y, Layout.LOT_BACK)
@@ -317,6 +349,8 @@ func _square_link(a: Vector3, b: Vector3) -> PackedVector3Array:
 	)
 	var margin := RoadGeometry.HALF_WIDTH + Terrain.ROAD_SLOPE_MAX
 	var turn := a + _isl.lateral() * (b - a).dot(_isl.lateral()) - _isl.dock_dir * margin
+	if bypass:
+		turn = a + _isl.lateral() * signf((b - a).dot(_isl.lateral())) * 36.
 	var flat := Vector2(b.x - a.x, b.z - a.z).length()
 	if flat < 1.0 or absf(b.y - a.y) > flat * MAX_GRADE:
 		return PackedVector3Array()
@@ -325,7 +359,10 @@ func _square_link(a: Vector3, b: Vector3) -> PackedVector3Array:
 	for s in n + 1:
 		var t := float(s) / n
 		var p := a.lerp(b, t)
-		if crossing != null:
+		if bypass:
+			var end_control := b + (a - b).normalized() * 40.
+			p = a.bezier_interpolate(turn, end_control, b, t)
+		elif crossing != null:
 			p = a.lerp(turn, t).lerp(turn.lerp(b, t), t)
 		p = _ground(p)
 		if p.y < LAND_H - 0.4:
@@ -611,3 +648,52 @@ func _drive_nodes(tree: Array, count: int, built) -> Array[int]:
 		if out.size() >= count:
 			break
 	return out
+
+
+func _parallel_neighbor(line: PackedVector3Array, node: int) -> int:
+	var arrival := RoadGeometry.heading(line, true)
+	for edge in edges:
+		if node not in [edge.a, edge.b] or edge.pts == line:
+			continue
+		var other: int = edge.a if edge.b == node else edge.b
+		if other >= 0 and arrival.dot(RoadGeometry.heading(edge.pts, edge.b == node)) >= .9:
+			return other
+	return -1
+
+
+func _doubles_back(line: PackedVector3Array, node: int, sq: Vector3) -> bool:
+	var other := _parallel_neighbor(line, node)
+	return other >= 0 and _span(sq, nodes[other]) >= 3. * RoadGeometry.HALF_WIDTH
+
+
+static func _span(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _connect(sq: Vector3) -> void:
+	for link in edges:
+		if nodes[link.a] != sq or link.b < 0:
+			continue
+		var other := _parallel_neighbor(link.pts, link.b)
+		if other < 0:
+			continue
+		var span := _span(sq, nodes[other])
+		if span < 2. * RoadGeometry.HALF_WIDTH or span >= 3. * RoadGeometry.HALF_WIDTH:
+			continue
+		for arm in edges:
+			if arm.a == other:
+				arm.a = link.a
+				arm.pts = _shift(arm.pts, sq, false)
+			if arm.b == other:
+				arm.b = link.a
+				arm.pts = _shift(arm.pts, sq, true)
+		edges.erase(link)
+		return
+
+
+static func _shift(line: PackedVector3Array, sq: Vector3, reverse: bool) -> PackedVector3Array:
+	var old := line[-1] if reverse else line[0]
+	var result := line.duplicate()
+	for i in result.size():
+		result[i] += (sq - old) * (1.0 - smoothstep(0.0, 42.0, old.distance_to(line[i])))
+	return result

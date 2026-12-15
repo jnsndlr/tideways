@@ -114,6 +114,8 @@ if [[ $suite == traffic ]]; then
   check northpoint-crossing test --fixed-fps 30 --script tests/traffic/northpoint_crossing_test.gd
   check plaza-trailer-sweep test --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd
   check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
+  check uphill-road test --script tests/traffic/uphill_road_test.gd
+  check uphill-continue test --fixed-fps 30 --script tests/session/uphill_continue_test.gd -- --uphill-roads
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
   check plaza-exit-pavement test --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
   check street-bend test --fixed-fps 30 --script tests/traffic/street_bend_test.gd

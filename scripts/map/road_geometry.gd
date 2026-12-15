@@ -52,3 +52,21 @@ static func junction_reach(arms: Array[Vector3]) -> PackedFloat32Array:
 		)
 		out.append(clampf(need + 1.0, HALF_WIDTH + 1.0, 30.0))
 	return out
+
+
+## Evenly spaced points along the line, no further apart than `step`, ending on its end.
+static func resample(pts: PackedVector3Array, step: float) -> PackedVector3Array:
+	var cum := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		cum.append(cum[i - 1] + Vector2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z).length())
+	var total := cum[cum.size() - 1]
+	var n := maxi(1, ceili(total / step))
+	var out := PackedVector3Array()
+	var j := 0
+	for k in n + 1:
+		var s := total * k / n
+		while j < pts.size() - 2 and cum[j + 1] < s:
+			j += 1
+		var seg := cum[j + 1] - cum[j]
+		out.append(pts[j].lerp(pts[j + 1], (s - cum[j]) / seg if seg > 0.0 else 0.0))
+	return out

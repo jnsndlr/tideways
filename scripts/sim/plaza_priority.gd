@@ -127,3 +127,9 @@ static func opposing_turn(
 		and absf(rear.z) < Vehicle.TURN_RADIUS
 		and front.z < rear.z
 	)
+
+
+## At a compact uphill square, admit the next arrival when the previous
+## vehicle has cleared the turn or committed to its holding lane.
+static func turning_in(front: Vector3, tail: Vector3, remaining: int) -> bool:
+	return remaining > 1 and tail.z < 2. and Vector2(front.x, front.z).length() < RADIUS - EPSILON

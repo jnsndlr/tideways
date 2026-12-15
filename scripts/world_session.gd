@@ -82,6 +82,7 @@ func _enter_tree() -> void:
 
 func start_generated(seed_value: int) -> void:
 	var generator := MapGenerator.new()
+	Scenes.launch_options.prepare_roads(generator, seed_value)
 	await _start_region(generator, generator.generate.bind(seed_value))
 
 
@@ -91,6 +92,7 @@ func start_authored(
 	var generator := MapGenerator.new()
 	generator.route_cache_path = route_cache_path
 	generator.town_lots_cache_path = town_lots_cache_path
+	Scenes.launch_options.prepare_roads(generator, layout.world_seed, true)
 	scenario = opening
 	var plan := opening.region_plan() if opening else null
 	var scenery := (

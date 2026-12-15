@@ -108,6 +108,38 @@ static func _divider(mb: MeshBuilder) -> void:
 ## Cap only the visual terrain vertices supporting the apron triangles.
 ## Include the corners of each intersecting grid cell, even outside the kerb.
 static func ground_caps(town: MapData.Town, terrain: Terrain, caps: Dictionary[int,float]) -> void:
+	if town.plaza.trial_approach:
+		var streets := StreetJunctionPlan.visible_plan(town)
+		var stride := terrain.n + 1
+		for index in town.plaza.setbacks:
+			var line: PackedVector3Array = streets.edges[index].pts
+			for k in range(1, line.size()):
+				var a := line[k - 1]
+				var b := line[k]
+				var span := Vector2(b.x - a.x, b.z - a.z)
+				if span.length_squared() < .0001:
+					continue
+				var mid := Vector2i(
+					((Vector2(a.x, a.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
+				)
+				for j in range(maxi(0, mid.y - 2), mini(stride, mid.y + 3)):
+					for i in range(maxi(0, mid.x - 2), mini(stride, mid.x + 3)):
+						var delta := (
+							Vector2(i, j) * Terrain.CELL
+							- Vector2.ONE * terrain.half_size
+							- Vector2(a.x, a.z)
+						)
+						var t := delta.dot(span) / span.length_squared()
+						if (
+							t < 0
+							or t > 1
+							or (delta - span * t).length() > RoadMesh.HALF + Terrain.CELL * .75
+						):
+							continue
+						var id := j * stride + i
+						var ceiling := lerpf(a.y, b.y, t) - .12
+						if terrain.h_grid[id] > ceiling:
+							caps[id] = minf(caps.get(id, INF), ceiling)
 	var origin := town.road_main_a[-1]
 	var lateral := town.lateral()
 	var apron: Apron = town.plaza.apron
@@ -162,7 +194,7 @@ static func _pave(
 ) -> void:
 	var roads: Array[PackedVector3Array] = []
 	if town:
-		var streets := StreetJunctionPlan.for_town(town)
+		var streets := StreetJunctionPlan.visible_plan(town)
 		if streets:
 			for index in plan.setbacks:
 				if index < streets.edges.size():
@@ -174,8 +206,12 @@ static func _pave(
 		var points := PackedVector3Array()
 		for j in STEPS + 1:
 			var p := Vector3(lerpf(row.y, row.z, float(j) / STEPS), Y + .09, origin + row.x)
+			if town and plan.trial_approach:
+				p.y -= .09 * smoothstep(plan.depth - 4., plan.depth, row.x)
 			if row.x < plan.depth - 5:
-				p.y += _rise(mb.xform * p, roads)
+				if town and plan.trial_approach:
+					p.y -= .055 * (1. - smoothstep(2., plan.depth - 6., row.x))
+				p.y += _rise(mb.xform * p, roads, plan.trial_approach)
 			points.append(p)
 		if not prev.is_empty():
 			var start := mb.verts.size()
@@ -196,7 +232,7 @@ static func _pave(
 		prev = points
 
 
-static func _rise(p: Vector3, roads: Array[PackedVector3Array]) -> float:
+static func _rise(p: Vector3, roads: Array[PackedVector3Array], uphill := false) -> float:
 	var nearest := 14.0
 	var rise := 0.0
 	for line in roads:
@@ -210,5 +246,5 @@ static func _rise(p: Vector3, roads: Array[PackedVector3Array]) -> float:
 			var dist := Vector2(p.x - q.x, p.z - q.z).length()
 			if dist < nearest:
 				nearest = dist
-				rise = maxf(0, q.y - p.y - .07)
-	return rise * (1.0 - smoothstep(5.1, 14, nearest))
+				rise = maxf(0, q.y - p.y + (.022 if uphill else -.07))
+	return rise * (1.0 - smoothstep(4. if uphill else 5.1, 14, nearest))

@@ -4,6 +4,7 @@ const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 ## Give a truck two loading windows on a slow route.
 const WAIT_MINUTES := 480
+var rigid: Dictionary = {}
 var street_count := -1
 var left_today := 0
 var paths: Array[PackedVector3Array] = []
@@ -19,26 +20,9 @@ func align(term: Terminal) -> void:
 	_held.clear()
 	var groups := term.lanes.values()
 	var closed := term.staging_lanes
-	if _supported(term.town.plaza.gates, groups, closed):
+	var gates := readers_for(term.town.plaza.gates, groups, closed)
+	if gates == term.town.plaza.gates:
 		return
-	var required := Plan.service_gates(groups, closed)
-	if required.size() != groups.size():
-		return
-	var gates := Plan.standard_gates()
-	# Keep the original street and gate numbering wherever possible.
-	# Replace spare readers first, starting beside the exit.
-	var spare := gates.size() - 1
-	for v in required:
-		var served := false
-		for reader in gates:
-			if absf(reader - v) <= Attendant.ALIGNED:
-				served = true
-		if not served and spare >= 0:
-			gates[spare] = v
-			spare -= 1
-	if not _supported(gates, groups, closed):
-		gates = required
-	gates.sort()
 	var plan := Plan.new()
 	plan.build_for_town(term.town, gates)
 	if plan.movements.is_empty() or not plan.short_arms.is_empty():
@@ -210,7 +194,9 @@ func _heading(term: Terminal, selected: int) -> float:
 ## Keep the chosen street and reader. A store aisle has no clear space
 ## behind an articulated cab. Start on a straight section after its turn.
 func arrival_path(selected: int, car: Vehicle) -> PackedVector3Array:
-	var line := paths[selected]
+	var line: PackedVector3Array = (
+		paths[selected] if car.trailer else rigid.get(selected, paths[selected])
+	)
 	if car.trailer and street_count >= 0 and selected >= street_count:
 		var room := car.length * .5 - car.center_offset + 1.0
 		for i in range(3, line.size() - 1):
@@ -239,3 +225,52 @@ static func _tail_fits(line: PackedVector3Array, index: int, room: float) -> boo
 			return true
 		progress = behind
 	return false
+
+
+static func readers_for(
+	current: PackedFloat32Array, groups: Array, closed: Array
+) -> PackedFloat32Array:
+	if _supported(current, groups, closed):
+		return current
+	var required := Plan.service_gates(groups, closed)
+	if required.size() != groups.size():
+		return current
+	var gates := Plan.standard_gates()
+	# Keep the original street and gate numbering wherever possible.
+	# Replace spare readers first, starting beside the exit.
+	var spare := gates.size() - 1
+	for v in required:
+		var served := false
+		for reader in gates:
+			if absf(reader - v) <= Attendant.ALIGNED:
+				served = true
+		if not served and spare >= 0:
+			gates[spare] = v
+			spare -= 1
+	if not _supported(gates, groups, closed):
+		gates = required
+	gates.sort()
+	return gates
+
+
+## Align service readers before scenery, using the same choice as terminal setup.
+static func prepare_uphill(town: MapData.Town) -> void:
+	var junction = Plan.new()
+	var gates := junction.standard_gates()
+	if town.route_ids().size() > 1 and town.open_lanes == 0:
+		var groups: Array = []
+		for offsets in Layout.lane_positions(town.lot_half_width, town.route_ids().size()):
+			var group: Array[TerminalLane] = []
+			for offset in offsets:
+				group.append(TerminalLane.new(offset))
+			groups.append(group)
+		gates = readers_for(gates, groups, [])
+	junction.build_for_town(town, gates)
+	if not junction.movements.is_empty() and junction.short_arms.is_empty():
+		town.plaza = junction
+
+
+func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
+	var drives := Terminal.Drives.new()
+	street_count = drives.rebuild(town, paths, outbound)
+	rigid = drives.rigid

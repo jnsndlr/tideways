@@ -122,6 +122,7 @@ var terrain_base_key := ""
 var rng := RandomNumberGenerator.new()
 var terrain: Terrain
 var map: MapData
+var approach_site := ""
 ## Baked town lots for this layout (MapData.town_lots_cache_path).
 var town_lots_cache_path := ""
 ## Where routes planned for this layout and scenario are kept (empty: plan every
@@ -194,7 +195,7 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	rng.seed = map_seed
 	map = MapData.new()
 	map.map_seed = map_seed
-	map.town_lots_cache_path = town_lots_cache_path
+	map.town_lots_cache_path = town_lots_cache_path if approach_site.is_empty() else ""
 	if town_lots_cache_path.contains("main_story"):
 		map.shipping_channels = {"red": -3700.0, "blue": 2300.0}
 	terrain = Terrain.new(map_seed, map.half_size)
@@ -2122,7 +2123,8 @@ func _layout_towns() -> void:
 			for o in map.towns:
 				if o != isl:
 					others.append(o.shore if o.has_dock else o.town_center)
-			isl.street_plan = StreetPlan.build(isl, terrain, sq, others)
+			var trial := not approach_site.is_empty() and isl.name == approach_site
+			isl.street_plan = StreetPlan.build(isl, terrain, sq, others, trial)
 			if not isl.street_plan.edges.is_empty():
 				_grade_plan(isl)
 			# Grade beneath the extra inbound lanes as well as the through road.
@@ -2228,7 +2230,7 @@ func _grade_plan(isl: MapData.Town) -> void:
 	# MAX_GRADE end to end), and each street is pinned to both of its junctions.
 	var graded: Array[Dictionary] = []
 	for e in plan.edges:
-		var dense := _resample(e.pts, ROAD_STEP)
+		var dense := RoadGeometry.resample(e.pts, ROAD_STEP)
 		dense[0].y = plan.nodes[e.a].y
 		var g := _road_along(dense, true, false, ROAD_GRADE_STEEP * 0.98)
 		if g.size() < 2:
@@ -2238,6 +2240,12 @@ func _grade_plan(isl: MapData.Town) -> void:
 			for i in g.size():
 				g[i].y += miss * float(i) / (g.size() - 1)
 		RoadGrading.limit_pinned_slope(g, ROAD_GRADE_STEEP * 0.97)
+		if (
+			plan.trial_approach
+			and e.b >= 0
+			and (e.pts[0] == plan.square_position() or e.pts[-1] == plan.square_position())
+		):
+			RoadGrading.grade_approach(g, ROAD_GRADE_STEEP * .97)
 		e.pts = g
 		graded.append(e)
 		isl.road_lanes.append(g)
@@ -2324,7 +2332,7 @@ func _grade_coast_guard_road() -> void:
 	var raw := PackedVector3Array()
 	for q in flat:
 		raw.append(Vector3(q.x, 0.0, q.y))
-	var g := _resample(raw, ROAD_STEP)
+	var g := RoadGeometry.resample(raw, ROAD_STEP)
 	var ground := PackedFloat32Array()
 	for p in g:
 		var h := _h(p)
@@ -2383,24 +2391,6 @@ func _grade_coast_guard_road() -> void:
 	)
 	if best_lane >= 0:
 		best_town.street_pinned[best_lane] = true
-
-
-## Evenly spaced points along the line, no further apart than `step`, ending on its end.
-static func _resample(pts: PackedVector3Array, step: float) -> PackedVector3Array:
-	var cum := PackedFloat32Array([0.0])
-	for i in range(1, pts.size()):
-		cum.append(cum[i - 1] + Vector2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z).length())
-	var total := cum[cum.size() - 1]
-	var n := maxi(1, ceili(total / step))
-	var out := PackedVector3Array()
-	var j := 0
-	for k in n + 1:
-		var s := total * k / n
-		while j < pts.size() - 2 and cum[j + 1] < s:
-			j += 1
-		var seg := cum[j + 1] - cum[j]
-		out.append(pts[j].lerp(pts[j + 1], (s - cum[j]) / seg if seg > 0.0 else 0.0))
-	return out
 
 
 ## A front street from `start` heading `dir`: it bends to hold the height it

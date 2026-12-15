@@ -93,3 +93,21 @@ static func _exit_axis(car: Vehicle, meeting: Vector3, approach: Vector3) -> Vec
 		if offset.dot(approach) > 0 and offset.length_squared() >= 4 * HALF * HALF:
 			return offset.normalized()
 	return Vector3.ZERO
+
+
+## A driver who already turned through the shared uphill junction must clear
+## it before new arrivals enter. On approach, leave room for the tail swing
+## of a long rigid truck. The caller measures stopping distance to its body.
+static func yield_at_bend(
+	inbound: bool, front: Vector3, forward: Vector3, other: Vehicle, heading: Vector3
+) -> bool:
+	const REACH := 18.
+	if not inbound and (other.length <= 10. or other.trailer):
+		return false
+	var center: Vector3 = other.plaza.street_center(other.global_position)
+	if not center.is_finite() or front.distance_to(center) >= REACH:
+		return false
+	var facing := forward.dot(heading)
+	if inbound:
+		return absf(facing) < .85 and (center - other.global_position).dot(heading) < 0
+	return (center - front).dot(forward) > 0. and facing < -.3

@@ -106,7 +106,10 @@ static func cache_key(plan: StreetPlan, terrain: Terrain, square: Vector3) -> St
 				ground.append(snappedf(terrain.height_at(x, y), 0.01))
 				x += 6.0
 			y += 6.0
-	return str(hash(var_to_str([VERSION, plan.nodes, edges, square, ground])))
+	var signature: Array = [VERSION, plan.nodes, edges, square, ground]
+	if plan.truck_corner:
+		signature.append([plan.truck_corner.feeder, plan.truck_corner.exit_edge, 1])
+	return str(hash(var_to_str(signature)))
 
 
 static func build(plan: StreetPlan, terrain: Terrain, square: Vector3) -> TownLots:
@@ -389,6 +392,8 @@ func _place(
 	var along := seg.normalized()
 	var p := flat[i] + along * (at - cum[i])
 	var nrm := Vector2(-along.y, along.x) * side
+	if _plan.truck_corner:
+		half += _plan.truck_corner.setback(ei, p)
 	var f := p + nrm * (half + 0.5)
 	var hw := lot_w * 0.5
 	var target: float = DEPTH[zone]

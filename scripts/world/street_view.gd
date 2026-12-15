@@ -93,6 +93,8 @@ func build_lanes(
 		RoadMesh.strip(
 			lane_mb, line, RoadMesh.ASPHALT_COLOR, lane_style, show, t0, length - t1, isl.plaza
 		)
+		if isl.plaza and isl.plaza.trial_approach and li in isl.plaza.setbacks:
+			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
 		if isl.plaza or store_grades:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
@@ -100,3 +102,51 @@ func build_lanes(
 			_frontages[Vector2i(isl.id, li)] = Frontage.new(line, lane_style, show, t0, length - t1)
 		root.add_child(node)
 		street_nodes[Vector2i(isl.id, li)] = node
+
+
+func _trim(src: MeshBuilder, plan: RefCounted, surface: RefCounted) -> MeshBuilder:
+	var outline := PackedVector2Array()
+	var local: Transform3D = plan.square_frame
+	for row in plan.apron.rows:
+		outline.append(Vector2(row.y, row.x))
+	for j in range(plan.apron.rows.size() - 1, -1, -1):
+		var row: Vector3 = plan.apron.rows[j]
+		outline.append(Vector2(row.z, row.x))
+	var result := MeshBuilder.new()
+	for i in range(0, src.verts.size(), 3):
+		var tri := PackedVector2Array()
+		for k in 3:
+			var v := local * src.verts[i + k]
+			tri.append(Vector2(v.x, v.z))
+		var u := tri[1] - tri[0]
+		var v := tri[2] - tri[0]
+		var det := u.cross(v)
+		if absf(det) < .0001 or tri[0].length() > 65.:
+			if not plan.apron.contains(local * src.verts[i]):
+				for j in range(i, i + 3):
+					result.verts.append(src.verts[j])
+					result.normals.append(src.normals[j])
+					result.colors.append(src.colors[j])
+					result.uvs.append(src.uvs[j])
+					result.uv2s.append(src.uv2s[j])
+			continue
+		for poly in Geometry2D.clip_polygons(tri, outline):
+			var indices := Geometry2D.triangulate_polygon(poly)
+			for k in range(0, indices.size(), 3):
+				for offset in [0, 1, 2] if det > 0 else [0, 2, 1]:
+					var point: Vector2 = poly[indices[k + offset]]
+					var d := point - tri[0]
+					var b := d.cross(v) / det
+					var c := u.cross(d) / det
+					var a := 1. - b - c
+					var vertex := src.verts[i] * a + src.verts[i + 1] * b + src.verts[i + 2] * c
+					if point not in tri:
+						var h: float = surface.height(vertex)
+						if is_finite(h):
+							vertex.y = h
+					result.verts.append(vertex)
+					result.normals.append(src.normals[i])
+					result.colors.append(src.colors[i])
+					result.uvs.append(src.uvs[i] * a + src.uvs[i + 1] * b + src.uvs[i + 2] * c)
+					result.uv2s.append(src.uv2s[i] * a + src.uv2s[i + 1] * b + src.uv2s[i + 2] * c)
+	return result
