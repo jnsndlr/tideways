@@ -1202,11 +1202,8 @@ func exit_path(i: int, trailer := false) -> PackedVector3Array:
 	else:
 		path.append(to_global(Vector3(sv + 3.0, Layout.LOT_Y, Layout.PIER_END)))
 	path.append_array(trestle_path(sv + 3.0, true))
-	path.append_array(Apron.exit_turn(self, sv, trailer))
 	var road := _outbound[sim.rng.randi() % _outbound.size()]
-	if town.plaza and not town.plaza.compact and not town.plaza.square_only and road.size() > 34:
-		path.remove_at(path.size() - 1)
-	path.append_array(road)
+	Apron.append_exit(self, path, sv, trailer, road, town.plaza)
 	return path
 
 

@@ -107,3 +107,23 @@ static func swing_room(car: Vehicle, rig: Vehicle) -> float:
 		return INF
 	var gap := turn.z - here.z - car.length * .5 - car.center_offset
 	return maxf(0, gap) if gap >= -EPSILON else INF
+
+
+## The driver crossing from the far side of the square yields to the
+## near-side turn until its rear has cleared the approach.
+static func opposing_turn(
+	plan: RefCounted, nose: Vector3, heading: Vector3, tail: Vector3, other: Vector3
+) -> bool:
+	var frame: Transform3D = plan.square_frame
+	var approach := frame.basis * heading
+	var turn := frame.basis * other
+	if approach.x >= 0 or turn.x <= 0 or approach.z <= 0 or turn.z <= 0:
+		return false
+	var front := frame * nose
+	var rear := frame * tail
+	return (
+		absf(front.x) < RADIUS
+		and absf(front.z) < Vehicle.TURN_RADIUS
+		and absf(rear.z) < Vehicle.TURN_RADIUS
+		and front.z < rear.z
+	)

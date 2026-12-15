@@ -38,7 +38,7 @@ jobs:
     # The PR checks reached backdrop shutdown at minute 40 on a slower runner.
     # A slow Linux run reached the last marine soak at minute 69. Allow its full
     # ten-minute phase limit plus room for the additional junction checks.
-    timeout-minutes: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 90 || 50 }}
+    timeout-minutes: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 120 || 50 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
