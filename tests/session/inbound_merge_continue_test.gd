@@ -1,0 +1,73 @@
+extends "res://tests/support/company_snapshot_case.gd"
+## Two rigid arrivals from different streets converge before the booths.
+const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _network() -> Simulation:
+	var region := TinyRegion.build()
+	region.map.towns[0].trial_merge = true
+	return region.start(root)
+
+
+func _run() -> void:
+	for fps in [30, 60]:
+		for reverse in [false, true]:
+			_compare(fps, reverse)
+	finish()
+
+
+func _compare(fps: int, reverse: bool) -> void:
+	var live := _network()
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	for side in [false, true]:
+		var car := VehicleFactory.from_parts(false, "sedan_boxy" if side else "sedan_modern", 0)
+		car.road_traffic = live.road_traffic
+		live.traffic.add_child(car)
+		car.dest = port.lane_keys()[0]
+		lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+		var start := Vector3.LEFT * 11. if side else Vector3.FORWARD * 8.
+		port.depart_for_lot(
+			car,
+			lane,
+			PackedVector3Array(
+				[start, Vector3.ZERO, Vector3.BACK * 60., Vector3.BACK * 65., Vector3.BACK * 70.]
+			)
+		)
+	var pair := live.traffic.get_children()
+	var dt := 4. / fps
+	for tick in int(fps / 15.):
+		_step_pair(pair, reverse, dt)
+	check(pair[1].position.x < -5., "Side street holds before the merge")
+	var saved := _save(live)
+	var copy := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
+	check(copy != null, "Restore inbound pair")
+	if copy:
+		var restored := copy.traffic.get_children()
+		check(restored.size() == 2, "Both approaching cars reopen")
+		if restored.size() == 2:
+			for tick in int(fps * .5):
+				_step_pair(pair, reverse, dt)
+				_step_pair(restored, reverse, dt)
+				for i in 2:
+					check(
+						pair[i].position.distance_to(restored[i].position) < .001,
+						"Same release on Continue"
+					)
+			check(
+				pair[0].position.z > pair[1].position.z and pair[1].position.z > 10.,
+				"Nearer car clears first and side street releases"
+			)
+		copy.free()
+	live.free()
+
+
+func _step_pair(cars: Array, reverse: bool, dt: float) -> void:
+	for i in [1, 0] if reverse else [0, 1]:
+		cars[i].advance_service(dt)
+	check(not Samples.surfaces_intersect(cars[0], cars[1]), "Sedans clear through merge")

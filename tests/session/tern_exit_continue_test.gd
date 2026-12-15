@@ -50,6 +50,7 @@ func _run() -> void:
 	car.straighten()
 	car.drive(route, car.finish_road_exit)
 	car.approach(port.town)
+	var port_merge: bool = port.town.trial_merge
 	for tick in 400:
 		if car.position.x > 425.:
 			break
@@ -76,6 +77,7 @@ func _run() -> void:
 		check(traffic.size() == 1, "One active truck")
 		if traffic.size() == 1:
 			var truck: Vehicle = traffic[0]
+			check(truck.trial_merge == port_merge, "Restore the same terminal driving rules")
 			check(truck.position.distance_to(cab) < .001, "Cab restored")
 			check(truck.tail_position().distance_to(tail) < .001, "Trailer restored")
 			for tick in 30:
