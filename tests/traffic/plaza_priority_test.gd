@@ -109,6 +109,10 @@ func _check_exit_queue() -> void:
 		follower.position.z >= lead.position.z + (follower.length + lead.length) * .5,
 		"Queue without creeping through a stopped exit"
 	)
+	var held: float = follower.drive_motion().held
+	check(held > 0, "The queue has accumulated wait time")
+	follower.advance_service(0.0)
+	check(follower.drive_motion().held == held, "Pause preserves time waiting behind the exit")
 	var before := follower.position.z
 	for i in 15:
 		lead.advance_service(1.0 / 30.0)

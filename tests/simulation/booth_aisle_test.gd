@@ -14,6 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	root.add_child(lot)
 	_check_order()
+	_check_pause()
 	_check_same_direction()
 	_check_tern_island()
 	_check_inbound_rig()
@@ -106,6 +107,17 @@ func _check_same_direction() -> void:
 	_expect(suv.path.is_empty() and pickup.path.is_empty(), "Both right turns finish")
 	suv.free()
 	pickup.free()
+
+
+func _check_pause() -> void:
+	var traffic := RoadTraffic.new()
+	var truck := _approach(traffic, "truck_box", -6.0, 2.0, 25.5)
+	var id := truck.get_instance_id()
+	truck.advance_service(0.0)
+	_expect(traffic.booth_aisle.capture(id).is_empty(), "Pause cannot claim an aisle")
+	truck.advance_service(STEP)
+	_expect(not traffic.booth_aisle.capture(id).is_empty(), "First live step claims the aisle")
+	truck.free()
 
 
 func _check_release(despawn: bool) -> void:
