@@ -74,7 +74,7 @@ static func matches(car: Vehicle, term: Terminal, lane: TerminalLane) -> Array[i
 	var paths := term.admissions.paths
 	var plan: RefCounted = term.town.plaza
 	for i in paths.size():
-		var line := paths[i].duplicate()
+		var line := term.admissions.arrival_path(i, car)
 		if plan:
 			var choice := Choice.new(plan.gates)
 			choice.gate = i % plan.gates.size()
