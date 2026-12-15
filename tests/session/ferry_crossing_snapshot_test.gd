@@ -10,6 +10,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_guide_fit()
 	_missed_sailing()
 	_midnight()
 	_trailer_leaving_lane(false)
@@ -543,3 +544,37 @@ func _arrive_and_board_again(ferry: Ferry) -> Dictionary:
 		"last_crossing": ferry.last_crossing,
 		"last_fuel": ferry.last_crossing_fuel,
 	}
+
+
+func _check_guide_fit() -> void:
+	var fit := FerryLanding.GuideFit.new()
+	var hulls := FerryHullCatalog.new(0)
+	var hull := hulls.of(2)
+	var slip := SlipGuides.new(0, Transform3D.IDENTITY, hulls)
+	var other := SlipGuides.new(0, Transform3D.IDENTITY, hulls)
+	root.add_child(slip)
+	root.add_child(other)
+	slip.fit(3)
+	other.fit(3)
+	var base := Transform3D.IDENTITY
+	fit.record(slip, hull, base, 0, true, 1, .012)
+	slip.fenders[0].squish = .4
+	check(
+		fit.matches(slip, hull, base, 0, true, 1) and fit.angle == .012,
+		"Compression leaves the target intact"
+	)
+	check(not fit.matches(other, hull, base, 0, true, 1), "Another slip needs its own fit")
+	check(not fit.matches(slip, hulls.of(1), base, 0, true, 1), "Hull change")
+	check(
+		not fit.matches(slip, hull, base.translated(Vector3.RIGHT), 0, true, 1), "New landing pose"
+	)
+	check(not fit.matches(slip, hull, base, .01, true, 1), "Straightening changes the angle")
+	check(not fit.matches(slip, hull, base, 0, false, 1), "Other landing end")
+	check(not fit.matches(slip, hull, base, 0, true, -1), "Tide reversal")
+	slip.position.x = 1
+	check(not fit.matches(slip, hull, base, 0, true, 1), "Guide moved")
+	slip.position.x = 0
+	slip.fit(4)
+	check(not fit.matches(slip, hull, base, 0, true, 1), "Slip refit")
+	slip.free()
+	other.free()
