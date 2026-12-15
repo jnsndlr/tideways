@@ -491,7 +491,12 @@ func _check_exit_followers() -> void:
 		next.advance_service(STEP)
 		clear = clear and not Contacts.surfaces_intersect(next, lead)
 	_expect(clear and next.position.z < -82, "A waiting car keeps the booth behind it clear")
+	_expect(next._waiting_at_exit(), "An occupied crossing protects the queue")
 	lead.free()
+	# Seed 777 at Lumber Bay. A request can remain after the car in front
+	# leaves. The reservation alone must not disable timeout recovery.
+	_expect(traffic.booth_aisle.has_request(next.get_instance_id()), "Request still recorded")
+	_expect(not next._waiting_at_exit(), "Clear crossing allows queue recovery")
 	for tick in 24:
 		next.advance_service(STEP)
 	_expect(next.path.is_empty(), "The reader reopens after the queue moves")
