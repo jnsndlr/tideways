@@ -768,13 +768,21 @@ func _plaza_step(step: float) -> float:
 	var gap := Crossing.stop_gap(plaza, entering_lot, frame * _g_front, frame.basis * _g_fwd)
 	if gap < -Crossing.EPSILON or gap > step:
 		return step
-	for other in road_traffic.nearby(_g_front, 4900):
+	const RANGE_SQUARED := 70.0 * 70.0
+	for other in road_traffic.nearby(_g_front, RANGE_SQUARED):
 		if other == self or other.plaza != plaza or other.is_queued_for_deletion():
 			continue
 		if entering_lot:
 			if not other.is_leaving_terminal():
 				continue
 		elif not other.entering_lot or (not plaza.compact and not other.trailer):
+			continue
+		# The grid returns whole cells. A parallel street can run at
+		# reader depth without either end of the vehicle coming near us.
+		if (
+			_g_front.distance_squared_to(other._g_tail) > RANGE_SQUARED
+			and _g_front.distance_squared_to(other._g_front) > RANGE_SQUARED
+		):
 			continue
 		if Crossing.occupied(
 			plaza, entering_lot, frame * other._g_front, frame * other._g_tail, other.delay <= 0
