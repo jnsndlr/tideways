@@ -3,6 +3,8 @@ extends RefCounted
 ## departing vehicle would cross it or meet the overhang of a turning truck.
 ## Use the surviving route and poses so Continue needs no extra reservations.
 const HALF := RoadGeometry.HALF_WIDTH
+# Above this length bend_room gives the arriving truck priority.
+const LONG_RIGID := 10.0
 const LOOK_AHEAD := 16.0
 const MAX_RISE := 3.0
 
@@ -102,7 +104,7 @@ static func yield_at_bend(
 	inbound: bool, front: Vector3, forward: Vector3, other: Vehicle, heading: Vector3
 ) -> bool:
 	const REACH := 18.
-	if not inbound and (other.length <= 10. or other.trailer):
+	if not inbound and (other.length <= LONG_RIGID or other.trailer):
 		return false
 	var center: Vector3 = other.plaza.street_center(other.global_position)
 	if not center.is_finite() or front.distance_to(center) >= REACH:
@@ -113,13 +115,60 @@ static func yield_at_bend(
 	return (center - front).dot(forward) > 0. and facing < -.3
 
 
-## A rigid truck's nose can leave the junction before its rear clears the
-## incoming lane. Hold the arrival at the near edge until the tail passes.
-static func tail_room(
-	front: Vector3, forward: Vector3, truck: Vehicle, nose: Vector3, tail: Vector3, heading: Vector3
+## The front of a long rigid can already be entering while its centre
+## is still outside the junction. Stop short of its swept turn until the
+## tail follows it into the opposing lane.
+static func bend_room(
+	front: Vector3, forward: Vector3, truck: Vehicle, nose: Vector3, heading: Vector3
 ) -> float:
-	if truck.trailer or truck.length <= Vehicle.TURN_RADIUS * 2. or forward.dot(heading) >= -.3:
+	if truck.trailer or truck.length <= LONG_RIGID:
 		return INF
+	var facing := forward.dot(heading)
+	if facing >= -.3 or facing <= -.95:
+		return INF
+	var center: Vector3 = truck.plaza.street_center(nose)
+	if not center.is_finite() or center.distance_to(front) >= 18.:
+		return INF
+	var ahead := (center - front).dot(forward)
+	if ahead <= 0 or (nose - center).dot(heading) > truck.length:
+		return INF
+	return maxf(0., ahead - HALF)
+
+
+## A rigid vehicle's nose can leave the junction before its rear clears the
+## incoming lane. Hold the arrival at the near edge until the tail passes.
+## Long arrivals use bend_room instead so both drivers never wait for each other.
+static func tail_room(
+	front: Vector3,
+	forward: Vector3,
+	truck: Vehicle,
+	nose: Vector3,
+	tail: Vector3,
+	heading: Vector3,
+	incoming_length := INF
+) -> float:
+	var facing := forward.dot(heading)
+	if truck.trailer or facing >= -.3:
+		return INF
+	# A short departure can cross the incoming lane obliquely before
+	# its centre reaches the junction. Leave the bumper gap on entry.
+	if truck.length <= Vehicle.TURN_RADIUS * 2.:
+		if incoming_length > LONG_RIGID or truck.length > LONG_RIGID or facing <= -.85:
+			return INF
+		var crossing: Vector3 = truck.plaza.street_center(front)
+		if not crossing.is_finite():
+			return INF
+		var gap := (crossing - front).dot(forward)
+		var reach := HALF + Vehicle.FOLLOW_GAP
+		if (
+			gap < HALF
+			or (front - crossing).dot(heading) < 3.
+			or (crossing - nose).dot(heading) > reach
+		):
+			return INF
+		if (tail - crossing).dot(heading) > reach or tail.distance_to(crossing) > 18.:
+			return INF
+		return maxf(0., gap - reach)
 	var center: Vector3 = truck.plaza.street_center(nose)
 	if not center.is_finite():
 		return INF

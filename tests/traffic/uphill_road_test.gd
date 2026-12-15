@@ -44,6 +44,9 @@ func _run() -> void:
 		)
 		_check_grades(town, corner)
 		_check_priority(town, corner.center)
+		for fps in [30, 60]:
+			for truck_first in [true, false]:
+				_tanker_turn(town, fps, truck_first)
 		var last := -INF
 		for row: Vector3 in town.plaza.apron.rows:
 			check(row.y < row.z and row.x > last, "ordered positive width pavement")
@@ -135,6 +138,78 @@ func _check_grades(town: MapData.Town, corner: TruckCorner) -> void:
 	check(before == town.street_plan.edges, "visible grades leave driving data unchanged")
 
 
+## Seed 123, uphill roads alone. Replay the two remaining rounded paths
+## from frame 5197 in the terminal frame, before the tanker centre enters.
+func _tanker_turn(town: MapData.Town, fps: int, truck_first: bool) -> void:
+	const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+	var world: Transform3D = town.plaza.square_frame.affine_inverse()
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var tanker := VehicleFactory.from_parts(true, "truck_tank", 0)
+	var van := VehicleFactory.from_parts(false, "minivan_family", 0)
+	var inbound := PackedVector3Array(
+		[
+			Vector3(-99.012, 10.012, -29.045),
+			Vector3(-98.668, 10.201, -27.109),
+			Vector3(-98.212, 10.269, -25.190),
+			Vector3(-97.079, 10.266, -23.024),
+			Vector3(-94.482, 10.173, -21.823),
+			Vector3(-90.679, 9.862, -20.734),
+			Vector3(-88.787, 9.624, -20.188),
+			Vector3(-83.117, 8.818, -18.517),
+			Vector3(-45.563, 3.420, -5.611)
+		]
+	)
+	var outbound := PackedVector3Array(
+		[
+			Vector3(-89.384, 9.844, -25.350),
+			Vector3(-92.186, 10.088, -26.123),
+			Vector3(-94.961, 10.181, -26.979),
+			Vector3(-97.647, 10.064, -28.028),
+			Vector3(-100.295, 9.803, -29.173),
+			Vector3(-102.936, 9.463, -30.314),
+			Vector3(-132.325, 5.234, -42.999)
+		]
+	)
+	for car: Vehicle in [tanker, van]:
+		var incoming := car == tanker
+		car.road_traffic = traffic
+		car.position = (
+			world
+			* (Vector3(-100.211, 9.119, -35.785) if incoming else Vector3(-88.145, 9.693, -24.993))
+		)
+		var direction := (
+			world.basis * (Vector3(.175, 0, .985) if incoming else Vector3(-.961, 0, -.277))
+		)
+		car.rotation.y = atan2(direction.x, direction.z)
+		car.path = world * (inbound if incoming else outbound)
+		car.approach(town)
+		car.entering_lot = incoming
+		frame.add_child(car)
+		car.resume_drive(Callable() if incoming else car.finish_road_exit)
+	var held := false
+	var hits := 0
+	for tick in fps / 3:
+		var previous := van.position
+		for car: Vehicle in [tanker, van] if truck_first else [van, tanker]:
+			car.advance_service(4. / fps)
+		held = held or van.position.is_equal_approx(previous)
+		if Samples.surfaces_intersect(tanker, van):
+			hits += 1
+	var label := "Tanker turn %d FPS truck first %s" % [fps, truck_first]
+	check(hits == 0, label + " no contact")
+	check(held, label + " van yields")
+	check(
+		(
+			(town.plaza.square_frame * van.position).x < -102.
+			and (town.plaza.square_frame * tanker.position).x > -87.
+		),
+		label + " both clear"
+	)
+	frame.free()
+
+
 func _check_priority(town: MapData.Town, center: Vector3) -> void:
 	const Street = preload("res://scripts/sim/street_priority.gd")
 	const Plaza = preload("res://scripts/sim/plaza_priority.gd")
@@ -182,6 +257,36 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 		"release after tail clears"
 	)
 	box.free()
+	# A minivan can enter the diagonal approach while a pickup is still
+	# short of the centre. Protect the pickup's whole crossing.
+	var pickup := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+	pickup.plaza = town.plaza
+	var entry := center + Vector3(6, 0, 5)
+	var direction := Vector3(-.6, 0, -.8)
+	var front_edge := center + Vector3(-4, 0, 2)
+	var back := front_edge - Vector3.RIGHT * pickup.length
+	var allowed := Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 6.)
+	check(allowed < 1., "Short arrival waits before an oblique crossing")
+	var clear := center + Vector3(9, 0, 2)
+	check(
+		is_inf(
+			Street.tail_room(
+				entry,
+				direction,
+				pickup,
+				clear + Vector3.RIGHT * pickup.length,
+				clear,
+				Vector3.RIGHT,
+				6.
+			)
+		),
+		"Short arrival resumes when the pickup clears"
+	)
+	check(
+		is_inf(Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 11.)),
+		"A tanker retains its own priority"
+	)
+	pickup.free()
 	check(Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 2), "hold during turn")
 	check(not Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 1), "release on final leg")
 	check(
