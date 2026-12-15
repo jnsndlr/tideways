@@ -17,7 +17,7 @@ func follow(car: Vehicle, tow: MeshInstance3D, wheels: Vector3, slope: float, ro
 		return
 	if not bogie:
 		var source := tow.mesh
-		bogie = _attach(tow, wheels)
+		bogie = _attach(car, tow, wheels)
 		if not bogie:
 			return
 		car.road_pose_cleared.connect(_restore.bind(tow, source, bogie), CONNECT_ONE_SHOT)
@@ -32,9 +32,11 @@ static func _restore(tow: MeshInstance3D, source: Mesh, bogie: MeshInstance3D) -
 	bogie.free()
 
 
-func _attach(tow: MeshInstance3D, wheels: Vector3) -> MeshInstance3D:
+func _attach(car: Vehicle, tow: MeshInstance3D, wheels: Vector3) -> MeshInstance3D:
 	if not _parts.has(tow.mesh):
-		_parts[tow.mesh] = _split(tow.mesh, wheels)
+		_parts[tow.mesh] = _split(
+			tow.mesh, wheels, RoadVehicleModel.body_parts(car.trailer_model, car.trailer_paint)
+		)
 	var parts: Array = _parts[tow.mesh]
 	if parts.is_empty():
 		return null
@@ -46,13 +48,13 @@ func _attach(tow: MeshInstance3D, wheels: Vector3) -> MeshInstance3D:
 	return bogie
 
 
-static func _split(source: Mesh, wheels: Vector3) -> Array:
-	if source.get_surface_count() != 1:
-		return []
-	var arrays := source.surface_get_arrays(0)
-	if arrays[Mesh.ARRAY_INDEX] != null:
-		return []
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+static func _split(source: Mesh, wheels: Vector3, parts: MeshBuilder) -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = parts.verts
+	arrays[Mesh.ARRAY_NORMAL] = parts.normals
+	arrays[Mesh.ARRAY_COLOR] = parts.colors
+	var verts := parts.verts
 	var body := PackedInt32Array()
 	var bogie := PackedInt32Array()
 	var middle := (wheels.x + wheels.y) * .5

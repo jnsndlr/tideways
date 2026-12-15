@@ -1,3 +1,44 @@
+DRIVEWAY|123|Bramble Bay|hearth_and_home|13
+DRIVEWAY|123|Driftwood|tideline_builders_supply|40
+DRIVEWAY|123|Lumber Bay|mega_mart|65
+DRIVEWAY|123|Sunset Point|hearth_and_home|39
+DRIVEWAY|123|Tern Island|hearth_and_home|64
+DRIVEWAY|32395|Fox Island|hearth_and_home|42
+DRIVEWAY|32395|Heron Key|hearth_and_home|66
+DRIVEWAY|32395|Heron Key|mega_mart|66
+DRIVEWAY|32395|Sunset Point|mega_mart|39
+DRIVEWAY|32395|Westcove|hearth_and_home|37
+DRIVEWAY|4242|Cedar Island|hearth_and_home|68
+DRIVEWAY|4242|Driftwood|hearth_and_home|53
+DRIVEWAY|4242|Lumber Bay|hearth_and_home|36
+DRIVEWAY|4242|Lumber Bay|mega_mart|36
+DRIVEWAY|4242|Northpoint|hearth_and_home|71
+DRIVEWAY|4242|Northpoint|mega_mart|76
+DRIVEWAY|4242|Tern Island|mega_mart|64
+DRIVEWAY|42|Fox Island|hearth_and_home|39
+DRIVEWAY|42|Fox Island|mega_mart|41
+DRIVEWAY|42|Heron Key|hearth_and_home|43
+DRIVEWAY|42|Heron Key|mega_mart|44
+DRIVEWAY|42|Stillwater|tideline_builders_supply|61
+DRIVEWAY|777|Bramble Bay|tideline_builders_supply|57
+DRIVEWAY|777|Gull Rock|hearth_and_home|55
+DRIVEWAY|777|Lumber Bay|hearth_and_home|40
+DRIVEWAY|777|Orca Point|tideline_builders_supply|55
+DRIVEWAY|777|Tern Island|hearth_and_home|67
+DRIVEWAY|7|Fox Island|hearth_and_home|20
+DRIVEWAY|7|Heron Key|hearth_and_home|79
+DRIVEWAY|7|Pinehurst|hearth_and_home|57
+DRIVEWAY|7|Tern Island|hearth_and_home|69
+DRIVEWAY|7|Tern Island|mega_mart|73
+DRIVEWAY|7|Tern Island|megabox_warehouse|77
+DRIVEWAY|opening|Driftwood|hearth_and_home|54
+DRIVEWAY|opening|Driftwood|mega_mart|54
+DRIVEWAY|opening|Gullhaven|hearth_and_home|43
+DRIVEWAY|opening|Iron Head|hearth_and_home|47
+DRIVEWAY|opening|Port Two Tree|hearth_and_home|40
+DRIVEWAY|opening|Port Two Tree|mega_mart|40
+DRIVEWAY|opening|Wingtip Point|hearth_and_home|38
+DRIVEWAY|opening|Wingtip Point|mega_mart|39
 TOWN|123|Bramble Bay|33|11
 TOWN|123|Driftwood|33|11
 TOWN|123|Lumber Bay|33|11

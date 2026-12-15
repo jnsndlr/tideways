@@ -12,8 +12,13 @@ func _truck(_spec: VehicleSpec, _appearance: RandomNumberGenerator) -> Vehicle:
 
 
 func _network() -> Simulation:
+	return _build_network(0)
+
+
+func _build_network(open_lanes: int) -> Simulation:
 	var region := TinyRegion.build(3)
 	var town := region.map.towns[0]
+	town.open_lanes = open_lanes
 	town.construction_staging_lanes = 1
 	town.lane_extension_price = 2500
 	town.plaza = Plan.new()
@@ -75,6 +80,7 @@ func _street_queue() -> void:
 func _run() -> void:
 	_check_stages()
 	_street_queue()
+	_competing_arrivals()
 	var sim := _network()
 	_empty_queues(sim)
 	var port: Terminal = sim.terminals[0]
@@ -347,3 +353,69 @@ func _check_readers(restored: Terminal) -> void:
 				reader.supports_destination(group, restored.staging_lanes, side),
 				"Retain truck access"
 			)
+
+
+func _two_lanes() -> Simulation:
+	return _build_network(2)
+
+
+func _arrival(port: Terminal, car: Vehicle, destination: int) -> bool:
+	port.sim.traffic.add_child(car)
+	car.road_traffic = port.sim.road_traffic
+	car.dest = destination
+	return port.admissions.request(port, car, 0)
+
+
+## One lane per destination. A fresh sedan fits before the waiting rig does.
+func _competing_arrivals() -> void:
+	var sim := _two_lanes()
+	_empty_queues(sim)
+	var port: Terminal = sim.terminals[0]
+	var lane: TerminalLane = port.lanes[1][0]
+	for i in port.slots_per_lane:
+		_enqueue(port, i % 2)
+	var rig := _truck(null, null)
+	check(_arrival(port, rig, 1), "Keep demand while the lane is full")
+	check(port.admissions.waiting.has(rig), "Wait for space in the correct destination")
+	check(rig.slots == 3, "Exercise two partial openings before the rig fits")
+	instance_from_id(lane.take_front()).free()
+	_protect_space(port)
+	var copy := CompanySnapshot.restore(_save(sim), _two_lanes, VehicleFactory.from_parts)
+	check(copy != null, "Continue while a truck is collecting space")
+	if copy:
+		check(_save(sim) == _save(copy), "Same pending demand and parked queue")
+		_finish_wait(port)
+		_finish_wait(copy.terminals[0])
+		var after := _save(sim)
+		check(not after.is_empty() and after == _save(copy), "Same dispatches and ledger")
+		copy.free()
+	sim.free()
+
+
+func _protect_space(port: Terminal) -> void:
+	port.admissions.retry(port)
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 1)
+	check(not _arrival(port, car, 1), "Protect space for the older truck")
+	car.free()
+	var lane: TerminalLane = port.lanes[1][0]
+	check(lane.enroute == 0 and port.admissions.waiting.size() == 1, "No partial reservation")
+
+
+func _finish_wait(port: Terminal) -> void:
+	var lane: TerminalLane = port.lanes[1][0]
+	instance_from_id(lane.take_front()).free()
+	_protect_space(port)
+	var other := VehicleFactory.from_parts(false, "sedan_compact", 1)
+	check(_arrival(port, other, 2) and other.entering_lot, "Keep the other destination open")
+	var independent: TerminalLane = port.lanes[2][0]
+	check(independent.approaching.has(other.get_instance_id()), "Reserve the independent lane")
+	if port.admissions.waiting.size() != 1:
+		return
+	var rig: Vehicle = port.admissions.waiting.keys()[0]
+	instance_from_id(lane.take_front()).free()
+	port.admissions.retry(port)
+	check(rig.entering_lot and port.admissions.waiting.is_empty(), "Use the first clear turn")
+	check(other.entering_lot and independent.enroute == other.slots, "Both readers stay active")
+	port.admissions.retry(port)
+	check(lane.approaching.has(rig.get_instance_id()) and lane.enroute == 3, "Reserve once")
+	check(lane.queued_slots() + lane.enroute == port.slots_per_lane, "Fill the lane exactly")

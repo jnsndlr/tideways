@@ -15,12 +15,19 @@ FAULTS = {"NO_PLAN", "EMPTY_EDGE", "SHORT", "DUP", "GAP", "GRADE", "EMPTY"}
 
 def read(lines):
     towns, readers, paths, samples, flags = set(), set(), set(), set(), set()
+    driveways = set()
     complete = False
     reported, sampled = set(), set()
     for line in lines:
         tag, *fields = line.strip().split("|")
         if tag == "AUDIT COMPLETE":
             complete = True
+        elif tag == "DRIVEWAY":
+            seed, town, model, edge = fields
+            site = (seed, town, model, int(edge))
+            if site in driveways:
+                raise ValueError(f"Duplicate driveway {site}")
+            driveways.add(site)
         elif tag in FAULTS:
             if tag == "EMPTY":
                 raise ValueError(f"Empty movement {line}")
@@ -67,10 +74,12 @@ def read(lines):
         raise ValueError("Missing or inconsistent route coverage")
     if samples != {p for p in paths if p[2] != "pilot"}:
         raise ValueError("Missing or unexpected surface coverage")
-    return counts, flags
+    return counts, flags, driveways
 
 
-def render(counts, flags):
+def render(counts, flags, driveways):
+    for site in sorted(driveways):
+        yield "DRIVEWAY|" + "|".join(map(str, site))
     for (seed, town), (arrivals, exits) in sorted(counts.items()):
         yield f"TOWN|{seed}|{town}|{arrivals}|{exits}"
     groups = defaultdict(list)
@@ -83,17 +92,22 @@ def render(counts, flags):
         yield "|".join((*key, ",".join(indices)))
 
 
-def compare(counts, flags, baseline):
+def compare(counts, flags, driveways, baseline):
+    expected_sites = set()
     expected, known = {}, set()
     for line in baseline:
         fields = line.strip().split("|")
         if fields[0] == "TOWN":
             expected[tuple(fields[1:3])] = tuple(map(int, fields[3:]))
+        elif fields[0] == "DRIVEWAY":
+            expected_sites.add((*fields[1:4], int(fields[4])))
         elif fields[0] in FAULTS:
             known.add(tuple(fields))
         else:
             for index in fields[-1].split(","):
                 known.add((*fields[:-1], int(index)))
+    if driveways != expected_sites:
+        raise ValueError(f"Driveway coverage changed: {driveways ^ expected_sites}")
     if counts != expected:
         raise ValueError(f"Coverage changed: {counts.items() ^ expected.items()}")
 

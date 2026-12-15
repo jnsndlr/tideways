@@ -23,3 +23,50 @@ func reset_approach() -> void:
 
 func ease_bounce(delta: float) -> void:
 	bounce = move_toward(bounce, 0.0, delta * maxf(BOUNCE_EASE, absf(bounce) * 1.5))
+
+
+## The target angle depends on the unswung hull and slip geometry. Compression
+## and the current angle still evolve on each tick. Never retain a scene node.
+class GuideFit:
+	var angle := 0.0
+	var _guide_id := 0
+	var _size := 0
+	var _hull_id := 0
+	var _guide_pose := Transform3D.IDENTITY
+	var _base := Transform3D.IDENTITY
+	var _askew := 0.0
+	var _minus := false
+	var _tide := 0.0
+
+	func matches(
+		g: SlipGuides, hull: FerryClass, base: Transform3D, askew: float, minus: bool, tide: float
+	) -> bool:
+		return (
+			_guide_id == g.get_instance_id()
+			and _size == g.size
+			and _hull_id == hull.get_instance_id()
+			and _guide_pose == g.global_transform
+			and _base == base
+			and _askew == askew
+			and _minus == minus
+			and _tide == tide
+		)
+
+	func record(
+		g: SlipGuides,
+		hull: FerryClass,
+		base: Transform3D,
+		askew: float,
+		minus: bool,
+		tide: float,
+		target: float
+	) -> void:
+		_guide_id = g.get_instance_id()
+		_size = g.size
+		_hull_id = hull.get_instance_id()
+		_guide_pose = g.global_transform
+		_base = base
+		_askew = askew
+		_minus = minus
+		_tide = tide
+		angle = target

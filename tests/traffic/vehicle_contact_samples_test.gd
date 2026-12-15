@@ -39,8 +39,11 @@ func run() -> void:
 	trailer.rotation.y = 0.4
 	check(ContactSamples.surfaces_intersect(first, second), "Detect a rotated trailer body")
 	_check_windows(first, second)
+	_check_full_run(first, second)
 	trailer.hide()
 	check(not ContactSamples.surfaces_intersect(first, second), "Skip hidden geometry")
+	trailer.show()
+	_check_sweep(first, second)
 	first.free()
 	second.free()
 	finish()
@@ -73,3 +76,60 @@ func _check_windows(first: Vehicle, second: Vehicle) -> void:
 			not Windows.active(interval.x - 1) and not Windows.active(interval.y + 1),
 			"Exclude adjacent frames"
 		)
+
+
+func _check_full_run(first: Vehicle, second: Vehicle) -> void:
+	var scan := Windows.new(6000)
+	var cars: Array[Vehicle] = [first, second]
+	var sites := {809: "Bramble Bay uphill", 1102: "Bramble Bay canopy", 4332: "Northpoint square"}
+	for frame in range(1, 6001):
+		if frame in sites:
+			first.position = Windows.SITES[sites[frame]]
+			second.position = first.position
+			scan.inspect(frame, cars)
+		else:
+			scan.inspect(frame, [])
+	check(scan.observations == 3, "Find contacts at all three sites outside scheduled windows")
+	check(scan.frames == 6000 and scan.covered(), "Cover the entire replay")
+	var skipped := Windows.new(3)
+	skipped.inspect(1, cars)
+	skipped.inspect(1, cars)
+	skipped.inspect(3, cars)
+	check(skipped.frames == 1, "A duplicate cannot replace a skipped frame")
+
+
+func _check_sweep(first: Vehicle, second: Vehicle) -> void:
+	var scan := Windows.new()
+	scan.sweep = Windows.Sweep.new()
+	var cars: Array[Vehicle] = [first, second]
+	var a := first.get_child(0) as MeshInstance3D
+	var b := second.get_child(0) as MeshInstance3D
+	first.model = "pickup"
+	second.model = "sedan"
+	first.position = Windows.SITES["Northpoint square"]
+	second.position = first.position
+	a.transform = Transform3D.IDENTITY
+	b.transform = Transform3D.IDENTITY
+	a.position.x = -4
+	scan.inspect(390, cars)
+	a.position.x = 2
+	scan.inspect(391, cars)
+	check(scan.observations == 0, "Both frame endpoints are clear")
+	check(scan.sweep.candidates == 1, "Catch a between-frame crossing away from the midpoint")
+	a.position.x = -4
+	scan.inspect(1480, cars)
+	check(scan.sweep.intervals == 1, "Never sweep across unrelated windows")
+	a.position.x = 2
+	b.position.y = 4
+	scan.inspect(1481, cars)
+	check(scan.sweep.candidates == 1, "Clear the crossing when one car climbs above the other")
+	var bar := AABB(Vector3(-.2, -.2, -5), Vector3(.4, .4, 10))
+	var left := Transform3D(Basis(Vector3.UP, -1.0), Vector3.ZERO)
+	var right := Transform3D(Basis(Vector3.UP, 1.0), Vector3.ZERO)
+	var pivot := Windows.Sweep.Motion.new(left, right, bar)
+	var post := Transform3D(Basis.IDENTITY, Vector3(0, 0, 4))
+	var bounds := AABB(-Vector3.ONE * .25, Vector3.ONE * .5)
+	var fixed := Windows.Sweep.Motion.new(post, post, bounds)
+	check(Windows.Sweep.gap(pivot, fixed) < 0, "Rotating trailer sweeps across a stationary post")
+	var parallel := Windows.Sweep.Motion.new(left, left, bar)
+	check(Windows.Sweep.gap(parallel, fixed) > 0, "Separated stationary bodies")

@@ -414,10 +414,32 @@ func _room_ahead() -> float:
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
+		# Parking clears the rig's approach state before its trailer is clear.
+		if (
+			plaza
+			and entering_lot
+			and o.trailer
+			and ((o.entering_lot and o.plaza == plaza) or not is_nan(o._parking_yaw))
+		):
+			room = minf(room, Crossing.swing_room(self, o))
+		if (
+			plaza
+			and plaza.compact
+			and entering_lot
+			and not trailer
+			and not o.trailer
+			and path.size() > 1
+		):
+			if (
+				(o.entering_lot and o.plaza == plaza and o.path.size() == 1)
+				or not is_nan(o._parking_yaw)
+			):
+				room = minf(room, _parking_room(o))
 		if entering_lot and o.entering_lot:
 			room = minf(room, _returning_nose_room(o))
 		if plaza and entering_lot and o.entering_lot:
 			room = minf(room, Crossing.reader_room(self, o, _g_fwd))
+			room = minf(room, StreetPriority.merge_room(self, o, _g_fwd, o._g_fwd))
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
 			if entering_lot and o.entering_lot and path.size() > 1 and o.path.size() > 1:
@@ -432,6 +454,8 @@ func _room_ahead() -> float:
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
 			elif at_booths:
 				room = minf(room, _booth_room(o))
+			elif approaching and trailer and o.trailer and plaza and o.plaza == plaza:
+				room = minf(room, _turning_trailer_room(o))
 			elif approaching and not trailer and o.trailer:
 				# A rig can enter a street across an approaching car's path.
 				# Only the rigid vehicle yields, even while the trailer bends.
@@ -441,6 +465,35 @@ func _room_ahead() -> float:
 			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
 				room = minf(room, _street_turn_room(o))
 	return room
+
+
+## At a compact reader the next driver can reach the swinging rear bumper
+## before the parking callback. Reserve the turn on both sides of that callback.
+func _parking_room(other: Vehicle) -> float:
+	var pivot := (
+		other.get_parent_node_3d().to_global(other.path[0])
+		if other.entering_lot
+		else other.global_position
+	)
+	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
+	var room := _crossing_room(back, pivot, FOLLOW_WIDTH + 1.5)
+	if other.global_position.distance_squared_to(pivot) <= FOLLOW_WIDTH * FOLLOW_WIDTH:
+		room = minf(room, _crossing_room(other._g_tail, back, FOLLOW_WIDTH + 1.5))
+	return room
+
+
+## A cab turning into a reader can still have its trailer across
+## the next rig's approach. Only the cab farther from the readers waits.
+func _turning_trailer_room(other: Vehicle) -> float:
+	var frame: Transform3D = plaza.square_frame
+	var nose := frame * _g_front
+	if nose.z >= plaza.depth or nose.z >= (frame * other._g_front).z:
+		return INF
+	if absf(nose.x) > plaza.SETBACK + FOLLOW_GAP or nose.z < -plaza.SETBACK:
+		return INF
+	var size: Vector3 = VehicleData.VARIANTS[other.trailer_model].size
+	var width := FOLLOW_WIDTH + size.x * other.scale.x * .5
+	return _crossing_room(other._g_tail, other.global_transform * other._hitch, width)
 
 
 ## Only a rigid follower on the straight reserves room for a returning nose.
@@ -516,6 +569,15 @@ func _street_turn_room(other: Vehicle) -> float:
 	var offset := other._g_front - _g_front
 	if offset.length_squared() > REACH * REACH:
 		return INF
+	if (
+		plaza
+		and plaza == other.plaza
+		and Crossing.opposing_turn(plaza, _g_front, _g_fwd, other._g_tail, other._g_fwd)
+	):
+		# Leave room for the nose to swing inward between updates.
+		return maxf(
+			0.0, _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0) - FOLLOW_GAP * .5
+		)
 	var index := path.size() - other.path.size()
 	if (index > 0 and path[index].is_equal_approx(other.path[0])) or _approaching_turn(other):
 		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
@@ -596,7 +658,13 @@ func _booth_room(crossing: Vehicle) -> float:
 	var opposing := (path[-1] - path[-2]).dot(remaining) < 0.0
 	if opposing and not _at_turn():
 		end += crossing._g_fwd * minf(crossing.length, remaining.length())
-	return _crossing_room(crossing._g_tail, end)
+	# Only the component of the rear bumper across the approach
+	# can still block the opposing turn after its centre clears.
+	var width := FOLLOW_WIDTH
+	if plaza and crossing.plaza == plaza and opposing and not crossing.model.is_empty():
+		var size: Vector3 = VehicleData.VARIANTS[crossing.model].size
+		width += size.x * crossing.scale.x * .5 * absf(_g_fwd.dot(crossing._g_fwd))
+	return _crossing_room(crossing._g_tail, end, width)
 
 
 func _set_moving(on: bool) -> void:

@@ -4,6 +4,11 @@ extends SceneTree
 const Layouts = preload("res://tests/support/plaza_layouts.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Choice = preload("res://scripts/sim/plaza_attendant.gd")
+const Canopy = preload("res://tests/support/plaza_headroom.gd")
+const Apron = preload("res://scripts/sim/terminal_apron.gd")
+var canopy := Canopy.new()
+var exits := 0
+var context := ""
 var runs := 0
 var failed := 0
 var rear := INF
@@ -19,6 +24,23 @@ func _initialize() -> void:
 
 func run() -> void:
 	root.add_child(frame)
+	# The far end rises above the obstruction, but only the low end passes below it.
+	var tilt := Transform3D(Basis(Vector3.RIGHT, -PI / 6), Vector3.ZERO)
+	var tilted := AABB(Vector3.ZERO, Vector3(2, 2, 8))
+	var beam := AABB(Vector3(0, 3, 0), Vector3(2, 0, 1))
+	var gap := Canopy.headroom(tilt, tilted, beam)
+	var span := AABB(Vector3(0, 4.9, 0), Vector3(5, 0, 7))
+	var truck := AABB(Vector3(1, 0, -1), Vector3(2, 5, 8))
+	if (
+		gap <= 0
+		or not is_finite(gap)
+		or not is_equal_approx(Canopy.headroom(Transform3D.IDENTITY, truck, span), -.1)
+		or is_finite(
+			Canopy.headroom(Transform3D.IDENTITY, truck, AABB(Vector3(4, 4.9, 0), span.size))
+		)
+	):
+		push_error("Overhead obstruction control failed")
+		failed += 1
 	var sites := 0
 	var full := "--all-sites" in OS.get_cmdline_user_args()
 	var sample: Array[String] = ["123", "777", "121", "32395", "7"]
@@ -55,7 +77,18 @@ func run() -> void:
 	frame.free()
 	print("SWEEPS ", runs, " failures ", failed, " rear ", rear)
 	var covered := sites == 173 if full else runs == 2080
-	var passed := failed == 0 and rear >= 0 and is_finite(rear) and covered and shifted > 0
+	print("Overhead samples ", canopy.samples, " minimum ", canopy.minimum, " ", canopy.closest)
+	print("Outbound sweeps ", exits)
+	var passed := (
+		exits == (14560 if full else 2080)
+		and is_finite(canopy.minimum)
+		and canopy.minimum > 0
+		and failed == 0
+		and rear >= 0
+		and is_finite(rear)
+		and covered
+		and shifted > 0
+	)
 	if passed:
 		print("TEST PASSED")
 	quit(0 if passed else 1)
@@ -102,19 +135,25 @@ func audit(term: Terminal, key: String) -> void:
 		print("MISSING ", key, " ", term.town.name, " ", plan.gates, " ", groups.size())
 		failed += 1
 		return
+	if not canopy.prepare(term.town, plan):
+		push_error("Missing or misplaced overhead signs at " + key + "/" + term.town.name)
+		failed += 1
+		return
 	var start := runs
 	var misses := failed
 	for m in plan.movements:
-		if m.booth < 0:
+		if m.booth == Plan.EXIT:
+			_sweep_exit(term, plan, m, key)
 			continue
+		context = "%s/%s arm %s gate %s" % [key, term.town.name, m.street, m.booth]
 		var lane := term.lane_at_offset(plan.gates[m.booth])
 		if lane == null or lane in term.staging_lanes:
 			failed += 1
 			continue
 		for cab in VehicleSpec.TRACTORS:
 			for tow in VehicleSpec.TRAILERS:
-				var car := Vehicle.new()
-				car.setup(VehicleSpec.from_parts(true, cab, tow), Node3D.new(), Node3D.new())
+				var car := VehicleFactory.from_parts(true, cab, 0, tow, 0)
+				car.road_traffic.fit_wheels = canopy.grounding.fit
 				frame.add_child(car)
 				var path := m.line.duplicate()
 				var h: Vector3 = (path[1] - path[0]).normalized()
@@ -141,11 +180,20 @@ func audit(term: Terminal, key: String) -> void:
 				car.straighten()
 				if plan.square_only:
 					rear = minf(rear, (plan.square_frame * car.tail_position()).z)
+				var before := canopy.samples
 				car.drive(path)
+				car.entering_lot = true
+				canopy.measure(car, context)
 				var danger := drive(car, plan, lane.v)
 				var target := term.queue_position(lane.v, Layout.slots_per_lane() - car.slots, car)
 				car.park_in_lane(target, atan2(term.town.dock_dir.x, term.town.dock_dir.z))
 				danger = maxf(danger, drive(car, plan, lane.v))
+				var seen := canopy.samples - before
+				if seen.x == 0 or seen.y == 0:
+					push_error(
+						"Missing cab or trailer passage %s %s %s %s" % [context, cab, tow, seen]
+					)
+					failed += 1
 				if danger > 0:
 					if failed == misses:
 						print(
@@ -187,6 +235,7 @@ func drive(car: Vehicle, plan: RefCounted, lane: float) -> float:
 	var worst := 0.0
 	while not car.path.is_empty():
 		car.advance_service(.016666667)
+		canopy.measure(car, context)
 		for i in 2:
 			var pose: Transform3D = (
 				plan.square_frame * (car.transform if i == 0 else car.trailer_xform())
@@ -214,3 +263,32 @@ func overlap(pose: Transform3D, size: Vector3, mouth: float, lane: float) -> flo
 			worst = maxf(worst, absf(cut - lane))
 		prev = pt
 	return worst - Layout.LANE_WIDTH * .5
+
+
+func _sweep_exit(term: Terminal, plan: Plan, movement: Plan.Movement, key: String) -> void:
+	for i in term.town.slips.size():
+		if term.town.slips[i].tie_up or term.town.slips[i].building:
+			continue
+		var path := PackedVector3Array()
+		Apron.append_exit(term, path, term.town.slip_offset(i), true, movement.line, plan)
+		context = "%s/%s arm %d slip %d" % [key, term.town.name, movement.street, i]
+		var heading := (path[1] - path[0]).normalized()
+		for cab in VehicleSpec.TRACTORS:
+			for tow in VehicleSpec.TRAILERS:
+				var car := VehicleFactory.from_parts(true, cab, 0, tow, 0)
+				car.road_traffic.fit_wheels = canopy.grounding.fit
+				frame.add_child(car)
+				car.position = path[0]
+				car.rotation.y = atan2(heading.x, heading.z)
+				car.straighten()
+				car.drive(path, car.finish_road_exit)
+				var before := canopy.samples
+				while not car.path.is_empty():
+					car.advance_service(1.0 / 60.0)
+					canopy.measure(car, context)
+				var seen := canopy.samples - before
+				if seen.x == 0 or seen.y == 0:
+					push_error("Missing outbound passage %s %s %s" % [context, cab, tow])
+					failed += 1
+				car.free()
+				exits += 1

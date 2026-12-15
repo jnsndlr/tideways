@@ -1,6 +1,6 @@
 extends RefCounted
 ## Seed 123, 30 FPS at 4x. Probe actual moving meshes between the map-wide
-## samples. Do not infer swept clearance between frames from an empty window.
+## samples. Optional swept bounds cover consecutive moving parts within each window.
 const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
 const WINDOWS := [
 	Vector2i(390, 539), Vector2i(1480, 1719), Vector2i(4500, 4539), Vector2i(5180, 5279)
@@ -10,9 +10,16 @@ const SITES := {
 	"Bramble Bay canopy": Vector3(-467, 9, -280),
 	"Bramble Bay uphill": Vector3(-374, 19, -296)
 }
+const Sweep = preload("res://tests/traffic/junction_sweep.gd")
+var sweep: Sweep
 var frames := 0
 var observations := 0
 var seen := {}
+var _last_frame: int
+
+
+func _init(last_frame := 0) -> void:
+	_last_frame = last_frame
 
 
 static func active(frame: int) -> bool:
@@ -23,7 +30,10 @@ static func active(frame: int) -> bool:
 
 
 func inspect(frame: int, moving: Array[Vehicle]) -> void:
-	if not active(frame):
+	if _last_frame > 0:
+		if frame != frames + 1 or frame > _last_frame:
+			return
+	elif not active(frame):
 		return
 	frames += 1
 	var nearby: Array[Vehicle] = []
@@ -33,6 +43,8 @@ func inspect(frame: int, moving: Array[Vehicle]) -> void:
 			continue
 		nearby.append(car)
 		seen[site] = true
+	if sweep:
+		sweep.inspect(frame, nearby, _site, _state)
 	for i in nearby.size():
 		var a := nearby[i]
 		for j in range(i):
@@ -57,7 +69,23 @@ func inspect(frame: int, moving: Array[Vehicle]) -> void:
 			)
 
 
+func sweep_covered() -> bool:
+	if not sweep:
+		return true
+	print(
+		(
+			"Swept intervals %d, pairs %d, candidates %d"
+			% [sweep.intervals, sweep.pairs, sweep.candidates]
+		)
+	)
+	return (
+		sweep.intervals == frames - (1 if _last_frame > 0 else WINDOWS.size()) and sweep.pairs > 0
+	)
+
+
 func covered() -> bool:
+	if _last_frame > 0:
+		return frames == _last_frame and seen.size() == SITES.size()
 	var count := 0
 	for window: Vector2i in WINDOWS:
 		count += window.y - window.x + 1

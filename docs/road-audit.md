@@ -39,6 +39,21 @@ Inspect the Bramble Bay uphill CONTACT rows around frame 5200.
 The windows only cover selected frames. A passing traffic check can
 still report contacts.
 
+For every frame at these three sites, replace `--junction-windows` with
+`--junction-all`. Both vehicles must be moving-list members within the
+site radii. This checks mesh intersections at frame boundaries, not
+swept motion between frames. The ordinary run reports observations for
+comparison. The paired run fails on any hit. Keep the scheduled windows
+and their existing checks until the full paired replay is clear.
+
+At `02e77bdc` the 6,000-frame run reported 93 ordinary and 18 paired
+pair-frame observations. These are reproductions, not allowances.
+In the paired run, inspect Bramble Bay uphill at 809–812 and 1144–1145
+(inbound merge), then the canopy at 1100–1104, 1250 and 2378 (inbound
+versus outbound) and 2832–2834 (two inbound trucks). Northpoint has an
+inbound box truck and tractor at 4332. A site label identifies proximity,
+not the object struck.
+
 ## Compare the readers assigned by the opening schedules
 
 Append `-- --service` to the Godot command above. Run the same Python
@@ -115,3 +130,62 @@ and StreetTurn.keep_right, then Vehicle corner rounding. Both the default
 and pilot share this street beyond the terminal setback. Compare the driven
 line with the rendered street join before changing booth placement or
 widening the terminal. Check both directions and other two-edge bends.
+
+## Which approaches reached a reader assignment?
+
+Run each mode on an imported Godot 4.7.2 checkout. Use a fixed 30 FPS so
+the observer sees the start of each drive before its first waypoint is consumed.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --seed=123
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --seed=123 --terminal-pair
+```
+
+Each ARRIVAL row gives frame, town, route mode, compatible inbound PATH indices,
+tractor or car model, trailer, reserved lane offset and initial position. USED
+counts each observed assignment once. The diagnostic requires the same origin
+and complete rounded path, including the turn into the reserved lane. It exits
+with an error if no vehicles were seen or any approach was unmatched. Check
+the log for engine errors too. A group of equal drives cannot identify the
+randomly chosen source street. An assignment does not prove a vehicle reached
+the gate or boarded.
+
+The seed 123 replay on 02e77bdc ran 6,000 frames at 4× from frame 5. All
+596 default and 587 paired arrivals matched. Every group agreed on the reader
+(index modulo three for these sites). The holding lane can differ from the
+reader. The following counts are ordered by reader index, starting at zero.
+
+| Site | Default | Paired pilot |
+| --- | --- | --- |
+| Northpoint | 26 / 45 / 39 | 29 / 34 / 33 |
+| Bramble Bay | 35 / 44 / 40 | 38 / 48 / 38 |
+
+At Northpoint in the pilot, the dump trailer at frame 4062 and container
+trailer at 4339 both used reader 1 and the −8.7 m lane. Their identical
+approaches match indices 1, 4, 7, 10 and 13, all in the flagged downhill
+group near (−1806, 27, 61). The van trailers at frames 218 and 1478 instead
+started farther along the street on indices 25 and 24. Matching just the
+last section of a drive would incorrectly count these vans on the downhill turn.
+
+## Between-frame clearance
+
+Append `--junction-sweep` to either junction command. Scheduled traffic checks
+526 consecutive intervals inside the four windows. For each moving mesh part
+present at both ends within the monitored sites, the probe interpolates its
+position and shortest rotation at constant scale. A separating projection can
+exclude the whole interval when it exceeds both parts' maximum travel from the
+midpoint. Otherwise the probe subdivides to at most 2 cm of remaining travel.
+
+SWEEP rows record seed, frame range, site, midpoint of the two vehicle roots
+at the end, model and trailer, phase, lane offset, remaining path length,
+signed lower bound in metres and a camera argument. A negative bound means
+inspect the boxes. Only a separate triangle check can establish mesh contact.
+The scheduled comparison checks the pair, frame, lane, metre cell and depth
+against separate default and paired fixtures. These observations are a
+regression baseline, not acceptance of the underlying road behaviour.
+
+On 8ca21fb9 the paired windows had three candidates. A separate triangle probe
+at 101 equally spaced poses per interval found hits for the two pickups at
+Northpoint from 29% to 35% through 1505–1506 (TID-507). It found none at
+508–509 or 1676–1677. Use `--cam=-2010.85,302.90,26,0,70` at 4× and three
+rendered frames per physics tick to see the pickups at one third of the turn.
