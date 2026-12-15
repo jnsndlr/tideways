@@ -78,6 +78,7 @@ check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_tes
 compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
   compare_service busy-harbor-8x --busy-harbor --speed=8
+  compare_service paired-terminals-8x --busy-harbor --terminal-pair --speed=8
   compare_service midnight-1x --day-end --speed=1
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd
@@ -165,6 +166,7 @@ check northpoint-attendant test --fixed-fps 30 --script tests/traffic/northpoint
 check return-turn test --fixed-fps 30 --script tests/traffic/return_turn_test.gd
 check plaza-priority test --fixed-fps 30 --script tests/traffic/plaza_priority_test.gd
 check plaza-growth test --fixed-fps 30 --script tests/traffic/plaza_growth_test.gd
+check plaza-assignment test --fixed-fps 30 --script tests/traffic/plaza_assignment_test.gd
 check booth-aisle test --script tests/simulation/booth_aisle_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check airfield-access-road test --script tests/world/airfield_access_road_test.gd

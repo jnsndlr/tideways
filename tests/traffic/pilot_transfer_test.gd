@@ -7,7 +7,7 @@ class TurningCargo:
 	extends CargoShip
 	var turn_now := false
 
-	func _process(delta: float) -> void:
+	func advance_marine(delta: float) -> void:
 		if turn_now:
 			rotation.y -= 0.58
 			turn_now = false

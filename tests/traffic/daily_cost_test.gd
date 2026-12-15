@@ -86,7 +86,7 @@ func _process(_delta: float) -> bool:
 	if frames == 5:
 		# The timetable quotes an unhindered crossing. Keep the real sailing, fuel
 		# meter and crew clock running without the marine arbiter imposing yields.
-		sim.marine.set_process(false)
+		sim.marine.set_physics_process(false)
 		hiyu.clear = INF
 		hiyu.cpa_cap = INF
 		Engine.time_scale = 6.0

@@ -214,14 +214,7 @@ func _accept_region(gen: MapGenerator) -> bool:
 		_fail_start.call_deferred(SaveGame.INVALID)
 		return false
 	map = gen.map
-	var pair := Scenes.launch_options.values.has("terminal-pair")
-	if map.map_seed == 123 and (pair or Scenes.launch_options.values.has("northpoint-plaza")):
-		for town in map.terminal_towns():
-			if town.name == "Northpoint" or (pair and town.name == "Bramble Bay"):
-				var junction = preload("res://scripts/map/terminal_junction.gd").new()
-				junction.build_for_town(town)
-				if not junction.movements.is_empty() and junction.short_arms.is_empty():
-					town.plaza = junction
+	Scenes.launch_options.prepare_terminal_pilot(map)
 	terrain = gen.terrain
 	return true
 

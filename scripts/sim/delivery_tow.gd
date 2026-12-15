@@ -1,5 +1,5 @@
 class_name DeliveryTow
-extends Vessel
+extends MarineVessel
 ## A tug bringing a boat bought in play (Simulation.buy_ferry) in from the open
 ## channel to the slip she will lie in, laid up until the player gives her stops,
 ## or taking a sold one away out to sea (Simulation.sell_ferry).
@@ -175,8 +175,6 @@ func setup(s: Simulation, f: Ferry, pts: PackedVector2Array, away := false) -> v
 	rev.reverse()
 	_out = NavPath.new(rev)
 	f.tow = self
-	# The tug owns the hull pose on render frames while it is under tow.
-	f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# Lying where she will lie (or lies): the pose she ends (or starts) in.
 	_berth = f.global_position
 	_dock_yaw = _yaw_of(Vector2(f.global_basis.z.x, f.global_basis.z.z))
@@ -245,7 +243,7 @@ func _tow_speed() -> float:
 	return TOW_PACE * minf(cruise, ferry.fc.cruise)
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	if phase != Phase.LEAVING and not is_instance_valid(ferry):
 		_leave()
@@ -394,7 +392,6 @@ func _leave() -> void:
 	if is_instance_valid(ferry):
 		ferry.consort = null
 		ferry.tow = null
-		ferry.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 		ferry.reset_physics_interpolation()
 	var pts := PackedVector2Array([pos2()])
 	var out := -heading2()

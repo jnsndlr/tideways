@@ -20,7 +20,7 @@ func _run() -> void:
 	delivery.s = delivery.path.length - 1
 	delivery.committed = true
 	for tick in 100:
-		delivery._process(0.1)
+		delivery.advance_marine(0.1)
 		if delivery.phase == DeliveryTow.Phase.LEAVING:
 			break
 	var before := sim.available_cash
@@ -37,7 +37,7 @@ func _run() -> void:
 	var ledger := sim.ledger.snapshot(sim.map.routes)
 	var phases := {}
 	for tick in 20000:
-		sale._process(0.2)
+		sale.advance_marine(0.2)
 		if sale not in sim.tows:
 			break
 		if phases.has(sale.phase):
@@ -121,8 +121,8 @@ func _compare_phase(record: Dictionary, sim: Simulation, live: DeliveryTow) -> v
 	)
 	if tow.phase == DeliveryTow.Phase.PULLING:
 		check(tow.ferry.consort == tow and tow.consort == tow.ferry, "The towline stays attached")
-	live._process(0.125)
-	tow._process(0.125)
+	live.advance_marine(0.125)
+	tow.advance_marine(0.125)
 	check(
 		(
 			tow.phase == live.phase
@@ -142,7 +142,7 @@ func _check_reused_berth(sim: Simulation, sale: DeliveryTow) -> void:
 	for tick in 2000:
 		if not sale.committed:
 			break
-		sale._process(0.2)
+		sale.advance_marine(0.2)
 	check(not sale.committed, "The sold hull cleared its berth")
 	var next := sim.buy_ferry(1)
 	check(
@@ -249,7 +249,7 @@ func _check_original_sale(relief: bool) -> void:
 		var departed: bool = phase == "departed"
 		if phase != "fetching" and is_instance_valid(tow):
 			for tick in 20000:
-				tow._process(0.2)
+				tow.advance_marine(0.2)
 				if tow not in live.tows:
 					break
 				if not departed and tow.phase == DeliveryTow.Phase.PULLING and tow.s > 100:

@@ -36,7 +36,7 @@ func _run() -> void:
 		if tug.phase == DeliveryTow.Phase.LEAVING:
 			break
 		tug.committed = true
-		tug._process(0.5)
+		tug.advance_marine(0.5)
 	check(
 		tug.phase == DeliveryTow.Phase.LEAVING and not tug.delivery_complete(),
 		"The empty tug detached while the boat still lay at her delivery berth"

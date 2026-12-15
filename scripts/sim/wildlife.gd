@@ -186,6 +186,7 @@ var _season := -1
 
 
 func setup(s: Simulation) -> void:
+	process_physics_priority = FerryServiceClock.WILDLIFE_PRIORITY
 	sim = s
 	rng.seed = sim.map.map_seed * 53 + 11
 	species = table()
@@ -382,7 +383,8 @@ func photograph(v: Visit) -> bool:
 	return true
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	var delta := FerryServiceClock.step_seconds
 	if delta <= 0.0:
 		return
 	if sim.season() != _season:

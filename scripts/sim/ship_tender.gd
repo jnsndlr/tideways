@@ -54,7 +54,9 @@ var _locked := false:
 	set(value):
 		_locked = value
 		# A locked tender follows the ship's completed turn on this frame.
-		process_priority = ship.process_priority + 1 if value else 0
+		process_physics_priority = (
+			ship.process_physics_priority + 1 if value else FerryServiceClock.MARINE_PRIORITY
+		)
 var _along := 0.0  # how far its station has dropped back along the ship (sheering off)
 var _holding := false  # lying stopped at its standby or waiting spot
 
@@ -205,7 +207,7 @@ func _release_ship() -> void:
 # --- Each frame -----------------------------------------------------------------------
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	# (A freed ship compares equal to null.)
 	if _on_job() and not is_instance_valid(ship):
