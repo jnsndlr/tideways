@@ -3,6 +3,7 @@ extends RefCounted
 ## simulation root, collision hull, hitch path or saved trailer yaw.
 const Surface = preload("res://scripts/world/road_surface.gd")
 var surface := Surface.new()
+var _bogies := preload("res://scripts/world/trailer_bogie.gd").new()
 var _axles: Dictionary[String,Vector3] = {}
 
 
@@ -87,6 +88,7 @@ func _fit_trailer(car: Vehicle, body: MeshInstance3D) -> void:
 		contact = car.global_position.y
 	tow.rotation.x = _pitch(reach, depth, (contact - origin.y) / scale, slope)
 	tow.position = pivot.affine_inverse() * origin - tow.basis * pin
+	_bogies.follow(car, tow, wheels, slope if is_finite(back) and is_finite(forward) else NAN)
 
 
 ## Resolve the height relative to the ground normal. Pitch changes both

@@ -5,6 +5,8 @@ extends Node3D
 ## tows a trailer that pivots on its fifth wheel: the trailer's axles
 ## are dragged along after the hitch, so a rig cuts inside on the turns.
 
+signal road_pose_cleared
+
 const Crossing = preload("res://scripts/sim/plaza_priority.gd")
 
 ## Spacing of queued and parked vehicles (ferry rows; terminal queues are a little
@@ -280,6 +282,7 @@ func _ground_visual() -> void:
 			var tow: Node3D = trailer.get_child(0)
 			tow.rotation.x = 0
 			tow.position = -VehicleData.VARIANTS[trailer_model].pin
+		road_pose_cleared.emit()
 		_grounded = false
 
 
