@@ -97,7 +97,7 @@ func _run() -> void:
 				car.lane_v = lane.v
 				car.lot_arrival = sim.abs_minutes()
 				# Match prefill and Continue on lanes set back from paired slips.
-				car.position = port.queue_position(lane.v, i, car, lane.stop_line)
+				car.position = port.queue_position(lane.parking_v, i, car, lane.stop_line)
 				car.rotation.y = atan2(port.town.dock_dir.x, port.town.dock_dir.z)
 				car.straighten()
 				lane.enqueue(car.get_instance_id(), car.slots)

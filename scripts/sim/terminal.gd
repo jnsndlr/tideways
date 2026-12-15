@@ -421,7 +421,7 @@ func _refit_slip_clear() -> bool:
 			and f.path_left() < REFIT_HOLD - 5.0
 		):
 			return false
-	return true
+	return not refit_new or Apron.ready_for_expansion(self, refit_slip)
 
 
 ## Where the next lane goes: the next unpaved lot position, else alongside the lot.
@@ -624,13 +624,12 @@ func trestle_path(v: float, reverse := false) -> PackedVector3Array:
 ## shifted for a rig (whose tractor is ahead of its middle).
 func queue_position(v: float, ahead: int, car: Vehicle, stop_line := 0.0) -> Vector3:
 	var u := Apron.queue_center(self, ahead, car.slots, stop_line)
-	return _local(v, u - car.center_offset - stop_line)
+	return _local(Apron.parking_center(v, ahead), u - car.center_offset - stop_line)
 
 
 func _park_in_queue(car: Vehicle, lane: Lane, ahead: int) -> void:
-	car.park_in_lane(
-		queue_position(lane.v, ahead, car, lane.stop_line), atan2(town.dock_dir.x, town.dock_dir.z)
-	)
+	var spot := queue_position(lane.parking_v, ahead, car, lane.stop_line)
+	car.park_in_lane(spot, atan2(town.dock_dir.x, town.dock_dir.z))
 
 
 ## The vehicle a lane's waiting record stands for.
@@ -642,7 +641,7 @@ static func _car(waiting: Lane.WaitingVehicle) -> Vehicle:
 func _close_up(lane: Lane, departed: Vehicle = null) -> void:
 	var k := 0
 	var ahead: Vehicle = departed if departed and departed.trailer else null
-	lane.stop_line = Apron.after_departure(self, lane, departed)
+	Apron.advance_line(self, lane, departed)
 	for waiting in lane.queue:
 		var c := _car(waiting)
 		_park_in_queue(c, lane, k)
@@ -784,7 +783,7 @@ func arrive_at_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> void:
 	lane.arrive(car.get_instance_id(), car.slots)
 	car.lane_v = lane.v
 	if ahead == 0:
-		lane.stop_line = Apron.stop_line(self, lane)
+		Apron.start_line(self, lane)
 	if lane.queued_slots() >= slots_per_lane and lane.stop_line > 0.0:
 		_close_up(lane)
 	else:
@@ -798,7 +797,7 @@ func prefill(frames: BuildFrameBudget = null) -> void:
 		if not MapData.is_route(rid):
 			continue
 		for lane: Lane in lanes[rid]:
-			lane.stop_line = Apron.head_margin(self, lane)
+			Apron.start_line(self, lane, true)
 			var want := sim.rng.randi_range(1, slots_per_lane - 2)
 			var k := 0
 			while k < want:
@@ -808,7 +807,7 @@ func prefill(frames: BuildFrameBudget = null) -> void:
 				if k + car.slots > slots_per_lane:
 					car.queue_free()
 					break
-				car.position = queue_position(lane.v, k, car, lane.stop_line)
+				car.position = queue_position(lane.parking_v, k, car, lane.stop_line)
 				car.rotation.y = atan2(town.dock_dir.x, town.dock_dir.z)
 				car.straighten()
 				car.reset_physics_interpolation()

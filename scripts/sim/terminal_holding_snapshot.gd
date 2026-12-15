@@ -60,6 +60,8 @@ static func capture(term: Terminal) -> Dictionary:
 			if reserved != lane.enroute:
 				return {}
 			var saved := {"offset": lane.v, "vehicles": cars, "approaching": inbound}
+			if lane.parking_v != lane.v:
+				saved.parking_v = lane.parking_v
 			if lane.stop_line > 0.0:
 				saved.stop_line = lane.stop_line
 			rows.append(saved)
@@ -225,10 +227,9 @@ func _prepare(r: Dictionary, term: Terminal, make_vehicle: Callable) -> bool:
 			if index == -1:
 				return false
 			var lane := TerminalLane.new(offsets.pop_at(index))
-			var stop: Variant = row.get("stop_line", 0.0)
 			var approaching = [] if r.version == 1 else row.get("approaching")
 			if not (
-				_read_stop_line(lane, stop)
+				_read_parking(term, lane, row)
 				and _read_cars(row.get("vehicles"), lane, term, make_vehicle, false)
 				and _read_cars(approaching, lane, term, make_vehicle, true)
 			):
@@ -268,7 +269,13 @@ func _read_waiting(rows: Variant, term: Terminal, make_vehicle: Callable) -> boo
 	return true
 
 
-static func _read_stop_line(lane: TerminalLane, stop: Variant) -> bool:
+static func _read_parking(term: Terminal, lane: TerminalLane, row: Dictionary) -> bool:
+	if row.has("parking_v"):
+		var expected := Terminal.Apron.queue_lateral(term, lane.v)
+		if not _number(row.parking_v) or not is_equal_approx(row.parking_v, expected):
+			return false
+		lane.parking_v = expected
+	var stop: Variant = row.get("stop_line", 0.0)
 	if not _number(stop) or stop < 0 or stop > TerminalLane.MAX_STOP_LINE:
 		return false
 	lane.stop_line = stop
@@ -459,7 +466,7 @@ func _read_motion(motion: Variant, car: Vehicle) -> bool:
 func _place_in_queue(row: Dictionary, car: Vehicle, term: Terminal, lane: TerminalLane) -> bool:
 	car.lane_v = lane.v
 	var heading := atan2(term.town.dock_dir.x, term.town.dock_dir.z)
-	var spot := term.queue_position(lane.v, lane.queued_slots(), car, lane.stop_line)
+	var spot := term.queue_position(lane.parking_v, lane.queued_slots(), car, lane.stop_line)
 	if car.path.is_empty():
 		car.position = spot
 		car.rotation.y = heading
