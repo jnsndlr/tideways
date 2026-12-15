@@ -85,11 +85,11 @@ if [[ $suite == traffic ]]; then
   check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
   check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows --junction-sweep |
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --deck-contacts --junction-windows --junction-sweep |
     tee "$logs/road-traffic.log"
   python3 tools/check_junction_sweeps.py default < "$logs/road-traffic.log"
   python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --terminal-pair \
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --deck-contacts --terminal-pair \
     --junction-windows --junction-sweep --boarding-contacts --booth-contacts | tee "$logs/paired-traffic.log"
   python3 tools/check_junction_sweeps.py paired < "$logs/paired-traffic.log"
   grep -Fxq 'Junction frames 530, contacts 0' "$logs/paired-traffic.log"
@@ -173,6 +173,7 @@ check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_
 check terminal-arrival-clock test --script tests/simulation/terminal_arrival_clock_test.gd
 compare_service opening --opening
 compare_service triangle --triangle
+check deck-clearance test --script tests/traffic/deck_clearance_test.gd
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check terminal-apron test --script tests/simulation/terminal_apron_test.gd
 check northpoint-attendant test --fixed-fps 30 --script tests/traffic/northpoint_attendant_test.gd

@@ -126,6 +126,15 @@ static func body_parts(model: String, paint: int) -> MeshBuilder:
 		Color.WHITE,
 		ModelLights.lamp_glass(GlowBuilder.TAIL)
 	)
+	if model == "pickup_fullsize":
+		# The imported bumper trim extends beyond the nominal body and meets
+		# the next pickup on deck. Taper only the overhang, keeping the tyres,
+		# light sockets and shared source mesh untouched.
+		var half_length: float = VehicleData.VARIANTS[model].size.z * 0.5
+		for i in mb.verts.size():
+			var z := mb.verts[i].z
+			if absf(z) > half_length:
+				mb.verts[i].z = signf(z) * (half_length + (absf(z) - half_length) * 0.25)
 	return mb
 
 
