@@ -167,6 +167,54 @@ group near (−1806, 27, 61). The van trailers at frames 218 and 1478 instead
 started farther along the street on indices 25 and 24. Matching just the
 last section of a drive would incorrectly count these vans on the downhill turn.
 
+### Live coverage across layouts
+
+Use the same imported checkout for the replay and report. For the authored
+opening use the main scene with its opening schedule. Its world seed alone
+would generate a different sandbox.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --opening > opening.log
+python3 -B tools/live_road_report.py opening opening.log
+for seed in 123 7 42 32395 4242 777; do
+  godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/live_road_audit.gd -- --seed="$seed" > "$seed.log" || exit 1
+  python3 -B tools/live_road_report.py "$seed" "$seed.log" || exit 1
+done
+```
+
+Append `--terminal-pair` after the layout argument to compare the pilot.
+Only seed 123 activates it. The report checks the map seed and reconciles
+ARRIVAL with USED and the final total. For each TOWN in the scheduled
+fixture it lists counts by reader and the inbound indices with no match.
+TerminalDrives builds three paths per street arm in reader order. Several
+indices can describe the same drive. Count that arrival once and retain
+all compatible indices. A missing index means no matching observation in
+this window. It can reflect a closed terminal or limited demand.
+
+Two default inbound grade candidates in the fixture are in active use on
+cf7733f2. Heron Key on 32395 at (1608, 12, 666) had 5, 3 and 7 assignments
+on paths 33, 34 and 35 respectively, starting at frame 34. Lumber Bay on
+4242 at (1159, 17, 2003) had 3, 4 and 6, starting at frame 218. A grade
+flag means the highest sampled surface differs from the reference path by
+over a metre. Check wheel support on the actual moving model before changing
+a road. The assignment alone does not prove loss of contact.
+
+Godot 4.7.2 at cf7733f2, 6,000 frames per run, 4× starting at frame 5.
+All 8,227 assignments matched. Outside seed 123 the pilot flag left every
+ARRIVAL, USED and service total unchanged. Twelve authored sites had no
+arrival in this opening. Only Port Rosario and Thursday Cove served traffic.
+
+| Layout | Arrivals | Readers used | Compatible inbound indices |
+| --- | ---: | ---: | ---: |
+| 123 default | 596 | 18 | 187/195 |
+| 123 pair | 587 | 18 | 187/195 |
+| 7 | 750 | 24 | 218/222 |
+| 42 | 538 | 18 | 160/162 |
+| 32395 | 797 | 21 | 190/195 |
+| 4242 | 651 | 21 | 223/228 |
+| 777 | 715 | 21 | 188/195 |
+| Authored opening | 71 | 6 | 51/438 |
+
 ## Between-frame clearance
 
 Append `--junction-sweep` to either junction command. Scheduled traffic checks
