@@ -25,6 +25,8 @@ func run() -> void:
 				var live := check_tail(compact, reverse, fps, false)
 				var restored := check_tail(compact, reverse, fps, true)
 				check(live == restored, "Motion restore preserves the trailer release tick")
+	_check_parallel_street(false)
+	_check_parallel_street(true)
 	finish()
 
 
@@ -360,4 +362,49 @@ func _check_opposing_turns(reverse: bool, rate: int) -> void:
 		sedan.transform = end_b
 	check(hits == 0, "Opposing turns clear between ticks %s %d: %d hits" % [reverse, rate, hits])
 	check(pickup.path.is_empty() and sedan.path.is_empty(), "Both reach their readers promptly")
+	frame.free()
+
+
+## A feeder street can run alongside the lot at the same depth as the
+## readers. It can share a spatial cell with the crossing without entering it.
+func _check_parallel_street(indexed: bool) -> void:
+	var site := MapData.Town.new()
+	var plan := Plan.new()
+	site.plaza = plan
+	plan.compact = true
+	plan.depth = 26
+	plan.square_frame = Transform3D.IDENTITY
+	plan.apron = Plan.Apron.new(plan.depth, 36, Plan.standard_gates(), true)
+	var traffic := RoadTraffic.new()
+	var frame := Node3D.new()
+	root.add_child(frame)
+	if indexed:
+		for i in RoadTraffic.MIN_INDEXED_FLEET:
+			var distant := VehicleFactory.from_parts(false, "sedan_modern", 0)
+			distant.road_traffic = traffic
+			frame.add_child(distant)
+			distant.position = Vector3(400, 0, i * 10)
+			distant.drive(PackedVector3Array([distant.position + Vector3.RIGHT]))
+	var incoming := VehicleFactory.from_parts(false, "sedan_exec", 0)
+	var outgoing := VehicleFactory.from_parts(false, "minivan_bold", 0)
+	for car: Vehicle in [incoming, outgoing]:
+		car.road_traffic = traffic
+		frame.add_child(car)
+		var inbound := car == incoming
+		car.position = (
+			Vector3(120, 0, 35)
+			if inbound
+			else Vector3(2.4, 0, plan.apron.stop + car.center_offset + car.length * .5)
+		)
+		car.rotation.y = -PI * .5 if inbound else PI
+		car.drive(
+			PackedVector3Array([Vector3(80, 0, 35) if inbound else Vector3(2.4, 0, -30)]),
+			Callable() if inbound else car.finish_road_exit
+		)
+		car.approach(site)
+		car.entering_lot = inbound
+	var start := outgoing.position
+	check(incoming in traffic.nearby(start, 4900), "Exercise a broad-phase candidate")
+	outgoing.advance_service(1.0 / 30)
+	check(outgoing.position.z < start.z, "Distant traffic must not reserve the crossing")
 	frame.free()
