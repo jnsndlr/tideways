@@ -3,9 +3,7 @@ extends RefCounted
 ## streets. A route centre on a shoulder is a candidate, not proof of wheel contact.
 const Ground = preload("res://scripts/world/vehicle_grounding.gd")
 const Plaza = preload("res://scripts/world/northpoint_plaza.gd")
-const Surface = preload("res://scripts/world/road_surface.gd")
 const CELL := 6.0
-var apron := Surface.new()
 var cells := {}
 
 
@@ -23,7 +21,7 @@ func _init(data: MapData = null, terrain: Terrain = null) -> void:
 		if town.plaza:
 			var mb := MeshBuilder.new()
 			mb.xform = town.lot_xform()
-			Plaza._pave(mb, town.plaza, town, apron)
+			Plaza._pave(mb, town.plaza, town, Apron.new(self))
 	for node in builder.root.get_children():
 		if not node.visible:
 			continue
@@ -46,7 +44,24 @@ func _lot(town: MapData.Town) -> void:
 	var b := frame * Vector3(half_width, Layout.LOT_Y, Layout.LOT_BACK)
 	var c := frame * Vector3(half_width, Layout.LOT_Y, Layout.LOT_FRONT)
 	var d := frame * Vector3(-half_width, Layout.LOT_Y, Layout.LOT_FRONT)
-	apron.add(PackedVector3Array([a, b, c, c, d, a]))
+	add_pavement(PackedVector3Array([a, b, c, c, d, a]))
+
+
+## Pass only the paving batches to the audit, leaving the apron skirts out.
+class Apron:
+	var _record: Callable
+
+	func _init(audit: RefCounted) -> void:
+		_record = audit.add_pavement
+
+	func add(vertices: PackedVector3Array, first: int) -> void:
+		_record.call(vertices.slice(first))
+
+
+func add_pavement(points: PackedVector3Array) -> void:
+	var blank := PackedVector2Array()
+	blank.resize(points.size())
+	add(points, blank, blank, true)
 
 
 func _index(node: MeshInstance3D) -> void:
@@ -96,18 +111,24 @@ func add(
 ## Match the road shader's structural bands. Dirt and gravel have procedural
 ## edges, so only report missing geometry on streets still under development.
 func classify(p: Vector3) -> String:
-	var top := apron.height(p)
-	var kind := "road" if is_finite(top) else "gap"
+	var top := -INF
+	var contained := false
+	var kind := "gap"
 	var key := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	for tri: Array in cells.get(key, []):
 		var a: Vector3 = tri[0]
 		var st: Vector2 = tri[1] * Vector2(p.x - a.x, p.z - a.z)
 		var w := Vector3(1.0 - st.x - st.y, st.x, st.y)
-		if w[w.min_axis_index()] < -0.0001:
+		# Tolerate roundoff at seams only when no triangle contains the
+		# point. Extrapolating a higher neighbour can invent a sidewalk.
+		var minimum := w[w.min_axis_index()]
+		var inside := minimum >= 0.0
+		if minimum < -0.0001 or (contained and not inside):
 			continue
 		var height := a.y + st.dot(tri[2])
-		if height <= top:
+		if inside == contained and height <= top:
 			continue
+		contained = inside
 		top = height
 		kind = "road"
 		if tri[6] and absf(w.dot(tri[3])) >= RoadMesh.ASPHALT_HALF and w.dot(tri[4]) >= 0.5:
