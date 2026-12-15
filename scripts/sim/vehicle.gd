@@ -411,6 +411,8 @@ func _room_ahead() -> float:
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
+		if entering_lot and o.entering_lot:
+			room = minf(room, _returning_nose_room(o))
 		if o._g_fwd.dot(_g_fwd) >= SAME_WAY:
 			room = minf(room, _room_to(o))
 			if entering_lot and o.entering_lot and path.size() > 1 and o.path.size() > 1:
@@ -434,6 +436,72 @@ func _room_ahead() -> float:
 			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
 				room = minf(room, _street_turn_room(o))
 	return room
+
+
+## Only a rigid follower on the straight reserves room for a returning nose.
+## The committed car must not yield back to a straight oncoming approach.
+func _returning_nose_room(other: Vehicle) -> float:
+	const REACH := TURN_RADIUS * 4.0
+	const NEARBY := REACH + TURN_RADIUS
+	if other.path.size() < 2 or path.size() < 2 or other.trailer or trailer:
+		return INF
+	if (
+		other.position.distance_squared_to(other.path[-2]) > REACH * REACH
+		or _g_front.distance_squared_to(other._g_front) > NEARBY * NEARBY
+	):
+		return INF
+	if (
+		absf((other.global_position - global_position).dot(_g_fwd.cross(Vector3.UP)))
+		> FOLLOW_WIDTH * 2.0
+	):
+		return INF
+	if _g_fwd.dot(other._g_tail - _g_front) < 0.0 or not _on_straight():
+		return INF
+	if other._g_fwd.dot(_g_fwd) < -0.95 and other._on_straight():
+		return INF
+	return _swing_room(other, REACH)
+
+
+## Check the full arc, since the first returning segment can be well
+## behind the outermost swing. Keep one turning radius free for release.
+func _swing_room(other: Vehicle, left: float) -> float:
+	var previous := other.position
+	var room := INF
+	var parent := other.get_parent_node_3d()
+	var frame := parent.global_transform if parent else Transform3D.IDENTITY
+	for point in other.path:
+		var segment := point - previous
+		var span := segment.length()
+		if span < 0.001:
+			continue
+		var axis := segment / span
+		if (frame.basis * axis).dot(_g_fwd) < -0.4:
+			var nose := (
+				previous + axis * (minf(left, span) + other.length * 0.5 + other.center_offset)
+			)
+			room = minf(room, _crossing_room(frame * previous, frame * nose, FOLLOW_WIDTH + 1.5))
+		left -= span
+		if left <= 0.0:
+			break
+		previous = point
+	return maxf(0.0, room - TURN_RADIUS)
+
+
+func _on_straight() -> bool:
+	var last := global_position
+	var distance := 0.0
+	var parent := get_parent_node_3d()
+	var frame := parent.global_transform if parent else Transform3D.IDENTITY
+	for point in path:
+		var target := frame * point
+		var d := target - last
+		if d.normalized().dot(_g_fwd) < 0.95:
+			return false
+		distance += d.length()
+		if distance >= TURN_RADIUS:
+			return true
+		last = target
+	return false
 
 
 ## On a tight bend the car ahead can face back across the approach.

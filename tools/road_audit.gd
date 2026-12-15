@@ -23,13 +23,17 @@ func run() -> void:
 			push_error("No docks for " + key)
 			quit(1)
 			return
-		audit(data, key)
+		var service := "--service" in OS.get_cmdline_user_args()
+		audit(data, key, service)
+		if service and not await _verify_service(data, key, generator):
+			quit(1)
+			return
 		await process_frame
 	print("AUDIT COMPLETE")
 	quit()
 
 
-func audit(data: MapData, key: String) -> void:
+func audit(data: MapData, key: String, service: bool) -> void:
 	var builder := WorldBuilder.new(data, null)
 	var docks := data.dock_towns()
 	for town: MapData.Town in data.towns:
@@ -53,7 +57,32 @@ func audit(data: MapData, key: String) -> void:
 			pilot.build_for_town(town)
 			town.plaza = pilot
 			paths(name + "|pilot", town)
-			town.plaza = original
+			if not service:
+				town.plaza = original
+
+
+## Use the opening schedules to align the pilot readers. Only change the
+## diagnostic region, and rebuild each route independently of the live arrays.
+func _verify_service(data: MapData, key: String, generator: MapGenerator) -> bool:
+	var sim := Simulation.new(VehicleFactory.create, false, false)
+	root.add_child(sim)
+	var scenario := Scenario.load_file("res://maps/opening.json") if key == "opening" else null
+	await sim.setup(data, generator.terrain, scenario)
+	var valid := true
+	for town in data.dock_towns():
+		var term: Terminal = sim.terminals.get(town.id)
+		if not term:
+			term = sim.open_terminal(town)
+		var label := "%s|%s|service" % [key, town.name]
+		if not term or not town.plaza:
+			push_error("Missing service terminal " + label)
+			valid = false
+			continue
+		print("READERS|", label, "|", town.plaza.gates)
+		if not paths(label, town, term):
+			valid = false
+	sim.free()
+	return valid
 
 
 func topology(label: String, town: MapData.Town, plan: StreetPlan, trims: Dictionary) -> void:
@@ -96,16 +125,29 @@ func topology(label: String, town: MapData.Town, plan: StreetPlan, trims: Dictio
 		print("NODE|", label, "|", n, "|", nodes[n][0], "|", nodes[n].size())
 
 
-func paths(label: String, town: MapData.Town) -> void:
+func paths(label: String, town: MapData.Town, live: Terminal = null) -> bool:
 	var arrivals: Array[PackedVector3Array] = []
 	var exits: Array[PackedVector3Array] = []
 	Drives.new().rebuild(town, arrivals, exits)
+	if (
+		live
+		and (
+			arrivals.is_empty()
+			or exits.is_empty()
+			or arrivals != live.admissions.paths
+			or exits != live._outbound
+		)
+	):
+		push_error("Service route mismatch " + label)
+		return false
+	var valid := true
 	var car := Vehicle.new()
 	for direction: String in ["in", "out"]:
 		var routes := arrivals if direction == "in" else exits
 		for index in routes.size():
 			var route: PackedVector3Array = routes[index]
 			if route.size() < 2:
+				valid = false
 				print("EMPTY|", label, "|", direction, "|", index)
 				continue
 			car.position = route[0]
@@ -122,6 +164,7 @@ func paths(label: String, town: MapData.Town) -> void:
 					break
 			print("PATH|", label, "|", direction, "|", index, "|", crossing, "|", route[-1])
 	car.free()
+	return valid
 
 
 func first_crossing(path: PackedVector3Array) -> Vector3:
