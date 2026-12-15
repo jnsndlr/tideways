@@ -216,7 +216,10 @@ func arrival_path(selected: int, car: Vehicle) -> PackedVector3Array:
 		for i in range(3, line.size() - 1):
 			if _tail_fits(line, i, room):
 				return line.slice(i)
-	return line.duplicate()
+	var result := line.duplicate()
+	if not car.trailer and street_count >= 0 and selected >= street_count:
+		preload("res://scripts/sim/terminal_drives.gd").fit_aisle(result, car.length, true)
+	return result
 
 
 ## The first two points are in the parking aisle. Check the street behind

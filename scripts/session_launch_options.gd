@@ -60,6 +60,9 @@ func take_initial_entry() -> Entry:
 
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
+	if values.has("store-access"):
+		for town in map.terminal_towns():
+			town.trial_store_access = true
 	var pair := values.has("terminal-pair")
 	if map.map_seed == 123 and (pair or values.has("northpoint-plaza")):
 		for town in map.terminal_towns():

@@ -21,17 +21,35 @@ func _run() -> void:
 	var exits: Array[PackedVector3Array] = []
 	var drives := Drives.new()
 	var width := Layout.TICKET_LANES.size()
+	town.trial_store_access = true
 	routes.street_count = drives.rebuild(town, routes.paths, exits)
 	check(
 		routes.street_count == width and routes.paths.size() == width,
 		"Unfinished store has no arrivals"
 	)
+	town.trial_store_access = false
 	store.completed = true
+	check(drives.rebuild(town, routes.paths, exits) == -1, "No fitting outside the trial")
+	var ordinary := exits[-1][-1]
+	town.trial_store_access = true
 	routes.street_count = drives.rebuild(town, routes.paths, exits)
 	check(
 		routes.street_count == width and routes.paths.size() == width * 2,
 		"Separate store and street paths"
 	)
+	check(is_equal_approx(store.store_drive[-1].z, 98.0), "Cached aisle unchanged")
+	check(
+		is_equal_approx(ordinary.distance_to(exits[-1][-1]), 1.839), "Exit nose clears storefront"
+	)
+	var box := VehicleFactory.from_parts(true, "truck_box", 0)
+	check(
+		is_equal_approx(ordinary.z - routes.arrival_path(width, box)[0].z, 1.839),
+		"Same setback on arrival"
+	)
+	check(
+		is_equal_approx(routes.paths[width][0].z, ordinary.z), "Unchanged starting point for cars"
+	)
+	box.free()
 	var rig := VehicleFactory.from_parts(true, "tractor_longnose", 0, "trailer_container", 0)
 	var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
 	var line := PackedVector3Array(

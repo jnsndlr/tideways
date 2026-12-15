@@ -23,10 +23,14 @@ func rebuild(
 		_add_drive(branch)
 	var street_count := arrivals.size()
 	for drive in _stores(site):
+		var before := exits.size()
 		_add_drive(drive)
+		if site.trial_store_access and exits.size() > before:
+			var box: Vector3 = VehicleData.VARIANTS.truck_box.size
+			fit_aisle(exits[-1], box.z * Units.VEHICLE_MODEL_SCALE, false)
 	if arrivals.is_empty():
 		_add_drive(_fallback(site))
-	return street_count
+	return street_count if site.trial_store_access else -1
 
 
 static func branches_for(site: MapData.Town) -> Array[PackedVector3Array]:
@@ -59,6 +63,17 @@ static func _stores(site: MapData.Town) -> Array[PackedVector3Array]:
 			if d.size() > 1:
 				branches.append(d)
 	return branches
+
+
+## Between the nominal parking point and storefront are 3.5 m of
+## aisle, half a metre of pad and a 1 m walk. Reserve 35 cm at the bumper.
+## Exits are shared and must fit the largest box truck. Incoming vehicles
+## have their own copy so smaller cars retain their start and travel time.
+static func fit_aisle(line: PackedVector3Array, length: float, inbound: bool) -> void:
+	var extra := length * .5 + .35 - 5.0
+	if extra > 0 and line.size() >= 3:
+		var i := 0 if inbound else -1
+		line[i] = line[i].move_toward(line[1 if inbound else -2], extra)
 
 
 ## Build a single store approach without changing the terminal's exit paths.
