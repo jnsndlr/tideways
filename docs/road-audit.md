@@ -270,6 +270,25 @@ Tern Island reefer from 3784. The sweep checks the store building at 30
 and 60 FPS, including the trailer. Review parking fixtures, wheel support
 and the later street bends separately in motion.
 
+## Raised store tyre sweep
+
+On an imported checkout run both pilot seeds. Use the same switches when
+reopening a company. The default game does not enable this trial.
+
+```sh
+for seed in 4242 32395; do
+  godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/store_tyre_sweep.gd -- --seed="$seed" --store-access --street-approaches --store-grades || exit 1
+done
+```
+
+The sweep drives 40 tractor and trailer pairs at two service step sizes
+through the three completed raised driveways. It checks the drawn wheels
+against visible road and pad triangles within 32 metres of each turn.
+The 14 cm bound guards the measured peak on the short Northpoint bend.
+Review the wheels and exposed junction walls from street level before
+rollout. Compare the 6,000-frame live audit with and without
+`--store-grades` on each seed, including every ARRIVAL field.
+
 ## Outbound grade sites
 
 Run on an imported checkout using Godot 4.7.2. These commands sample the

@@ -171,7 +171,7 @@ func build(frame: Signal = Signal()) -> Node3D:
 		_build_airstrips,
 		_build_quays,
 		_build_coast_guard,
-		_build_roads,
+		_build_initial_roads,
 		_build_towns,
 		_build_radio_towers,
 		_build_terrain,
@@ -1525,6 +1525,12 @@ func refresh_streets(isl: MapData.Town) -> void:
 	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
 
 
+## The driveway pilot needs the occupied lots before choosing the visual grade.
+func _build_initial_roads() -> void:
+	if not store_grades:
+		_build_roads()
+
+
 func _build_roads() -> void:
 	var road_mat := ShaderMaterial.new()
 	road_mat.shader = load(ROAD_SHADER)
@@ -1540,6 +1546,8 @@ func _build_roads() -> void:
 		var first := mb.verts.size()
 		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
 		var plan := StreetJunctionPlan.for_town(isl)
+		if store_grades and plan:
+			plan = Frontage.graded_plan(isl, plan)
 		var by_plan := plan != null
 		var style := (
 			RoadMesh.Style.DOUBLE_EDGES
@@ -1614,34 +1622,7 @@ func _junctions(
 	tid := -1,
 	mat: Material = null
 ) -> Dictionary:
-	# node → [centre, arms, keys]: key "li_end" names which street end each arm is.
-	var at := {}
-	if lot_road.size() > 2:
-		var sqn := 0
-		var end := lot_road[lot_road.size() - 1]
-		for i in plan.nodes.size():
-			if plan.nodes[i].distance_to(end) < plan.nodes[sqn].distance_to(end):
-				sqn = i
-		at[sqn] = [
-			end,
-			[RoadGeometry.heading(lot_road, true)] as Array[Vector3],
-			["lot"],
-			[[lot_road, true, lot_style]]
-		]
-	for li in plan.edges.size():
-		var e: Dictionary = plan.edges[li]
-		var pts: PackedVector3Array = e.pts
-		if pts.size() < 2:
-			continue
-		for end: int in [0, 1]:
-			var n: int = e.a if end == 0 else e.b
-			if n < 0:
-				continue
-			if not at.has(n):
-				at[n] = [pts[0] if end == 0 else pts[pts.size() - 1], [] as Array[Vector3], [], []]
-			at[n][1].append(RoadGeometry.heading(pts, end == 1))
-			at[n][3].append([pts, end == 1, zone_style[e.zone]])
-			at[n][2].append("%d_%d" % [li, end])
+	var at := StreetView.junction_arms(plan, lot_road, lot_style, zone_style)
 	var trims := {}
 	for n: int in at:
 		var arms: Array[Vector3] = at[n][1]
@@ -1683,7 +1664,13 @@ func _junctions(
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
-			RoadMesh.junction(jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza)
+			var rise := 0.0
+			if store_grades:
+				for key: String in keys:
+					rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
+			RoadMesh.junction(
+				jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza, RoadMesh.SKIRT + rise
+			)
 			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
 			var jmi := MeshInstance3D.new()
@@ -1753,6 +1740,8 @@ func _build_towns() -> void:
 	await opening.prepare(map, catalog, _frames)
 	if _frames.cancelled:
 		return
+	if store_grades:
+		_build_roads()
 	for town in map.towns:
 		for lot in town.growth_lots:
 			if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
