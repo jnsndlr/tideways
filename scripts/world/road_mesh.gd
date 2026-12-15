@@ -489,4 +489,8 @@ static func _approach_widths(
 		widths[i] = maxf(
 			PILOT_HALF, ASPHALT_HALF + .6 * (1.0 - smoothstep(reach, reach + 15.0, radius))
 		)
+		# The cab leads the rear pivot past the street handoff. Give the
+		# front axle another 30 cm of asphalt there, clear of the square.
+		var overhang := smoothstep(plaza.SETBACK - 3.0, plaza.SETBACK + 1.0, radius)
+		widths[i] += .3 * overhang * (1.0 - smoothstep(reach, reach + 15.0, radius))
 	return widths
