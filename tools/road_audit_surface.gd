@@ -4,10 +4,13 @@ extends RefCounted
 const Ground = preload("res://scripts/world/vehicle_grounding.gd")
 const Plaza = preload("res://scripts/world/northpoint_plaza.gd")
 const CELL := 6.0
+const COVER_TOLERANCE := 0.05
 var cells := {}
+var _terrain: Terrain
 
 
 func _init(data: MapData = null, terrain: Terrain = null) -> void:
+	_terrain = terrain
 	if not data:
 		return
 	var builder := WorldBuilder.new(data, terrain)
@@ -110,7 +113,7 @@ func add(
 
 ## Match the road shader's structural bands. Dirt and gravel have procedural
 ## edges, so only report missing geometry on streets still under development.
-func classify(p: Vector3) -> String:
+func classify(p: Vector3, check_cover := false) -> String:
 	var top := -INF
 	var contained := false
 	var kind := "gap"
@@ -146,6 +149,9 @@ func classify(p: Vector3) -> String:
 			)
 	if is_finite(top) and absf(top - p.y) > 1.0:
 		return "grade"
+	# Report buried asphalt separately. Keep grade and kerb evidence intact.
+	if check_cover and kind == "road" and _terrain and _terrain.height_v(p) > top + COVER_TOLERANCE:
+		return "buried"
 	return kind
 
 
@@ -156,7 +162,7 @@ func report(label: String, path: PackedVector3Array) -> void:
 		var steps := maxi(1, ceili(path[i - 1].distance_to(path[i])))
 		for j in range(0 if i == 1 else 1, steps + 1):
 			var point := path[i - 1].lerp(path[i], float(j) / steps)
-			var kind := classify(point)
+			var kind := classify(point, true)
 			samples += 1
 			if not counts.has(kind) and kind != "road":
 				print("SURFACE|", label, "|", kind, "|", point)

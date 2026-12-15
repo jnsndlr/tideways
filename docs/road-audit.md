@@ -84,10 +84,21 @@ The traffic workflow keeps the raw log for seven days. The fixture records
 default, pilot and service-aligned movements for six seeds and the authored
 opening. Each TOWN row gives the inbound and outbound route counts per mode.
 A finding groups route indices by category, layout, town, mode, direction and
-first position rounded to metres. The short segment on seed 777 at Bramble Bay
-uses street edge 34. These are existing candidates for investigation, including
-centreline samples over sidewalks and unpaved ground. The moving vehicle check
-uses its own contact records and runs separately.
+first position rounded to metres. Topology findings retain the edge and the
+reported position, including both ends of a gap. The short segment on seed
+777 at Bramble Bay starts on edge 34 near (−387, 17, 1386).
+
+The scheduled scan also checks the terrain height above the highest road
+triangle. A `buried` candidate means the ground is more than 5 cm above
+an otherwise clear road sample. This margin excludes small seams. Gaps,
+grade differences and shoulder findings keep their original classification.
+Use the SURFACE coordinates in the raw log to inspect the site in motion.
+Several routes may share a site. The scan samples route centres and does
+not measure tyre clearance or prove a visible defect.
+
+The first scan on f3d28446 found 1,059 route flags at 112 distinct rounded
+locations across 43 layout and town pairs. The moving vehicle check uses
+its own contact records and runs separately.
 
 Missing coverage and new findings fail even if other sites improve. When a
 reviewed fix removes a finding, remove the corresponding fixture entry in the

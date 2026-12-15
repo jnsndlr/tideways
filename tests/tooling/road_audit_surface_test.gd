@@ -24,6 +24,7 @@ func _initialize() -> void:
 	var faded := Audit.new()
 	faded.add(points, uv, PackedVector2Array([walk, Vector2(0, walk.y), walk]), true)
 	check(faded.classify(edge) == "road", "A faded shoulder is paved")
+	_terrain_cover()
 	_shared_edge()
 	finish()
 
@@ -61,3 +62,18 @@ func _shared_edge() -> void:
 	check(curb.classify(tyre) == "walk", "A visible kerb still counts")
 	curb.add_pavement(road)
 	check(curb.classify(tyre) == "walk", "A nearby apron cannot hide a real kerb")
+
+
+func _terrain_cover() -> void:
+	var terrain := Terrain.new(123, 12.0)
+	terrain.h_grid.resize((terrain.n + 1) * (terrain.n + 1))
+	var audit := Audit.new(null, terrain)
+	audit.add_pavement(PackedVector3Array([Vector3.ZERO, Vector3(6, 0, 0), Vector3(0, 0, 6)]))
+	var tyre := Vector3(1, 0, 1)
+	terrain.h_grid.fill(.04)
+	check(audit.classify(tyre, true) == "road", "Ignore small terrain seams")
+	terrain.h_grid.fill(.2)
+	check(audit.classify(tyre, true) == "buried", "Grass covers the pavement")
+	check(audit.classify(tyre) == "road", "Keep geometry-only wheel probes separate")
+	check(audit.classify(-tyre, true) == "gap", "No pavement beneath the terrain")
+	check(audit.classify(tyre + 2 * Vector3.UP, true) == "grade", "Keep route grade flags")
