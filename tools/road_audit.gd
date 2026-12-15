@@ -6,6 +6,7 @@ extends SceneTree
 ## REVERSE is the first turn exceeding 120 degrees. PATH records the first
 ## same-grade interior self-crossing of a rounded rigid route, or INF if clear.
 
+const Turns = preload("res://tools/road_turn_audit.gd")
 const SurfaceAudit = preload("res://tools/road_audit_surface.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
@@ -19,6 +20,8 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	if "--turns" in OS.get_cmdline_user_args():
+		print("TURN AUDIT")
 	for key: String in ["123", "7", "42", "32395", "4242", "777", "opening"]:
 		var generator := MapGenerator.new()
 		var data := _region(key, generator)
@@ -172,6 +175,9 @@ func paths(
 					path.append(p)
 			if surface:
 				surface.report("%s|%s|%d" % [label, direction, index], path)
+			if "--turns" in OS.get_cmdline_user_args():
+				for apex in Turns.reversals(path):
+					print("TURN|", label, "|", direction, "|", index, "|", path[apex])
 			var crossing := first_crossing(path)
 			for i in range(1, route.size() - 1):
 				var a := route[i] - route[i - 1]
