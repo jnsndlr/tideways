@@ -13,6 +13,14 @@ MODES = ("default", "pilot", "service")
 FAULTS = {"NO_PLAN", "EMPTY_EDGE", "SHORT", "DUP", "GAP", "GRADE", "EMPTY"}
 
 
+def cell(value):
+    position = point(value)
+    if not all(map(math.isfinite, position)):
+        raise ValueError(f"Invalid position {value}")
+    # Retain site identity without turning sub-metre print noise into findings.
+    return ",".join(str(round(v)) for v in position)
+
+
 def read(lines):
     towns, readers, paths, samples, flags = set(), set(), set(), set(), set()
     driveways = set()
@@ -31,7 +39,13 @@ def read(lines):
         elif tag in FAULTS:
             if tag == "EMPTY":
                 raise ValueError(f"Empty movement {line}")
-            flags.add((tag, *fields[:3], "-", "-"))
+            if tag in {"NO_PLAN", "EMPTY_EDGE"}:
+                flags.add((tag, *fields[:3], "-", "-"))
+            else:
+                seed, town, edge, location, *other = fields
+                if len(other) != int(tag == "GAP"):
+                    raise ValueError(f"Unexpected topology detail {line}")
+                flags.add((tag, seed, town, edge, cell(location), cell(other[0]) if other else "-"))
         elif tag in {"SQUARE", "READERS"}:
             (towns if tag == "SQUARE" else readers).add(tuple(fields[:2]))
         elif tag in {"PATH", "REVERSE", "SAMPLES", "SURFACE"}:
@@ -52,13 +66,9 @@ def read(lines):
                 reported.add((*route, detail[0]))
             if tag == "PATH" and detail[0] == "(inf, inf, inf)":
                 continue
-            position = point(detail[1] if tag == "SURFACE" else detail[0])
-            if not all(map(math.isfinite, position)):
-                raise ValueError(f"Invalid position {line}")
-            # One-metre cells suppress sub-metre print noise. Keep route identity.
-            cell = ",".join(str(round(v)) for v in position)
+            location = cell(detail[1] if tag == "SURFACE" else detail[0])
             kind = detail[0] if tag == "SURFACE" else tag
-            flags.add((kind, seed, town, mode, direction, cell, int(index)))
+            flags.add((kind, seed, town, mode, direction, location, int(index)))
     if sampled != reported:
         raise ValueError("Surface sample counts and first locations disagree")
     if not complete or not towns or readers != towns:
