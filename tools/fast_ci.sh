@@ -105,6 +105,7 @@ if [[ $suite == traffic ]]; then
   check northpoint-clearance test --fixed-fps 30 --script tests/traffic/northpoint_clearance_test.gd
   check northpoint-crossing test --fixed-fps 30 --script tests/traffic/northpoint_crossing_test.gd
   check plaza-trailer-sweep test --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd
+  check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
   check lot-lanes test --fixed-fps 30 --script tests/traffic/lot_lanes_test.gd
   check lane-sharing test --fixed-fps 30 --script tests/traffic/lane_sharing_test.gd -- --scenario=lane_sharing
