@@ -200,7 +200,7 @@ func _ready() -> void:
 func approach(site: MapData.Town) -> void:
 	trial_merge = site.trial_merge
 	plaza = site.plaza
-	road_site = site.key if plaza else ""
+	road_site = site.key if plaza or trial_merge else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -442,6 +442,18 @@ func _room_ahead() -> float:
 				or not is_nan(o._parking_yaw)
 			):
 				room = minf(room, _parking_room(o))
+		# A long rigid can still sweep the exit even when it isn't the assigned leader.
+		if (
+			trial_merge
+			and o.trial_merge
+			and is_leaving_terminal()
+			and o.is_leaving_terminal()
+			and not trailer
+			and not o.trailer
+			and o.length > TURN_RADIUS * 2.
+			and length < o.length
+		):
+			room = minf(room, _crossing_room(o._g_tail, o._g_front, FOLLOW_WIDTH + 1.))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
 				room = minf(room, StreetPriority.inbound_room(self, o))
@@ -630,6 +642,8 @@ func _approaching_shared_bend(other: Vehicle) -> bool:
 ## A long truck rounds a wider arc than a car. Its side can still block
 ## a departing follower after its tail leaves the follower's lane.
 func _following_wide_turn() -> bool:
+	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
+		return _g_fwd.dot(leader._g_fwd) < .95
 	return (
 		leader.length * 0.5 > TURN_RADIUS
 		and is_leaving_terminal()
