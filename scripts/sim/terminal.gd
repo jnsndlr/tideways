@@ -594,7 +594,7 @@ func lane_keys() -> Array[int]:
 
 
 func refresh_road_paths() -> void:
-	Drives.new().rebuild(town, admissions.paths, _outbound)
+	admissions.street_count = Drives.new().rebuild(town, admissions.paths, _outbound)
 
 
 ## A point on the lot (Layout's lot coordinates, in the lot's raised, set-back frame).
@@ -744,7 +744,7 @@ func _spawn_car(source := sim.rng, minute := sim.abs_minutes()) -> void:
 		car.queue_free()
 		return
 	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
-	var path := admissions.paths[source.randi() % admissions.paths.size()].duplicate()
+	var path := admissions.arrival_path(source.randi() % admissions.paths.size(), car)
 	path.append(_local(to_local(path[-1]).x, Layout.LOT_BACK + 2.4))
 	path.append(_local(lane.v, Layout.LOT_BACK + 4.8))
 	depart_for_lot(car, lane, path)

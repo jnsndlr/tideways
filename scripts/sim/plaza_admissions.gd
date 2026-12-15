@@ -4,6 +4,7 @@ const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 ## Give a truck two loading windows on a slow route.
 const WAIT_MINUTES := 480
+var street_count := -1
 var left_today := 0
 var paths: Array[PackedVector3Array] = []
 var waiting: Dictionary[Vehicle, int] = {}
@@ -165,7 +166,7 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 				)
 	if not choice.lane:
 		return false
-	var path := paths[selected - selected % gate_count + choice.gate].duplicate()
+	var path := arrival_path(selected - selected % gate_count + choice.gate, car)
 	choice.finish_path(path, term, long_vehicle)
 	path = term.town.plaza.place_square_arrival(path, car.length, car.center_offset)
 	# Fresh demand can share the street origin with a truck released this tick.
@@ -204,3 +205,34 @@ func _heading(term: Terminal, selected: int) -> float:
 		if entry.size() >= 34
 		else 0.0
 	)
+
+
+## Keep the chosen street and reader. A store aisle has no clear space
+## behind an articulated cab. Start on a straight section after its turn.
+func arrival_path(selected: int, car: Vehicle) -> PackedVector3Array:
+	var line := paths[selected]
+	if car.trailer and street_count >= 0 and selected >= street_count:
+		var room := car.length * .5 - car.center_offset + 1.0
+		for i in range(3, line.size() - 1):
+			if _tail_fits(line, i, room):
+				return line.slice(i)
+	return line.duplicate()
+
+
+## The first two points are in the parking aisle. Check the street behind
+## the cab against its initial heading, allowing 60 cm of lateral drift.
+static func _tail_fits(line: PackedVector3Array, index: int, room: float) -> bool:
+	var forward := line[index + 1] - line[index]
+	forward.y = 0
+	forward = forward.normalized()
+	var side := forward.cross(Vector3.UP)
+	var progress := 0.0
+	for i in range(index - 1, 1, -1):
+		var offset := line[index] - line[i]
+		var behind := offset.dot(forward)
+		if behind <= progress or absf(offset.dot(side)) > .6:
+			return false
+		if behind >= room:
+			return true
+		progress = behind
+	return false

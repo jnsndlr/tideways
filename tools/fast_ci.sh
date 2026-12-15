@@ -170,6 +170,7 @@ check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check terminal-apron test --script tests/simulation/terminal_apron_test.gd
 check northpoint-attendant test --fixed-fps 30 --script tests/traffic/northpoint_attendant_test.gd
 check return-turn test --fixed-fps 30 --script tests/traffic/return_turn_test.gd
+check store-origin test --script tests/traffic/store_origin_test.gd
 check plaza-priority test --fixed-fps 30 --script tests/traffic/plaza_priority_test.gd
 check plaza-growth test --fixed-fps 30 --script tests/traffic/plaza_growth_test.gd
 check plaza-assignment test --fixed-fps 30 --script tests/traffic/plaza_assignment_test.gd

@@ -13,31 +13,51 @@ var _outbound: Array[PackedVector3Array]
 
 func rebuild(
 	site: MapData.Town, arrivals: Array[PackedVector3Array], exits: Array[PackedVector3Array]
-) -> void:
+) -> int:
 	town = site
 	_inbound = arrivals
 	_outbound = exits
 	_inbound.clear()
 	_outbound.clear()
-	for branch in branches_for(site):
+	for branch in _streets(site):
 		_add_drive(branch)
+	var street_count := arrivals.size()
+	for drive in _stores(site):
+		_add_drive(drive)
+	if arrivals.is_empty():
+		_add_drive(_fallback(site))
+	return street_count
 
 
-## Keep the inventory and the actual traffic sources in lockstep.
 static func branches_for(site: MapData.Town) -> Array[PackedVector3Array]:
+	var branches := _streets(site)
+	branches.append_array(_stores(site))
+	if branches.is_empty():
+		branches.append(_fallback(site))
+	return branches
+
+
+static func _fallback(site: MapData.Town) -> PackedVector3Array:
+	return PackedVector3Array([site.road_main_a[-1]])
+
+
+static func _streets(site: MapData.Town) -> Array[PackedVector3Array]:
 	var branches: Array[PackedVector3Array] = []
 	if site.road_main_b.size() > 1:
 		branches.append(site.road_main_b)
 	branches.append_array(site.road_cross)
 	if site.street_plan != null:
 		branches.append_array(site.street_plan.drives_from_square(10, site.street_built))
+	return branches
+
+
+static func _stores(site: MapData.Town) -> Array[PackedVector3Array]:
+	var branches: Array[PackedVector3Array] = []
 	for lot in site.growth_lots:
 		if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.completed:
 			var d := lot.store_drive
 			if d.size() > 1:
 				branches.append(d)
-	if branches.is_empty():
-		branches.append(PackedVector3Array([site.road_main_a[site.road_main_a.size() - 1]]))
 	return branches
 
 
