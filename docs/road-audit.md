@@ -51,7 +51,20 @@ godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaz
 A disconnected movement reports the layout, town, branch and booth (−1 for
 the exit). Compare the street route with the entire planned turn. A matching
 endpoint alone can hide a skipped bend. This checks connections to the standard
-gates. Use the trailer sweep for wheel and canopy clearance.
+gates. The inventory checks the dock count and unique keys per layout, the
+72, 90 and 150 m lots, and the opening's turn paths and growth lots before
+and after loading a newly written town cache. If a layout changes, account
+for the affected dock sites before updating the expected counts.
+
+For canopy clearance on every layout, including docks opened during the
+test, run the full tractor and trailer sweep. Without `--all-sites` the
+scheduled check runs a smaller sample. The separate pavement check follows
+the tyres around the oblique Northpoint exit on seed 32395.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd -- --all-sites
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
+```
 
 ## First investigation
 
