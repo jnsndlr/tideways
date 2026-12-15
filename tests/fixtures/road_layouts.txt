@@ -1574,35 +1574,28 @@ verge|123|Sunset Point|service|out|-1699,13,-1293|5
 verge|123|Tern Island|default|in|830,12,-1186|0,1,2
 verge|123|Tern Island|default|in|857,10,-1157|30,31,32
 verge|123|Tern Island|default|out|861,10,-1155|10
-verge|123|Tern Island|service|in|857,10,-1157|30,31,32
 verge|123|Tern Island|service|out|861,10,-1155|10
 verge|32395|Fox Island|default|in|-397,13,1592|30,31,32
 verge|32395|Fox Island|default|out|-402,13,1591|10
-verge|32395|Fox Island|service|in|-397,13,1592|30,31,32
 verge|32395|Fox Island|service|out|-402,13,1591|10
 verge|32395|Heron Key|default|in|1531,12,715|0,1,2,33,34,35
 verge|32395|Heron Key|default|in|1551,11,689|30,31,32
 verge|32395|Heron Key|default|out|1546,11,691|10
 verge|32395|Heron Key|default|out|1612,12,668|11
 verge|32395|Heron Key|service|in|1551,11,689|30,31,32
-verge|32395|Heron Key|service|out|1547,11,691|10
+verge|32395|Heron Key|service|out|1547,11,692|10
 verge|32395|Heron Key|service|out|1612,12,668|11
 verge|32395|Westcove|default|in|391,30,-98|30,31,32
 verge|32395|Westcove|default|out|241,16,-342|5
 verge|32395|Westcove|default|out|391,30,-103|10
-verge|32395|Westcove|service|in|391,30,-98|30,31,32
 verge|42|Fox Island|default|in|32,20,1446|30,31,32
 verge|42|Fox Island|default|out|27,20,1447|10
-verge|42|Fox Island|service|in|32,20,1446|30,31,32
-verge|42|Fox Island|service|out|27,20,1448|10
 verge|42|Heron Key|default|in|2027,11,1392|30,31,32
 verge|42|Heron Key|default|out|2029,11,1388|10
-verge|42|Heron Key|service|in|2027,11,1392|30,31,32
 verge|42|Heron Key|service|out|2028,11,1388|10
 verge|42|Stillwater|default|in|-491,19,-782|30,31,32
 verge|42|Stillwater|default|out|-492,19,-786|10
 verge|42|Stillwater|service|in|-491,19,-782|30,31,32
-verge|42|Stillwater|service|out|-493,19,-786|10
 verge|4242|Cedar Island|default|in|-568,11,925|30,31,32
 verge|4242|Cedar Island|default|out|-583,10,896|10
 verge|4242|Cedar Island|service|in|-568,11,925|30,31,32
@@ -1640,7 +1633,6 @@ verge|7|Tern Island|service|out|-1454,13,1600|10
 verge|777|Bramble Bay|default|in|-567,18,1551|30,31,32
 verge|777|Bramble Bay|default|out|-562,18,1549|10
 verge|777|Bramble Bay|service|in|-567,18,1551|30,31,32
-verge|777|Bramble Bay|service|out|-563,18,1548|10
 verge|777|Lumber Bay|default|in|-2282,16,-1355|30,31,32
 verge|777|Lumber Bay|default|out|-2281,16,-1351|10
 verge|777|Lumber Bay|service|in|-2282,16,-1355|30,31,32
@@ -1660,11 +1652,9 @@ verge|opening|Driftwood|default|out|-1069,12,892|11
 verge|opening|Driftwood|default|out|-1086,14,943|10
 verge|opening|Driftwood|service|in|-1064,12,892|33,34,35
 verge|opening|Driftwood|service|in|-1087,14,948|30,31,32
-verge|opening|Driftwood|service|out|-1069,12,893|11
 verge|opening|Driftwood|service|out|-1087,14,943|10
 verge|opening|Gullhaven|default|in|283,12,-2212|30,31,32
 verge|opening|Gullhaven|default|out|279,12,-2215|10
-verge|opening|Gullhaven|service|in|283,12,-2212|30,31,32
 verge|opening|Gullhaven|service|out|279,12,-2214|10
 verge|opening|Port Two Tree|default|in|1481,19,-1812|30,31,32
 verge|opening|Port Two Tree|default|out|1485,19,-1815|10
@@ -1674,7 +1664,7 @@ verge|opening|Wingtip Point|default|in|-2160,12,331|30,31,32
 verge|opening|Wingtip Point|default|in|-2252,16,306|33,34,35
 verge|opening|Wingtip Point|default|out|-2156,12,334|10
 verge|opening|Wingtip Point|default|out|-2253,16,301|11
-verge|opening|Wingtip Point|service|in|-2160,12,331|30,31,32
+verge|opening|Wingtip Point|service|in|-2189,11,268|30,31,32
 verge|opening|Wingtip Point|service|in|-2252,16,306|33,34,35
 verge|opening|Wingtip Point|service|out|-2156,12,334|10
 verge|opening|Wingtip Point|service|out|-2253,16,302|11

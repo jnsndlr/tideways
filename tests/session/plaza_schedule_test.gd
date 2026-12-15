@@ -7,8 +7,13 @@ func _initialize() -> void:
 
 
 func _network() -> Simulation:
+	return _build_network(0)
+
+
+func _build_network(open_lanes: int) -> Simulation:
 	var region := TinyRegion.build(3)
 	var town := region.map.towns[0]
+	town.open_lanes = open_lanes
 	town.plaza = Plan.new()
 	town.plaza.build_for_town(town)
 	var scenario := Scenario.from_network(region.map, ["Circuit ferry"], [2, 2, 2])
@@ -21,6 +26,8 @@ func _network() -> Simulation:
 
 
 func _run() -> void:
+	_shared_arrival(false)
+	_shared_arrival(true)
 	var sim := _network()
 	_empty_queues(sim)
 	var port: Terminal = sim.terminals[0]
@@ -127,5 +134,98 @@ func _board_both(sim: Simulation) -> int:
 			for group: Array in port.lanes.values():
 				for lane: TerminalLane in group:
 					check(lane.approaching.is_empty() and lane.enroute == 0, "Release reservations")
+			return tick
+	return -1
+
+
+## Fill East's lane. A visiting articulated truck can reserve North's lane
+## while the next ferry serves both destinations.
+func _shared_network() -> Simulation:
+	return _build_network(2)
+
+
+func _shared_arrival(withdraw: bool) -> void:
+	var sim := _shared_network()
+	_empty_queues(sim)
+	var port: Terminal = sim.terminals[0]
+	_step(sim.ferries[0])
+	var circuit: Array[int] = [0, 1, 2]
+	check(sim.reschedule(sim.ferries[0], circuit, []), "Serve both destinations")
+	for i in port.slots_per_lane:
+		_enqueue(port, 0)
+	var rig := VehicleFactory.from_parts(true, "tractor_day", 2, "trailer_container", 5)
+	sim.traffic.add_child(rig)
+	rig.road_traffic = sim.road_traffic
+	rig.dest = 1
+	check(port.admissions.request(port, rig, 0), "Accept an overflow truck")
+	var lane: TerminalLane = port.lanes[2][0]
+	check(lane.approaching.has(rig.get_instance_id()), "Reserve North for East")
+	check(lane.enroute == rig.slots, "Reserve the entire truck")
+	rig.advance_service(DT)
+	if withdraw:
+		var alternate: Array[int] = [0, 2]
+		check(sim.reschedule(sim.ferries[0], alternate, []), "Withdraw East during approach")
+	var data := _save(sim)
+	check(not data.is_empty(), "Capture the borrowed reservation")
+	var copy := CompanySnapshot.restore(data, _shared_network, VehicleFactory.from_parts)
+	check(copy != null, "Continue with a moving guest")
+	if copy:
+		check(_save(copy) == data, "Recover the same approach")
+		var tick := _resolve_guest(sim, lane.v, withdraw)
+		var resumed := _resolve_guest(copy, lane.v, withdraw)
+		check(tick >= 0 and resumed == tick, "Resolve the reservation on the same tick")
+		if not withdraw:
+			var boarded := _load_shared_lane(sim)
+			check(boarded >= 0 and _load_shared_lane(copy) == boarded, "Board on the same tick")
+		var result := _save(sim)
+		check(
+			not result.is_empty() and _save(copy) == result,
+			"Match the uninterrupted company and ledger"
+		)
+		copy.free()
+	sim.free()
+
+
+func _resolve_guest(sim: Simulation, offset: float, withdraw: bool) -> int:
+	var port: Terminal = sim.terminals[0]
+	var lane := port.lane_at_offset(offset)
+	if not lane or lane.approaching.size() != 1:
+		return -1
+	var rig := instance_from_id(lane.approaching.keys()[0]) as Vehicle
+	var losses := port.turned_recent
+	check(rig.trailer != null and rig.dest == 1, "Keep East as the truck's destination")
+	for tick in 1200:
+		rig.advance_service(DT)
+		if not lane.approaching.is_empty():
+			continue
+		check(lane.enroute == 0, "Release the reservation once")
+		check(sim.ledger.cars_total == 0 and sim.ledger.revenue_total == 0, "No fare on arrival")
+		if withdraw:
+			check(lane.queue.is_empty() and rig.is_leaving_terminal(), "No wrong ferry")
+			check(port.turned_recent == losses + 1.0, "Report the lost truck once")
+			return tick
+		check(
+			lane.queue.size() == 1 and lane.queue.front().vehicle_id == rig.get_instance_id(),
+			"Queue the guest once"
+		)
+		return tick
+	return -1
+
+
+func _load_shared_lane(sim: Simulation) -> int:
+	var port: Terminal = sim.terminals[0]
+	var lane: TerminalLane = port.lanes[2][0]
+	if lane.queue.size() != 1:
+		return -1
+	var rig := instance_from_id(lane.queue.front().vehicle_id) as Vehicle
+	var boat := sim.ferries[0]
+	for tick in 1500:
+		_step(boat)
+		if boat.aboard.size() == 8 and boat.boarding.count == 0:
+			check(boat.aboard.count(rig) == 1 and rig.dest == 1, "Board the guest once for East")
+			check(
+				sim.ledger.cars_total == 8 and sim.ledger.revenue_total == 180,
+				"Seven cars at $18 and one truck at $54"
+			)
 			return tick
 	return -1

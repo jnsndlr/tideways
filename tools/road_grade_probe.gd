@@ -5,7 +5,8 @@ const Patches = preload("res://tools/tyre_samples.gd")
 const Surface = preload("res://scripts/world/road_surface.gd")
 var main: Node
 var frame := 0
-var surface := Surface.new()
+var layers := Layers.new()
+
 var focus: Vector3
 var seen := {}
 var patches := {}
@@ -13,6 +14,40 @@ var missing := 0
 var count := 0
 var worst := 0.0
 var label := ""
+
+
+class Layers:
+	var top := Surface.new()
+	var underside := Surface.new()
+	var buried := 0
+	var layered := 0
+	var spread := 0.0
+	var cover := 0.0
+
+	func add(vertices: PackedVector3Array) -> void:
+		top.add(vertices)
+		# Reflection lets the same XZ height query find the lowest layer.
+		underside.add(Transform3D.FLIP_Y * vertices)
+
+	func sample(world: Vector3, terrain_y: float) -> float:
+		var height := top.height(world)
+		if not is_finite(height):
+			return height
+		var separation := height + underside.height(world)
+		var soil := terrain_y - height
+		if separation > .05:
+			layered += 1
+			spread = maxf(spread, separation)
+		if soil > .05:
+			buried += 1
+			cover = maxf(cover, soil)
+		return height
+
+	func reset_counts() -> void:
+		layered = 0
+		spread = 0.0
+		buried = 0
+		cover = 0.0
 
 
 func _initialize() -> void:
@@ -53,6 +88,7 @@ func _process(_delta: float) -> bool:
 				car.trailer_model
 			)
 	if frame == 6000:
+		_report("live-out")
 		print("GRADE_EXIT|", label, "|", seen.size(), "|", count, "|", missing, "|", worst)
 		quit(int(count == 0))
 		return true
@@ -92,7 +128,10 @@ func _index_roads() -> void:
 		elif node.name.begins_with("Street_"):
 			road = node.get_node("Road")
 		if road and road.mesh and road.mesh.get_surface_count():
-			surface.add(road.global_transform * road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+			var vertices: PackedVector3Array = (
+				road.global_transform * road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			)
+			layers.add(vertices)
 
 
 func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
@@ -103,7 +142,7 @@ func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
 		if world.distance_squared_to(focus) > 49.0:
 			continue
 		seen[car.get_instance_id()] = true
-		var height := surface.height(world)
+		var height := layers.sample(world, main.terrain.height_v(world))
 		if not is_finite(height):
 			missing += 1
 			continue
@@ -122,7 +161,38 @@ func _controlled() -> void:
 		if town.name == label.get_slice("|", 1):
 			preload("res://scripts/sim/terminal_drives.gd").new().rebuild(town, arrivals, exits)
 			break
-	for path in exits:
+	var outbound := _drive(exits, "out")
+	if "--both" in OS.get_cmdline_user_args():
+		var inbound := _drive(arrivals, "in")
+		outbound = outbound and inbound
+	quit(int(not outbound))
+
+
+func _report(direction: String) -> void:
+	print(
+		"LAYERS|",
+		label,
+		"|",
+		direction,
+		"|",
+		layers.layered,
+		"|",
+		layers.spread,
+		"|",
+		layers.buried,
+		"|",
+		layers.cover
+	)
+
+
+func _drive(paths: Array[PackedVector3Array], direction: String) -> bool:
+	seen.clear()
+	count = 0
+	missing = 0
+	worst = 0.0
+	layers.reset_counts()
+	var completed := 0
+	for path in paths:
 		var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
 		root.add_child(car)
 		car.position = path[0]
@@ -133,14 +203,16 @@ func _controlled() -> void:
 			frame = tick
 			_sample(car, car.get_child(0), car.model)
 			if car.path.is_empty():
+				completed += 1
 				break
 			car.advance_service(4.0 / 30)
 		car.free()
+	_report(direction)
 	print(
-		"CONTROL_EXIT|",
+		"CONTROL_EXIT|" if direction == "out" else "CONTROL_ENTRY|",
 		label,
 		"|",
-		exits.size(),
+		paths.size(),
 		"|",
 		seen.size(),
 		"|",
@@ -150,4 +222,4 @@ func _controlled() -> void:
 		"|",
 		worst
 	)
-	quit(int(count == 0 or seen.size() != exits.size()))
+	return count > 0 and seen.size() == paths.size() and completed == paths.size()
