@@ -1,0 +1,36 @@
+"""Check that route counts do not inflate the number of crossing sites."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from road_audit_sites import sites
+sys.path.pop(0)
+
+
+class RoadSitesTest(unittest.TestCase):
+    def test_shared_location_separate_modes_and_seeds(self):
+        rows = [
+            "NODE|7|Bay|2|(2, 4, 6)|3",
+            "NODE|7|Bay|3|(2, 14, 6)|2",
+            "PATH|7|Bay|default|in|1|(2, 5, 6)|end",
+            "PATH|7|Bay|default|out|0|(2, 5, 6)|end",
+            "PATH|7|Bay|default|in|2|(inf, inf, inf)|end",
+            "PATH|7|Bay|pilot|in|1|(2, 5, 6)|end",
+            "PATH|123|Bay|pilot|in|1|(2, 5, 6)|end",
+            "AUDIT COMPLETE",
+        ]
+        self.assertEqual(list(sites(rows)), [
+            "7|Bay|default|(2, 5, 6)|2|1.00|in:1,out:0",
+            "7|Bay|pilot|(2, 5, 6)|2|1.00|in:1",
+            "123|Bay|pilot|(2, 5, 6)|none|inf|in:1",
+        ])
+
+    def test_reject_truncated_log(self):
+        with self.assertRaises(ValueError):
+            list(sites(["NODE|7|Bay|2|(2, 4, 6)|3"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
