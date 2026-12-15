@@ -20,6 +20,20 @@ default flags grouped into 222 positions and the 896 pilot flags into 136.
 These are geometry candidates. An individual vehicle can round a turn
 differently, and a crossing in one path alone cannot establish a collision.
 
+## Terminal connections
+
+The scheduled traffic suite checks every dock in the nine authored configurations
+and seven seeds in `tests/support/plaza_layouts.gd`. To reproduce locally after import, run
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaza_inventory_test.gd
+```
+
+A disconnected movement reports the layout, town, branch and booth (−1 for
+the exit). Compare the street route with the entire planned turn. A matching
+endpoint alone can hide a skipped bend. This checks connections to the standard
+gates. Use the trailer sweep for wheel and canopy clearance.
+
 ## First investigation
 
 On seed 123 the same 18 inbound indices in both modes share a first
