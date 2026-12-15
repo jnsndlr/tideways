@@ -38,6 +38,7 @@ func run() -> void:
 	trailer.position = Vector3(4.4, 0.2, 5.3)
 	trailer.rotation.y = 0.4
 	check(ContactSamples.surfaces_intersect(first, second), "Detect a rotated trailer body")
+	_check_roads()
 	_check_windows(first, second)
 	_check_lumber(first, second)
 	_check_full_run(first, second)
@@ -153,3 +154,42 @@ func _check_sweep(first: Vehicle, second: Vehicle) -> void:
 	check(Windows.Sweep.gap(pivot, fixed) < 0, "Rotating trailer sweeps across a stationary post")
 	var parallel := Windows.Sweep.Motion.new(left, left, bar)
 	check(Windows.Sweep.gap(parallel, fixed) > 0, "Separated stationary bodies")
+
+
+func _check_roads() -> void:
+	var scan := preload("res://tests/traffic/road_contact_scan.gd").new()
+	var traffic := Node3D.new()
+	root.add_child(traffic)
+	var a := Vehicle.new()
+	var b := Vehicle.new()
+	traffic.add_child(a)
+	traffic.add_child(b)
+	# A remote trailer straddles four cells, well away from the tractor origin.
+	a.position.x = -64.
+	var trailer := _box(a)
+	trailer.position.x = 64.
+	_box(b).position = Vector3(.2, .2, .2)
+	scan.inspect(traffic)
+	check(scan.samples.observations == 0, "Exclude lot-only pairs")
+	a.entering_lot = true
+	scan.inspect(traffic)
+	check(
+		scan.samples.observations == 1 and scan.candidates == 1,
+		"Count trailer against parked car once"
+	)
+	check(not scan.report(2), "Missing outbound traffic cannot pass coverage")
+	b.pending_entry = true
+	scan.inspect(traffic)
+	b.pending_entry = false
+	trailer.hide()
+	scan.inspect(traffic)
+	check(scan.samples.observations == 1, "Exclude deferred vehicles and hidden trailer")
+	trailer.show()
+	b.drive(PackedVector3Array([Vector3.RIGHT, Vector3.RIGHT * 2]), b.finish_road_exit)
+	scan.inspect(traffic)
+	check(scan.report(5) and not scan.report(6), "Check both directions and exact frame count")
+	check(
+		scan.samples.observations == 2 and scan.samples.longest == 1,
+		"Separate interrupted contacts"
+	)
+	traffic.free()
