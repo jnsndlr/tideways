@@ -166,3 +166,26 @@ approaches match indices 1, 4, 7, 10 and 13, all in the flagged downhill
 group near (−1806, 27, 61). The van trailers at frames 218 and 1478 instead
 started farther along the street on indices 25 and 24. Matching just the
 last section of a drive would incorrectly count these vans on the downhill turn.
+
+## Between-frame clearance
+
+Append `--junction-sweep` to either junction command. Scheduled traffic checks
+526 consecutive intervals inside the four windows. For each moving mesh part
+present at both ends within the monitored sites, the probe interpolates its
+position and shortest rotation at constant scale. A separating projection can
+exclude the whole interval when it exceeds both parts' maximum travel from the
+midpoint. Otherwise the probe subdivides to at most 2 cm of remaining travel.
+
+SWEEP rows record seed, frame range, site, midpoint of the two vehicle roots
+at the end, model and trailer, phase, lane offset, remaining path length,
+signed lower bound in metres and a camera argument. A negative bound means
+inspect the boxes. Only a separate triangle check can establish mesh contact.
+The scheduled comparison checks the pair, frame, lane, metre cell and depth
+against separate default and paired fixtures. These observations are a
+regression baseline, not acceptance of the underlying road behaviour.
+
+On 8ca21fb9 the paired windows had three candidates. A separate triangle probe
+at 101 equally spaced poses per interval found hits for the two pickups at
+Northpoint from 29% to 35% through 1505–1506 (TID-507). It found none at
+508–509 or 1676–1677. Use `--cam=-2010.85,302.90,26,0,70` at 4× and three
+rendered frames per physics tick to see the pickups at one third of the turn.

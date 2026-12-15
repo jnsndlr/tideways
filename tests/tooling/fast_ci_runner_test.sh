@@ -57,6 +57,9 @@ case "$OUTCOME" in
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
 if [[ " $* " == *" --junction-windows "* ]]; then
+  if [[ " $* " == *" --junction-sweep "* ]]; then
+    echo 'Swept intervals 526, pairs 3, candidates 0'
+  fi
   if [[ " $* " == *" --terminal-pair "* ]]; then
     echo 'Rigid booth contact frames 0'
     echo 'Boarding vehicle-frames 100, contacts 0'
