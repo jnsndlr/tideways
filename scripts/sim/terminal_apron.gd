@@ -6,9 +6,18 @@ const SWING := 4.0
 const ENTRY := -3.0
 
 
+## Leave the trailer a turning margin at a paired slip even with all slots sold.
+static func head_margin(term: Terminal, lane: TerminalLane) -> float:
+	if term.town and term.town.plaza and term.town.slips.size() == 2:
+		if absf(absf(lane.v) - Layout.SLIP_SPACING * .5) < Layout.LANE_WIDTH * .5:
+			return Layout.SLOT * 0.5
+	return 0.0
+
+
 static func stop_line(term: Terminal, lane: TerminalLane) -> float:
+	var margin := head_margin(term, lane)
 	if lane.queued_slots() >= term.slots_per_lane:
-		return 0.0
+		return margin
 	for group in term.lanes.values():
 		for outer: TerminalLane in group:
 			if outer == lane:
@@ -20,7 +29,7 @@ static func stop_line(term: Terminal, lane: TerminalLane) -> float:
 			for id in outer.approaching:
 				if _crosses(term, outer.v, lane.v, instance_from_id(id) as Vehicle):
 					return TerminalLane.MAX_STOP_LINE
-	return 0.0
+	return margin
 
 
 static func _crosses(term: Terminal, start: float, waiting: float, car: Vehicle) -> bool:
@@ -51,6 +60,8 @@ static func boarding_path(
 		# Pull past the centre of the mouth so the rear axle clears the rail,
 		# then ease the tractor back into the boarding lane along the trestle.
 		var swing := -signf(side) * SWING
+		if term.town.plaza and Layout.paired_approach(sv) and side * sv < 0:
+			swing *= 0.5
 		path.append(term.lot_point(car.lane_v, Layout.LOT_FRONT - Vehicle.TURN_RADIUS))
 		path.append(term.lot_point(sv + swing, Layout.LOT_FRONT - SWING))
 		var approach := term.trestle_path(sv + swing)

@@ -7,7 +7,7 @@ class RecordingTerminal:
 	extends Terminal
 
 	func approaches() -> Array:
-		return [_inbound, _outbound]
+		return [admissions.paths, _outbound]
 
 
 func _initialize() -> void:

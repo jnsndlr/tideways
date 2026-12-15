@@ -1,0 +1,206 @@
+extends RefCounted
+## One terminal owns both the street choices and the trucks still awaiting a safe turn.
+const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
+const Plan = preload("res://scripts/map/terminal_junction.gd")
+## Give a truck two loading windows on a slow route.
+const WAIT_MINUTES := 480
+var left_today := 0
+var paths: Array[PackedVector3Array] = []
+var waiting: Dictionary[Vehicle, int] = {}
+var _held: Array[TerminalLane] = []
+
+
+## Standard readers are all on one side. Use service-aligned readers
+## when a new destination would otherwise have no legal trailer approach.
+func align(term: Terminal) -> void:
+	if not term.town.plaza:
+		return
+	_held.clear()
+	var groups := term.lanes.values()
+	var closed := term.staging_lanes
+	if _supported(term.town.plaza.gates, groups, closed):
+		return
+	var required := Plan.service_gates(groups, closed)
+	if required.size() != groups.size():
+		return
+	var gates := Plan.standard_gates()
+	# Keep the original street and gate numbering wherever possible.
+	# Replace spare readers first, starting beside the exit.
+	var spare := gates.size() - 1
+	for v in required:
+		var served := false
+		for reader in gates:
+			if absf(reader - v) <= Attendant.ALIGNED:
+				served = true
+		if not served and spare >= 0:
+			gates[spare] = v
+			spare -= 1
+	if not _supported(gates, groups, closed):
+		gates = required
+	gates.sort()
+	var plan := Plan.new()
+	plan.build_for_town(term.town, gates)
+	if plan.movements.is_empty() or not plan.short_arms.is_empty():
+		return
+	var width: int = term.town.plaza.gates.size()
+	for truck: Vehicle in waiting.keys():
+		var index := waiting[truck]
+		waiting[truck] = (index / width) * gates.size() + mini(index % width, gates.size() - 1)
+	term.town.plaza = plan
+	term.refresh_road_paths()
+
+
+static func _supported(gates: PackedFloat32Array, groups: Array, closed: Array) -> bool:
+	var reader := Attendant.new(gates)
+	for group: Array in groups:
+		for direction in [-1, 1]:
+			if not reader.supports_destination(group, closed, direction):
+				return false
+	return true
+
+
+func request(term: Terminal, car: Vehicle, selected: int, minute := term.sim.abs_minutes()) -> bool:
+	if _admit(term, car, selected):
+		return true
+	if not car.is_truck:
+		return false
+	car.lot_arrival = minute
+	hold(car, selected)
+	return true
+
+
+func hold(car: Vehicle, selected: int) -> void:
+	# Keep the dispatch queue out of live road space. A stopped rig at the
+	# spawn point would be inside every subsequent vehicle from that street.
+	car.get_parent().remove_child(car)
+	waiting[car] = selected
+
+
+func clear() -> void:
+	for truck: Vehicle in waiting.keys():
+		truck.free()
+	waiting.clear()
+	_held.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for truck: Vehicle in waiting.keys():
+			truck.free()
+
+
+## Try in insertion order before drawing new demand. A blocked route cannot
+## prevent another destination using its own lanes.
+func retry(term: Terminal, minute := term.sim.abs_minutes()) -> void:
+	_held.clear()
+	var protected := {}
+	# Exclude en-route turns before scoring, so an open alternative can win.
+	var blocked := term.staging_lanes.duplicate()
+	for group: Array in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.enroute > 0:
+				blocked.append(lane)
+	for car: Vehicle in waiting.keys():
+		if minute - car.lot_arrival >= WAIT_MINUTES:
+			waiting.erase(car)
+			left_today += 1
+			term.turned_recent += 1.0
+			car.free()
+			continue
+		if not term.lanes.has(car.dest):
+			# A schedule edit can temporarily withdraw a destination.
+			continue
+		if _admit(term, car, waiting[car], blocked):
+			continue
+		if not protected.has(car.dest):
+			# Let contiguous space accumulate before smaller arrivals take it.
+			var reader := Attendant.new(term.town.plaza.gates)
+			var selected := waiting[car]
+			reader.consider(
+				term.lanes[car.dest],
+				term.staging_lanes,
+				term.slots_per_lane,
+				0,
+				car.trailer != null,
+				_heading(term, selected),
+				selected % reader.gates.size()
+			)
+			if reader.lane:
+				_held.append(reader.lane)
+				blocked.append(reader.lane)
+				protected[car.dest] = true
+
+
+func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) -> bool:
+	var choice := Attendant.new(term.town.plaza.gates)
+	var gate_count := choice.gates.size()
+	var long_vehicle := car.trailer != null
+	var heading := _heading(term, selected)
+	var closed := blocked
+	if not waiting.has(car):
+		closed = term.staging_lanes if _held.is_empty() else term.staging_lanes + _held
+	choice.consider(
+		term.lanes.get(car.dest, []),
+		closed,
+		term.slots_per_lane,
+		car.slots,
+		long_vehicle,
+		heading,
+		selected % gate_count
+	)
+	if not choice.lane:
+		for key in term.lanes:
+			if key == car.dest or not MapData.is_route(key):
+				continue
+			var loader := term.next_loader(key)
+			if loader and car.dest in loader.serves_next_call_at(term):
+				choice.consider(
+					term.lanes[key],
+					closed,
+					term.slots_per_lane,
+					car.slots,
+					long_vehicle,
+					heading,
+					selected % gate_count
+				)
+	if not choice.lane:
+		return false
+	var path := paths[selected - selected % gate_count + choice.gate].duplicate()
+	choice.finish_path(path, term, long_vehicle)
+	path = term.town.plaza.place_square_arrival(path, car.length, car.center_offset)
+	# Fresh demand can share the street origin with a truck released this tick.
+	if not _clear(car, path):
+		return false
+	if waiting.has(car):
+		blocked.append(choice.lane)
+		waiting.erase(car)
+		term.sim.traffic.add_child(car)
+	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	term.depart_for_lot(car, choice.lane, path)
+	return true
+
+
+## A turn becoming available does not imply that the feeder street is clear.
+static func _clear(car: Vehicle, path: PackedVector3Array) -> bool:
+	var axis := (path[1] - path[0]).normalized()
+	var nose := path[0] + axis * (car.length * .5 + car.center_offset)
+	var tail := nose - axis * car.length
+	for other in car.road_traffic.nearby(nose, 80.0 * 80.0):
+		var back := other.tail_position()
+		var front := (
+			other.global_position
+			+ other.global_basis.z.normalized() * (other.length * .5 + other.center_offset)
+		)
+		var points := Geometry3D.get_closest_points_between_segments(tail, nose, back, front)
+		if points[0].distance_to(points[1]) < Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP:
+			return false
+	return true
+
+
+func _heading(term: Terminal, selected: int) -> float:
+	var entry := paths[selected]
+	return (
+		(entry[-33] - entry[-34]).normalized().dot(term.town.lateral())
+		if entry.size() >= 34
+		else 0.0
+	)
