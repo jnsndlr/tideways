@@ -54,6 +54,7 @@ class Movement:
 var movements: Array[Movement] = []
 var street_for_edge: Dictionary[int,int] = {}
 var short_arms: Array[int] = []
+var _street_junctions := PackedVector3Array()
 var _square_turns: Array[Movement] = []
 
 
@@ -172,6 +173,20 @@ func build(
 		if reader > 0:
 			compact = true
 	apron = Apron.new(depth, half_width, gates, compact)
+	_street_junctions.clear()
+	var degree: Dictionary[int,int] = {}
+	var centers: Dictionary[int,Vector3] = {}
+	for edge in joined.edges:
+		if edge.pts.size() < 2:
+			continue
+		for node: int in [edge.a, edge.b]:
+			if node < 0 or node >= joined.nodes.size():
+				continue
+			if not centers.has(node):
+				centers[node] = edge.pts[0] if edge.a == node else edge.pts[-1]
+			degree[node] = degree.get(node, 0) + 1
+			if degree[node] == 3 and not centers[node].is_equal_approx(square):
+				_street_junctions.append(centers[node])
 	setbacks.clear()
 	movements.clear()
 	street_for_edge.clear()
@@ -325,3 +340,16 @@ func turns(branch: PackedVector3Array) -> Array[Movement]:
 		if m.street == arm:
 			result.append(m)
 	return result
+
+
+## Only real branch points qualify. The ferry square has its own stop lines.
+func street_center(point: Vector3) -> Vector3:
+	const REACH := 2.0 * RoadGeometry.HALF_WIDTH
+	var nearest := Vector3.INF
+	var best := REACH * REACH
+	for center in _street_junctions:
+		var distance := point.distance_squared_to(center)
+		if distance < best:
+			nearest = center
+			best = distance
+	return nearest
