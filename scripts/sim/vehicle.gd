@@ -441,6 +441,8 @@ func _room_ahead() -> float:
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
 			elif at_booths:
 				room = minf(room, _booth_room(o))
+			elif approaching and trailer and o.trailer and plaza and o.plaza == plaza:
+				room = minf(room, _turning_trailer_room(o))
 			elif approaching and not trailer and o.trailer:
 				# A rig can enter a street across an approaching car's path.
 				# Only the rigid vehicle yields, even while the trailer bends.
@@ -450,6 +452,20 @@ func _room_ahead() -> float:
 			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
 				room = minf(room, _street_turn_room(o))
 	return room
+
+
+## A cab turning into a reader can still have its trailer across
+## the next rig's approach. Only the cab farther from the readers waits.
+func _turning_trailer_room(other: Vehicle) -> float:
+	var frame: Transform3D = plaza.square_frame
+	var nose := frame * _g_front
+	if nose.z >= plaza.depth or nose.z >= (frame * other._g_front).z:
+		return INF
+	if absf(nose.x) > plaza.SETBACK + FOLLOW_GAP or nose.z < -plaza.SETBACK:
+		return INF
+	var size: Vector3 = VehicleData.VARIANTS[other.trailer_model].size
+	var width := FOLLOW_WIDTH + size.x * other.scale.x * .5
+	return _crossing_room(other._g_tail, other.global_transform * other._hitch, width)
 
 
 ## Only a rigid follower on the straight reserves room for a returning nose.
