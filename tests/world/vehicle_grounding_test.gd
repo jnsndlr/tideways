@@ -1,5 +1,5 @@
 extends "res://tests/rule_test_case.gd"
-## Fit the visual models on a mild road grade. The simulation must keep
+## Fit the visual models on flat, mild and steep roads. The simulation must keep
 ## exactly the same path, steering, trailer yaw and saved pitch.
 const Ground = preload("res://scripts/world/vehicle_grounding.gd")
 var ground := Ground.new()
@@ -12,7 +12,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	for slope in [-.05, .05]:
+	for slope in [-.14, -.10, -.05, 0.0, .05, .10, .14]:
 		ground = Ground.new()
 		var a := Vector3(-20, -40 * slope, -40)
 		var b := Vector3(20, -40 * slope, -40)
@@ -29,6 +29,8 @@ func run() -> void:
 		for cab in VehicleSpec.TRACTORS:
 			for tow in VehicleSpec.TRAILERS:
 				exercise(true, cab, tow, slope)
+	check_single_contact()
+	check_surface_exit()
 	print("Grounding cases ", cases, " worst wheel error ", worst)
 	check(worst < .04, "Wheel contacts stay within four centimetres on constant grades")
 	finish()
@@ -109,3 +111,76 @@ func check_reopen(slope: float, outbound: bool) -> void:
 		copy.advance_service(.1)
 	car.free()
 	copy.free()
+
+
+func check_surface_exit() -> void:
+	# An outbound rig crosses the edge of the sampled street. Its rear wheels
+	# stay on pavement after the cab leaves. A later deck drive owns its own pitch.
+	var road := Ground.new()
+	var a := Vector3(-12, 0, -40)
+	var b := Vector3(12, 0, -40)
+	var c := Vector3(12, 0, 0)
+	var d := Vector3(-12, 0, 0)
+	road.surface.add(PackedVector3Array([a, b, c, a, c, d]))
+	var rig := VehicleFactory.from_parts(true, "tractor_day", 1, "trailer_carhauler", 1)
+	root.add_child(rig)
+	rig.road_traffic.fit_wheels = road.fit
+	rig.position = Vector3(0, .25, 4)
+	rig.drive(PackedVector3Array([Vector3(0, .25, 48)]), rig.finish_road_exit)
+	var body := rig.get_child(0) as MeshInstance3D
+	var tow := rig.trailer.get_child(0) as MeshInstance3D
+	var pin: Vector3 = VehicleData.VARIANTS[rig.trailer_model].pin
+	var hitch: Vector3 = VehicleData.VARIANTS[rig.model].hitch
+	var wheels := road.axles(rig.trailer_model, tow.mesh)
+	var axle := Vector3(0, wheels.z, (wheels.x + wheels.y) * .5)
+	rig.advance_service(.01)
+	check(
+		absf((tow.global_transform * axle).y) < .04,
+		"Rear wheels stay grounded after the cab clears"
+	)
+	for i in 32:
+		rig.advance_service(.05)
+		check(tow.global_transform.is_finite(), "Finite pose with one or both samples missing")
+		check(
+			(tow.global_transform * pin).distance_to(body.global_transform * hitch) < .001,
+			"Keep hitch attached at surface edge"
+		)
+	check(
+		tow.position.is_equal_approx(-pin) and is_zero_approx(tow.rotation.x),
+		"Clear the road offset"
+	)
+	rig.drive(PackedVector3Array([rig.position + Vector3(0, 2, 10)]))
+	rig.advance_service(.1)
+	check(
+		body.rotation.x < -.05 and is_zero_approx(body.position.y), "Ramp owns cab pitch after exit"
+	)
+	check(tow.position.is_equal_approx(-pin), "No stale trailer offset on deck")
+	rig.free()
+
+
+func check_single_contact() -> void:
+	var road := Ground.new()
+	var car := VehicleFactory.from_parts(true, "tractor_day", 1, "trailer_container", 1)
+	root.add_child(car)
+	var body := car.get_child(0) as MeshInstance3D
+	var tow := car.trailer.get_child(0) as MeshInstance3D
+	var points := road.axles(car.trailer_model, tow.mesh)
+	var back := Vector3(0, points.z, points.x)
+	var front := Vector3(0, points.z, points.y)
+	var target := tow.global_transform * back
+	var edge := target.z + .9
+	var a := Vector3(-4, -2, edge - 5)
+	var b := Vector3(4, -2, edge - 5)
+	var c := Vector3(4, -2, edge)
+	var d := Vector3(-4, -2, edge)
+	road.surface.add(PackedVector3Array([a, b, c, a, c, d]))
+	check(not is_finite(road.surface.height(tow.global_transform * front)), "Front sample off road")
+	# The cab has its own higher section across a break in the street mesh.
+	road.surface.add(
+		PackedVector3Array([Vector3(-10, 0, -6), Vector3(10, 0, -6), Vector3(0, 0, 12)])
+	)
+	check(road.fit(car, body), "Partial coverage still supplies a pose")
+	var point := tow.global_transform * back
+	check(is_finite(road.surface.height(point)), "Rear contact remains on road")
+	check(absf(point.y + 2.0) < .01, "Anchor the covered wheel instead of the axle centre")
+	car.free()
