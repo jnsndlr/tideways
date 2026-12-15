@@ -106,7 +106,7 @@ static func _turning_room(
 	var exit := _outgoing(car, center)
 	if exit.dot(heading) < .9 or exit.dot(_outgoing(other, center)) < .98:
 		return INF
-	return _path_room(car, other)
+	return _path_room(car, other.position, other.length * .5 + Vehicle.FOLLOW_WIDTH * .5)
 
 
 static func _outgoing(car: Vehicle, center: Vector3) -> Vector3:
@@ -238,16 +238,33 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	if other.length >= LONG_RIGID and fwd.dot(other_fwd) < 0.:
 		# Leave space for the opposing cab to swing across the lane before the truck turns.
 		margin += other.length * .5
-	return _path_room(car, other, margin)
+	return _path_room(car, other.position, other.length * .5 + margin)
 
 
-static func _path_room(car: Vehicle, other: Vehicle, margin := Vehicle.FOLLOW_WIDTH * .5) -> float:
-	var gap := (car.length + other.length) * .5 + margin
+## After the trailer clears the current heading its tail can still
+## occupy the street the following truck is about to turn onto.
+static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
+	if car.length < LONG_RIGID or car.path.size() < 3 or rig.path.size() < 3:
+		return INF
+	var tail := car.get_parent_node_3d().to_local(rig.tail_position())
+	if (
+		minf(tail.distance_squared_to(car.position), rig.position.distance_squared_to(car.position))
+		> 4 * LOOK_AHEAD * LOOK_AHEAD
+	):
+		return INF
+	if _remaining(car) <= _remaining(rig):
+		return INF
+	var margin := Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
+	return minf(_path_room(car, tail, margin), _path_room(car, rig.position, rig.length * .5))
+
+
+static func _path_room(car: Vehicle, obstacle: Vector3, radius: float) -> float:
+	var gap := car.length * .5 + radius
 	var from := car.position
 	var distance := 0.
 	for to in car.path:
-		var nearest := Geometry3D.get_closest_point_to_segment(other.position, from, to)
-		var clearance := gap * gap - nearest.distance_squared_to(other.position)
+		var nearest := Geometry3D.get_closest_point_to_segment(obstacle, from, to)
+		var clearance := gap * gap - nearest.distance_squared_to(obstacle)
 		if clearance > 0.:
 			return maxf(0., distance + from.distance_to(nearest) - sqrt(clearance))
 		distance += from.distance_to(to)

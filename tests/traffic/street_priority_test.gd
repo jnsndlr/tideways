@@ -3,6 +3,7 @@ extends "res://tests/rule_test_case.gd"
 ## of the pickup. Recreate four frames of lead-in from each recorded pose.
 const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
+const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
 
 
@@ -211,39 +212,61 @@ func _check_merge_boundaries(town: MapData.Town, junction: Vector3) -> void:
 
 ## Seed 123, frame 1064. Opposing approaches share the street to the booths.
 func _lumber(town: MapData.Town) -> void:
-	var arrivals: Array[PackedVector3Array] = []
+	var admissions := Admissions.new()
 	var exits: Array[PackedVector3Array] = []
-	Drives.new().rebuild(town, arrivals, exits)
+	admissions.refresh(town, exits)
 	for fps in [30, 60]:
 		for reverse in [false, true]:
-			var frame := Node3D.new()
-			root.add_child(frame)
-			var traffic := RoadTraffic.new()
-			var truck := VehicleFactory.from_parts(true, "truck_box", 0)
-			var suv := VehicleFactory.from_parts(false, "suv_ev", 0)
-			for car: Vehicle in [truck, suv]:
-				frame.add_child(car)
-				car.road_traffic = traffic
-				var arm := arrivals[27] if car == truck else arrivals[3]
-				var start := 6 if car == truck else 24
-				car.position = arm[start]
-				var direction := arm[start + 1] - car.position
-				car.rotation.y = atan2(direction.x, direction.z)
-				car.drive(arm.slice(start + 1))
-				car.approach(town, true)
-				car.entering_lot = true
-				car.position = (
-					Vector3(-559.7063, 9.08347, 1508.582)
-					if car == truck
-					else Vector3(-558.8963, 9.183416, 1541.606)
-				)
-			var hits := 0
-			for tick in int(fps * .65):
-				for car: Vehicle in [truck, suv] if reverse else [suv, truck]:
-					car.advance_service(4. / fps)
-				if Samples.surfaces_intersect(truck, suv):
-					hits += 1
-			var label := "Lumber %d FPS truck first %s" % [fps, reverse]
-			check(hits == 0, label + " clear")
-			check(maxf(truck.position.x, suv.position.x) < -570., label + " both released")
-			frame.free()
+			_lumber_turn(town, admissions, fps, reverse, false)
+			_lumber_turn(town, admissions, fps, reverse, true)
+
+
+## Frames 1064 and 4392. The logging trailer is still sweeping across the
+## tanker's exit after its cab has straightened into the through lane.
+func _lumber_turn(
+	town: MapData.Town, admissions: Admissions, fps: int, reverse: bool, logs: bool
+) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var truck := VehicleFactory.from_parts(true, "truck_tank" if logs else "truck_box", 0)
+	var other := (
+		VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_logs", 0)
+		if logs
+		else VehicleFactory.from_parts(false, "suv_ev", 0)
+	)
+	for car: Vehicle in [truck, other]:
+		frame.add_child(car)
+		car.road_traffic = traffic
+		var arm: PackedVector3Array = admissions.arrival_path(
+			(27 if car == truck else 3) + (2 if logs else 0), car
+		)
+		var start := (5 if logs else 6) if car == truck else 24
+		car.position = arm[start]
+		var direction := arm[start + 1] - car.position
+		car.rotation.y = atan2(direction.x, direction.z)
+		car.drive(arm.slice(start + 1))
+		car.approach(town, true)
+		car.entering_lot = true
+	if logs:
+		truck.position = Vector3(-559.2909, 9.078876, 1505.948)
+		other.position = Vector3(-558.1475, 9.150626, 1534.849)
+		other.straighten()
+	else:
+		truck.position = Vector3(-559.7063, 9.08347, 1508.582)
+		other.position = Vector3(-558.8963, 9.183416, 1541.606)
+	# A tight bend can span more than 90 degrees in one 4x step. Every
+	# heading should still make progress along the turn's bisector.
+	var exit := (truck.path[-1] - truck.position).normalized()
+	var progress := truck.basis.z.normalized() + exit
+	var hits := 0
+	for tick in int(fps * .85):
+		for car: Vehicle in [truck, other] if reverse else [other, truck]:
+			car.advance_service(4. / fps)
+		check(progress.dot(truck.basis.z) > 0., "Lumber truck must not reverse")
+		if Samples.surfaces_intersect(truck, other):
+			hits += 1
+	var label := "Lumber %s %d FPS truck first %s" % [truck.model, fps, reverse]
+	check(hits == 0, label + " clear")
+	check(maxf(truck.position.x, other.position.x) < -570., label + " both released")
+	frame.free()
