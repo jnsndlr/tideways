@@ -46,6 +46,13 @@ func _init(depth: float, half_width: float, gates: PackedFloat32Array, shared: b
 	posts = PackedFloat32Array([left, right])
 	var left_gate := minf(0, readers[0]) if not readers.is_empty() else 0.0
 	var right_gate := maxf(0, readers[-1]) if not readers.is_empty() else 0.0
+	# Leave a paved turning area on the street side of the square.
+	# Taper back to the street instead of extending the full lot width.
+	rows.append(Vector3(-7.5, -15, 15))
+	rows.append(Vector3(-7, -16.5, 16.5))
+	rows.append(Vector3(-5, -18, 18))
+	rows.append(Vector3(-3, -21, 21))
+	rows.append(Vector3(-1.5, -26, 26))
 	for row: Array in ROWS:
 		var d: float = row[0]
 		var lo: float = row[1]
