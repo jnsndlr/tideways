@@ -47,6 +47,12 @@ func _initialize() -> void:
 			quit(1)
 			return
 		windows = Windows.new(max_frames if continuous else 0)
+	if "--junction-sweep" in OS.get_cmdline_user_args():
+		if not windows:
+			push_error("Choose junction windows or all frames for sweeps")
+			quit(1)
+			return
+		windows.sweep = Windows.Sweep.new()
 	var scene := load("res://scenes/sandbox.tscn") as PackedScene
 	if scene == null:
 		push_error("Could not load the traffic sandbox.")
@@ -211,6 +217,9 @@ func _coverage_ok() -> bool:
 		print("Junction frames ", windows.frames, ", contacts ", windows.observations)
 		if not windows.covered():
 			push_error("Incomplete junction windows or missing site traffic")
+			return false
+		if not windows.sweep_covered():
+			push_error("Incomplete swept coverage")
 			return false
 		if paired and windows.observations > 0:
 			push_error("Expected clear paired terminal junctions")
