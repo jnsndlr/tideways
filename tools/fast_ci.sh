@@ -88,6 +88,11 @@ if [[ $suite == traffic ]]; then
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows |
     tee "$logs/road-traffic.log"
   python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --terminal-pair \
+    --junction-windows --boarding-contacts --booth-contacts | tee "$logs/paired-traffic.log"
+  grep -Fxq 'Junction frames 530, contacts 0' "$logs/paired-traffic.log"
+  grep -Fxq 'Rigid booth contact frames 0' "$logs/paired-traffic.log"
+  grep -Eq '^Boarding vehicle-frames [1-9][0-9]*, contacts 0$' "$logs/paired-traffic.log"
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
   for exit_mode in menu quit; do
     for phase in "$exit_mode" reopen; do

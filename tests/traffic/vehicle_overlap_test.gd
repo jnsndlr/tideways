@@ -200,10 +200,19 @@ func _report_episodes(label: String, samples: ContactSamples) -> void:
 
 
 func _coverage_ok() -> bool:
+	# The ordinary map is compared to its recorded contacts by the CI runner.
+	# The paired pilot starts clean and must never inherit that allowance.
+	var paired := "--terminal-pair" in OS.get_cmdline_user_args()
+	if paired and check_booths and booth_contacts > 0:
+		push_error("Expected clear paired terminal booths")
+		return false
 	if windows:
 		print("Junction frames ", windows.frames, ", contacts ", windows.observations)
 		if not windows.covered():
 			push_error("Incomplete junction windows or missing site traffic")
+			return false
+		if paired and windows.observations > 0:
+			push_error("Expected clear paired terminal junctions")
 			return false
 	if check_boarding:
 		print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
