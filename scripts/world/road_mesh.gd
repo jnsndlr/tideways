@@ -63,12 +63,15 @@ static func strip(
 		rights.append(d.normalized().cross(Vector3.UP))
 	var xs: Array[float] = [-HALF, -ASPHALT_HALF, ASPHALT_HALF, HALF]
 	var drops: Array[float] = [SHOULDER_DROP, 0.0, 0.0, SHOULDER_DROP]
+	var flare := _approach_widths(points, centres, plaza)
 	for i in centres.size() - 1:
 		var row0: Array[Vector3] = []
 		var row1: Array[Vector3] = []
 		for k in 4:
-			row0.append(centres[i] + rights[i] * xs[k] + Vector3(0, -drops[k], 0))
-			row1.append(centres[i + 1] + rights[i + 1] * xs[k] + Vector3(0, -drops[k], 0))
+			var v0 := signf(xs[k]) * flare[i] if k == 1 or k == 2 else xs[k]
+			var v1 := signf(xs[k]) * flare[i + 1] if k == 1 or k == 2 else xs[k]
+			row0.append(centres[i] + rights[i] * v0 + Vector3(0, -drops[k], 0))
+			row1.append(centres[i + 1] + rights[i + 1] * v1 + Vector3(0, -drops[k], 0))
 		var d0 := Vector2(show.call(along[i]), style)
 		var d1 := Vector2(show.call(along[i + 1]), style)
 		for k in 3:
@@ -434,3 +437,26 @@ static func ticket_approach(
 					white,
 					Vector3.UP
 				)
+
+
+## Borrow shoulder width only on arms meeting the pilot square. Allow one
+## truck length beyond the turn, then taper back before the next junction.
+## UVs stay at the shader's asphalt boundary. The outer kerb never moves.
+static func _approach_widths(
+	points: PackedVector3Array, centres: PackedVector3Array, plaza: RefCounted
+) -> PackedFloat32Array:
+	var widths := PackedFloat32Array()
+	widths.resize(centres.size())
+	widths.fill(ASPHALT_HALF)
+	if not plaza:
+		return widths
+	var frame: Transform3D = plaza.square_frame
+	var square := frame.affine_inverse().origin
+	if not (points[0].is_equal_approx(square) or points[-1].is_equal_approx(square)):
+		return widths
+	var reach: float = plaza.SETBACK + 17.0
+	for i in range(1, centres.size() - 1):
+		var local := frame * centres[i]
+		var radius := Vector2(local.x, local.z).length()
+		widths[i] += .6 * (1.0 - smoothstep(reach, reach + 15.0, radius))
+	return widths

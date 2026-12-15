@@ -73,6 +73,7 @@ func _street_queue() -> void:
 
 
 func _run() -> void:
+	_check_stages()
 	_street_queue()
 	var sim := _network()
 	_empty_queues(sim)
@@ -105,13 +106,7 @@ func _run() -> void:
 	check(truck.trailer != null and not truck.is_queued_for_deletion(), "Keep the blocked rig")
 	check(port.turned_recent == 0, "Waiting is not a lost customer")
 	check(truck.path.is_empty() and not truck.is_inside_tree(), "No unsafe turn or occupied street")
-	var readers := preload("res://scripts/sim/plaza_attendant.gd").new(port.town.plaza.gates)
-	for group: Array in port.lanes.values():
-		for direction in [-1, 1]:
-			check(
-				readers.supports_destination(group, port.staging_lanes, direction),
-				"Both directions retain a reachable reader during construction"
-			)
+	_check_readers(port)
 	var saved := _save(sim)
 	check(not saved.is_empty(), "Capture the company while the rig waits")
 	var invalid := saved.duplicate(true)
@@ -252,3 +247,103 @@ func _check_timeout(saved: Dictionary) -> void:
 		check(site.admissions.left_today == 0, "Reset the daily count at midnight")
 		restored.free()
 	sim.free()
+
+
+func _check_stages() -> void:
+	var sim := _network()
+	_empty_queues(sim)
+	var port: Terminal = sim.terminals[0]
+	var initial := port.capacity()
+	var balance := sim.available_cash
+	check(port.buy_holding_lane(), "Begin a staged expansion")
+	var rig := _truck(null, null)
+	sim.traffic.add_child(rig)
+	rig.road_traffic = sim.road_traffic
+	rig.dest = port.lane_keys()[0]
+	check(port.admissions.request(port, rig, 0) and rig.entering_lot, "Reserve an open lane")
+	for stage in [
+		Terminal.WorkStage.DRAINING,
+		Terminal.WorkStage.ARRIVING,
+		Terminal.WorkStage.PAVING,
+		Terminal.WorkStage.LEAVING,
+		Terminal.WorkStage.OPEN
+	]:
+		check(port.work_stage == stage, "Expected construction stage %s" % stage)
+		var data := _save(sim)
+		var copy := CompanySnapshot.restore(data, _network, VehicleFactory.from_parts)
+		check(copy != null, "Continue at stage %s" % stage)
+		if copy == null:
+			break
+		var restored: Terminal = copy.terminals[0]
+		check(_save(copy) == data, "No lost traffic or construction state")
+		check(
+			restored.town.plaza.gates == port.town.plaza.gates,
+			"Restore the same readers at stage %s" % stage
+		)
+		check(
+			copy.available_cash == balance - 2500 and copy.ledger.today.purchases == 2500,
+			"One charge"
+		)
+		check(restored.work_stage == stage, "Preserve work stage")
+		_check_access(restored)
+		sim.free()
+		sim = copy
+		port = restored
+		var minutes := Terminal.BUILD_MINUTES
+		match stage:
+			Terminal.WorkStage.DRAINING:
+				minutes = 1
+			Terminal.WorkStage.ARRIVING:
+				minutes = Terminal.ARRIVAL_MINUTES + 1
+			Terminal.WorkStage.PAVING:
+				minutes = port.build_remaining - Terminal.DEPARTURE_MINUTES + 1
+		port.advance_service(minutes / Units.MINUTES_PER_SECOND)
+	check(
+		port.capacity() == initial + port.slots_per_lane and port.staging_lanes.is_empty(),
+		"Open one lane and release the crew"
+	)
+	if sim.moving_vehicles.size() == 1:
+		rig = sim.moving_vehicles.front()
+		for step in 3000:
+			if rig.path.is_empty():
+				break
+			rig.advance_service(1.0 / 30.0)
+		var parked := port.lane_at_offset(rig.lane_v)
+		check(
+			(
+				parked != null
+				and parked.enroute == 0
+				and parked.queue.size() == 1
+				and parked.queue.front().vehicle_id == rig.get_instance_id()
+			),
+			"Park the restored truck once"
+		)
+	sim.free()
+
+
+func _check_access(restored: Terminal) -> void:
+	var moving := restored.sim.moving_vehicles
+	check(moving.size() == 1, "Restore one moving truck")
+	if moving.size() != 1:
+		return
+	var rig: Vehicle = moving.front()
+	var reservations := 0
+	for lane: TerminalLane in restored.lanes[rig.dest]:
+		if lane.approaching.has(rig.get_instance_id()):
+			check(
+				lane not in restored.staging_lanes and lane.enroute == rig.slots,
+				"Reserve outside the closure"
+			)
+			reservations += 1
+	check(reservations == 1, "Keep one reservation")
+	_check_readers(restored)
+
+
+func _check_readers(restored: Terminal) -> void:
+	var reader := preload("res://scripts/sim/plaza_attendant.gd").new(restored.town.plaza.gates)
+	for group: Array in restored.lanes.values():
+		for side in [-1, 1]:
+			check(
+				reader.supports_destination(group, restored.staging_lanes, side),
+				"Retain truck access"
+			)

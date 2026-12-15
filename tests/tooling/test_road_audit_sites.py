@@ -18,12 +18,14 @@ class RoadSitesTest(unittest.TestCase):
             "PATH|7|Bay|default|out|0|(2, 5, 6)|end",
             "PATH|7|Bay|default|in|2|(inf, inf, inf)|end",
             "PATH|7|Bay|pilot|in|1|(2, 5, 6)|end",
+            "PATH|7|Bay|service|in|1|(2, 5, 6)|end",
             "PATH|123|Bay|pilot|in|1|(2, 5, 6)|end",
             "AUDIT COMPLETE",
         ]
         self.assertEqual(list(sites(rows)), [
             "7|Bay|default|(2, 5, 6)|2|1.00|in:1,out:0",
             "7|Bay|pilot|(2, 5, 6)|2|1.00|in:1",
+            "7|Bay|service|(2, 5, 6)|2|1.00|in:1",
             "123|Bay|pilot|(2, 5, 6)|none|inf|in:1",
         ])
 
