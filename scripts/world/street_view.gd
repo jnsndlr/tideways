@@ -1,6 +1,8 @@
 extends RefCounted
 ## A street and its lamps appear in stages. A junction inherits the most
 ## advanced surface among the connected streets.
+const Frontage = preload("res://scripts/world/store_frontage.gd")
+var _frontages: Dictionary[Vector2i, Frontage] = {}
 
 
 static func create(town_id: int, edge: int, mesh: Mesh) -> Node3D:
@@ -37,3 +39,64 @@ static func refresh_junctions(
 			best = maxi(best, stages[li])
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
+
+
+func refresh(
+	isl: MapData.Town,
+	street_nodes: Dictionary,
+	junction_nodes: Dictionary,
+	grounding: RefCounted,
+	show_routes: bool
+) -> void:
+	if not _frontages.is_empty():
+		for lot in isl.growth_lots:
+			var key := Vector2i(isl.id, lot.street)
+			if _frontages.has(key) and Frontage.accepts(lot):
+				_frontages[key].refresh(street_nodes[key], lot, grounding)
+				_frontages.erase(key)
+	var stages := TownStreetSurface.stages(isl, show_routes)
+	for li in isl.street_plan.edges.size():
+		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
+		if node == null:
+			continue
+		set_stage(node, stages[li])
+	refresh_junctions(isl.id, junction_nodes, stages)
+
+
+func build_lanes(
+	isl: MapData.Town,
+	plan: StreetPlan,
+	trims: Dictionary,
+	zone_style: Array,
+	road_mat: Material,
+	grounding: RefCounted,
+	store_grades: bool,
+	root: Node3D,
+	street_nodes: Dictionary
+) -> void:
+	var by_plan := plan != null
+	for li in isl.road_lanes.size():
+		var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
+		if line.size() < 2:
+			continue
+		var length := RoadGeometry.length_of(line)
+		var t0: float = trims.get("%d_0" % li, RoadMesh.HALF)
+		var t1: float = trims.get("%d_1" % li, RoadMesh.HALF)
+		var show := func(s: float) -> float:
+			return 0.5 + 0.5 * smoothstep(t0, t0 + 5.0, s) * smoothstep(t1, t1 + 5.0, length - s)
+		var lane_style: RoadMesh.Style = (
+			zone_style[plan.edges[li].zone] if by_plan else RoadMesh.Style.DASHED
+		)
+		# Plan streets are their own nodes, hidden until a lot along them builds and
+		# paved by stages as it fills (refresh_streets).
+		var lane_mb := MeshBuilder.new()
+		RoadMesh.strip(
+			lane_mb, line, RoadMesh.ASPHALT_COLOR, lane_style, show, t0, length - t1, isl.plaza
+		)
+		if isl.plaza or store_grades:
+			grounding.surface.add(lane_mb.verts)
+		var node := create(isl.id, li, lane_mb.commit(road_mat))
+		if store_grades:
+			_frontages[Vector2i(isl.id, li)] = Frontage.new(line, lane_style, show, t0, length - t1)
+		root.add_child(node)
+		street_nodes[Vector2i(isl.id, li)] = node

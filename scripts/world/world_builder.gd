@@ -134,7 +134,7 @@ var ground: TownGround
 var _apron_caps: Dictionary[int, float] = {}
 var _lane_glows: Array[MeshInstance3D] = []
 
-var _frontages: Dictionary[Vector2i, Frontage] = {}
+var _streets := StreetView.new()
 var _frames := BuildFrameBudget.new()
 var _tie_up_piers := {}  # town id -> TieUpPier node
 # Card picks by the edge, kept apart from `rng` so the rest of the woods don't reshuffle.
@@ -1522,19 +1522,7 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	if store_grades:
-		for lot in isl.growth_lots:
-			var key := Vector2i(isl.id, lot.street)
-			if _frontages.has(key) and Frontage.accepts(lot):
-				_frontages[key].refresh(street_nodes[key], lot, grounding)
-				_frontages.erase(key)
-	var stages := TownStreetSurface.stages(isl, show_routes)
-	for li in isl.street_plan.edges.size():
-		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
-		if node == null:
-			continue
-		StreetView.set_stage(node, stages[li])
-	StreetView.refresh_junctions(isl.id, junction_nodes, stages)
+	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
 
 
 func _build_roads() -> void:
@@ -1596,33 +1584,9 @@ func _build_roads() -> void:
 				)
 			RoadMesh.strip(mb, line, ROAD, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
 			lines.append(line)
-		for li in isl.road_lanes.size():
-			var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
-			if line.size() < 2:
-				continue
-			var length := RoadGeometry.length_of(line)
-			var t0: float = trims.get("%d_0" % li, RoadMesh.HALF)
-			var t1: float = trims.get("%d_1" % li, RoadMesh.HALF)
-			var show := func(s: float) -> float:
-				return (
-					0.5 + 0.5 * smoothstep(t0, t0 + 5.0, s) * smoothstep(t1, t1 + 5.0, length - s)
-				)
-			var lane_style: RoadMesh.Style = (
-				zone_style[plan.edges[li].zone] if by_plan else RoadMesh.Style.DASHED
-			)
-			# Plan streets are their own nodes, hidden until a lot along them builds and
-			# paved by stages as it fills (refresh_streets).
-			var lane_mb := MeshBuilder.new()
-			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1, isl.plaza)
-			if isl.plaza or store_grades:
-				grounding.surface.add(lane_mb.verts)
-			var node := StreetView.create(isl.id, li, lane_mb.commit(road_mat))
-			if store_grades:
-				_frontages[Vector2i(isl.id, li)] = Frontage.new(
-					line, lane_style, show, t0, length - t1
-				)
-			root.add_child(node)
-			street_nodes[Vector2i(isl.id, li)] = node
+		_streets.build_lanes(
+			isl, plan, trims, zone_style, road_mat, grounding, store_grades, root, street_nodes
+		)
 		if isl.plaza or store_grades:
 			grounding.surface.add(mb.verts, first)
 		# Build lamps after indexing all streets, including future approaches.

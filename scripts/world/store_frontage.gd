@@ -41,11 +41,16 @@ func refresh(node: Node3D, lot: MapData.TownLot, ground: RefCounted) -> void:
 	var depth := RoadMesh.SKIRT
 	for i in line.size():
 		depth = maxf(depth, RoadMesh.SKIRT + line[i].y - _line[i].y)
-	RoadMesh.strip(strip, line, WorldBuilder.ROAD, _style, _show, _start, _stop, null, depth)
+	var mesh := MeshBuilder.new()
+	var wall := func(a: Vector3, b: Vector3, out: Vector3) -> void:
+		var down := Vector3.DOWN * depth
+		var cap := Vector3.DOWN * .12
+		mesh.quad(a, b, b + cap, a + cap, Models.KIT_FOUNDATION.lightened(.18), out)
+		mesh.quad(a + cap, b + cap, b + down, a + down, Models.KIT_FOUNDATION, out)
+	RoadMesh.strip(strip, line, WorldBuilder.ROAD, _style, _show, _start, _stop, null, wall)
 	road.mesh = strip.commit(road.mesh.surface_get_material(0))
 	ground.surface.add(strip.verts)
 	var patch := MeshInstance3D.new()
-	var mesh := MeshBuilder.new()
 	landing(lot, mesh, ground)
 	patch.mesh = mesh.commit()
 	patch.name = "Join"
