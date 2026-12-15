@@ -19,6 +19,9 @@ const HALF := RoadGeometry.HALF_WIDTH
 ## The shoulders fall away this much to their outer edge.
 const SHOULDER_DROP := 0.05
 const SKIRT := 0.60
+## Sample the gravel band on exposed vertical faces, inside the grassy fringe.
+const BANK_U := ASPHALT_HALF + 0.1
+const BANK_DETAIL := Vector2(1.0, Style.NONE)
 
 
 ## Adds a strip along `points` (its centreline, at the road's surface) to `mb`,
@@ -34,7 +37,8 @@ static func strip(
 	stop := INF,
 	plaza: RefCounted = null,
 	retaining_wall: Callable = Callable(),
-	skirt := SKIRT
+	skirt := SKIRT,
+	graded_verge := false
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -121,18 +125,20 @@ static func strip(
 			if retaining_wall.is_valid():
 				retaining_wall.call(row0[k], row1[k], out)
 				continue
-			var detail0 := Vector2.ZERO if skirt > SKIRT else d0
-			var detail1 := Vector2.ZERO if skirt > SKIRT else d1
+			var u := BANK_U if graded_verge else xs[k]
+			var bottom := BANK_U if graded_verge else xs[k] * 1.02
+			var detail0 := BANK_DETAIL if graded_verge else (Vector2.ZERO if skirt > SKIRT else d0)
+			var detail1 := BANK_DETAIL if graded_verge else (Vector2.ZERO if skirt > SKIRT else d1)
 			_quad(
 				mb,
 				row0[k],
 				row1[k],
 				row1[k] + down,
 				row0[k] + down,
-				Vector2(xs[k], along[i]),
-				Vector2(xs[k], along[i + 1]),
-				Vector2(xs[k] * 1.02, along[i + 1]),
-				Vector2(xs[k] * 1.02, along[i]),
+				Vector2(u, along[i]),
+				Vector2(u, along[i + 1]),
+				Vector2(bottom, along[i + 1]),
+				Vector2(bottom, along[i]),
 				detail0,
 				detail1,
 				detail1,
@@ -240,7 +246,8 @@ static func junction(
 	col: Color,
 	apron_arm := -1,
 	plaza: RefCounted = null,
-	skirt := SKIRT
+	skirt := SKIRT,
+	flush := false
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -254,7 +261,7 @@ static func junction(
 			var db := mouths[b] - centre
 			return atan2(da.z, da.x) < atan2(db.z, db.x)
 	)
-	var lift := Vector3(0, 0.03, 0)
+	var lift := Vector3.ZERO if flush else Vector3(0, 0.03, 0)
 	var street_bend := plaza != null and n == 2 and apron_arm < 0
 	var asphalt := PILOT_HALF if plaza else ASPHALT_HALF
 	var rim := PackedVector3Array()
@@ -352,20 +359,23 @@ static func junction(
 			var down := Vector3(0, -skirt, 0)
 			var away := outer[k] - inner[k]
 			away.y = 0.0
+			var face := BANK_DETAIL if flush else d
+			var u := BANK_U if flush else HALF
+			var bottom := BANK_U if flush else HALF * 1.02
 			_quad(
 				mb,
 				outer[k] + drop + (lift if skirt > SKIRT else Vector3.ZERO),
 				outer[k + 1] + drop + (lift if skirt > SKIRT else Vector3.ZERO),
 				outer[k + 1] + down,
 				outer[k] + down,
-				Vector2(HALF, s),
-				Vector2(HALF, s + seg),
-				Vector2(HALF * 1.02, s + seg),
-				Vector2(HALF * 1.02, s),
-				d,
-				d,
-				d,
-				d,
+				Vector2(u, s),
+				Vector2(u, s + seg),
+				Vector2(bottom, s + seg),
+				Vector2(bottom, s),
+				face,
+				face,
+				face,
+				face,
 				col,
 				away
 			)

@@ -7,6 +7,7 @@ const CLEARANCE := .16
 var junction: Vector2i
 var centre: Vector3
 var matched := false
+var _registered := {}
 
 
 static func select(seed_value: int, flags: Dictionary) -> RefCounted:
@@ -53,6 +54,7 @@ func street_plan(town: MapData.Town, source: StreetPlan) -> StreetPlan:
 			line[k].y = lerpf(end.y, line[k].y, smoothstep(start, BLEND_END, distance))
 		plan.edges[i] = edge.duplicate()
 		plan.edges[i].pts = line
+		plan.edges[i].graded_verge = true
 	return plan
 
 
@@ -62,26 +64,35 @@ func prepare(
 	terrain: Terrain,
 	caps: Dictionary[int,float],
 	surface: Surface
-) -> void:
+) -> Rect2i:
 	if not matched or not joins.has(junction):
-		return
+		return Rect2i()
 	var entry: Array = joins[junction]
 	var crossing: MeshInstance3D = entry[0]
 	if not crossing.visible:
-		return
-	surface.add(crossing.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		return Rect2i()
+	var added := _register(crossing, surface)
 	for index: int in entry[1]:
 		var node: Node3D = streets.get(Vector2i(junction.x, index))
 		if node and node.visible:
-			var road: MeshInstance3D = node.get_node("Road")
-			surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+			added = _register(node.get_node("Road"), surface) or added
+	return _cut(terrain, caps, surface) if added else Rect2i()
 
-	_cut(terrain, caps, surface)
+
+## Streets only open. Gravel and paving change the shader on the same mesh.
+func _register(road: MeshInstance3D, surface: Surface) -> bool:
+	var id := road.get_instance_id()
+	if _registered.has(id) or not road.mesh or not road.mesh.get_surface_count():
+		return false
+	surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	_registered[id] = true
+	return true
 
 
 ## A terrain vertex just outside a kerb can lift a whole triangle through the walk.
 ## Sample adjacent half cells but keep pads and the simulation grid intact.
-func _cut(terrain: Terrain, caps: Dictionary[int,float], surface: Surface) -> void:
+func _cut(terrain: Terrain, caps: Dictionary[int,float], surface: Surface) -> Rect2i:
+	var changed := Rect2i()
 	var mid := Vector2i(
 		((Vector2(centre.x, centre.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
 	)
@@ -95,8 +106,12 @@ func _cut(terrain: Terrain, caps: Dictionary[int,float], surface: Surface) -> vo
 				i * Terrain.CELL - terrain.half_size, 0, j * Terrain.CELL - terrain.half_size
 			)
 			var height := _kerb_height(surface, p)
-			if is_finite(height) and height - CLEARANCE < terrain.h_grid[index]:
-				caps[index] = height - CLEARANCE
+			var ceiling := height - CLEARANCE
+			if is_finite(height) and ceiling < caps.get(index, terrain.h_grid[index]):
+				caps[index] = ceiling
+				var cell := Rect2i(i, j, 1, 1)
+				changed = changed.merge(cell) if changed.has_area() else cell
+	return changed
 
 
 func _kerb_height(surface: Surface, p: Vector3) -> float:
@@ -107,3 +122,20 @@ func _kerb_height(surface: Surface, p: Vector3) -> float:
 			if is_finite(h):
 				lowest = minf(lowest, h)
 	return lowest
+
+
+## Lamp placement needs future roads too. Never give that surface to moving cars.
+func lamp_exclusion(town: int, streets: Dictionary, joins: Dictionary) -> Surface:
+	if town != junction.x or not matched or not joins.has(junction):
+		return null
+	var result := Surface.new()
+	var entry: Array = joins[junction]
+	var crossing: MeshInstance3D = entry[0]
+	result.add(crossing.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	for index: int in entry[1]:
+		var node: Node3D = streets.get(Vector2i(town, index))
+		if node:
+			var road: MeshInstance3D = node.get_node("Road")
+			if road.mesh and road.mesh.get_surface_count():
+				result.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	return result
