@@ -85,9 +85,13 @@ static func build(
 		glows.pool(Vector3(x, Y + .18, z), GlowBuilder.WARM, 6, .35)
 
 
-static func _edge(mb: MeshBuilder, p: Vector3, q: Vector3, side: Vector3) -> void:
+static func retaining_face(mb: MeshBuilder, p: Vector3, q: Vector3, side: Vector3) -> void:
 	var down := Vector3.DOWN * 3
 	mb.quad(p, q, q + down, p + down, Color("686a69"), side)
+
+
+static func _edge(mb: MeshBuilder, p: Vector3, q: Vector3, side: Vector3) -> void:
+	retaining_face(mb, p, q, side)
 	var lift := Vector3.UP * .025
 	mb.quad(p + lift, q + lift, q + lift - side * .22, p + lift - side * .22, TRIM, Vector3.UP)
 
@@ -226,6 +230,14 @@ static func _pave(
 				)
 			if surface:
 				surface.add(mb.verts, start)
+			# Close the exposed cut below the uphill apron. A vertical face
+			# ends at the pavement so it cannot obstruct a joining street.
+			if plan.trial_approach and prev[0].z - origin < 6.99:
+				retaining_face(mb, prev[0], points[0], Vector3.LEFT)
+				retaining_face(mb, prev[-1], points[-1], Vector3.RIGHT)
+				if prev[0].z - origin < plan.apron.rows[0].x + .01:
+					for j in STEPS:
+						retaining_face(mb, prev[j], prev[j + 1], Vector3.FORWARD)
 			if prev[0].z - origin >= 6.99:
 				_edge(mb, prev[0], points[0], Vector3.LEFT)
 				_edge(mb, prev[-1], points[-1], Vector3.RIGHT)

@@ -90,14 +90,35 @@ func build_lanes(
 		# Plan streets are their own nodes, hidden until a lot along them builds and
 		# paved by stages as it fills (refresh_streets).
 		var lane_mb := MeshBuilder.new()
+		var uphill: bool = isl.plaza and isl.plaza.trial_approach and li in isl.plaza.setbacks
+		var wall := MeshBuilder.new() if uphill else null
+		var retain := Callable()
+		if uphill:
+			# The road material puts grass on vertical shoulders. Use the same
+			# concrete as the terminal for exposed sides along a raised feeder.
+			retain = func(a: Vector3, b: Vector3, out: Vector3) -> void:
+				preload("res://scripts/world/northpoint_plaza.gd").retaining_face(wall, a, b, out)
 		RoadMesh.strip(
-			lane_mb, line, RoadMesh.ASPHALT_COLOR, lane_style, show, t0, length - t1, isl.plaza
+			lane_mb,
+			line,
+			RoadMesh.ASPHALT_COLOR,
+			lane_style,
+			show,
+			t0,
+			length - t1,
+			isl.plaza,
+			retain
 		)
-		if isl.plaza and isl.plaza.trial_approach and li in isl.plaza.setbacks:
+		if uphill:
 			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
 		if isl.plaza or store_grades:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
+		if wall and not wall.verts.is_empty():
+			var face := MeshInstance3D.new()
+			face.name = "RetainingWall"
+			face.mesh = wall.commit()
+			node.add_child(face)
 		if store_grades:
 			_frontages[Vector2i(isl.id, li)] = Frontage.new(line, lane_style, show, t0, length - t1)
 		root.add_child(node)
