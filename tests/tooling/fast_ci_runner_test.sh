@@ -57,6 +57,15 @@ case "$OUTCOME" in
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
 if [[ " $* " == *" --junction-windows "* ]]; then
+  if [[ " $* " == *" --terminal-pair "* ]]; then
+    echo 'Rigid booth contact frames 0'
+    echo 'Boarding vehicle-frames 100, contacts 0'
+    if [[ $OUTCOME == paired-contact ]]; then
+      echo 'Junction frames 530, contacts 2'
+      echo 'TEST PASSED'
+      exit 0
+    fi
+  fi
   echo 'Junction frames 530, contacts 0'
 fi
 echo 'TEST PASSED'
@@ -65,6 +74,11 @@ chmod +x "$fixture/engine"
 export GITHUB_OUTPUT="$fixture/step-output"
 touch "$GITHUB_OUTPUT"
 export TEST_INVENTORY="$fixture/invoked"
+if OUTCOME=paired-contact GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traffic > "$fixture/result" 2>&1; then
+  echo "Scheduled runner accepted a paired junction contact" >&2
+  exit 1
+fi
+grep -Fxq 'Junction frames 530, contacts 2' "$fixture/result"
 for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
   if [[ $suite == fast ]]; then
