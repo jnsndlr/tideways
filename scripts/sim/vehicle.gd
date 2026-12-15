@@ -724,14 +724,17 @@ func advance_service(delta: float) -> void:
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		# A shared exit can legitimately queue behind a long crossing.
+		# Either stream can queue while the shared aisle is occupied.
 		# Never apply deadlock recovery through the car stopped ahead.
-		if _held > MAX_HOLD and not (plaza and plaza.compact and is_leaving_terminal()):
+		if (
+			_held > MAX_HOLD
+			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
+		):
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
 	step = _booth_aisle_step(step)
-	if plaza and (is_leaving_terminal() or (entering_lot and trailer)):
+	if plaza and (is_leaving_terminal() or (entering_lot and (trailer or plaza.compact))):
 		step = _plaza_step(step)
 	var parking_weight := 0.0
 	while step > 0.0 and not path.is_empty():
