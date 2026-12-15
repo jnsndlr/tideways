@@ -135,6 +135,7 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	builder.store_grades = (
 		Scenes.launch_options.values.has("store-grades") and map.map_seed in [32395, 4242]
 	)
+	builder.show_routes = Scenes.launch_options.values.has("street-approaches")
 	builder.scenery = scenery
 	if async_build:
 		builder.progress_range.connect(_world_build_progress)

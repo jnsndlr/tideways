@@ -73,6 +73,7 @@ const FENCES := [
 ]
 # (chain link's diamond mesh is a texture, which baking loses: left out for now)
 const FENCE_SPAN := 2.4
+const StreetView = preload("res://scripts/world/street_view.gd")
 const DockKit := preload("res://scripts/world/dock_kit.gd")
 ## How much further the tall ship's marina runs its head, and how far her centre
 ## lies off its face.
@@ -82,7 +83,6 @@ const DockKit := preload("res://scripts/world/dock_kit.gd")
 const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
 
 const MARINA_HEAD_C := MarinaDockLayout.HEAD_C
-const StreetView = preload("res://scripts/world/street_view.gd")
 const Frontage = preload("res://scripts/world/store_frontage.gd")
 const Grounding = preload("res://scripts/world/vehicle_grounding.gd")
 var airfields: Array[AirTraffic.Field] = []
@@ -93,6 +93,7 @@ var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_st
 var scenery: OpeningScenery
 var map: MapData
 var store_grades := false
+var show_routes := false
 var grounding: RefCounted
 var terrain: Terrain
 var rng := RandomNumberGenerator.new()
@@ -1527,7 +1528,7 @@ func refresh_streets(isl: MapData.Town) -> void:
 			if _frontages.has(key) and Frontage.accepts(lot):
 				_frontages[key].refresh(street_nodes[key], lot, grounding)
 				_frontages.erase(key)
-	var stages := TownStreetSurface.stages(isl)
+	var stages := TownStreetSurface.stages(isl, show_routes)
 	for li in isl.street_plan.edges.size():
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
