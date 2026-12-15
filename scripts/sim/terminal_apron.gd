@@ -12,6 +12,25 @@ const QUEUE_MARGIN := 3.1
 const AISLE_SHIFT := 1.9
 
 
+## Existing vehicles retain their original targets until boarding makes
+## room. Wait in the crane's clearing phase so only the new berth is closed.
+static func ready_for_expansion(term: Terminal, slip: int) -> bool:
+	var town := term.town
+	var offset := town.slip_offset(slip)
+	if not town.plaza or town.slips[slip].tie_up or absf(offset) < Layout.SLIP_SPACING:
+		return true
+	for group in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.queue.is_empty():
+				continue
+			if (
+				lane.stop_line < head_margin(term, lane)
+				or not is_equal_approx(lane.parking_v, queue_lateral(term, lane.v))
+			):
+				return false
+	return true
+
+
 ## Leave the trailer a turning margin at a paired slip even with all slots sold.
 static func head_margin(term: Terminal, lane: TerminalLane) -> float:
 	if term.town and term.town.plaza:

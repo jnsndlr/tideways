@@ -421,7 +421,7 @@ func _refit_slip_clear() -> bool:
 			and f.path_left() < REFIT_HOLD - 5.0
 		):
 			return false
-	return true
+	return not refit_new or Apron.ready_for_expansion(self, refit_slip)
 
 
 ## Where the next lane goes: the next unpaved lot position, else alongside the lot.

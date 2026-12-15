@@ -219,6 +219,9 @@ func _check_outer_queue() -> void:
 	var cap := term.capacity()
 	var first := term.town.slip_offset(0)
 	check(offer != null and term.buy(offer), "Purchase an outer slip with occupied lanes")
+	term.advance_service(0.1)
+	check(term.refit_stage == TerminalRefit.Stage.CLEARING, "Wait for the occupied apron")
+	check(not term.slip_shut(0) and term.slip_shut(1), "Leave the original berth available")
 	var seen := 0
 	for group in term.lanes.values():
 		for lane: TerminalLane in group:
@@ -254,7 +257,13 @@ func _check_outer_queue() -> void:
 			TerminalHoldingSnapshot.capture(term) == TerminalHoldingSnapshot.capture(other),
 			"Keep queue order and parking motion"
 		)
+		other.advance_service(1e6)
+		check(
+			other.town.slips[1].building,
+			"A large step cannot skip the blocked apron after Continue"
+		)
 		_check_advanced_line(other)
+		_finish_after_clearance(other)
 		copy.free()
 	live.free()
 
@@ -286,3 +295,26 @@ func _check_advanced_line(term: Terminal) -> void:
 		not TerminalHoldingSnapshot.restore(broken, term, VehicleFactory.from_parts),
 		"Reject moving the parked row into the exit aisle"
 	)
+
+
+func _finish_after_clearance(term: Terminal) -> void:
+	var opened: Array[int] = []
+	term.slip_built.connect(func(index: int): opened.append(index))
+	var before := term.sim.ledger.cash
+	for group in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.queue.is_empty() or lane.stop_line >= Terminal.Apron.QUEUE_MARGIN:
+				continue
+			var departed := term.board_next(
+				term.lane_keys(), func(car: Vehicle): return car.lane_v == lane.v
+			)
+			check(departed != null, "Existing service drains the parked row")
+			if not departed:
+				continue
+			term.finish_boarding(departed)
+			departed.free()
+	term.advance_service(0.1)
+	check(term.refit_stage == TerminalRefit.Stage.ARRIVING, "Start the crane once the rows clear")
+	term.advance_service(1e6)
+	term.advance_service(1e6)
+	check(opened == [1] and term.sim.ledger.cash == before, "Open once without charging again")
