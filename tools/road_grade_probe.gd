@@ -18,6 +18,10 @@ var missing := 0
 var count := 0
 var worst := 0.0
 var label := ""
+var uphill := false
+var square: Transform3D
+var observations := 0
+var contacts := 0
 
 
 class Layers:
@@ -81,15 +85,30 @@ func _process(_delta: float) -> bool:
 			push_error("Expected one matching default road site for " + key)
 			quit(1)
 			return true
+		uphill = "--uphill-roads" in OS.get_cmdline_user_args()
+		if uphill and not _index_terminal():
+			push_error("Missing uphill terminal pavement for " + label)
+			quit(1)
+			return true
 		_index_roads()
 		if "--controlled" in OS.get_cmdline_user_args():
 			_controlled()
 			return true
 	if frame < 5:
 		return false
+	if uphill:
+		_check_contacts()
 	for car: Vehicle in main.sim.moving_vehicles:
 		var moving := car.is_leaving_terminal() if buried_site.is_empty() else car.entering_lot
-		if not moving or car.position.distance_squared_to(focus) > 1600:
+		if uphill:
+			if not (car.is_leaving_terminal() or car.entering_lot):
+				continue
+			if (
+				car.position.distance_squared_to(focus) > 1600
+				and (square * car.position).length() > 65
+			):
+				continue
+		elif not moving or car.position.distance_squared_to(focus) > 1600:
 			continue
 		_sample(car, car.get_child(0), car.model)
 		if car.trailer:
@@ -100,12 +119,61 @@ func _process(_delta: float) -> bool:
 				car.trailer_model
 			)
 	if frame == 6000:
-		_report("live-out" if buried_site.is_empty() else "live-in")
+		if uphill:
+			var trips: Array[int] = []
+			for ferry: Ferry in main.sim.ferries:
+				trips.append(ferry.trips)
+			var ledger: CompanyLedger = main.sim.ledger
+			print(
+				"SERVICE|",
+				trips,
+				"|",
+				ledger.cars_total,
+				"|",
+				ledger.passengers_total,
+				"|",
+				ledger.revenue_total
+			)
+			print("CONTACTS|", observations, "|", contacts)
+		_report("live-both" if uphill else "live-out" if buried_site.is_empty() else "live-in")
 		var tag := "GRADE_EXIT|" if buried_site.is_empty() else "BURIED_IN|"
 		print(tag, label, "|", seen.size(), "|", count, "|", missing, "|", worst)
-		quit(int(count == 0 or missing_ground > 0))
+		quit(
+			int(
+				(
+					count == 0
+					or missing_ground > 0
+					or (uphill and (contacts > 0 or observations == 0 or not _supported()))
+				)
+			)
+		)
 		return true
 	return false
+
+
+func _check_contacts() -> void:
+	const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+	var nearby: Array[Vehicle] = []
+	for car: Vehicle in main.sim.moving_vehicles:
+		if car.position.distance_to(focus) >= 47:
+			continue
+		observations += 1
+		for other in nearby:
+			if Samples.surfaces_intersect(car, other):
+				contacts += 1
+				if contacts <= 5:
+					print("CONTACT|", frame, "|", car.model, "|", other.model)
+		nearby.append(car)
+
+
+func _supported() -> bool:
+	return (
+		missing == 0
+		and layers.buried == 0
+		and layers.layered == 0
+		and missing_ground == 0
+		and absf(worst) <= .20
+	)
 
 
 func _select(key: String) -> bool:
@@ -126,6 +194,46 @@ func _select(key: String) -> bool:
 		var pos := parts[5].split_floats(",")
 		focus = Vector3(pos[0], pos[1], pos[2])
 	return not label.is_empty()
+
+
+## Read the actual committed mesh, including the inactive terminal after opening.
+func _index_terminal() -> bool:
+	for town in main.map.dock_towns():
+		if town.name != label.get_slice("|", 1) or not town.plaza or not town.plaza.trial_approach:
+			continue
+		if not town.built and not main.sim.open_terminal(town):
+			return false
+		square = town.plaza.square_frame
+		var node: MeshInstance3D = main.builder.root.find_child(
+			town.name + " Terminal", true, false
+		)
+		if not node or not node.is_visible_in_tree():
+			return false
+		var arrays := node.mesh.surface_get_arrays(0)
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var verts: PackedVector3Array = node.global_transform * arrays[Mesh.ARRAY_VERTEX]
+		var road := PackedVector3Array()
+		var lot := PackedVector3Array()
+		var level: float = town.lot_xform().origin.y + Layout.LOT_Y
+		for i in range(0, verts.size(), 3):
+			if _matches(colors[i], RoadMesh.ASPHALT_COLOR):
+				road.append_array(verts.slice(i, i + 3))
+			elif (
+				_matches(colors[i], WorldBuilder.ASPHALT)
+				and absf(verts[i].y - level) < .001
+				and verts[i].y == verts[i + 1].y
+				and verts[i].y == verts[i + 2].y
+			):
+				lot.append_array(verts.slice(i, i + 3))
+		layers.add(road)
+		layers.add(lot)
+		return not road.is_empty() and not lot.is_empty()
+	return false
+
+
+static func _matches(a: Color, b: Color) -> bool:
+	# Mesh colors are quantized to bytes.
+	return maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) < .005
 
 
 ## The road trial cuts the rendered ground without changing the simulation height grid.
@@ -158,7 +266,12 @@ func _index_roads() -> void:
 		if not node is Node3D or not node.visible:
 			continue
 		if node is MeshInstance3D and node.name.begins_with("Terrain_") and node.mesh:
-			index_ground(visible_ground, node, focus)
+			if uphill:
+				var box: AABB = node.global_transform * node.get_aabb()
+				if box.grow(150).has_point(focus):
+					visible_ground.add(node.global_transform * node.mesh.get_faces())
+			else:
+				index_ground(visible_ground, node, focus)
 			continue
 		var road: MeshInstance3D
 		if (
@@ -181,7 +294,14 @@ func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
 		patches[body.mesh] = Patches.patches(body.mesh)
 	for p: Vector3 in patches[body.mesh]:
 		var world := body.global_transform * p
-		if world.distance_squared_to(focus) > RADIUS * RADIUS:
+		if uphill:
+			var q := square * world
+			var feeder: bool = (
+				main.map.map_seed == 123 and q.x < 0 and q.x >= -109 and absf(q.z - q.x * .35) < 23
+			)
+			if not feeder and world.distance_squared_to(focus) > 1225. and q.length() > 35.:
+				continue
+		elif world.distance_squared_to(focus) > RADIUS * RADIUS:
 			continue
 		seen[car.get_instance_id()] = true
 		var ground := visible_ground.height(world)
@@ -240,19 +360,36 @@ func _drive(paths: Array[PackedVector3Array], direction: String) -> bool:
 	layers.reset_counts()
 	var completed := 0
 	for path in paths:
-		var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
+		var car := (
+			VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_van", 0)
+			if uphill
+			else VehicleFactory.from_parts(false, "sedan_compact", 0)
+		)
 		root.add_child(car)
 		car.position = path[0]
 		var forward := path[1] - path[0]
 		car.rotation.y = atan2(forward.x, forward.z)
+		if uphill:
+			car.road_traffic = main.sim.road_traffic
+			car.straighten()
 		car.drive(path)
 		for tick in 4000:
 			frame = tick
-			_sample(car, car.get_child(0), car.model)
+			if not uphill or tick > 0:
+				_sample(car, car.get_child(0), car.model)
+				if car.trailer:
+					var tow := car.trailer.get_child(0)
+					_sample(
+						car,
+						tow.get_node("Bogie") if tow.has_node("Bogie") else tow,
+						car.trailer_model
+					)
 			if car.path.is_empty():
 				completed += 1
 				break
 			car.advance_service(4.0 / 30)
+			if uphill:
+				main.builder.grounding.fit(car, car.get_child(0))
 		car.free()
 	_report(direction)
 	print(
@@ -269,6 +406,10 @@ func _drive(paths: Array[PackedVector3Array], direction: String) -> bool:
 		"|",
 		worst
 	)
+	if uphill:
+		print("GROUND|", direction, "|", missing_ground, "|", completed)
+		if not _supported():
+			return false
 	return (
 		count > 0
 		and missing_ground == 0

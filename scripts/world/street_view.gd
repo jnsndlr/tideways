@@ -137,6 +137,14 @@ func build_lanes(
 		# paved by stages as it fills (refresh_streets).
 		var rise: float = plan.edges[li].get("raise_by", 0.0) if by_plan and store_grades else 0.0
 		var lane_mb := MeshBuilder.new()
+		var uphill: bool = isl.plaza and isl.plaza.trial_approach and li in isl.plaza.setbacks
+		var wall := MeshBuilder.new() if uphill else null
+		var retain := Callable()
+		if uphill:
+			# The road material puts grass on vertical shoulders. Use the same
+			# concrete as the terminal for exposed sides along a raised feeder.
+			retain = func(a: Vector3, b: Vector3, out: Vector3) -> void:
+				preload("res://scripts/world/northpoint_plaza.gd").retaining_face(wall, a, b, out)
 		RoadMesh.strip(
 			lane_mb,
 			line,
@@ -146,14 +154,21 @@ func build_lanes(
 			t0,
 			length - t1,
 			isl.plaza,
-			Callable(),
+			retain,
 			RoadMesh.SKIRT + rise
 		)
+		if uphill:
+			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
 		if isl.exit_connector:
 			lane_mb = clip_exit(lane_mb, grounding.surface)
 		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
+		if wall and not wall.verts.is_empty():
+			var face := MeshInstance3D.new()
+			face.name = "RetainingWall"
+			face.mesh = wall.commit()
+			node.add_child(face)
 		if store_grades:
 			_frontages[Vector2i(isl.id, li)] = Frontage.new(
 				line, lane_style, show, t0, length - t1, rise
@@ -162,8 +177,29 @@ func build_lanes(
 		street_nodes[Vector2i(isl.id, li)] = node
 
 
+func _trim(src: MeshBuilder, plan: RefCounted, surface: RefCounted) -> MeshBuilder:
+	var outline := PackedVector2Array()
+	var local: Transform3D = plan.square_frame
+	for row in plan.apron.rows:
+		outline.append(Vector2(row.y, row.x))
+	for j in range(plan.apron.rows.size() - 1, -1, -1):
+		var row: Vector3 = plan.apron.rows[j]
+		outline.append(Vector2(row.z, row.x))
+	return _clip(src, surface, outline, local, plan.apron)
+
+
 func clip_exit(src: MeshBuilder, surface: RefCounted, first := 0) -> MeshBuilder:
-	var outline := exit_outline
+	return _clip(src, surface, exit_outline, Transform3D.IDENTITY, null, first)
+
+
+func _clip(
+	src: MeshBuilder,
+	surface: RefCounted,
+	outline: PackedVector2Array,
+	local: Transform3D,
+	apron: RefCounted,
+	first := 0
+) -> MeshBuilder:
 	var bounds := Rect2(outline[0], Vector2.ZERO)
 	for point in outline:
 		bounds = bounds.expand(point)
@@ -177,16 +213,24 @@ func clip_exit(src: MeshBuilder, surface: RefCounted, first := 0) -> MeshBuilder
 	for i in range(first, src.verts.size(), 3):
 		var tri := PackedVector2Array()
 		for k in 3:
-			var v := src.verts[i + k]
+			var v := local * src.verts[i + k]
 			tri.append(Vector2(v.x, v.z))
 		var u := tri[1] - tri[0]
 		var v := tri[2] - tri[0]
 		var det := u.cross(v)
-		var far := not bounds.intersects(
-			Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2]), true
+		var far := (
+			tri[0].length() > 65.
+			if apron
+			else not bounds.intersects(
+				Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2]), true
+			)
 		)
 		if absf(det) < .0001 or far:
-			var inside := not far and Geometry2D.is_point_in_polygon(tri[0], outline)
+			var inside := (
+				bool(apron.contains(local * src.verts[i]))
+				if apron
+				else (not far and Geometry2D.is_point_in_polygon(tri[0], outline))
+			)
 			if not inside:
 				for j in range(i, i + 3):
 					result.verts.append(src.verts[j])

@@ -15,6 +15,8 @@ const BYPASS := 8.85
 const STOP := 18.0
 const Apron = preload("res://scripts/map/terminal_apron.gd")
 var apron: Apron
+var trial_approach := false
+var truck_corner: StreetPlan.TruckCorner
 var square_frame: Transform3D
 var depth: float
 var compact: bool
@@ -52,6 +54,7 @@ class Movement:
 		return false
 
 
+var rigid: Dictionary = {}
 var movements: Array[Movement] = []
 var street_for_edge: Dictionary[int,int] = {}
 var short_arms: Array[int] = []
@@ -97,6 +100,13 @@ func build_for_town(town: MapData.Town, readers: PackedFloat32Array = standard_g
 		readers,
 		town.lot_half_width
 	)
+	if trial_approach and not movements.is_empty() and short_arms.is_empty():
+		var turns := movements.duplicate()
+		if gates != standard_gates():
+			var standard = new()
+			standard.build_for_town(town)
+			turns.append_array(standard.movements)
+		preload("res://scripts/map/uphill_apron.gd").fit(self, turns, town.lot_half_width)
 	# A future street may already have turns but no built frontage.
 	# Retain those turns for growth and also serve the square itself.
 	if town.road_cross.is_empty() and town.road_main_b.size() < 2:
@@ -162,6 +172,9 @@ func build(
 	readers: PackedFloat32Array = standard_gates(),
 	half_width: float = 36.0
 ) -> void:
+	trial_approach = raw.trial_approach
+	rigid.clear()
+	truck_corner = raw.truck_corner
 	square_only = false
 	_square_turns.clear()
 	gates = readers.duplicate()
@@ -269,7 +282,19 @@ func _add_arm(index: int, line: PackedVector3Array, entrance: Vector3, axis: Vec
 				# some turn depth. Align earlier so a long tail clears the queue.
 				if (target - start).dot(axis) < MIN_TURN_DEPTH:
 					straight = maxf(straight, TRAILER_RUNOUT)
-				points = _transition(start, toward, target, axis, straight)
+				var delay := 0.
+				if trial_approach and (square_frame * start).x < 0 and (square_frame * start).z < 0:
+					rigid[Vector2i(index, lane)] = _transition(
+						start, toward, target, axis, straight
+					)
+					delay = 12.
+				var lead := start + toward * delay
+				if delay > 0:
+					lead += toward.cross(Vector3.UP) * -Layout.EXIT_V
+					straight = 6.
+				points = _transition(lead, toward, target, axis, straight)
+				if delay > 0:
+					points.insert(0, start - toward.cross(Vector3.UP) * .85)
 			movements.append(Movement.new(index, lane, points))
 		return
 

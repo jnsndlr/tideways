@@ -21,7 +21,8 @@ const EDGE_MIX := 700.0
 ## The faceted shore rock meshes (_build_shore_rocks). Off for now: the painted
 ## cliff reads well on its own. TIDEWAYS_SHORE_ROCKS=1 turns them back on to tweak.
 const SHORE_ROCKS := false
-const ASPHALT := Color(0.26, 0.27, 0.29)
+const Pavement = preload("res://scripts/world/terminal_pavement.gd")
+const ASPHALT := Pavement.ASPHALT
 const CONCRETE := Color(0.62, 0.62, 0.6)
 const ROAD := RoadMesh.ASPHALT_COLOR
 const LINE_WHITE := Color(0.9, 0.9, 0.86)
@@ -850,29 +851,9 @@ func _terminal_for(isl: MapData.Town) -> void:
 	glows.xform = mb.xform
 	var hw := isl.lot_half_width
 	var ly := Layout.LOT_Y
-	var mid_u := (Layout.LOT_FRONT + Layout.LOT_BACK) * 0.5
 	_build_lot_foundation(mb, hw)
 	var open := Layout.open_lanes(hw, isl.open_lanes)
-	if isl.open_lanes > 0:
-		# Only the lanes in use are paved; the rest of the site is graded gravel.
-		mb.box(
-			Vector3(0, ly - 0.95, mid_u),
-			Vector3(hw * 2.0, 1.8, Layout.LOT_LENGTH),
-			PavingCrew.GRAVEL.darkened(0.1)
-		)
-		var lo := minf(
-			open.front() - Layout.LANE_WIDTH * 0.5, -Layout.EXIT_CLEAR + Layout.LANE_WIDTH * 0.5
-		)
-		var hi := maxf(
-			open.back() + Layout.LANE_WIDTH * 0.5, Layout.EXIT_CLEAR - Layout.LANE_WIDTH * 0.5
-		)
-		mb.box(
-			Vector3((lo + hi) * 0.5, ly - 0.9, mid_u),
-			Vector3(hi - lo, 1.8, Layout.LOT_LENGTH),
-			ASPHALT
-		)
-	else:
-		mb.box(Vector3(0, ly - 0.9, mid_u), Vector3(hw * 2.0, 1.8, Layout.LOT_LENGTH), ASPHALT)
+	Pavement.build(mb, isl, open)
 
 	# Lane markings
 	var mark_len := Layout.LANE_HEAD - (Layout.LOT_BACK + 7.5) + 3.0
@@ -886,7 +867,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 	for v in marked:
 		for side: float in [-3.6, 3.6]:
 			mb.box(Vector3(v + side, ly + 0.03, mark_u), Vector3(0.36, 0.06, mark_len), LINE_WHITE)
-	var u := Layout.LOT_BACK + (11.7 if isl.plaza else 4.5)
+	var u := Layout.LOT_BACK + (Pavement.READER_RUN if isl.plaza else 4.5)
 	while u < Layout.LOT_FRONT - 3.0:
 		mb.box(Vector3(0, ly + 0.03, u), Vector3(0.42, 0.06, 3.6), LINE_YELLOW)
 		u += 7.2
@@ -1538,7 +1519,7 @@ func _build_roads() -> void:
 		var first := mb.verts.size()
 		lights.connector = isl.exit_connector
 		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
-		var plan := StreetJunctionPlan.for_town(isl)
+		var plan := StreetJunctionPlan.visible_plan(isl)
 		if grade_trial:
 			plan = grade_trial.street_plan(isl, plan)
 		if store_grades and plan:
@@ -1598,6 +1579,12 @@ func _junctions(
 			continue
 		var plaza = map.towns[tid].plaza if tid >= 0 else null
 		var reach := RoadGeometry.junction_reach(arms)
+		if plaza and plaza.truck_corner:
+			for i in arms.size():
+				var key: String = at[n][2][i]
+				if key != "lot":
+					var edge_index := int(key.get_slice("_", 0))
+					reach[i] = maxf(reach[i], plaza.truck_corner.reach_at(edge_index, at[n][0]))
 		if plaza and arms.size() == 2 and not at[n][2].has("lot"):
 			# Ease the outer kerb before the front axle reaches the turn.
 			# Leave room for a second bend at the other end of a short link.
@@ -1626,7 +1613,11 @@ func _junctions(
 			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			RoadMesh.junction(mb, at[n][0], mouths, tangents, styles, ROAD, keys.find("lot"), plaza)
+			# The uphill apron already spans the square. Keep the trims below.
+			if not (plaza and plaza.trial_approach):
+				RoadMesh.junction(
+					mb, at[n][0], mouths, tangents, styles, ROAD, keys.find("lot"), plaza
+				)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()

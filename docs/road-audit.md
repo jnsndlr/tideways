@@ -430,3 +430,38 @@ Controlled measurements on a4d799fe with the probe enabled
 
 A large tyre offset can occur on a single surface. Check both the street
 profile and the driven path even where the two layer counts are zero.
+
+### Uphill service comparison (TID-513)
+
+Use the isolated trial branch. Compare the paired terminals with and without
+the new Bramble Bay approach on seed 123. On seed 42 compare ordinary roads
+with the Orca Point approach. The test checks the expected uphill site and
+the ordered Sandbox fleet before recording bookings, departure minutes and
+the noon totals. The two frame rates must produce identical files within
+each configuration. Review any service differences between configurations.
+
+```bash
+set -e
+logs=$(mktemp -d)
+for seed in 42 123; do
+  for mode in control uphill; do
+    flags=()
+    if [[ $seed == 123 ]]; then flags+=(--terminal-pair); fi
+    if [[ $mode == uphill ]]; then flags+=(--uphill-roads); fi
+    for fps in 30 60; do
+      prefix="$logs/$seed-$mode-$fps"
+      "${GODOT_BIN:-godot}" --headless --audio-driver Dummy --fixed-fps "$fps" \
+        --script tests/traffic/service_cadence_test.gd -- --busy-harbor \
+        --seed="$seed" --speed=8 "${flags[@]}" --records="$prefix.jsonl" >"$prefix.log" 2>&1
+      awk -v phase=cadence -v expected=test -f tools/godot_result.awk "$prefix.log"
+    done
+    cmp "$logs/$seed-$mode-30.jsonl" "$logs/$seed-$mode-60.jsonl"
+    tail -1 "$logs/$seed-$mode-30.jsonl"
+  done
+done
+echo "$logs"
+```
+
+For a changed passenger count, compare the queues and track unmatched
+walk-ons by origin, destination, appearance and arrival time into the next
+boarding cycle. A noon snapshot alone cannot distinguish delays from losses.

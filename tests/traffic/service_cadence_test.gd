@@ -6,6 +6,9 @@ extends SceneTree
 # fixture works across renderers and archives; movement is checked by the replay.
 const BUSY_FLEET_SHA256 := "2cc867fdfe7723bb98dfc8919ed89362d6981fefa4a5f0ef6121ff9f93c2e9d6"
 
+# Seed 42 uses the same Sandbox capture procedure for the Orca Point trial.
+const ORCA_FLEET_SHA256 := "b7e9ed954992994c7373c8ca5eae84ba26d098ad6e8c3bd53494ec2a0af05bc4"
+
 
 class RecordingFerry:
 	extends Ferry
@@ -54,6 +57,7 @@ var fare_cents := 0
 var vehicle_bookings := 0
 var passenger_bookings := 0
 var busy_harbor := false
+var harbor_seed := 123
 var was_sailing := {}
 var triangle := false
 var day_end := false
@@ -83,11 +87,29 @@ func _start() -> void:
 	var map: MapData
 	var terrain: Terrain
 	if busy_harbor:
-		seed(123)
+		harbor_seed = int(options.get("seed", 123))
+		if harbor_seed not in [42, 123]:
+			records.close()
+			push_error("No opening fleet fixture for seed %d" % harbor_seed)
+			quit(1)
+			return
+		seed(harbor_seed)
 		var generator := MapGenerator.new()
-		map = generator.generate(123)
+		launch.prepare_roads(generator, harbor_seed)
+		map = generator.generate(harbor_seed)
 		terrain = generator.terrain
 		launch.prepare_terminal_pilot(map)
+		if options.has("uphill-roads"):
+			var expected := "Orca Point" if harbor_seed == 42 else "Bramble Bay"
+			var sites: Array[String] = []
+			for town in map.terminal_towns():
+				if town.plaza and town.plaza.trial_approach:
+					sites.append(town.name)
+			if sites != [expected]:
+				records.close()
+				push_error("Expected uphill roads at " + expected)
+				quit(1)
+				return
 		if options.has("terminal-pair"):
 			var active: Array[String] = []
 			for town in map.terminal_towns():
@@ -140,31 +162,42 @@ func _prepare_busy_opening(map: MapData, terrain: Terrain) -> String:
 	var slips := 0
 	for marina in map.marinas:
 		if marina.dock_plan == null:
-			return "Seed 123 marina %d is missing its generated berth plan" % marina.id
+			return (
+				"Seed %d marina %d is missing its generated berth plan" % [harbor_seed, marina.id]
+			)
 		slips += marina.slips.size()
-	if map.marinas.size() != 9 or slips != 267:
+	var expected := 214 if harbor_seed == 42 else 267
+	if map.marinas.size() != 9 or slips != expected:
 		return (
-			"Seed 123 expected 9 marinas with 267 resident slips; got %d and %d"
-			% [map.marinas.size(), slips]
+			"Seed %d expected 9 marinas with %d resident slips; got %d and %d"
+			% [harbor_seed, expected, map.marinas.size(), slips]
 		)
 	# Captured from Sandbox: no head has enough room for the tall ship on this seed.
 	if map.tall_ship_marina() != null:
-		return "Seed 123 unexpectedly reserved a tall-ship berth"
+		return "Opening unexpectedly reserved a tall-ship berth"
 
 	await TownOpening.prepare_without_scenery(map, terrain)
 	for town in map.terminal_towns():
 		if town.growth_lots.is_empty() or town.street_built.is_empty():
-			return "Seed 123 is missing initial lots or streets at " + town.key
+			return "Opening is missing initial lots or streets at " + town.key
 	return ""
 
 
 func _opening_fleet_problem() -> String:
 	var sails := sim.marine.sailboats.size()
 	var yachts := sim.marine.motor_yachts.size()
-	if sails != 109 or yachts != 194 or is_instance_valid(sim.marine.tall_ship):
+	var expected := Vector2i(95, 155) if harbor_seed == 42 else Vector2i(109, 194)
+	if Vector2i(sails, yachts) != expected or is_instance_valid(sim.marine.tall_ship):
 		return (
-			"Seed 123 expected 109 sailboats, 194 yachts and no tall ship; got %d, %d, %s"
-			% [sails, yachts, is_instance_valid(sim.marine.tall_ship)]
+			"Seed %d expected %d sailboats, %d yachts and no tall ship; got %d, %d, %s"
+			% [
+				harbor_seed,
+				expected.x,
+				expected.y,
+				sails,
+				yachts,
+				is_instance_valid(sim.marine.tall_ship)
+			]
 		)
 	var roster := PackedStringArray()
 	for boat in sim.get_children():
@@ -174,8 +207,9 @@ func _opening_fleet_problem() -> String:
 					[boat.marina.id, boat.berth, boat.vessel_name, boat.spec.id, boat.model_variant]
 				)
 			)
-	if "\n".join(roster).sha256_text() != BUSY_FLEET_SHA256:
-		return "Seed 123 marina resident order, assignment, name, spec or variant changed"
+	var digest := ORCA_FLEET_SHA256 if harbor_seed == 42 else BUSY_FLEET_SHA256
+	if "\n".join(roster).sha256_text() != digest:
+		return "Opening marina resident order, assignment, name, spec or variant changed"
 	print("Busy harbor opening: ", sails, " sailboats and ", yachts, " motor yachts")
 	return ""
 

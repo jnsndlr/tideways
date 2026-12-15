@@ -88,3 +88,20 @@ static func _hold_grade(y: PackedFloat32Array, rise: float, pinned: bool) -> Pac
 	for i in range(1, y.size()):
 		y[i] = clampf(y[i], y[i - 1] - rise, y[i - 1] + rise)
 	return y
+
+
+## Pin the ends before distributing the remaining climb over the feeder.
+static func grade_approach(g: PackedVector3Array, limit: float) -> void:
+	var h0 := g[0].y
+	var h1 := g[-1].y
+	var run := RoadGeometry.length_of(g)
+	var shelf := minf(16.0, maxf(0., (run - absf(h1 - h0) / .13) * .5))
+	if run <= 2. * shelf:
+		return
+	var d := 0.
+	var raw := g.duplicate()
+	for k in g.size():
+		if k > 0:
+			d += raw[k].distance_to(raw[k - 1])
+		g[k].y = lerpf(h0, h1, clampf((d - shelf) / (run - 2. * shelf), 0., 1.))
+	RoadGrading.limit_pinned_slope(g, limit)
