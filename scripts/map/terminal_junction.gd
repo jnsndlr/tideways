@@ -55,6 +55,7 @@ var movements: Array[Movement] = []
 var street_for_edge: Dictionary[int,int] = {}
 var short_arms: Array[int] = []
 var _street_junctions := PackedVector3Array()
+var _square_turns: Array[Movement] = []
 
 
 static func standard_gates() -> PackedFloat32Array:
@@ -95,6 +96,10 @@ func build_for_town(town: MapData.Town, readers: PackedFloat32Array = standard_g
 		readers,
 		town.lot_half_width
 	)
+	# A future street may already have turns but no built frontage.
+	# Retain those turns for growth and also serve the square itself.
+	if town.road_cross.is_empty() and town.road_main_b.size() < 2:
+		_build_square_turns(square, entrance, town.lateral())
 	if (
 		not movements.is_empty()
 		or not short_arms.is_empty()
@@ -109,12 +114,23 @@ func build_for_town(town: MapData.Town, readers: PackedFloat32Array = standard_g
 	if not roads.is_empty():
 		return
 	square_only = true
+	movements.assign(_square_turns)
+
+
+func _build_square_turns(square: Vector3, entrance: Vector3, lateral: Vector3) -> void:
 	for i in range(EXIT, gates.size()):
-		var offset := town.lateral() * (Layout.EXIT_V if i == EXIT else gates[i])
+		var offset := lateral * (Layout.EXIT_V if i == EXIT else gates[i])
 		var path := PackedVector3Array([square + offset, entrance + offset])
 		if i == EXIT:
 			path.reverse()
-		movements.append(Movement.new(-1, i, path))
+		_square_turns.append(Movement.new(-1, i, path))
+
+
+func _from_square(path: PackedVector3Array) -> bool:
+	for turn in _square_turns:
+		if turn.booth != EXIT and turn.line[0] == path[0] and turn.line[1] == path[1]:
+			return true
+	return false
 
 
 ## At a square without a feeder street, the entire vehicle must start on
@@ -122,7 +138,7 @@ func build_for_town(town: MapData.Town, readers: PackedFloat32Array = standard_g
 func place_square_arrival(
 	path: PackedVector3Array, length: float, center_offset: float
 ) -> PackedVector3Array:
-	if not square_only or path.size() < 2:
+	if path.size() < 2 or not _from_square(path):
 		return path
 	var origin := path[0]
 	var axis := (path[1] - origin).normalized()
@@ -146,6 +162,7 @@ func build(
 	half_width: float = 36.0
 ) -> void:
 	square_only = false
+	_square_turns.clear()
 	gates = readers.duplicate()
 	square_frame = (
 		Transform3D(Basis(Vector3.UP.cross(axis), Vector3.UP, axis), square).affine_inverse()
@@ -303,6 +320,9 @@ func turns(branch: PackedVector3Array) -> Array[Movement]:
 	var result: Array[Movement] = []
 	if square_only:
 		return movements
+	if branch.size() == 1 and not _square_turns.is_empty():
+		if branch[0].is_equal_approx(square_frame.affine_inverse().origin):
+			return _square_turns
 	if branch.size() < 2:
 		return result
 	var best := INF
