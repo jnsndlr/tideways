@@ -66,14 +66,14 @@ jobs:
       - name: Test the Python tools
         if: matrix.shard != 'session-ui'
         run: python3 -B -m unittest discover -s tests/tooling
-      - name: Install Godot 4.7.2
+      - name: Install Godot 4.8
         working-directory: ${{ runner.temp }}
         run: |
           curl --fail --location --retry 2 --silent --show-error -o godot.zip \
-            https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
-          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip' | sha256sum --check
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          echo '3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  godot.zip' | sha512sum --check
           unzip -q godot.zip
-          mv Godot_v4.7.2-stable_linux.x86_64 godot
+          mv Godot_v4.8-stable_linux.x86_64 godot
           chmod +x godot
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Build the Linux fleet library
