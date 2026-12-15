@@ -119,6 +119,7 @@ func _initialize() -> void:
 		)
 		check(junction.movements[1].conflicts(junction.movements[2]), "Shared entry conflicts")
 	check(found and compact, "Both reference towns generated")
+	_check_street_mouths()
 	finish()
 
 
@@ -140,6 +141,27 @@ func simple(line: PackedVector3Array) -> bool:
 			if Geometry2D.segment_intersects_segment(a, b, c, d) != null:
 				return false
 	return true
+
+
+func _check_street_mouths() -> void:
+	# Seed 123, Bramble Bay node 13. Edges 1 and 4 continue across the slope,
+	# while edge 5 joins obliquely where the frame 5200 pickup turned.
+	var uphill := Vector3(-1.1775, 0.0, -1.5461).normalized()
+	var branch := Vector3(1.9789, 0.0, -0.1337).normalized()
+	var arms: Array[Vector3] = [uphill, -uphill, branch]
+	var reach := RoadGeometry.junction_reach(arms)
+	check(is_equal_approx(reach[0], RoadGeometry.HALF_WIDTH + 1.0), "Keep the wide side short")
+	check(reach[1] > reach[0] and reach[2] == reach[1], "Set back both sides of the tight turn")
+	arms.reverse()
+	var reversed := RoadGeometry.junction_reach(arms)
+	reversed.reverse()
+	check(reach == reversed, "Street order cannot change mouth offsets")
+	var slope := PackedVector3Array([Vector3.ZERO, Vector3(3, 0.4, 0), Vector3(12, 1.6, 0)])
+	check(RoadGeometry.heading(slope, true) == Vector3.LEFT, "Heading ignores elevation")
+	var point := RoadGeometry.point_along(slope, false, 6.0)
+	check(point.is_equal_approx(Vector3(6, 0.8, 0)), "Use horizontal distance on the slope")
+	check(point.is_equal_approx(RoadGeometry.point_along(slope, true, 6.0)), "Match the other end")
+	check(RoadGeometry.point_along(slope, true, 20.0) == slope[0], "Never extrapolate a short arm")
 
 
 ## A future street is part of the plan before the first lot opens on it.

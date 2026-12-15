@@ -6,6 +6,7 @@ extends RefCounted
 
 var _lanes := {}
 var _vehicles: Array[Vehicle] = []
+var _waiting: Dictionary[Vehicle, int] = {}
 var _moving := {}
 var _aisle: Dictionary[int, Dictionary] = {}
 var _paved: Array[float] = []
@@ -101,6 +102,15 @@ static func capture(term: Terminal) -> Dictionary:
 		"vehicle_demand": term._spawn_acc,
 		"passenger_demand": term._pax_spawn_acc
 	}
+	if term.admissions.left_today > 0:
+		site.trucks_left = term.admissions.left_today
+	if not term.admissions.waiting.is_empty():
+		var pending := []
+		for car: Vehicle in term.admissions.waiting:
+			var row := _vehicle_record(car, term)
+			row.approach = term.admissions.waiting[car]
+			pending.append(row)
+		site.waiting_trucks = pending
 	if not term.departing_walkers.is_empty():
 		site.version = 4
 		site.departing_walkers = FerryWalkOnSnapshot.capture_walkers(term.departing_walkers)
@@ -177,6 +187,8 @@ static func _valid_header(r: Variant, term: Terminal) -> bool:
 	return (
 		_integer(r.get("served"))
 		and r.served >= 0
+		and _integer(r.get("trucks_left", 0))
+		and r.get("trucks_left", 0) >= 0
 		and _integer(r.get("passengers_served"))
 		and r.passengers_served >= 0
 		# JSON may round the highest subunit accumulator up to exactly one.
@@ -226,8 +238,32 @@ func _prepare(r: Dictionary, term: Terminal, make_vehicle: Callable) -> bool:
 		offsets.is_empty()
 		and _complete_motion_order()
 		and _valid_job(r, term)
+		and _read_waiting(r.get("waiting_trucks", []), term, make_vehicle)
 		and _read_passengers(r.passengers, term, int(r.version))
 	)
+
+
+func _read_waiting(rows: Variant, term: Terminal, make_vehicle: Callable) -> bool:
+	if not rows is Array or (not rows.is_empty() and not term.town.plaza):
+		return false
+	for row in rows:
+		if (
+			not _valid_waiter(row, term, true)
+			or not _integer(row.get("approach"))
+			or row.approach < 0
+			or row.approach >= term.admissions.paths.size()
+		):
+			return false
+		var car := VehiclePartsSnapshot.rebuild(row, make_vehicle)
+		if not car:
+			return false
+		_vehicles.append(car)
+		if not car.is_truck:
+			return false
+		car.dest = term.sim.map.town_by_key(row.destination).id
+		car.lot_arrival = row.arrival
+		_waiting[car] = int(row.approach)
+	return true
 
 
 static func _read_stop_line(lane: TerminalLane, stop: Variant) -> bool:
@@ -486,6 +522,7 @@ static func _valid_waiter(row: Variant, term: Terminal, approaching := false) ->
 
 ## Discard only a newly constructed staging terminal’s prefill before restoring its live lanes.
 static func discard_initial_traffic(term: Terminal) -> void:
+	term.admissions.clear()
 	for group: Array in term.lanes.values():
 		for lane: TerminalLane in group:
 			for id: int in lane.approaching:
@@ -513,6 +550,7 @@ func _install(r: Dictionary, term: Terminal) -> void:
 	term.paved = _paved
 	term.extra_lane = null if _paved.is_empty() else term.lane_at_offset(_paved.back())
 	term.staging_lanes = _staging
+	term.admissions.align(term)
 	term.work_stage = _stage
 	term.build_remaining = r.remaining
 	var ordered: Array[Vehicle] = []
@@ -524,6 +562,8 @@ func _install(r: Dictionary, term: Terminal) -> void:
 	for car in ordered:
 		car.road_traffic = term.sim.road_traffic
 		term.sim.traffic.add_child(car)
+	for car: Vehicle in _waiting:
+		term.admissions.hold(car, _waiting[car])
 	for order: int in _aisle:
 		var request := _aisle[order]
 		term.sim.road_traffic.booth_aisle.restore(
@@ -552,6 +592,7 @@ func _install(r: Dictionary, term: Terminal) -> void:
 		term.passenger_queue.append(pax)
 	term.avg_wait = r.average_wait
 	term.turned_recent = r.turned_recent
+	term.admissions.left_today = int(r.get("trucks_left", 0))
 	term.served_today = int(r.served)
 	term.passengers_served_today = int(r.passengers_served)
 	term._spawn_acc = r.vehicle_demand

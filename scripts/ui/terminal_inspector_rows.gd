@@ -171,6 +171,8 @@ func _refresh_live() -> void:
 					]
 				)
 			)
+		if term.town.plaza and _changed("Trucks left today", term.admissions.left_today):
+			_update("Trucks left today", str(term.admissions.left_today))
 		var waiting := term.passengers_queued()
 		if _changed("Walk-ons waiting", waiting):
 			_update("Walk-ons waiting", str(waiting))
@@ -396,6 +398,8 @@ func _build_rows() -> Array:
 		if term.has_service():
 			rows.append(["Avg. wait", ""])
 		rows.append(["Carried today", ""])
+		if term.town.plaza:
+			rows.append(["Trucks left today", ""])
 	return rows
 
 

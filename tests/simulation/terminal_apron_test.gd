@@ -12,6 +12,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for side in [-1.0, 1.0]:
+		for speed in [1.0, 4.0, 8.0]:
+			for offset in [8.7, 15.9]:
+				_paired(side, speed / 30.0, offset)
 	_check_staging()
 	_check_merge()
 	_check_queue_entry()
@@ -291,3 +295,30 @@ func _inside_mouth(sv: float, x: float, distance: float) -> bool:
 	var left := Layout.trestle_edge(sv, -Layout.TRESTLE_ROAD_HALF, distance)
 	var right := Layout.trestle_edge(sv, Layout.TRESTLE_ROAD_HALF, distance)
 	return x >= sv + left and x <= sv + right
+
+
+func _paired(side: float, delta: float, offset: float) -> void:
+	var term := _terminal()
+	term.town.plaza = preload("res://scripts/map/terminal_junction.gd").new()
+	var sv := side * 30
+	term.town.slips.append(MapData.Slip.new())
+	term.town.slips[0].v = sv
+	term.slip_ramps[0].free()
+	term.slip_ramps[0] = null
+	var inside := TerminalLane.new(side * offset)
+	var outside := TerminalLane.new(side * 30.3)
+	term.lanes = {1: [inside, outside]}
+	var truck := _park(term, inside, "tractor_day")
+	outside.stop_line = Apron.head_margin(term, outside)
+	var car := _park(term, outside, "minivan_modern")
+	truck.drive(term.boarding_path(truck, 0))
+	var clear := true
+	var rail := true
+	for tick in ceili(10 / delta):
+		if truck.path.is_empty():
+			break
+		truck.advance_service(delta)
+		clear = clear and not Contacts.surfaces_intersect(truck, car)
+		rail = rail and _inside_rail(term, truck, sv)
+	_expect(clear and rail and truck.path.is_empty(), "Keep the trailer clear at a paired slip")
+	term.sim.free()

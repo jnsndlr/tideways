@@ -70,11 +70,17 @@ func _set_column(key: String, heading: String, value: String, detail: String) ->
 
 func refresh(term: Terminal, sim: Simulation) -> void:
 	var queue := term.queue_summary()
+	var pending := term.admissions.waiting.size()
+	var detail_wait := (
+		"Wait: %d min" % roundi(term.avg_wait) if term.has_service() else "No scheduled service"
+	)
+	if pending > 0:
+		detail_wait += " · %d truck%s pending" % [pending, "" if pending == 1 else "s"]
 	_set_column(
 		"terminal",
 		term.town.name.to_upper() + " TERMINAL",
 		"Queue: %d cars · %d walk-ons" % [queue.waiting, term.passengers_queued()],
-		"Wait: %d min" % roundi(term.avg_wait) if term.has_service() else "No scheduled service"
+		detail_wait
 	)
 	var nd := term.next_departure()
 	var f: Ferry = nd[1]

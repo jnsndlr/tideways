@@ -1,5 +1,6 @@
 extends "res://tests/rule_test_case.gd"
 
+const Windows = preload("res://tests/traffic/junction_windows.gd")
 const ContactSamples := preload("res://tests/traffic/vehicle_contact_samples.gd")
 
 
@@ -37,6 +38,7 @@ func run() -> void:
 	trailer.position = Vector3(4.4, 0.2, 5.3)
 	trailer.rotation.y = 0.4
 	check(ContactSamples.surfaces_intersect(first, second), "Detect a rotated trailer body")
+	_check_windows(first, second)
 	trailer.hide()
 	check(not ContactSamples.surfaces_intersect(first, second), "Skip hidden geometry")
 	first.free()
@@ -49,3 +51,25 @@ func _box(vehicle: Vehicle) -> MeshInstance3D:
 	part.mesh = BoxMesh.new()
 	vehicle.add_child(part)
 	return part
+
+
+func _check_windows(first: Vehicle, second: Vehicle) -> void:
+	var windows := Windows.new()
+	var cars: Array[Vehicle] = [first, second]
+	first.position = Windows.SITES["Bramble Bay canopy"]
+	second.position = first.position
+	windows.inspect(5259, cars)
+	check(windows.observations == 1, "Detect a mesh hit between five-frame samples")
+	windows.inspect(5280, cars)
+	check(windows.frames == 1, "Stop at the end of the window")
+	check(not windows.covered(), "One busy site cannot satisfy full coverage")
+	var empty := Windows.new()
+	for frame in 6000:
+		empty.inspect(frame, [])
+	check(empty.frames == 530 and not empty.covered(), "No traffic cannot pass the diagnostic")
+	for interval: Vector2i in Windows.WINDOWS:
+		check(Windows.active(interval.x) and Windows.active(interval.y), "Include both endpoints")
+		check(
+			not Windows.active(interval.x - 1) and not Windows.active(interval.y + 1),
+			"Exclude adjacent frames"
+		)

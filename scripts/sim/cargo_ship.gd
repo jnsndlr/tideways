@@ -175,7 +175,7 @@ func wants_to_move() -> bool:
 
 
 func ahead(d: float) -> Vector2:
-	return path.sample(s + d) + starboard(path.tangent(s + d, 4.5)) * dodge_at(d)
+	return rail_ahead(path, s, d, 4.5)
 
 
 func can_dodge() -> bool:

@@ -346,20 +346,6 @@ static func _corner(a: Vector3, da: Vector3, b: Vector3, db: Vector3) -> PackedV
 	return out
 
 
-## How far out along each arm its street must stop so neighbouring streets' full
-## widths clear each other: sharper angles push the mouth further out.
-static func junction_reach(arms: Array[Vector3]) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	for i in arms.size():
-		var tightest := PI
-		for j in arms.size():
-			if j != i:
-				tightest = minf(tightest, acos(clampf(arms[i].dot(arms[j]), -1.0, 1.0)))
-		var need := HALF / tan(maxf(tightest, 0.2) * 0.5) if tightest < PI * 0.5 else HALF
-		out.append(clampf(need + 1.0, HALF + 1.0, 30.0))
-	return out
-
-
 static func ticket_approach(
 	mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town, white: Color
 ) -> void:
