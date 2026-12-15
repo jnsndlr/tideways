@@ -1,6 +1,7 @@
 extends "res://tests/rule_test_case.gd"
 ## Inventory of regular and compact entrances. A complete set of movements
 ## still needs vehicle sweeps and rendered checks before rollout.
+const Layouts = preload("res://tests/support/plaza_layouts.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 var branches := 0
@@ -13,27 +14,9 @@ func _initialize() -> void:
 
 func run() -> void:
 	var sites := 0
-	var layouts: Array[String] = [
-		"123",
-		"opening",
-		"full-network",
-		"lane_sharing",
-		"shared_slip",
-		"slip_move",
-		"tie_up_pier",
-		"two_boats",
-		"mission_sandbox",
-		"mission_trial",
-		"7",
-		"42",
-		"32395",
-		"4242",
-		"777",
-		"121"
-	]
-	for label in layouts:
+	for label in Layouts.LAYOUTS:
 		var generator := MapGenerator.new()
-		var region := _region(label, generator)
+		var region := Layouts.region(label, generator)
 		await TownOpening.prepare_without_scenery(region, generator.terrain)
 		var docks := region.dock_towns()
 		check(not docks.is_empty(), "No dock sites in " + label)
@@ -91,15 +74,3 @@ static func _follows(route: PackedVector3Array, line: PackedVector3Array, exit: 
 		return false
 	var first := 0 if exit else route.size() - line.size()
 	return route.slice(first, first + line.size()) == line
-
-
-func _region(label: String, generator: MapGenerator) -> MapData:
-	if label.is_valid_int():
-		seed(int(label))
-		return generator.generate(int(label))
-	var plan: RegionPlan
-	if label != "full-network":
-		plan = Scenario.load_file("res://maps/%s.json" % label).region_plan()
-	generator.route_cache_path = "res://maps/routes/main_story-%s.json" % label
-	generator.town_lots_cache_path = "user://plaza-audit-%s.bin" % label
-	return generator.generate_from(MapLayout.load_file(MapLayout.MAIN_STORY), plan)

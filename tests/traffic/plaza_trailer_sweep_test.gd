@@ -1,4 +1,7 @@
 extends SceneTree
+## The nightly sample stays small. Pass -- --all-sites for every authored
+## layout and seed with actual schedules, including newly opened docks.
+const Layouts = preload("res://tests/support/plaza_layouts.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Choice = preload("res://scripts/sim/plaza_attendant.gd")
 var runs := 0
@@ -16,49 +19,87 @@ func _initialize() -> void:
 
 func run() -> void:
 	root.add_child(frame)
-	for key in [123, 777, 121, 32395]:
-		seed(key)
-		var gen := MapGenerator.new()
-		var region := gen.generate(key)
-		await TownOpening.prepare_without_scenery(region, gen.terrain)
+	var sites := 0
+	var full := "--all-sites" in OS.get_cmdline_user_args()
+	var sample: Array[String] = ["123", "777", "121", "32395", "7"]
+	for label in Layouts.LAYOUTS if full else sample:
+		var generator := MapGenerator.new()
+		var region := Layouts.region(label, generator)
+		await TownOpening.prepare_without_scenery(region, generator.terrain)
+		var sim: Simulation
+		if full:
+			sim = Simulation.new(VehicleFactory.create, false, false)
+			root.add_child(sim)
+			await sim.setup(region, generator.terrain, Layouts.scenario(label))
 		for town in region.dock_towns():
-			if town.name not in ["Bramble Bay", "Driftwood", "Madrona", "Westcove", "Northpoint"]:
+			if not full and not _sample_site(label, town.name):
 				continue
-			var term := Terminal.new()
-			term.town = town
-			term.transform = town.terminal_xform()
-			frame.add_child(term)
+			sites += 1
 			var dests: Array[int] = []
-			for i in maxi(1, town.route_ids().size()):
-				dests.append(i)
-			term.build_lanes(dests)
-			audit(term, key)
-			if term.can_stage_construction():
-				for i in town.construction_staging_lanes:
-					term.staging_lanes.append(term.lanes[dests[0]][i])
-				audit(term, key)
-			# Force a reader change by temporarily closing the aligned lane.
-			# This supplements the construction crew's actual outer-lane closures.
-			term.staging_lanes.clear()
-			if town.name == "Bramble Bay" and key == 123:
-				for v in Plan.service_gates(term.lanes.values(), []):
-					term.staging_lanes.append(term.lane_at_offset(v))
-				shifted += 1
-				audit(term, key)
-			term.free()
+			if full:
+				var live: Terminal = sim.terminals.get(town.id)
+				if not live:
+					live = sim.open_terminal(town)
+				if not live:
+					push_error("Missing terminal: " + label + "/" + town.name)
+					failed += 1
+					continue
+				dests = live.lane_keys()
+			else:
+				dests = town.route_ids()
+			_sweep_site(town, label, dests)
+		if sim:
+			sim.free()
+		print("DONE ", label, " ", sites, " failures ", failed)
+		await process_frame
 	frame.free()
 	print("SWEEPS ", runs, " failures ", failed, " rear ", rear)
-	var passed := failed == 0 and rear >= 0 and is_finite(rear) and runs == 2000 and shifted > 0
+	var covered := sites == 173 if full else runs == 2080
+	var passed := failed == 0 and rear >= 0 and is_finite(rear) and covered and shifted > 0
 	if passed:
 		print("TEST PASSED")
 	quit(0 if passed else 1)
 
 
-func audit(term: Terminal, key: int) -> void:
+func _sample_site(label: String, town: String) -> bool:
+	if label == "7":
+		return town == "Fox Island"
+	return town in ["Bramble Bay", "Driftwood", "Madrona", "Westcove", "Northpoint"]
+
+
+## Empty copies keep a prefilled queue from rejecting a legal assignment.
+func _sweep_site(town: MapData.Town, label: String, dests: Array[int]) -> void:
+	var term := Terminal.new()
+	term.town = town
+	term.transform = town.terminal_xform()
+	frame.add_child(term)
+	term.build_lanes(dests)
+	audit(term, label)
+	if term.site_lanes.is_empty() and term.can_stage_construction():
+		for i in town.construction_staging_lanes:
+			term.staging_lanes.append(term.lanes[term.lane_keys()[0]][i])
+		audit(term, label)
+	# Force a reader change by temporarily closing the aligned lane.
+	# This supplements the construction crew's actual outer-lane closures.
+	term.staging_lanes.clear()
+	if town.name == "Bramble Bay" and label == "123":
+		for v in Plan.service_gates(term.lanes.values(), []):
+			term.staging_lanes.append(term.lane_at_offset(v))
+		shifted += 1
+		audit(term, label)
+	term.free()
+
+
+func audit(term: Terminal, key: String) -> void:
 	var groups := term.lanes.values()
 	var plan := Plan.new()
 	plan.build_for_town(term.town, Plan.service_gates(groups, term.staging_lanes))
-	if plan.movements.is_empty() or plan.gates.size() != groups.size():
+	if (
+		plan.movements.is_empty()
+		or plan.gates.size() != groups.size()
+		or not plan.short_arms.is_empty()
+	):
+		print("MISSING ", key, " ", term.town.name, " ", plan.gates, " ", groups.size())
 		failed += 1
 		return
 	var start := runs

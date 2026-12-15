@@ -5,6 +5,7 @@ extends RefCounted
 const MIN_TURN_DEPTH := 10.0
 const SETBACK := 28.0
 const BOOTH_STRAIGHT := 16.0
+const TRAILER_RUNOUT := 8.0
 const SAMPLES := 32
 const HALF_LANE := Layout.EXIT_V
 ## Centre the approach between the island and the adjacent canopy support.
@@ -247,9 +248,12 @@ func _add_arm(index: int, line: PackedVector3Array, entrance: Vector3, axis: Vec
 					points.insert(0, entrance + axis * d + lateral * x)
 			else:
 				var target: Vector3 = entrance + lateral * gates[lane]
-				points = _transition(
-					start, toward, target, axis, minf(BOOTH_STRAIGHT, depth - MIN_TURN_DEPTH)
-				)
+				var straight := minf(BOOTH_STRAIGHT, depth - MIN_TURN_DEPTH)
+				# A street approaching from inside the square has already used
+				# some turn depth. Align earlier so a long tail clears the queue.
+				if (target - start).dot(axis) < MIN_TURN_DEPTH:
+					straight = maxf(straight, TRAILER_RUNOUT)
+				points = _transition(start, toward, target, axis, straight)
 			movements.append(Movement.new(index, lane, points))
 		return
 
