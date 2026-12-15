@@ -1,0 +1,1720 @@
+TOWN|123|Bramble Bay|33|11
+TOWN|123|Driftwood|33|11
+TOWN|123|Lumber Bay|33|11
+TOWN|123|Northpoint|30|10
+TOWN|123|Sunset Point|33|11
+TOWN|123|Tern Island|33|11
+TOWN|32395|Alder Cove|3|1
+TOWN|32395|Fox Island|33|11
+TOWN|32395|Heron Key|36|12
+TOWN|32395|Lumber Bay|30|10
+TOWN|32395|Northpoint|30|10
+TOWN|32395|Sunset Point|30|10
+TOWN|32395|Westcove|33|11
+TOWN|42|Bramble Bay|30|10
+TOWN|42|Fox Island|33|11
+TOWN|42|Heron Key|33|11
+TOWN|42|Orca Point|30|10
+TOWN|42|Stillwater|33|11
+TOWN|42|Tern Island|3|1
+TOWN|4242|Cedar Island|33|11
+TOWN|4242|Driftwood|33|11
+TOWN|4242|Fox Island|30|10
+TOWN|4242|Lumber Bay|36|12
+TOWN|4242|Northpoint|36|12
+TOWN|4242|Seaglass Isle|30|10
+TOWN|4242|Tern Island|30|10
+TOWN|7|Bramble Bay|30|10
+TOWN|7|Fox Island|33|11
+TOWN|7|Heron Key|33|11
+TOWN|7|Kelp Harbor|30|10
+TOWN|7|Lumber Bay|3|1
+TOWN|7|Madrona|30|10
+TOWN|7|Pinehurst|30|10
+TOWN|7|Tern Island|33|11
+TOWN|777|Bramble Bay|33|11
+TOWN|777|Driftwood|3|1
+TOWN|777|Gull Rock|30|10
+TOWN|777|Lumber Bay|33|11
+TOWN|777|Madrona|30|10
+TOWN|777|Orca Point|33|11
+TOWN|777|Tern Island|33|11
+TOWN|opening|Bellweather|30|10
+TOWN|opening|Cattle Head Point|30|10
+TOWN|opening|Cordova|30|10
+TOWN|opening|Driftwood|36|12
+TOWN|opening|Eastdale|30|10
+TOWN|opening|Gullhaven|33|11
+TOWN|opening|Iron Head|30|10
+TOWN|opening|Pinewater|30|10
+TOWN|opening|Port Rosario|30|10
+TOWN|opening|Port Two Tree|33|11
+TOWN|opening|Squak Harbor|30|10
+TOWN|opening|Thursday Cove|30|10
+TOWN|opening|Westsound|30|10
+TOWN|opening|Wingtip Point|36|12
+SHORT|777|Bramble Bay|34|-|-
+PATH|123|Bramble Bay|default|in|-260,18,-239|9,10,11
+PATH|123|Bramble Bay|default|in|-291,18,-347|15,16,17
+PATH|123|Bramble Bay|default|in|-372,19,-297|0,1,2,3,4,5,6,7,8,12,13,14,24,25,26,30,31,32
+PATH|123|Bramble Bay|default|in|-465,9,-280|18,21,27
+PATH|123|Bramble Bay|default|in|-471,9,-279|20,23,29
+PATH|123|Bramble Bay|pilot|in|-260,18,-239|9,10,11
+PATH|123|Bramble Bay|pilot|in|-291,18,-347|15,16,17
+PATH|123|Bramble Bay|pilot|in|-372,19,-297|0,1,2,3,4,5,6,7,8,12,13,14,24,25,26,30,31,32
+PATH|123|Bramble Bay|service|in|-260,18,-239|9,10,11
+PATH|123|Bramble Bay|service|in|-291,18,-347|15,16,17
+PATH|123|Bramble Bay|service|in|-372,19,-297|0,1,2,3,4,5,6,7,8,12,13,14,24,25,26,30,31,32
+PATH|123|Driftwood|default|in|-1921,4,1924|18,19,20
+PATH|123|Driftwood|default|in|-1938,31,1735|15,16,17
+PATH|123|Driftwood|default|in|-1971,8,1912|0,1,2,3,4,5,6,7,8,9,10,11,21,22,23,24,25,26,27,28,29,30,31,32
+PATH|123|Driftwood|pilot|in|-1921,4,1924|18,19,20
+PATH|123|Driftwood|pilot|in|-1938,31,1735|15,16,17
+PATH|123|Driftwood|pilot|in|-1971,8,1912|0,1,2,3,4,5,6,7,8,9,10,11,21,22,23,24,25,26,27,28,29,30,31,32
+PATH|123|Driftwood|service|in|-1921,4,1924|18,19,20
+PATH|123|Driftwood|service|in|-1938,31,1735|15,16,17
+PATH|123|Driftwood|service|in|-1971,8,1912|0,1,2,3,4,5,6,7,8,9,10,11,21,22,23,24,25,26,27,28,29,30,31,32
+PATH|123|Lumber Bay|default|in|-400,13,1583|0,1,2,6,7,8,12,13,14
+PATH|123|Lumber Bay|default|in|-447,14,1969|30,31,32
+PATH|123|Lumber Bay|default|in|-562,9,1522|27,28,29
+PATH|123|Lumber Bay|default|in|-622,7,1601|18,19,20
+PATH|123|Lumber Bay|pilot|in|-400,13,1583|0,1,2,6,7,8,12,13,14
+PATH|123|Lumber Bay|pilot|in|-447,14,1969|30,31,32
+PATH|123|Lumber Bay|pilot|in|-562,9,1522|27,28,29
+PATH|123|Lumber Bay|pilot|in|-622,7,1601|18,19,20
+PATH|123|Lumber Bay|service|in|-400,13,1583|0,1,2,6,7,8,12,13,14
+PATH|123|Lumber Bay|service|in|-447,14,1969|30,31,32
+PATH|123|Lumber Bay|service|in|-562,9,1522|27,28,29
+PATH|123|Lumber Bay|service|in|-622,7,1601|18,19,20
+PATH|123|Northpoint|default|in|-1806,27,61|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+PATH|123|Northpoint|default|in|-2012,4,277|15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+PATH|123|Northpoint|default|out|-2008,4,276|7,9
+PATH|123|Northpoint|pilot|in|-1806,27,61|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+PATH|123|Northpoint|service|in|-1806,27,61|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+PATH|123|Sunset Point|default|in|-1353,14,-1439|6,7,8
+PATH|123|Sunset Point|default|in|-1441,9,-1403|24,25,26
+PATH|123|Sunset Point|default|in|-1515,9,-1352|3,4,5,9,10,11,12,13,14,18,19,20,30,31,32
+PATH|123|Sunset Point|default|in|-1610,12,-1325|15,16,17
+PATH|123|Sunset Point|default|in|-1637,18,-1235|0,1,2
+PATH|123|Sunset Point|pilot|in|-1353,14,-1439|6,7,8
+PATH|123|Sunset Point|pilot|in|-1441,9,-1403|24,25,26
+PATH|123|Sunset Point|pilot|in|-1515,9,-1352|3,4,5,9,10,11,12,13,14,18,19,20,30,31,32
+PATH|123|Sunset Point|pilot|in|-1610,12,-1325|15,16,17
+PATH|123|Sunset Point|pilot|in|-1637,18,-1235|0,1,2
+PATH|123|Sunset Point|service|in|-1353,14,-1439|6,7,8
+PATH|123|Sunset Point|service|in|-1441,9,-1403|24,25,26
+PATH|123|Sunset Point|service|in|-1515,9,-1352|3,4,5,9,10,11,12,13,14,18,19,20,30,31,32
+PATH|123|Sunset Point|service|in|-1610,12,-1325|15,16,17
+PATH|123|Sunset Point|service|in|-1637,18,-1235|0,1,2
+PATH|123|Tern Island|default|in|183,13,-1459|12,13,14,21,22,23
+PATH|123|Tern Island|default|in|360,10,-1381|18,19,20,24,25,26,27,28,29
+PATH|123|Tern Island|default|in|403,4,-1306|5,8,17
+PATH|123|Tern Island|default|in|403,4,-1307|3,4,6,7,15,16
+PATH|123|Tern Island|default|in|548,17,-1193|0,1,2,9,10,11
+PATH|123|Tern Island|default|in|856,10,-1155|30,31,32
+PATH|123|Tern Island|pilot|in|183,13,-1459|12,13,14,21,22,23
+PATH|123|Tern Island|pilot|in|360,10,-1381|18,19,20,24,25,26,27,28,29
+PATH|123|Tern Island|pilot|in|548,17,-1193|0,1,2,9,10,11
+PATH|123|Tern Island|pilot|in|856,10,-1155|30,31,32
+PATH|123|Tern Island|service|in|183,13,-1459|12,13,14,21,22,23
+PATH|123|Tern Island|service|in|360,10,-1381|18,19,20,24,25,26,27,28,29
+PATH|123|Tern Island|service|in|548,17,-1193|0,1,2,9,10,11
+PATH|123|Tern Island|service|in|856,10,-1155|30,31,32
+PATH|32395|Fox Island|default|in|-140,6,1736|6,7,8
+PATH|32395|Fox Island|default|in|-318,13,1900|12,13,14
+PATH|32395|Fox Island|default|in|-373,13,1600|30,31,32
+PATH|32395|Fox Island|default|in|2,10,1852|0,1,2,3,4,5
+PATH|32395|Fox Island|pilot|in|-140,6,1736|6,7,8
+PATH|32395|Fox Island|pilot|in|-318,13,1900|12,13,14
+PATH|32395|Fox Island|pilot|in|-373,13,1600|30,31,32
+PATH|32395|Fox Island|pilot|in|2,10,1852|0,1,2,3,4,5
+PATH|32395|Fox Island|service|in|-140,6,1736|6,7,8
+PATH|32395|Fox Island|service|in|-318,13,1900|12,13,14
+PATH|32395|Fox Island|service|in|-373,13,1600|30,31,32
+PATH|32395|Fox Island|service|in|2,10,1852|0,1,2,3,4,5
+PATH|32395|Heron Key|default|in|1392,3,1192|3,5,6,8,9,11,12,14,18,20,24,26,27,29
+PATH|32395|Heron Key|default|in|1560,17,1208|15,16,17
+PATH|32395|Heron Key|default|in|1607,12,669|33,34,35
+PATH|32395|Heron Key|default|in|1634,22,1069|0,1,2,21,22,23,30,31,32
+PATH|32395|Heron Key|pilot|in|1560,17,1208|15,16,17
+PATH|32395|Heron Key|pilot|in|1607,12,669|33,34,35
+PATH|32395|Heron Key|pilot|in|1634,22,1069|0,1,2,21,22,23,30,31,32
+PATH|32395|Heron Key|service|in|1560,17,1208|15,16,17
+PATH|32395|Heron Key|service|in|1607,12,669|33,34,35
+PATH|32395|Heron Key|service|in|1634,22,1069|0,1,2,21,22,23,30,31,32
+PATH|32395|Northpoint|default|in|-72,13,-2109|3,4,5,9,10,11,12,13,14
+PATH|32395|Northpoint|default|in|20,3,-2008|2,8,17,20,23,26,29
+PATH|32395|Northpoint|pilot|in|-72,13,-2109|3,4,5,9,10,11,12,13,14
+PATH|32395|Northpoint|service|in|-72,13,-2109|3,4,5,9,10,11,12,13,14
+PATH|32395|Sunset Point|default|in|-1094,14,-1472|0,1,2,3,4,5,9,10,11,15,16,17
+PATH|32395|Sunset Point|default|in|-1136,17,-1385|6,7,8,12,13,14,24,25,26
+PATH|32395|Sunset Point|default|in|-917,5,-1527|20,23,29
+PATH|32395|Sunset Point|default|in|-918,5,-1527|18,19,21,22,27,28
+PATH|32395|Sunset Point|pilot|in|-1094,14,-1472|0,1,2,3,4,5,9,10,11,15,16,17
+PATH|32395|Sunset Point|pilot|in|-1136,17,-1385|6,7,8,12,13,14,24,25,26
+PATH|32395|Sunset Point|service|in|-1094,14,-1472|0,1,2,3,4,5,9,10,11,15,16,17
+PATH|32395|Sunset Point|service|in|-1136,17,-1385|6,7,8,12,13,14,24,25,26
+PATH|32395|Westcove|default|in|247,16,-341|0,1,2,18,19,20,30,31,32
+PATH|32395|Westcove|default|in|252,13,-532|3,4,5
+PATH|32395|Westcove|default|in|309,18,-411|15,16,17,21,22,23,24,25,26,27,28,29
+PATH|32395|Westcove|default|in|406,21,-465|9,10,11
+PATH|32395|Westcove|default|in|463,23,-438|6,7,8,12,13,14
+PATH|32395|Westcove|pilot|in|247,16,-341|0,1,2,18,19,20,30,31,32
+PATH|32395|Westcove|pilot|in|252,13,-532|3,4,5
+PATH|32395|Westcove|pilot|in|309,18,-411|15,16,17,21,22,23,24,25,26,27,28,29
+PATH|32395|Westcove|pilot|in|406,21,-465|9,10,11
+PATH|32395|Westcove|pilot|in|463,23,-438|6,7,8,12,13,14
+PATH|32395|Westcove|service|in|247,16,-341|0,1,2,18,19,20,30,31,32
+PATH|32395|Westcove|service|in|252,13,-532|3,4,5
+PATH|32395|Westcove|service|in|309,18,-411|15,16,17,21,22,23,24,25,26,27,28,29
+PATH|32395|Westcove|service|in|406,21,-465|9,10,11
+PATH|32395|Westcove|service|in|463,23,-438|6,7,8,12,13,14
+PATH|42|Bramble Bay|default|in|-1663,19,1489|21,22,23,24,25,26
+PATH|42|Bramble Bay|default|in|-1832,9,1537|1,2,4,5,7,8,10,11,13,14,16,17,19,20,28,29
+PATH|42|Bramble Bay|default|out|-1760,15,1534|0,1,2,3,4,5,6
+PATH|42|Bramble Bay|pilot|in|-1663,19,1489|21,22,23,24,25,26
+PATH|42|Bramble Bay|pilot|out|-1760,15,1534|0,1,2,3,4,5,6
+PATH|42|Bramble Bay|service|in|-1663,19,1489|21,22,23,24,25,26
+PATH|42|Bramble Bay|service|out|-1760,15,1534|0,1,2,3,4,5,6
+PATH|42|Fox Island|default|in|120,21,1393|6,7,8,30,31,32
+PATH|42|Fox Island|default|in|242,10,1216|0,1,2,12,13,14,18,19,20,27,28,29
+PATH|42|Fox Island|default|in|323,4,1187|3,4,5,9,10,11,15,16,17,21,22,23,24,25,26
+PATH|42|Fox Island|default|out|260,8,1204|8
+PATH|42|Fox Island|pilot|in|120,21,1393|6,7,8,30,31,32
+PATH|42|Fox Island|pilot|in|242,10,1216|0,1,2,12,13,14,18,19,20,27,28,29
+PATH|42|Fox Island|pilot|out|260,8,1204|8
+PATH|42|Fox Island|service|in|120,21,1393|6,7,8,30,31,32
+PATH|42|Fox Island|service|in|242,10,1216|0,1,2,12,13,14,18,19,20,27,28,29
+PATH|42|Fox Island|service|out|260,8,1204|8
+PATH|42|Heron Key|default|in|1679,9,1582|0,1,2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+PATH|42|Heron Key|default|in|1727,27,1634|3,4,5
+PATH|42|Heron Key|default|in|1973,15,1510|6,7,8,30,31,32
+PATH|42|Heron Key|pilot|in|1727,27,1634|3,4,5
+PATH|42|Heron Key|pilot|in|1973,15,1510|6,7,8,30,31,32
+PATH|42|Heron Key|service|in|1727,27,1634|3,4,5
+PATH|42|Heron Key|service|in|1973,15,1510|6,7,8,30,31,32
+PATH|42|Orca Point|default|in|-1639,3,423|0,6,9,10,11,12,18,21,24,25,26
+PATH|42|Orca Point|default|in|-1675,8,466|1,2,3,4,5,7,8,13,14,15,16,17,19,20,22,23,27,28,29
+PATH|42|Orca Point|default|out|-1673,8,456|1,5,9
+PATH|42|Orca Point|pilot|out|-1673,8,456|1,5,9
+PATH|42|Orca Point|service|out|-1673,8,456|1,5,9
+PATH|42|Stillwater|default|in|-788,16,-1223|18,19,20
+PATH|42|Stillwater|default|in|-788,9,-1068|24,25,26
+PATH|42|Stillwater|default|out|-675,13,-1063|0,1,2,3,4,9,10
+PATH|42|Stillwater|pilot|in|-788,16,-1223|18,19,20
+PATH|42|Stillwater|pilot|in|-788,9,-1068|24,25,26
+PATH|42|Stillwater|pilot|out|-675,13,-1063|0,1,2,3,4,9,10
+PATH|42|Stillwater|service|in|-788,16,-1223|18,19,20
+PATH|42|Stillwater|service|in|-788,9,-1068|24,25,26
+PATH|42|Stillwater|service|out|-675,13,-1063|0,1,2,3,4,9,10
+PATH|4242|Cedar Island|default|in|-582,10,901|30,31,32
+PATH|4242|Cedar Island|default|in|-808,14,614|0,1,2,3,4,5,6,7,8,15,16,17,18,19,20
+PATH|4242|Cedar Island|default|in|-832,4,642|9,10,11,21,22,23,27,28,29
+PATH|4242|Cedar Island|default|in|-865,24,410|12,13,14,24,25,26
+PATH|4242|Cedar Island|default|out|-905,22,460|4,8
+PATH|4242|Cedar Island|pilot|in|-582,10,901|30,31,32
+PATH|4242|Cedar Island|pilot|in|-808,14,614|0,1,2,3,4,5,6,7,8,15,16,17,18,19,20
+PATH|4242|Cedar Island|pilot|in|-865,24,410|12,13,14,24,25,26
+PATH|4242|Cedar Island|pilot|out|-876,9,614|0,1,2,3,4,5,6,7,8,9,10
+PATH|4242|Cedar Island|service|in|-582,10,901|30,31,32
+PATH|4242|Cedar Island|service|in|-808,14,614|0,1,2,3,4,5,6,7,8,15,16,17,18,19,20
+PATH|4242|Cedar Island|service|in|-865,24,410|12,13,14,24,25,26
+PATH|4242|Cedar Island|service|out|-876,9,614|0,1,2,3,4,5,6,7,8,9,10
+PATH|4242|Driftwood|default|in|282,12,-368|12,13,14,18,19,20,30,31,32
+PATH|4242|Driftwood|default|in|397,20,-335|21,22,23,24,25,26
+PATH|4242|Driftwood|default|in|424,7,-137|0,3,6,9,15,27
+PATH|4242|Driftwood|default|in|425,7,-136|1,2,4,5,7,8,10,11,16,17,28,29
+PATH|4242|Driftwood|pilot|in|282,12,-368|12,13,14,18,19,20,30,31,32
+PATH|4242|Driftwood|pilot|in|397,20,-335|21,22,23,24,25,26
+PATH|4242|Driftwood|service|in|282,12,-368|12,13,14,18,19,20,30,31,32
+PATH|4242|Driftwood|service|in|397,20,-335|21,22,23,24,25,26
+PATH|4242|Fox Island|default|in|-1410,3,-1509|21,22,23
+PATH|4242|Fox Island|default|in|-1526,14,-1503|12,13,14
+PATH|4242|Fox Island|pilot|in|-1526,14,-1503|12,13,14
+PATH|4242|Fox Island|service|in|-1526,14,-1503|12,13,14
+PATH|4242|Lumber Bay|default|in|1041,17,1985|30,31,32
+PATH|4242|Lumber Bay|default|in|1158,16,2005|33,34,35
+PATH|4242|Lumber Bay|default|in|545,4,1827|18,19,20,21,22,23,27,28,29
+PATH|4242|Lumber Bay|default|in|551,5,1838|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17
+PATH|4242|Lumber Bay|default|in|764,18,1847|24,25,26
+PATH|4242|Lumber Bay|pilot|in|1041,17,1985|30,31,32
+PATH|4242|Lumber Bay|pilot|in|1158,16,2005|33,34,35
+PATH|4242|Lumber Bay|pilot|in|764,18,1847|24,25,26
+PATH|4242|Lumber Bay|service|in|1041,17,1985|30,31,32
+PATH|4242|Lumber Bay|service|in|1158,16,2005|33,34,35
+PATH|4242|Lumber Bay|service|in|764,18,1847|24,25,26
+PATH|4242|Northpoint|default|in|-1407,17,1901|0,1,2,30,31,32
+PATH|4242|Northpoint|default|in|-1425,25,2038|33,34,35
+PATH|4242|Northpoint|default|in|-1500,22,1911|18,19,20
+PATH|4242|Northpoint|default|in|-1594,21,1916|3,4,5,6,7,8,9,10,11
+PATH|4242|Northpoint|default|in|-1654,11,1814|21,22,23
+PATH|4242|Northpoint|default|in|-1710,4,1727|26
+PATH|4242|Northpoint|default|in|-1710,4,1728|24
+PATH|4242|Northpoint|default|in|-1731,9,1777|12,13,14,15,16,17,27,28,29
+PATH|4242|Northpoint|pilot|in|-1407,17,1901|0,1,2,30,31,32
+PATH|4242|Northpoint|pilot|in|-1425,25,2038|33,34,35
+PATH|4242|Northpoint|pilot|in|-1500,22,1911|18,19,20
+PATH|4242|Northpoint|pilot|in|-1594,21,1916|3,4,5,6,7,8,9,10,11
+PATH|4242|Northpoint|pilot|in|-1654,11,1814|21,22,23
+PATH|4242|Northpoint|pilot|in|-1731,9,1777|12,13,14,15,16,17,27,28,29
+PATH|4242|Northpoint|service|in|-1407,17,1901|0,1,2,30,31,32
+PATH|4242|Northpoint|service|in|-1425,25,2038|33,34,35
+PATH|4242|Northpoint|service|in|-1500,22,1911|18,19,20
+PATH|4242|Northpoint|service|in|-1594,21,1916|3,4,5,6,7,8,9,10,11
+PATH|4242|Northpoint|service|in|-1654,11,1814|21,22,23
+PATH|4242|Northpoint|service|in|-1731,9,1777|12,13,14,15,16,17,27,28,29
+PATH|4242|Seaglass Isle|default|in|744,27,-1874|0,1,2,3,4,5,6,7,8,9,10,11
+PATH|4242|Seaglass Isle|default|in|800,20,-1722|12,13,14,15,16,17,21,22,23,27,28,29
+PATH|4242|Seaglass Isle|default|in|831,17,-1852|24,25,26
+PATH|4242|Seaglass Isle|default|out|743,26,-1850|8
+PATH|4242|Seaglass Isle|pilot|in|744,27,-1874|0,1,2,3,4,5,6,7,8,9,10,11
+PATH|4242|Seaglass Isle|pilot|in|800,20,-1722|12,13,14,15,16,17,21,22,23,27,28,29
+PATH|4242|Seaglass Isle|pilot|in|831,17,-1852|24,25,26
+PATH|4242|Seaglass Isle|pilot|out|743,26,-1850|8
+PATH|4242|Seaglass Isle|service|in|744,27,-1874|0,1,2,3,4,5,6,7,8,9,10,11
+PATH|4242|Seaglass Isle|service|in|800,20,-1722|12,13,14,15,16,17,21,22,23,27,28,29
+PATH|4242|Seaglass Isle|service|in|831,17,-1852|24,25,26
+PATH|4242|Seaglass Isle|service|out|743,26,-1850|8
+PATH|4242|Tern Island|default|in|1948,4,-287|16,17
+PATH|4242|Tern Island|default|in|1949,3,-285|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+PATH|4242|Tern Island|default|in|1949,4,-288|15
+PATH|4242|Tern Island|pilot|in|1953,6,-255|2,5,8,11,14,20,23,26,29
+PATH|4242|Tern Island|service|in|1953,6,-255|2,5,8,11,14,20,23,26,29
+PATH|7|Bramble Bay|default|in|-395,19,-468|15,16,17
+PATH|7|Bramble Bay|default|in|-575,3,-417|0,1,3,4,6,7,9,10,12,13,18,19,21,22,24,25,27,28
+PATH|7|Bramble Bay|default|in|-576,3,-417|2,5,8,11,14,20,23,26,29
+PATH|7|Bramble Bay|pilot|in|-395,19,-468|15,16,17
+PATH|7|Bramble Bay|service|in|-395,19,-468|15,16,17
+PATH|7|Fox Island|default|in|1854,10,267|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,21,22,23,24,25,26,27,28,29
+PATH|7|Fox Island|default|in|2077,14,154|9,10,11,18,19,20,30,31,32
+PATH|7|Fox Island|pilot|in|2077,14,154|9,10,11,18,19,20,30,31,32
+PATH|7|Fox Island|service|in|2077,14,154|9,10,11,18,19,20,30,31,32
+PATH|7|Heron Key|default|in|540,13,1820|12,13,14,18,19,20
+PATH|7|Heron Key|default|in|556,15,2095|30,31,32
+PATH|7|Heron Key|default|in|605,17,1821|15,16,17
+PATH|7|Heron Key|default|in|622,17,1646|0,1,2,3,4,5,9,10,11
+PATH|7|Heron Key|pilot|in|540,13,1820|12,13,14,18,19,20
+PATH|7|Heron Key|pilot|in|556,15,2095|30,31,32
+PATH|7|Heron Key|pilot|in|605,17,1821|15,16,17
+PATH|7|Heron Key|pilot|in|622,17,1646|0,1,2,3,4,5,9,10,11
+PATH|7|Heron Key|service|in|540,13,1820|12,13,14,18,19,20
+PATH|7|Heron Key|service|in|556,15,2095|30,31,32
+PATH|7|Heron Key|service|in|605,17,1821|15,16,17
+PATH|7|Heron Key|service|in|622,17,1646|0,1,2,3,4,5,9,10,11
+PATH|7|Kelp Harbor|default|in|1158,24,-1172|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+PATH|7|Kelp Harbor|default|in|1266,20,-1179|18,19,20
+PATH|7|Kelp Harbor|default|in|1322,17,-1101|9,10,11,24,25,26
+PATH|7|Kelp Harbor|pilot|in|1158,24,-1172|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+PATH|7|Kelp Harbor|pilot|in|1266,20,-1179|18,19,20
+PATH|7|Kelp Harbor|pilot|in|1322,17,-1101|9,10,11,24,25,26
+PATH|7|Kelp Harbor|service|in|1158,24,-1172|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+PATH|7|Kelp Harbor|service|in|1266,20,-1179|18,19,20
+PATH|7|Kelp Harbor|service|in|1322,17,-1101|9,10,11,24,25,26
+PATH|7|Madrona|default|in|-1303,9,-995|9,10,11,15,16,17
+PATH|7|Madrona|default|in|-1355,7,-1113|3,4,5,6,7,8,21,22,23
+PATH|7|Madrona|default|in|-1421,16,-1195|0,1,2,24,25,26
+PATH|7|Madrona|default|in|-1455,13,-1104|12,13,14
+PATH|7|Madrona|default|in|-1493,15,-1240|18,19,20
+PATH|7|Madrona|pilot|in|-1303,9,-995|9,10,11,15,16,17
+PATH|7|Madrona|pilot|in|-1355,7,-1113|3,4,5,6,7,8,21,22,23
+PATH|7|Madrona|pilot|in|-1421,16,-1195|0,1,2,24,25,26
+PATH|7|Madrona|pilot|in|-1455,13,-1104|12,13,14
+PATH|7|Madrona|pilot|in|-1493,15,-1240|18,19,20
+PATH|7|Madrona|service|in|-1303,9,-995|9,10,11,15,16,17
+PATH|7|Madrona|service|in|-1355,7,-1113|3,4,5,6,7,8,21,22,23
+PATH|7|Madrona|service|in|-1421,16,-1195|0,1,2,24,25,26
+PATH|7|Madrona|service|in|-1455,13,-1104|12,13,14
+PATH|7|Madrona|service|in|-1493,15,-1240|18,19,20
+PATH|7|Pinehurst|default|in|-96,7,-1429|0,1,2,3,4,5,12,13,14,15,16,17,21,22,23,24,25,26
+PATH|7|Pinehurst|default|out|-134,6,-1410|0,1,2,3,4,5,6,7,8,9
+PATH|7|Pinehurst|pilot|in|-95,7,-1429|24,25,26
+PATH|7|Pinehurst|pilot|in|-96,7,-1429|0,1,2,3,4,5,12,13,14,15,16,17,21,22,23
+PATH|7|Pinehurst|pilot|out|-5,16,-1624|6
+PATH|7|Pinehurst|service|in|-95,7,-1429|24,25,26
+PATH|7|Pinehurst|service|in|-96,7,-1429|0,1,2,3,4,5,12,13,14,15,16,17,21,22,23
+PATH|7|Pinehurst|service|out|-5,16,-1624|6
+PATH|7|Tern Island|default|in|-1063,3,1715|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,27,28,29
+PATH|7|Tern Island|default|in|-1128,13,1837|24,25,26
+PATH|7|Tern Island|default|in|-1423,11,1604|30,31,32
+PATH|7|Tern Island|default|out|-1020,7,1751|1,2,3,7,10
+PATH|7|Tern Island|pilot|in|-1128,13,1837|24,25,26
+PATH|7|Tern Island|pilot|in|-1423,11,1604|30,31,32
+PATH|7|Tern Island|pilot|out|-1020,7,1751|1,2,3,7,10
+PATH|7|Tern Island|service|in|-1128,13,1837|24,25,26
+PATH|7|Tern Island|service|in|-1423,11,1604|30,31,32
+PATH|7|Tern Island|service|out|-1020,7,1751|1,2,3,7,10
+PATH|777|Bramble Bay|default|in|-296,19,1331|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+PATH|777|Bramble Bay|default|in|-396,18,1415|21,22,23
+PATH|777|Bramble Bay|pilot|in|-296,19,1331|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+PATH|777|Bramble Bay|pilot|in|-396,18,1415|21,22,23
+PATH|777|Bramble Bay|service|in|-296,19,1331|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+PATH|777|Bramble Bay|service|in|-396,18,1415|21,22,23
+PATH|777|Gull Rock|default|in|109,11,-25|21,22,23
+PATH|777|Gull Rock|default|in|109,21,102|0,1,3,4,6,7,9,10
+PATH|777|Gull Rock|default|in|110,23,82|2,5,8,11
+PATH|777|Gull Rock|default|in|25,9,-62|12,13,14,15,16,17,24,25,26,27,28,29
+PATH|777|Gull Rock|default|out|104,21,106|0,1,2,3
+PATH|777|Gull Rock|pilot|in|109,11,-25|21,22,23
+PATH|777|Gull Rock|pilot|in|109,21,102|0,1,2,3,4,5,6,7,8,9,10,11
+PATH|777|Gull Rock|pilot|in|25,9,-62|12,13,14,15,16,17,24,25,26,27,28,29
+PATH|777|Gull Rock|pilot|out|104,21,106|0,1,2,3
+PATH|777|Gull Rock|service|in|109,11,-25|21,22,23
+PATH|777|Gull Rock|service|in|109,21,102|0,1,2,3,4,5,6,7,8,9,10,11
+PATH|777|Gull Rock|service|in|25,9,-62|12,13,14,15,16,17,24,25,26,27,28,29
+PATH|777|Gull Rock|service|out|104,21,106|0,1,2,3
+PATH|777|Lumber Bay|default|in|-1935,17,-1590|15,16,17
+PATH|777|Lumber Bay|default|in|-2061,17,-1456|6,7,8,9,10,11,30,31,32
+PATH|777|Lumber Bay|pilot|in|-1935,17,-1590|15,16,17
+PATH|777|Lumber Bay|pilot|in|-2061,17,-1456|6,7,8,9,10,11,30,31,32
+PATH|777|Lumber Bay|service|in|-1935,17,-1590|15,16,17
+PATH|777|Lumber Bay|service|in|-2061,17,-1456|6,7,8,9,10,11,30,31,32
+PATH|777|Madrona|default|in|-1553,4,-319|3,4,5,9,10,11,12,13,14,15,16,17,18,19,20,24,25,26,27,28,29
+PATH|777|Madrona|default|in|-1593,8,-298|0,1,2,6,7,8,21,22,23
+PATH|777|Madrona|pilot|in|-1553,4,-319|3,4,5,9,10,11,12,13,14,15,16,17,18,19,20,24,25,26,27,28,29
+PATH|777|Madrona|pilot|in|-1593,8,-298|0,1,2,6,7,8,21,22,23
+PATH|777|Madrona|service|in|-1553,4,-319|3,4,5,9,10,11,12,13,14,15,16,17,18,19,20,24,25,26,27,28,29
+PATH|777|Madrona|service|in|-1593,8,-298|0,1,2,6,7,8,21,22,23
+PATH|777|Orca Point|default|in|952,4,1048|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32
+PATH|777|Orca Point|default|out|950,4,1036|7,9
+PATH|777|Orca Point|default|out|955,4,1052|0,1,3,5
+PATH|777|Orca Point|pilot|out|949,4,1034|7,9
+PATH|777|Orca Point|service|out|949,4,1034|7,9
+PATH|777|Tern Island|default|in|1769,10,-762|30,31,32
+PATH|777|Tern Island|default|in|1778,4,-581|15,16,17
+PATH|777|Tern Island|default|in|1795,4,-679|2,5,8,11,14,20,23,26,29
+PATH|777|Tern Island|default|in|1795,4,-680|0,1,3,4,6,7,9,10,12,13,18,19,21,22,24,25,27,28
+PATH|777|Tern Island|default|out|1783,6,-733|1,4,5,9
+PATH|777|Tern Island|pilot|in|1769,10,-762|30,31,32
+PATH|777|Tern Island|pilot|in|1778,4,-581|15,16,17
+PATH|777|Tern Island|pilot|out|1783,6,-733|1,4,5,9
+PATH|777|Tern Island|service|in|1769,10,-762|30,31,32
+PATH|777|Tern Island|service|in|1778,4,-581|15,16,17
+PATH|777|Tern Island|service|out|1783,6,-733|1,4,5,9
+PATH|opening|Bellweather|default|in|1003,11,1020|0,1,2,12,13,14,15,16,17,21,22,23
+PATH|opening|Bellweather|default|in|1155,3,980|6,7,8,9,10,11,27,28,29
+PATH|opening|Bellweather|default|out|1108,6,897|8
+PATH|opening|Bellweather|pilot|in|1003,11,1020|0,1,2,12,13,14,15,16,17,21,22,23
+PATH|opening|Bellweather|pilot|out|1108,6,897|8
+PATH|opening|Bellweather|service|in|1003,11,1020|0,1,2,12,13,14,15,16,17,21,22,23
+PATH|opening|Bellweather|service|out|1108,6,897|8
+PATH|opening|Cattle Head Point|default|in|167,4,-1184|26,29
+PATH|opening|Cattle Head Point|default|in|168,4,-1183|24,25,27,28
+PATH|opening|Cattle Head Point|default|in|291,34,-945|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+PATH|opening|Cattle Head Point|default|in|366,38,-880|15,16,17
+PATH|opening|Cattle Head Point|pilot|in|210,5,-1144|24,25,26,27,28,29
+PATH|opening|Cattle Head Point|pilot|in|291,34,-945|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+PATH|opening|Cattle Head Point|pilot|in|366,38,-880|15,16,17
+PATH|opening|Cattle Head Point|service|in|210,5,-1144|24,25,26,27,28,29
+PATH|opening|Cattle Head Point|service|in|291,34,-945|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+PATH|opening|Cattle Head Point|service|in|366,38,-880|15,16,17
+PATH|opening|Cordova|default|in|212,7,1999|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+PATH|opening|Cordova|pilot|in|212,7,1999|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+PATH|opening|Cordova|service|in|212,7,1999|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+PATH|opening|Driftwood|default|in|-741,18,1103|6,7,8,9,10,11,15,16,17
+PATH|opening|Driftwood|default|in|-797,5,838|24,25,26
+PATH|opening|Driftwood|default|in|-846,7,860|0,1,2,21,22,23,27,28,29
+PATH|opening|Driftwood|default|in|-940,15,902|3,4,5,18,19,20,30,31,32,33,34,35
+PATH|opening|Driftwood|default|in|-990,17,1023|12,13,14
+PATH|opening|Driftwood|pilot|in|-741,18,1103|6,7,8,9,10,11,15,16,17
+PATH|opening|Driftwood|pilot|in|-797,5,838|24,25,26
+PATH|opening|Driftwood|pilot|in|-846,7,860|0,1,2,21,22,23,27,28,29
+PATH|opening|Driftwood|pilot|in|-940,15,902|3,4,5,18,19,20,30,31,32,33,34,35
+PATH|opening|Driftwood|pilot|in|-990,17,1023|12,13,14
+PATH|opening|Driftwood|service|in|-741,18,1103|6,7,8,9,10,11,15,16,17
+PATH|opening|Driftwood|service|in|-797,5,838|24,25,26
+PATH|opening|Driftwood|service|in|-846,7,860|0,1,2,21,22,23,27,28,29
+PATH|opening|Driftwood|service|in|-940,15,902|3,4,5,18,19,20,30,31,32,33,34,35
+PATH|opening|Driftwood|service|in|-990,17,1023|12,13,14
+PATH|opening|Eastdale|default|in|-381,9,-1918|6,7,8,12,13,14,18,19,20
+PATH|opening|Eastdale|default|in|-391,8,-1832|15,16,17,21,22,23
+PATH|opening|Eastdale|pilot|in|-381,9,-1918|6,7,8,12,13,14,18,19,20
+PATH|opening|Eastdale|pilot|in|-391,8,-1832|15,16,17,21,22,23
+PATH|opening|Eastdale|service|in|-381,9,-1918|6,7,8,12,13,14,18,19,20
+PATH|opening|Eastdale|service|in|-391,8,-1832|15,16,17,21,22,23
+PATH|opening|Gullhaven|default|in|292,13,-2283|30,31,32
+PATH|opening|Gullhaven|default|in|394,12,-2574|6,7,8,9,10,11
+PATH|opening|Gullhaven|default|in|540,9,-2514|0,1,2,3,4,5,18,19,20,21,22,23
+PATH|opening|Gullhaven|default|in|547,9,-2520|12,13,14,15,16,17,24,25,26,27,28,29
+PATH|opening|Gullhaven|pilot|in|292,13,-2283|30,31,32
+PATH|opening|Gullhaven|pilot|in|394,12,-2574|6,7,8,9,10,11
+PATH|opening|Gullhaven|pilot|in|540,9,-2514|0,1,2,3,4,5,18,19,20,21,22,23
+PATH|opening|Gullhaven|pilot|in|547,9,-2520|12,13,14,15,16,17,24,25,26,27,28,29
+PATH|opening|Gullhaven|service|in|292,13,-2283|30,31,32
+PATH|opening|Gullhaven|service|in|394,12,-2574|6,7,8,9,10,11
+PATH|opening|Gullhaven|service|in|540,9,-2514|0,1,2,3,4,5,18,19,20,21,22,23
+PATH|opening|Gullhaven|service|in|547,9,-2520|12,13,14,15,16,17,24,25,26,27,28,29
+PATH|opening|Iron Head|default|in|-1069,12,-2387|3,4,5,9,10,11,15,16,17
+PATH|opening|Iron Head|default|in|-1163,4,-2287|2,8,14,20,23,26,29
+PATH|opening|Iron Head|default|in|-1163,4,-2288|0,1,6,7,12,13,18,19,21,22,24,25,27,28
+PATH|opening|Iron Head|pilot|in|-1069,12,-2387|3,4,5,9,10,11,15,16,17
+PATH|opening|Iron Head|service|in|-1069,12,-2387|3,4,5,9,10,11,15,16,17
+PATH|opening|Port Rosario|default|in|2369,4,-145|4,5,7,8,16,17,22,23,25,26
+PATH|opening|Port Rosario|default|in|2482,11,-192|27,28,29
+PATH|opening|Port Rosario|default|in|2527,22,82|0,1,2,9,10,11,12,13,14,18,19,20
+PATH|opening|Port Rosario|default|out|2559,18,74|6
+PATH|opening|Port Rosario|pilot|in|2482,11,-192|27,28,29
+PATH|opening|Port Rosario|pilot|in|2527,22,82|0,1,2,9,10,11,12,13,14,18,19,20
+PATH|opening|Port Rosario|pilot|out|2559,18,74|6
+PATH|opening|Port Rosario|service|in|2482,11,-192|27,28,29
+PATH|opening|Port Rosario|service|in|2527,22,82|0,1,2,9,10,11,12,13,14,18,19,20
+PATH|opening|Port Rosario|service|out|2559,18,74|6
+PATH|opening|Port Two Tree|default|in|1184,15,-1444|21,22,23
+PATH|opening|Port Two Tree|default|in|1278,11,-1369|9,10,11,12,13,14,15,16,17,24,25,26
+PATH|opening|Port Two Tree|pilot|in|1184,15,-1444|21,22,23
+PATH|opening|Port Two Tree|pilot|in|1278,11,-1369|9,10,11,12,13,14,15,16,17,24,25,26
+PATH|opening|Port Two Tree|service|in|1184,15,-1444|21,22,23
+PATH|opening|Port Two Tree|service|in|1278,11,-1369|9,10,11,12,13,14,15,16,17,24,25,26
+PATH|opening|Squak Harbor|default|in|-1719,9,-1084|21,24
+PATH|opening|Squak Harbor|default|in|-1719,9,-1085|22,23,25,26
+PATH|opening|Squak Harbor|default|in|-1730,15,-993|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,27,28,29
+PATH|opening|Squak Harbor|default|out|-1733,15,-1008|7,8
+PATH|opening|Squak Harbor|pilot|in|-1730,15,-993|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,27,28,29
+PATH|opening|Squak Harbor|pilot|out|-1733,15,-1008|7,8
+PATH|opening|Squak Harbor|service|in|-1730,15,-993|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,27,28,29
+PATH|opening|Squak Harbor|service|out|-1733,15,-1008|7,8
+PATH|opening|Thursday Cove|default|in|958,8,-321|24,25,26
+PATH|opening|Thursday Cove|default|in|965,8,-308|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23
+PATH|opening|Thursday Cove|pilot|in|958,8,-321|24,25,26
+PATH|opening|Thursday Cove|pilot|in|965,8,-308|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23
+PATH|opening|Thursday Cove|service|in|958,8,-321|24,25,26
+PATH|opening|Thursday Cove|service|in|965,8,-308|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23
+PATH|opening|Westsound|default|in|-2344,4,1605|1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23,25,26,28,29
+PATH|opening|Westsound|default|in|-2345,4,1606|0,3,6,9,12,15,18,21,24,27
+PATH|opening|Wingtip Point|default|in|-2284,4,-94|0,1,2,12,13,14,15,16,17,18,19,20,21,22,23,30,31,32,33,34,35
+PATH|opening|Wingtip Point|default|in|-2507,19,-94|3,4,5,6,7,8,24,25,26
+PATH|opening|Wingtip Point|default|out|-2287,4,-99|1,2,8,9
+PATH|opening|Wingtip Point|pilot|in|-2507,19,-94|3,4,5,6,7,8,24,25,26
+PATH|opening|Wingtip Point|pilot|out|-2467,17,-99|1,2,8
+PATH|opening|Wingtip Point|service|in|-2507,19,-94|3,4,5,6,7,8,24,25,26
+PATH|opening|Wingtip Point|service|out|-2467,17,-99|1,2,8
+REVERSE|123|Bramble Bay|default|in|-473,9,-278|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32
+REVERSE|123|Bramble Bay|default|out|-406,18,-340|5,6,9
+REVERSE|123|Bramble Bay|default|out|-406,18,-341|0,1,2,3,4,7,8,10
+REVERSE|123|Bramble Bay|pilot|out|-406,18,-340|5,6,9
+REVERSE|123|Bramble Bay|pilot|out|-406,18,-341|0,1,2,3,4,7,8,10
+REVERSE|123|Bramble Bay|service|out|-406,18,-340|5,6,9
+REVERSE|123|Bramble Bay|service|out|-406,18,-341|0,1,2,3,4,7,8,10
+REVERSE|123|Driftwood|default|in|-1800,12,1857|12,13,14
+REVERSE|123|Driftwood|default|in|-1890,15,2508|30,31,32
+REVERSE|123|Driftwood|default|in|-1971,8,1911|0,1,2,3,4,5,6,7,8,9,10,11,21,22,23,24,25,26,27,28,29
+REVERSE|123|Driftwood|default|out|-1950,4,2005|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|123|Driftwood|pilot|in|-1800,12,1857|12,13,14
+REVERSE|123|Driftwood|pilot|in|-1890,15,2508|30,31,32
+REVERSE|123|Driftwood|pilot|in|-1971,8,1911|0,1,2,3,4,5,6,7,8,9,10,11,21,22,23,24,25,26,27,28,29
+REVERSE|123|Driftwood|pilot|out|-1910,3,1923|0,1,2,3,5,6,7,8,9,10
+REVERSE|123|Driftwood|service|in|-1800,12,1857|12,13,14
+REVERSE|123|Driftwood|service|in|-1890,15,2508|30,31,32
+REVERSE|123|Driftwood|service|in|-1971,8,1911|0,1,2,3,4,5,6,7,8,9,10,11,21,22,23,24,25,26,27,28,29
+REVERSE|123|Driftwood|service|out|-1910,3,1923|0,1,2,3,5,6,7,8,9,10
+REVERSE|123|Lumber Bay|default|in|-448,15,1967|30,31,32
+REVERSE|123|Lumber Bay|default|out|-561,10,1619|6
+REVERSE|123|Lumber Bay|pilot|in|-448,15,1967|30,31,32
+REVERSE|123|Lumber Bay|pilot|out|-561,10,1619|6
+REVERSE|123|Lumber Bay|service|in|-448,15,1967|30,31,32
+REVERSE|123|Lumber Bay|service|out|-561,10,1619|6
+REVERSE|123|Northpoint|default|in|-1718,16,86|18,19,20
+REVERSE|123|Northpoint|default|in|-1812,23,115|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17
+REVERSE|123|Northpoint|default|in|-2009,4,277|21,22,23,24,25,26,27,28,29
+REVERSE|123|Northpoint|default|out|-2097,9,263|0,1,2,3,4,5,6,8
+REVERSE|123|Northpoint|default|out|-2098,9,263|7,9
+REVERSE|123|Northpoint|pilot|in|-1718,16,86|18,19,20
+REVERSE|123|Northpoint|pilot|in|-1812,23,115|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17
+REVERSE|123|Northpoint|pilot|out|-2097,9,263|0,1,2,3,4,5,6,8
+REVERSE|123|Northpoint|service|in|-1718,16,86|18,19,20
+REVERSE|123|Northpoint|service|in|-1812,23,115|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17
+REVERSE|123|Northpoint|service|out|-2097,9,263|0,1,2,3,4,5,6,8
+REVERSE|123|Sunset Point|default|in|-1487,4,-1318|6,7,8,21,22,23,24,25,26,27,28,29
+REVERSE|123|Sunset Point|default|in|-1515,9,-1353|0,1,2,3,4,5,9,10,11,12,13,14,18,19,20
+REVERSE|123|Sunset Point|default|in|-1610,12,-1326|15,16,17
+REVERSE|123|Sunset Point|default|in|-1682,18,-1387|30,31,32
+REVERSE|123|Sunset Point|default|out|-1579,10,-1294|1,3,5,6,10
+REVERSE|123|Sunset Point|pilot|in|-1515,9,-1353|0,1,2,3,4,5,9,10,11,12,13,14,18,19,20
+REVERSE|123|Sunset Point|pilot|in|-1610,12,-1326|15,16,17
+REVERSE|123|Sunset Point|pilot|in|-1682,18,-1387|30,31,32
+REVERSE|123|Sunset Point|pilot|out|-1579,10,-1294|1,3,5,6,10
+REVERSE|123|Sunset Point|service|in|-1515,9,-1353|0,1,2,3,4,5,9,10,11,12,13,14,18,19,20
+REVERSE|123|Sunset Point|service|in|-1610,12,-1326|15,16,17
+REVERSE|123|Sunset Point|service|in|-1682,18,-1387|30,31,32
+REVERSE|123|Sunset Point|service|out|-1579,10,-1294|1,3,5,6,10
+REVERSE|123|Tern Island|default|in|183,13,-1460|12,13,14,21,22,23
+REVERSE|123|Tern Island|default|in|404,4,-1305|3,4,5,6,7,8,15,16,17,18,19,20,24,25,26,27,28,29
+REVERSE|123|Tern Island|default|in|547,17,-1192|9,10,11
+REVERSE|123|Tern Island|default|in|652,15,-1172|0,1,2
+REVERSE|123|Tern Island|default|in|856,10,-1154|30,31,32
+REVERSE|123|Tern Island|default|out|324,6,-1354|4,6,7,8
+REVERSE|123|Tern Island|default|out|369,9,-1374|0,1,2,3,10
+REVERSE|123|Tern Island|pilot|in|183,13,-1460|12,13,14,21,22,23
+REVERSE|123|Tern Island|pilot|in|547,17,-1192|9,10,11
+REVERSE|123|Tern Island|pilot|in|652,15,-1172|0,1,2
+REVERSE|123|Tern Island|pilot|in|856,10,-1154|30,31,32
+REVERSE|123|Tern Island|pilot|out|324,6,-1354|4,6,7,8
+REVERSE|123|Tern Island|pilot|out|369,9,-1374|0,1,2,3,10
+REVERSE|123|Tern Island|service|in|183,13,-1460|12,13,14,21,22,23
+REVERSE|123|Tern Island|service|in|547,17,-1192|9,10,11
+REVERSE|123|Tern Island|service|in|652,15,-1172|0,1,2
+REVERSE|123|Tern Island|service|in|856,10,-1154|30,31,32
+REVERSE|123|Tern Island|service|out|324,6,-1354|4,6,7,8
+REVERSE|123|Tern Island|service|out|369,9,-1374|0,1,2,3,10
+REVERSE|32395|Alder Cove|default|in|-841,9,-292|0,1,2
+REVERSE|32395|Fox Island|default|in|-302,13,1843|9,10,11,12,13,14,15,16,17
+REVERSE|32395|Fox Island|default|in|-397,13,1588|30,31,32
+REVERSE|32395|Fox Island|default|in|-70,9,1805|0,1,2,3,4,5
+REVERSE|32395|Fox Island|default|out|-160,9,1781|2,10
+REVERSE|32395|Fox Island|default|out|58,5,1756|0,1
+REVERSE|32395|Fox Island|pilot|in|-302,13,1843|9,10,11,12,13,14,15,16,17
+REVERSE|32395|Fox Island|pilot|in|-397,13,1588|30,31,32
+REVERSE|32395|Fox Island|pilot|in|-70,9,1805|0,1,2,3,4,5
+REVERSE|32395|Fox Island|pilot|out|-160,9,1781|2,10
+REVERSE|32395|Fox Island|pilot|out|58,5,1756|0,1
+REVERSE|32395|Fox Island|service|in|-302,13,1843|9,10,11,12,13,14,15,16,17
+REVERSE|32395|Fox Island|service|in|-397,13,1588|30,31,32
+REVERSE|32395|Fox Island|service|in|-70,9,1805|0,1,2,3,4,5
+REVERSE|32395|Fox Island|service|out|-160,9,1781|2,10
+REVERSE|32395|Fox Island|service|out|58,5,1756|0,1
+REVERSE|32395|Heron Key|default|in|1391,3,1193|15,16,17,27,28,29
+REVERSE|32395|Heron Key|default|in|1474,10,1151|6,7,8,12,13,14,18,19,20
+REVERSE|32395|Heron Key|default|in|1503,13,1341|3,4,5,9,10,11,24,25,26
+REVERSE|32395|Heron Key|default|in|1607,11,671|33,34,35
+REVERSE|32395|Heron Key|default|in|1635,22,1069|21,22,23
+REVERSE|32395|Heron Key|default|in|1644,28,863|0,1,2,30,31,32
+REVERSE|32395|Heron Key|default|out|1424,7,1181|1,3,8
+REVERSE|32395|Heron Key|default|out|1530,16,1127|5
+REVERSE|32395|Heron Key|default|out|1609,23,885|0,10,11
+REVERSE|32395|Heron Key|pilot|in|1474,10,1151|6,7,8,12,13,14,18,19,20
+REVERSE|32395|Heron Key|pilot|in|1503,13,1341|3,4,5,9,10,11,24,25,26
+REVERSE|32395|Heron Key|pilot|in|1607,11,671|33,34,35
+REVERSE|32395|Heron Key|pilot|in|1635,22,1069|21,22,23
+REVERSE|32395|Heron Key|pilot|in|1644,28,863|0,1,2,30,31,32
+REVERSE|32395|Heron Key|pilot|out|1421,7,1180|1,3,8
+REVERSE|32395|Heron Key|pilot|out|1530,16,1127|5
+REVERSE|32395|Heron Key|pilot|out|1609,23,885|0,10,11
+REVERSE|32395|Heron Key|service|in|1474,10,1151|6,7,8,12,13,14,18,19,20
+REVERSE|32395|Heron Key|service|in|1503,13,1341|3,4,5,9,10,11,24,25,26
+REVERSE|32395|Heron Key|service|in|1607,11,671|33,34,35
+REVERSE|32395|Heron Key|service|in|1635,22,1069|21,22,23
+REVERSE|32395|Heron Key|service|in|1644,28,863|0,1,2,30,31,32
+REVERSE|32395|Heron Key|service|out|1421,7,1180|1,3,8
+REVERSE|32395|Heron Key|service|out|1530,16,1127|5
+REVERSE|32395|Heron Key|service|out|1609,23,885|0,10,11
+REVERSE|32395|Lumber Bay|default|in|-1408,4,1381|0,1,2,9,10,11,12,13,14,21,22,23
+REVERSE|32395|Lumber Bay|default|out|-1406,4,1378|5,8,9
+REVERSE|32395|Lumber Bay|pilot|in|-1392,5,1359|15,16,17,24,25,26,27,28,29
+REVERSE|32395|Lumber Bay|pilot|out|-1387,5,1360|5,8,9
+REVERSE|32395|Lumber Bay|service|in|-1392,5,1359|15,16,17,24,25,26,27,28,29
+REVERSE|32395|Lumber Bay|service|out|-1387,5,1360|5,8,9
+REVERSE|32395|Northpoint|default|in|17,20,-2203|21,22,23
+REVERSE|32395|Northpoint|default|in|19,9,-2072|3,4,5,9,10,11,12,13,14
+REVERSE|32395|Northpoint|default|in|20,3,-2007|0,1,2,6,7,8,15,16,17,18,19,20,24,25,26,27,28,29
+REVERSE|32395|Northpoint|default|out|-68,9,-2060|1,3,4
+REVERSE|32395|Northpoint|default|out|20,20,-2203|0,6
+REVERSE|32395|Northpoint|default|out|23,9,-2072|9
+REVERSE|32395|Northpoint|default|out|24,3,-2012|2,5
+REVERSE|32395|Northpoint|pilot|in|17,20,-2203|21,22,23
+REVERSE|32395|Northpoint|pilot|in|19,9,-2072|3,4,5,9,10,11,12,13,14
+REVERSE|32395|Northpoint|pilot|in|48,5,-2009|6,7,8,15,16,17
+REVERSE|32395|Northpoint|pilot|out|-68,9,-2060|1,3,4
+REVERSE|32395|Northpoint|pilot|out|20,20,-2203|0,6
+REVERSE|32395|Northpoint|pilot|out|23,9,-2072|9
+REVERSE|32395|Northpoint|pilot|out|49,6,-2003|2,5
+REVERSE|32395|Northpoint|service|in|17,20,-2203|21,22,23
+REVERSE|32395|Northpoint|service|in|19,9,-2072|3,4,5,9,10,11,12,13,14
+REVERSE|32395|Northpoint|service|in|48,5,-2009|6,7,8,15,16,17
+REVERSE|32395|Northpoint|service|out|-68,9,-2060|1,3,4
+REVERSE|32395|Northpoint|service|out|20,20,-2203|0,6
+REVERSE|32395|Northpoint|service|out|23,9,-2072|9
+REVERSE|32395|Northpoint|service|out|49,6,-2003|2,5
+REVERSE|32395|Sunset Point|default|in|-915,4,-1528|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|32395|Sunset Point|default|out|-1062,16,-1430|0,1,3,5,7,9
+REVERSE|32395|Sunset Point|pilot|out|-1062,16,-1430|0,1,3,5,7,9
+REVERSE|32395|Sunset Point|service|out|-1062,16,-1430|0,1,3,5,7,9
+REVERSE|32395|Westcove|default|in|168,3,-377|0,1,2,15,16,17,18,19,20,24,25,26,27,28,29,30,31,32
+REVERSE|32395|Westcove|default|in|302,19,-510|3,4,5
+REVERSE|32395|Westcove|default|in|323,17,-404|6,7,8,9,10,11,12,13,14,21,22,23
+REVERSE|32395|Westcove|default|out|252,13,-537|1
+REVERSE|32395|Westcove|default|out|395,30,-104|10
+REVERSE|32395|Westcove|pilot|in|302,19,-510|3,4,5
+REVERSE|32395|Westcove|pilot|in|323,17,-404|6,7,8,9,10,11,12,13,14,21,22,23
+REVERSE|32395|Westcove|pilot|out|252,13,-537|1
+REVERSE|32395|Westcove|pilot|out|395,30,-104|10
+REVERSE|32395|Westcove|service|in|302,19,-510|3,4,5
+REVERSE|32395|Westcove|service|in|323,17,-404|6,7,8,9,10,11,12,13,14,21,22,23
+REVERSE|32395|Westcove|service|out|252,13,-537|1
+REVERSE|32395|Westcove|service|out|395,30,-104|10
+REVERSE|42|Bramble Bay|default|in|-1834,9,1537|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|42|Bramble Bay|default|out|-1742,16,1533|0,1,2,3,4,5,6
+REVERSE|42|Bramble Bay|pilot|out|-1742,16,1533|0,1,2,3,4,5,6
+REVERSE|42|Bramble Bay|service|out|-1742,16,1533|0,1,2,3,4,5,6
+REVERSE|42|Fox Island|default|in|31,21,1442|30,31,32
+REVERSE|42|Fox Island|default|in|325,4,1187|0,1,2,6,7,8,12,13,14,18,19,20,24,25,26,27,28,29
+REVERSE|42|Fox Island|default|in|365,10,1063|3,4,5,9,10,11,15,16,17,21,22,23
+REVERSE|42|Fox Island|default|out|147,15,1441|2,10
+REVERSE|42|Fox Island|default|out|239,10,1212|8
+REVERSE|42|Fox Island|pilot|in|31,21,1442|30,31,32
+REVERSE|42|Fox Island|pilot|in|365,10,1063|3,4,5,9,10,11,15,16,17,21,22,23
+REVERSE|42|Fox Island|pilot|out|147,15,1441|2,10
+REVERSE|42|Fox Island|pilot|out|239,10,1212|8
+REVERSE|42|Fox Island|service|in|31,21,1442|30,31,32
+REVERSE|42|Fox Island|service|in|365,10,1063|3,4,5,9,10,11,15,16,17,21,22,23
+REVERSE|42|Fox Island|service|out|147,15,1441|2,10
+REVERSE|42|Fox Island|service|out|239,10,1212|8
+REVERSE|42|Heron Key|default|in|1677,9,1584|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|42|Heron Key|default|in|2030,11,1393|30,31,32
+REVERSE|42|Heron Key|default|out|1742,17,1521|1,4,5,6,8
+REVERSE|42|Heron Key|default|out|1938,14,1468|2,10
+REVERSE|42|Heron Key|pilot|in|2030,11,1393|30,31,32
+REVERSE|42|Heron Key|pilot|out|1742,17,1521|1,4,5,6,8
+REVERSE|42|Heron Key|pilot|out|1938,14,1468|2,10
+REVERSE|42|Heron Key|service|in|2030,11,1393|30,31,32
+REVERSE|42|Heron Key|service|out|1742,17,1521|1,4,5,6,8
+REVERSE|42|Heron Key|service|out|1938,14,1468|2,10
+REVERSE|42|Orca Point|default|in|-1638,3,422|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|42|Orca Point|default|out|-1699,9,487|1,5,9
+REVERSE|42|Orca Point|default|out|-1700,9,488|0,2,3,4,6,7,8
+REVERSE|42|Orca Point|pilot|out|-1696,9,489|1,5,9
+REVERSE|42|Orca Point|pilot|out|-1700,9,488|0,2,3,4,6,7,8
+REVERSE|42|Orca Point|service|out|-1696,9,489|1,5,9
+REVERSE|42|Orca Point|service|out|-1700,9,488|0,2,3,4,6,7,8
+REVERSE|42|Stillwater|default|in|-629,34,-958|0,1,2,30,31,32
+REVERSE|42|Stillwater|default|in|-683,21,-1215|21,22,23
+REVERSE|42|Stillwater|default|in|-706,9,-1027|3,4,5,6,7,8,9,10,11,12,13,14,27,28,29
+REVERSE|42|Stillwater|default|in|-787,16,-1223|18,19,20
+REVERSE|42|Stillwater|default|in|-787,9,-1068|24,25,26
+REVERSE|42|Stillwater|pilot|in|-629,34,-958|0,1,2,30,31,32
+REVERSE|42|Stillwater|pilot|in|-683,21,-1215|21,22,23
+REVERSE|42|Stillwater|pilot|in|-706,9,-1027|3,4,5,6,7,8,9,10,11,12,13,14,27,28,29
+REVERSE|42|Stillwater|pilot|in|-787,16,-1223|18,19,20
+REVERSE|42|Stillwater|pilot|in|-787,9,-1068|24,25,26
+REVERSE|42|Stillwater|service|in|-629,34,-958|0,1,2,30,31,32
+REVERSE|42|Stillwater|service|in|-683,21,-1215|21,22,23
+REVERSE|42|Stillwater|service|in|-706,9,-1027|3,4,5,6,7,8,9,10,11,12,13,14,27,28,29
+REVERSE|42|Stillwater|service|in|-787,16,-1223|18,19,20
+REVERSE|42|Stillwater|service|in|-787,9,-1068|24,25,26
+REVERSE|4242|Cedar Island|default|in|-571,12,926|30,31,32
+REVERSE|4242|Cedar Island|default|in|-808,14,615|0,1,2,3,4,5,6,7,8,15,16,17,18,19,20
+REVERSE|4242|Cedar Island|default|in|-830,4,643|9,10,11,12,13,14,21,22,23,24,25,26,27,28,29
+REVERSE|4242|Cedar Island|default|out|-979,16,540|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|4242|Cedar Island|pilot|in|-571,12,926|30,31,32
+REVERSE|4242|Cedar Island|pilot|in|-808,14,615|0,1,2,3,4,5,6,7,8,15,16,17,18,19,20
+REVERSE|4242|Cedar Island|pilot|out|-979,16,540|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|4242|Cedar Island|service|in|-571,12,926|30,31,32
+REVERSE|4242|Cedar Island|service|in|-808,14,615|0,1,2,3,4,5,6,7,8,15,16,17,18,19,20
+REVERSE|4242|Cedar Island|service|out|-979,16,540|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|4242|Driftwood|default|in|283,12,-369|12,13,14,18,19,20,30,31,32
+REVERSE|4242|Driftwood|default|in|398,20,-335|21,22,23,24,25,26
+REVERSE|4242|Driftwood|default|in|425,7,-133|0,1,2,3,4,5,6,7,8,9,10,11,15,16,17,27,28,29
+REVERSE|4242|Driftwood|default|out|242,15,-348|4,10
+REVERSE|4242|Driftwood|default|out|351,17,-298|7,8,9
+REVERSE|4242|Driftwood|pilot|in|283,12,-369|12,13,14,18,19,20,30,31,32
+REVERSE|4242|Driftwood|pilot|in|398,20,-335|21,22,23,24,25,26
+REVERSE|4242|Driftwood|pilot|out|242,15,-348|4,10
+REVERSE|4242|Driftwood|pilot|out|351,17,-298|7,8,9
+REVERSE|4242|Driftwood|service|in|283,12,-369|12,13,14,18,19,20,30,31,32
+REVERSE|4242|Driftwood|service|in|398,20,-335|21,22,23,24,25,26
+REVERSE|4242|Driftwood|service|out|242,15,-348|4,10
+REVERSE|4242|Driftwood|service|out|351,17,-298|7,8,9
+REVERSE|4242|Fox Island|default|in|-1410,4,-1509|0,1,2,3,4,5,6,7,8,9,10,11,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|4242|Fox Island|default|in|-1526,14,-1503|12,13,14
+REVERSE|4242|Fox Island|pilot|in|-1526,14,-1503|12,13,14
+REVERSE|4242|Fox Island|service|in|-1526,14,-1503|12,13,14
+REVERSE|4242|Lumber Bay|default|in|1112,15,1990|30,31,32
+REVERSE|4242|Lumber Bay|default|in|1158,16,2006|33,34,35
+REVERSE|4242|Lumber Bay|default|in|544,4,1826|18,19,20,21,22,23,27,28,29
+REVERSE|4242|Lumber Bay|default|in|551,6,1839|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26
+REVERSE|4242|Lumber Bay|default|out|610,17,1957|6
+REVERSE|4242|Lumber Bay|default|out|935,19,1974|4
+REVERSE|4242|Lumber Bay|pilot|in|1112,15,1990|30,31,32
+REVERSE|4242|Lumber Bay|pilot|in|1158,16,2006|33,34,35
+REVERSE|4242|Lumber Bay|pilot|in|552,6,1840|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26
+REVERSE|4242|Lumber Bay|pilot|out|610,17,1957|6
+REVERSE|4242|Lumber Bay|pilot|out|935,19,1974|4
+REVERSE|4242|Lumber Bay|service|in|1112,15,1990|30,31,32
+REVERSE|4242|Lumber Bay|service|in|1158,16,2006|33,34,35
+REVERSE|4242|Lumber Bay|service|in|552,6,1840|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26
+REVERSE|4242|Lumber Bay|service|out|610,17,1957|6
+REVERSE|4242|Lumber Bay|service|out|935,19,1974|4
+REVERSE|4242|Northpoint|default|in|-1426,24,2040|33,34,35
+REVERSE|4242|Northpoint|default|in|-1499,22,1912|0,1,2,18,19,20,30,31,32
+REVERSE|4242|Northpoint|default|in|-1595,21,1916|3,4,5,6,7,8,9,10,11
+REVERSE|4242|Northpoint|default|in|-1709,4,1727|12,13,14,15,16,17,21,22,23,24,25,26,27,28,29
+REVERSE|4242|Northpoint|default|out|-1478,20,1869|0,10
+REVERSE|4242|Northpoint|pilot|in|-1426,24,2040|33,34,35
+REVERSE|4242|Northpoint|pilot|in|-1499,22,1912|0,1,2,18,19,20,30,31,32
+REVERSE|4242|Northpoint|pilot|in|-1595,21,1916|3,4,5,6,7,8,9,10,11
+REVERSE|4242|Northpoint|pilot|out|-1478,20,1869|0,10
+REVERSE|4242|Northpoint|service|in|-1426,24,2040|33,34,35
+REVERSE|4242|Northpoint|service|in|-1499,22,1912|0,1,2,18,19,20,30,31,32
+REVERSE|4242|Northpoint|service|in|-1595,21,1916|3,4,5,6,7,8,9,10,11
+REVERSE|4242|Northpoint|service|out|-1478,20,1869|0,10
+REVERSE|4242|Seaglass Isle|default|in|1004,19,-1806|12,13,14,15,16,17,21,22,23
+REVERSE|4242|Seaglass Isle|default|out|718,9,-1748|0,1,2,3,4,5,6,7,8,9
+REVERSE|4242|Seaglass Isle|pilot|in|1004,19,-1806|12,13,14,15,16,17,21,22,23
+REVERSE|4242|Seaglass Isle|pilot|out|737,26,-1824|0,1,2,3,8
+REVERSE|4242|Seaglass Isle|service|in|1004,19,-1806|12,13,14,15,16,17,21,22,23
+REVERSE|4242|Seaglass Isle|service|out|737,26,-1824|0,1,2,3,8
+REVERSE|4242|Tern Island|pilot|in|1953,6,-255|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|4242|Tern Island|pilot|out|1948,6,-255|0,1,2,3,4,6,7,8,9
+REVERSE|4242|Tern Island|service|in|1953,6,-255|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|4242|Tern Island|service|out|1948,6,-255|0,1,2,3,4,6,7,8,9
+REVERSE|7|Bramble Bay|default|in|-578,3,-416|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|7|Bramble Bay|default|out|-432,11,-511|0,2,3,4,5,6,7
+REVERSE|7|Bramble Bay|default|out|-492,6,-443|1,8,9
+REVERSE|7|Bramble Bay|pilot|out|-432,11,-511|0,2,3,4,5,6,7
+REVERSE|7|Bramble Bay|pilot|out|-492,6,-443|1,8,9
+REVERSE|7|Bramble Bay|service|out|-432,11,-511|0,2,3,4,5,6,7
+REVERSE|7|Bramble Bay|service|out|-492,6,-443|1,8,9
+REVERSE|7|Fox Island|default|in|1833,9,314|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|7|Fox Island|default|in|2102,13,38|30,31,32
+REVERSE|7|Fox Island|default|out|1871,13,235|0,1,2,4,7,9
+REVERSE|7|Fox Island|default|out|2033,12,122|10
+REVERSE|7|Fox Island|pilot|in|2102,13,38|30,31,32
+REVERSE|7|Fox Island|pilot|out|1871,13,235|0,1,2,4,7,9
+REVERSE|7|Fox Island|pilot|out|2033,12,122|10
+REVERSE|7|Fox Island|service|in|2102,13,38|30,31,32
+REVERSE|7|Fox Island|service|out|1871,13,235|0,1,2,4,7,9
+REVERSE|7|Fox Island|service|out|2033,12,122|10
+REVERSE|7|Heron Key|default|in|555,15,2095|30,31,32
+REVERSE|7|Heron Key|default|out|544,9,1735|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|7|Heron Key|pilot|in|555,15,2095|30,31,32
+REVERSE|7|Heron Key|pilot|out|584,17,2001|9
+REVERSE|7|Heron Key|pilot|out|601,14,2091|10
+REVERSE|7|Heron Key|pilot|out|657,17,1827|4,6
+REVERSE|7|Heron Key|service|in|555,15,2095|30,31,32
+REVERSE|7|Heron Key|service|out|584,17,2001|9
+REVERSE|7|Heron Key|service|out|601,14,2091|10
+REVERSE|7|Heron Key|service|out|657,17,1827|4,6
+REVERSE|7|Kelp Harbor|default|in|1158,25,-1173|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+REVERSE|7|Kelp Harbor|default|out|1212,9,-1092|0,1,2,3,4,5,6,7,8,9
+REVERSE|7|Kelp Harbor|pilot|in|1158,25,-1173|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+REVERSE|7|Kelp Harbor|pilot|out|1305,18,-1069|0,1,2,3,4,5,6,8
+REVERSE|7|Kelp Harbor|service|in|1158,25,-1173|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+REVERSE|7|Kelp Harbor|service|out|1305,18,-1069|0,1,2,3,4,5,6,8
+REVERSE|7|Madrona|default|in|-1303,9,-995|9,10,11,15,16,17
+REVERSE|7|Madrona|default|out|-1356,7,-1119|3,5
+REVERSE|7|Madrona|pilot|in|-1303,9,-995|9,10,11,15,16,17
+REVERSE|7|Madrona|pilot|out|-1356,7,-1119|3,5
+REVERSE|7|Madrona|service|in|-1303,9,-995|9,10,11,15,16,17
+REVERSE|7|Madrona|service|out|-1356,7,-1119|3,5
+REVERSE|7|Pinehurst|default|in|-79,8,-1434|6,7,8
+REVERSE|7|Pinehurst|default|in|2,14,-1516|9,10,11,18,19,20
+REVERSE|7|Pinehurst|default|out|-76,8,-1430|0,1,4,5,7,8
+REVERSE|7|Pinehurst|pilot|in|-79,8,-1434|6,7,8
+REVERSE|7|Pinehurst|pilot|in|2,14,-1516|9,10,11,18,19,20
+REVERSE|7|Pinehurst|pilot|out|-76,8,-1431|0,1,4,5,7,8
+REVERSE|7|Pinehurst|service|in|-79,8,-1434|6,7,8
+REVERSE|7|Pinehurst|service|in|2,14,-1516|9,10,11,18,19,20
+REVERSE|7|Pinehurst|service|out|-76,8,-1431|0,1,4,5,7,8
+REVERSE|7|Tern Island|default|in|-1064,3,1714|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,27,28,29
+REVERSE|7|Tern Island|default|in|-1128,13,1837|24,25,26
+REVERSE|7|Tern Island|default|in|-1449,12,1597|30,31,32
+REVERSE|7|Tern Island|default|out|-993,8,1770|0,1,2,3,4,7,8,9,10
+REVERSE|7|Tern Island|pilot|in|-1128,13,1837|24,25,26
+REVERSE|7|Tern Island|pilot|in|-1449,12,1597|30,31,32
+REVERSE|7|Tern Island|pilot|out|-993,8,1770|0,1,2,3,4,7,8,9,10
+REVERSE|7|Tern Island|service|in|-1128,13,1837|24,25,26
+REVERSE|7|Tern Island|service|in|-1449,12,1597|30,31,32
+REVERSE|7|Tern Island|service|out|-993,8,1770|0,1,2,3,4,7,8,9,10
+REVERSE|777|Bramble Bay|default|in|-289,13,1261|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+REVERSE|777|Bramble Bay|default|out|-118,9,1316|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|777|Bramble Bay|pilot|in|-289,13,1261|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+REVERSE|777|Bramble Bay|pilot|out|-401,18,1425|7
+REVERSE|777|Bramble Bay|service|in|-289,13,1261|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+REVERSE|777|Bramble Bay|service|out|-401,18,1425|7
+REVERSE|777|Gull Rock|default|in|24,9,-61|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,22,23,24,25,26,27,28,29
+REVERSE|777|Gull Rock|default|out|103,19,157|0,1,2,3
+REVERSE|777|Gull Rock|default|out|117,7,-140|7
+REVERSE|777|Gull Rock|pilot|in|24,9,-61|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,22,23,24,25,26,27,28,29
+REVERSE|777|Gull Rock|pilot|out|103,19,157|0,1,2,3
+REVERSE|777|Gull Rock|pilot|out|117,7,-140|7
+REVERSE|777|Gull Rock|service|in|24,9,-61|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,22,23,24,25,26,27,28,29
+REVERSE|777|Gull Rock|service|out|103,19,157|0,1,2,3
+REVERSE|777|Gull Rock|service|out|117,7,-140|7
+REVERSE|777|Lumber Bay|default|in|-1851,9,-1511|0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,30,31,32
+REVERSE|777|Lumber Bay|default|in|-1935,17,-1590|15,16,17
+REVERSE|777|Lumber Bay|default|out|-2045,14,-1434|2,3,10
+REVERSE|777|Lumber Bay|pilot|in|-1851,9,-1511|0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,30,31,32
+REVERSE|777|Lumber Bay|pilot|in|-1935,17,-1590|15,16,17
+REVERSE|777|Lumber Bay|pilot|out|-2045,14,-1434|2,3,10
+REVERSE|777|Lumber Bay|service|in|-1851,9,-1511|0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,30,31,32
+REVERSE|777|Lumber Bay|service|in|-1935,17,-1590|15,16,17
+REVERSE|777|Lumber Bay|service|out|-2045,14,-1434|2,3,10
+REVERSE|777|Madrona|default|out|-1520,4,-240|0,1,2,3,4,5,6,7,8,9
+REVERSE|777|Madrona|pilot|out|-1596,9,-300|1,3,4,5
+REVERSE|777|Madrona|pilot|out|-1596,9,-301|6,8,9
+REVERSE|777|Madrona|service|out|-1596,9,-300|1,3,4,5
+REVERSE|777|Madrona|service|out|-1596,9,-301|6,8,9
+REVERSE|777|Orca Point|default|in|1099,14,1161|0,1,2,3,4,5,9,10,11,15,16,17
+REVERSE|777|Orca Point|default|in|953,4,1049|6,7,8,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32
+REVERSE|777|Orca Point|default|out|907,8,972|0,1,2,3,4,5,6,7,8,9,10
+REVERSE|777|Orca Point|pilot|in|1099,14,1161|0,1,2,3,4,5,9,10,11,15,16,17
+REVERSE|777|Orca Point|pilot|out|907,8,972|2,4,6,7,8,9,10
+REVERSE|777|Orca Point|service|in|1099,14,1161|0,1,2,3,4,5,9,10,11,15,16,17
+REVERSE|777|Orca Point|service|out|907,8,972|2,4,6,7,8,9,10
+REVERSE|777|Tern Island|default|in|1769,10,-763|30,31,32
+REVERSE|777|Tern Island|default|in|1796,4,-677|0,1,2,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|777|Tern Island|default|in|1837,7,-594|3,4,5
+REVERSE|777|Tern Island|default|out|1773,10,-764|6
+REVERSE|777|Tern Island|default|out|1773,10,-765|1,4,5,9
+REVERSE|777|Tern Island|pilot|in|1769,10,-763|30,31,32
+REVERSE|777|Tern Island|pilot|in|1837,7,-594|3,4,5
+REVERSE|777|Tern Island|pilot|out|1773,10,-764|6
+REVERSE|777|Tern Island|pilot|out|1773,10,-765|1,4,5,9
+REVERSE|777|Tern Island|service|in|1769,10,-763|30,31,32
+REVERSE|777|Tern Island|service|in|1837,7,-594|3,4,5
+REVERSE|777|Tern Island|service|out|1773,10,-764|6
+REVERSE|777|Tern Island|service|out|1773,10,-765|1,4,5,9
+REVERSE|opening|Bellweather|default|in|1003,10,1019|0,1,2,12,13,14,15,16,17,21,22,23
+REVERSE|opening|Bellweather|default|in|1119,9,1022|3,4,5,18,19,20
+REVERSE|opening|Bellweather|default|in|1154,3,980|6,7,8,9,10,11,27,28,29
+REVERSE|opening|Bellweather|default|in|1155,4,980|24,25,26
+REVERSE|opening|Bellweather|pilot|in|1003,10,1019|0,1,2,12,13,14,15,16,17,21,22,23
+REVERSE|opening|Bellweather|pilot|in|1119,9,1022|3,4,5,18,19,20
+REVERSE|opening|Bellweather|service|in|1003,10,1019|0,1,2,12,13,14,15,16,17,21,22,23
+REVERSE|opening|Bellweather|service|in|1119,9,1022|3,4,5,18,19,20
+REVERSE|opening|Cattle Head Point|default|in|165,4,-1186|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Cattle Head Point|default|in|343,46,-810|15,16,17
+REVERSE|opening|Cattle Head Point|default|out|435,38,-833|0,1,2,3,4,5,6,7
+REVERSE|opening|Cattle Head Point|pilot|in|343,46,-810|15,16,17
+REVERSE|opening|Cattle Head Point|pilot|out|435,38,-833|0,1,2,3,4,5,6,7
+REVERSE|opening|Cattle Head Point|service|in|343,46,-810|15,16,17
+REVERSE|opening|Cattle Head Point|service|out|435,38,-833|0,1,2,3,4,5,6,7
+REVERSE|opening|Cordova|default|in|314,13,1852|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Cordova|default|out|292,12,1825|0,1,2,3,4,8
+REVERSE|opening|Cordova|pilot|in|314,13,1852|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Cordova|pilot|out|292,12,1825|0,1,2,3,4,8
+REVERSE|opening|Cordova|service|in|314,13,1852|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Cordova|service|out|292,12,1825|0,1,2,3,4,8
+REVERSE|opening|Driftwood|default|in|-1082,14,947|30,31,32
+REVERSE|opening|Driftwood|default|out|-768,4,918|0,1,2,3,4,5,6,7,8,9,10,11
+REVERSE|opening|Driftwood|pilot|in|-1082,14,947|30,31,32
+REVERSE|opening|Driftwood|pilot|out|-899,13,978|1,4,10,11
+REVERSE|opening|Driftwood|service|in|-1082,14,947|30,31,32
+REVERSE|opening|Driftwood|service|out|-899,13,978|1,4,10,11
+REVERSE|opening|Eastdale|default|in|-337,4,-1905|6,7,8,12,13,14,18,19,20,27,28,29
+REVERSE|opening|Eastdale|default|in|-378,10,-2011|0,1,2,3,4,5,9,10,11,24,25,26
+REVERSE|opening|Eastdale|default|in|-392,8,-1831|15,16,17,21,22,23
+REVERSE|opening|Eastdale|default|out|-345,5,-1815|5,7
+REVERSE|opening|Eastdale|pilot|in|-378,10,-2011|0,1,2,3,4,5,9,10,11,24,25,26
+REVERSE|opening|Eastdale|pilot|in|-392,8,-1831|15,16,17,21,22,23
+REVERSE|opening|Eastdale|pilot|out|-345,5,-1815|5,7
+REVERSE|opening|Eastdale|service|in|-378,10,-2011|0,1,2,3,4,5,9,10,11,24,25,26
+REVERSE|opening|Eastdale|service|in|-392,8,-1831|15,16,17,21,22,23
+REVERSE|opening|Eastdale|service|out|-345,5,-1815|5,7
+REVERSE|opening|Gullhaven|default|in|285,12,-2215|30,31,32
+REVERSE|opening|Gullhaven|default|in|394,12,-2575|6,7,8,9,10,11
+REVERSE|opening|Gullhaven|default|in|441,17,-2663|12,13,14
+REVERSE|opening|Gullhaven|default|in|547,9,-2520|15,16,17,24,25,26,27,28,29
+REVERSE|opening|Gullhaven|default|out|431,10,-2532|2,3
+REVERSE|opening|Gullhaven|default|out|552,9,-2521|0,1,6,7,10
+REVERSE|opening|Gullhaven|pilot|in|285,12,-2215|30,31,32
+REVERSE|opening|Gullhaven|pilot|in|394,12,-2575|6,7,8,9,10,11
+REVERSE|opening|Gullhaven|pilot|in|441,17,-2663|12,13,14
+REVERSE|opening|Gullhaven|pilot|in|547,9,-2520|15,16,17,24,25,26,27,28,29
+REVERSE|opening|Gullhaven|pilot|out|431,10,-2532|2,3
+REVERSE|opening|Gullhaven|pilot|out|552,9,-2521|0,1,6,7,10
+REVERSE|opening|Gullhaven|service|in|285,12,-2215|30,31,32
+REVERSE|opening|Gullhaven|service|in|394,12,-2575|6,7,8,9,10,11
+REVERSE|opening|Gullhaven|service|in|441,17,-2663|12,13,14
+REVERSE|opening|Gullhaven|service|in|547,9,-2520|15,16,17,24,25,26,27,28,29
+REVERSE|opening|Gullhaven|service|out|431,10,-2532|2,3
+REVERSE|opening|Gullhaven|service|out|552,9,-2521|0,1,6,7,10
+REVERSE|opening|Iron Head|default|in|-1071,10,-2296|18,19,20
+REVERSE|opening|Iron Head|default|in|-1163,4,-2286|3,4,5,9,10,11,15,16,17,21,22,23,27,28,29
+REVERSE|opening|Iron Head|default|in|-1178,8,-2373|0,1,2,6,7,8,12,13,14,24,25,26
+REVERSE|opening|Iron Head|default|out|-1172,8,-2359|7,9
+REVERSE|opening|Iron Head|default|out|-1174,8,-2375|1,3,5,6
+REVERSE|opening|Iron Head|pilot|in|-1071,10,-2296|18,19,20
+REVERSE|opening|Iron Head|pilot|in|-1178,8,-2373|0,1,2,6,7,8,12,13,14,24,25,26
+REVERSE|opening|Iron Head|pilot|out|-1172,8,-2359|7,9
+REVERSE|opening|Iron Head|pilot|out|-1174,8,-2375|1,3,5,6
+REVERSE|opening|Iron Head|service|in|-1071,10,-2296|18,19,20
+REVERSE|opening|Iron Head|service|in|-1178,8,-2373|0,1,2,6,7,8,12,13,14,24,25,26
+REVERSE|opening|Iron Head|service|out|-1172,8,-2359|7,9
+REVERSE|opening|Iron Head|service|out|-1174,8,-2375|1,3,5,6
+REVERSE|opening|Pinewater|default|in|-341,9,-162|24,25,26
+REVERSE|opening|Pinewater|default|in|-381,4,-135|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,27,28,29
+REVERSE|opening|Pinewater|default|out|-338,9,-160|0,2,3,4,5,6,7,9
+REVERSE|opening|Pinewater|pilot|in|-341,9,-162|24,25,26
+REVERSE|opening|Pinewater|service|in|-341,9,-162|24,25,26
+REVERSE|opening|Port Rosario|default|in|2368,4,-145|0,1,2,9,10,11,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Port Rosario|default|in|2540,16,-215|3,4,5,6,7,8
+REVERSE|opening|Port Rosario|default|in|2573,14,-326|15,16,17
+REVERSE|opening|Port Rosario|default|out|2376,4,-143|0,3,4,6,8
+REVERSE|opening|Port Rosario|pilot|in|2540,16,-215|3,4,5,6,7,8
+REVERSE|opening|Port Rosario|pilot|in|2573,14,-326|15,16,17
+REVERSE|opening|Port Rosario|pilot|out|2565,17,71|0,3,4
+REVERSE|opening|Port Rosario|service|in|2540,16,-215|3,4,5,6,7,8
+REVERSE|opening|Port Rosario|service|in|2573,14,-326|15,16,17
+REVERSE|opening|Port Rosario|service|out|2565,17,71|0,3,4
+REVERSE|opening|Port Two Tree|default|in|1483,19,-1810|30,31,32
+REVERSE|opening|Port Two Tree|default|out|1331,20,-1316|3
+REVERSE|opening|Port Two Tree|default|out|1356,23,-1295|4,5
+REVERSE|opening|Port Two Tree|pilot|in|1483,19,-1810|30,31,32
+REVERSE|opening|Port Two Tree|pilot|out|1331,20,-1316|3
+REVERSE|opening|Port Two Tree|pilot|out|1356,23,-1295|4,5
+REVERSE|opening|Port Two Tree|service|in|1483,19,-1810|30,31,32
+REVERSE|opening|Port Two Tree|service|out|1331,20,-1316|3
+REVERSE|opening|Port Two Tree|service|out|1356,23,-1295|4,5
+REVERSE|opening|Squak Harbor|default|in|-1718,9,-1086|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Squak Harbor|default|out|-1735,14,-990|7,8
+REVERSE|opening|Squak Harbor|pilot|out|-1735,14,-990|7,8
+REVERSE|opening|Squak Harbor|service|out|-1735,14,-990|7,8
+REVERSE|opening|Thursday Cove|default|in|943,10,-184|0,1,2,3,4,5,6,7,8,9,10,11
+REVERSE|opening|Thursday Cove|default|out|1005,4,-247|0,1,2,3,4,5,6,7,8,9
+REVERSE|opening|Thursday Cove|pilot|in|943,10,-184|0,1,2,3,4,5,6,7,8,9,10,11
+REVERSE|opening|Thursday Cove|pilot|out|960,8,-326|0,1,2,3,4,7
+REVERSE|opening|Thursday Cove|service|in|943,10,-184|0,1,2,3,4,5,6,7,8,9,10,11
+REVERSE|opening|Thursday Cove|service|out|960,8,-326|0,1,2,3,4,7
+REVERSE|opening|Westsound|default|in|-2344,4,1602|6,7,8,9,10,11,15,16,17,21,22,23,24,25,26,27,28,29
+REVERSE|opening|Westsound|default|in|-2381,8,1594|0,1,2,3,4,5,12,13,14,18,19,20
+REVERSE|opening|Westsound|default|out|-2362,7,1675|0,1,2,4,5,6,8,9
+REVERSE|opening|Westsound|default|out|-2373,9,1771|3
+REVERSE|opening|Westsound|pilot|in|-2381,8,1594|0,1,2,3,4,5,12,13,14,18,19,20
+REVERSE|opening|Westsound|pilot|out|-2362,7,1675|0,1,2,4,5,6,8,9
+REVERSE|opening|Westsound|pilot|out|-2373,9,1771|3
+REVERSE|opening|Westsound|service|in|-2381,8,1594|0,1,2,3,4,5,12,13,14,18,19,20
+REVERSE|opening|Westsound|service|out|-2362,7,1675|0,1,2,4,5,6,8,9
+REVERSE|opening|Westsound|service|out|-2373,9,1771|3
+REVERSE|opening|Wingtip Point|default|in|-2161,12,334|30,31,32
+REVERSE|opening|Wingtip Point|pilot|in|-2161,12,334|30,31,32
+REVERSE|opening|Wingtip Point|pilot|in|-2288,6,-72|0,1,2,12,13,14,15,16,17,18,19,20,21,22,23,33,34,35
+REVERSE|opening|Wingtip Point|pilot|out|-2292,6,-74|0,4,5,6,7,10,11
+REVERSE|opening|Wingtip Point|service|in|-2161,12,334|30,31,32
+REVERSE|opening|Wingtip Point|service|in|-2288,6,-72|0,1,2,12,13,14,15,16,17,18,19,20,21,22,23,33,34,35
+REVERSE|opening|Wingtip Point|service|out|-2292,6,-74|0,4,5,6,7,10,11
+gap|123|Bramble Bay|default|in|-227,18,-239|9,10,11
+gap|123|Bramble Bay|default|in|-287,21,-148|30,31,32
+gap|123|Bramble Bay|default|in|-401,19,-344|15,16,17,18,19,20,27,28,29
+gap|123|Bramble Bay|default|in|-408,18,-342|0,1,2,3,4,5,6,7,8,12,13,14,21,22,23,24,25,26
+gap|123|Bramble Bay|default|out|-474,9,-276|0,1,2,3,4,5,6,7,8,9,10
+gap|123|Bramble Bay|service|in|-227,18,-239|9,10,11
+gap|123|Bramble Bay|service|in|-287,21,-148|30,31,32
+gap|123|Bramble Bay|service|in|-401,19,-344|15,16,17,18,19,20,27,28,29
+gap|123|Bramble Bay|service|in|-408,18,-342|0,1,2,3,4,5,6,7,8,12,13,14,21,22,23,24,25,26
+gap|123|Bramble Bay|service|out|-233,18,-234|3
+gap|123|Bramble Bay|service|out|-282,20,-154|10
+gap|123|Driftwood|default|in|-1873,15,2512|30,31,32
+gap|123|Driftwood|default|in|-1951,26,1822|15,16,17
+gap|123|Driftwood|default|in|-1953,4,2007|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+gap|123|Driftwood|default|out|-1802,12,1861|4
+gap|123|Driftwood|default|out|-1881,22,2213|10
+gap|123|Driftwood|default|out|-1898,16,1836|5
+gap|123|Driftwood|service|in|-1873,15,2512|30,31,32
+gap|123|Driftwood|service|in|-1951,26,1822|15,16,17
+gap|123|Driftwood|service|out|-1881,22,2213|10
+gap|123|Driftwood|service|out|-1898,16,1836|5
+gap|123|Driftwood|service|out|-1913,3,1927|4
+gap|123|Lumber Bay|default|in|-435,13,1980|30,31,32
+gap|123|Lumber Bay|default|in|-614,4,1502|0,3,6,9,12,15,18,21,24,27
+gap|123|Lumber Bay|default|out|-502,14,1742|10
+gap|123|Lumber Bay|service|in|-435,13,1980|30,31,32
+gap|123|Lumber Bay|service|in|-599,5,1505|0,3,6,9,12,15,18,21,24,27
+gap|123|Lumber Bay|service|in|-603,4,1504|1,4,7,10,13,16,19,22,25,28
+gap|123|Lumber Bay|service|out|-502,14,1742|10
+gap|123|Northpoint|default|in|-1703,12,-46|15,16,17
+gap|123|Northpoint|default|out|-1701,12,-42|5
+gap|123|Northpoint|default|out|-1728,13,201|7
+gap|123|Northpoint|service|in|-1703,12,-46|15,16,17
+gap|123|Northpoint|service|out|-1701,12,-42|5
+gap|123|Northpoint|service|out|-1728,13,201|7
+gap|123|Sunset Point|default|in|-1679,18,-1375|30,31,32
+gap|123|Sunset Point|default|out|-1484,4,-1321|0,1,2,3,4,5,6,7,8,9,10
+gap|123|Sunset Point|service|in|-1496,4,-1324|1,4,7,10,13,16,19,22,25,28
+gap|123|Sunset Point|service|in|-1499,5,-1328|0,3,6,9,12,15,18,21,24,27
+gap|123|Sunset Point|service|in|-1679,18,-1375|30,31,32
+gap|123|Sunset Point|service|out|-1486,4,-1329|0,1,2,3,4,5,6,7,8,9,10
+gap|123|Tern Island|default|in|278,4,-1311|27,28,29
+gap|123|Tern Island|default|in|820,13,-1191|0,1,2
+gap|123|Tern Island|default|in|83,8,-1503|12,13,14
+gap|123|Tern Island|default|in|861,10,-1166|30,31,32
+gap|123|Tern Island|default|out|406,4,-1303|0,1,2,3,4,5,6,7,8,9,10
+gap|123|Tern Island|service|in|278,4,-1311|27,28,29
+gap|123|Tern Island|service|in|820,13,-1191|0,1,2
+gap|123|Tern Island|service|in|83,8,-1503|12,13,14
+gap|123|Tern Island|service|in|861,10,-1166|30,31,32
+gap|123|Tern Island|service|out|660,15,-1174|0,10
+gap|32395|Alder Cove|default|out|-842,9,-297|0
+gap|32395|Fox Island|default|in|-223,22,1896|12,13,14
+gap|32395|Fox Island|default|in|-398,14,1601|30,31,32
+gap|32395|Fox Island|default|in|-48,4,1766|6,9,15,18,21,24,27
+gap|32395|Fox Island|default|in|61,6,1753|0,1,2,3,4,5
+gap|32395|Fox Island|default|out|-223,22,1900|4
+gap|32395|Fox Island|default|out|-331,14,1692|10
+gap|32395|Fox Island|default|out|130,14,1795|0,1
+gap|32395|Fox Island|service|in|-223,22,1896|12,13,14
+gap|32395|Fox Island|service|in|-398,14,1601|30,31,32
+gap|32395|Fox Island|service|in|-51,5,1777|7,10,16,19,22,25,28
+gap|32395|Fox Island|service|in|-53,5,1781|6,9,15,18,21,24,27
+gap|32395|Fox Island|service|in|61,6,1753|0,1,2,3,4,5
+gap|32395|Fox Island|service|out|-223,22,1900|4
+gap|32395|Fox Island|service|out|-331,14,1692|10
+gap|32395|Fox Island|service|out|130,14,1795|0,1
+gap|32395|Heron Key|default|in|1436,13,968|6,7,8,12,13,14,18,19,20
+gap|32395|Heron Key|default|in|1531,12,718|0,1,2
+gap|32395|Heron Key|default|in|1555,11,698|30,31,32
+gap|32395|Heron Key|default|in|1558,17,1204|15,16,17
+gap|32395|Heron Key|default|in|1611,13,653|33,34,35
+gap|32395|Heron Key|default|out|1499,13,1342|1,3,8
+gap|32395|Heron Key|default|out|1530,15,1133|5
+gap|32395|Heron Key|default|out|1608,30,976|0,10,11
+gap|32395|Heron Key|service|in|1436,13,968|6,7,8,12,13,14,18,19,20
+gap|32395|Heron Key|service|in|1531,12,718|0,1,2
+gap|32395|Heron Key|service|in|1555,11,698|30,31,32
+gap|32395|Heron Key|service|in|1558,17,1204|15,16,17
+gap|32395|Heron Key|service|in|1611,13,653|33,34,35
+gap|32395|Heron Key|service|out|1499,13,1342|1,3,8
+gap|32395|Heron Key|service|out|1530,15,1133|5
+gap|32395|Heron Key|service|out|1608,30,976|0,10,11
+gap|32395|Lumber Bay|default|in|-1398,5,1364|15,16,17,24,25,26,27,28,29
+gap|32395|Lumber Bay|default|out|-1338,16,1210|8
+gap|32395|Lumber Bay|default|out|-1398,13,1048|5
+gap|32395|Lumber Bay|default|out|-1415,5,1381|0,3,4,7
+gap|32395|Lumber Bay|service|in|-1414,4,1381|4,7,19
+gap|32395|Lumber Bay|service|in|-1417,5,1379|3,6,18
+gap|32395|Lumber Bay|service|out|-1338,16,1210|8
+gap|32395|Lumber Bay|service|out|-1398,13,1048|5
+gap|32395|Lumber Bay|service|out|-1406,4,1373|1,2,6
+gap|32395|Lumber Bay|service|out|-1412,5,1382|0,3,4,7
+gap|32395|Northpoint|default|in|-72,13,-2105|3,4,5,9,10,11,12,13,14
+gap|32395|Northpoint|default|in|38,4,-2012|6,7,8,15,16,17
+gap|32395|Northpoint|default|out|-66,9,-2064|1,3,4
+gap|32395|Northpoint|service|in|-72,13,-2105|3,4,5,9,10,11,12,13,14
+gap|32395|Northpoint|service|in|17,4,-2023|0,18,21,24,27
+gap|32395|Northpoint|service|in|37,4,-2012|7,16
+gap|32395|Northpoint|service|in|39,5,-2012|6,15
+gap|32395|Northpoint|service|out|28,4,-2014|0,1,3,4,6,7,8,9
+gap|32395|Sunset Point|default|in|-1092,14,-1468|0,1,2,3,4,5,9,10,11,15,16,17,27,28,29
+gap|32395|Sunset Point|default|in|-1142,14,-1603|21,22,23
+gap|32395|Sunset Point|default|out|-913,5,-1528|0,1,2,3,4,5,6,7,8,9
+gap|32395|Sunset Point|service|in|-1092,14,-1468|0,1,2,3,4,5,9,10,11,15,16,17,27,28,29
+gap|32395|Sunset Point|service|in|-1142,14,-1603|21,22,23
+gap|32395|Sunset Point|service|out|-1063,17,-1436|0,1,3,5,7,9
+gap|32395|Westcove|default|in|157,3,-385|0,15,18,24,27
+gap|32395|Westcove|default|in|227,13,-645|3,4,5
+gap|32395|Westcove|default|in|383,30,-97|30,31,32
+gap|32395|Westcove|default|in|401,21,-467|6,7,8,12,13,14
+gap|32395|Westcove|default|in|401,22,-468|9,10,11
+gap|32395|Westcove|default|in|466,23,-437|21,22,23
+gap|32395|Westcove|default|out|170,3,-373|0,1,2,3,4,5,6,7,8,9,10
+gap|32395|Westcove|service|in|180,5,-387|1,16,19,25,28
+gap|32395|Westcove|service|in|182,5,-389|0,15,18,24,27
+gap|32395|Westcove|service|in|183,5,-377|2,17,20,26,29
+gap|32395|Westcove|service|in|227,13,-645|3,4,5
+gap|32395|Westcove|service|in|383,30,-97|30,31,32
+gap|32395|Westcove|service|in|401,21,-467|6,7,8,12,13,14
+gap|32395|Westcove|service|in|401,22,-468|9,10,11
+gap|32395|Westcove|service|in|466,23,-437|21,22,23
+gap|32395|Westcove|service|out|380,23,-472|2,3,4,7
+gap|32395|Westcove|service|out|390,30,-103|10
+gap|42|Bramble Bay|default|in|-1671,19,1442|21,22,23,24,25,26
+gap|42|Bramble Bay|default|out|-1836,9,1538|0,1,2,3,4,5,6,7,8,9
+gap|42|Bramble Bay|service|in|-1671,19,1442|21,22,23,24,25,26
+gap|42|Bramble Bay|service|out|-1659,19,1485|7,8
+gap|42|Fox Island|default|in|225,12,1382|0,1,2,6,7,8,12,13,14,18,19,20
+gap|42|Fox Island|default|in|281,10,1111|3,4,5,9,10,11,15,16,17,21,22,23
+gap|42|Fox Island|default|in|287,8,1322|27,28,29
+gap|42|Fox Island|default|in|34,20,1454|30,31,32
+gap|42|Fox Island|default|out|327,4,1184|0,1,2,3,4,5,6,7,8,9,10
+gap|42|Fox Island|service|in|225,12,1382|0,1,2,6,7,8,12,13,14,18,19,20
+gap|42|Fox Island|service|in|281,10,1111|3,4,5,9,10,11,15,16,17,21,22,23
+gap|42|Fox Island|service|in|287,8,1322|27,28,29
+gap|42|Fox Island|service|in|34,20,1454|30,31,32
+gap|42|Fox Island|service|out|225,10,1164|1,3,5,7
+gap|42|Fox Island|service|out|28,20,1449|10
+gap|42|Heron Key|default|in|1901,14,1557|0,1,2,9,10,11,21,22,23
+gap|42|Heron Key|default|in|1939,14,1462|6,7,8
+gap|42|Heron Key|default|in|2018,11,1390|30,31,32
+gap|42|Heron Key|default|out|1676,9,1586|0,1,2,3,4,5,6,7,8,9,10
+gap|42|Heron Key|service|in|1901,14,1557|0,1,2,9,10,11,21,22,23
+gap|42|Heron Key|service|in|1939,14,1462|6,7,8
+gap|42|Heron Key|service|in|2018,11,1390|30,31,32
+gap|42|Heron Key|service|out|1882,12,1544|0,3,7
+gap|42|Heron Key|service|out|2027,11,1388|10
+gap|42|Orca Point|default|out|-1640,3,418|0,1,2,3,4,5,6,7,8,9
+gap|42|Stillwater|default|in|-504,19,-776|30,31,32
+gap|42|Stillwater|default|in|-528,22,-832|0,1,2
+gap|42|Stillwater|default|in|-814,4,-1030|3,6,9,12,15,21,24,27
+gap|42|Stillwater|default|in|-814,4,-1031|4,5,7,8,10,11,13,14,16,17,22,23,25,26,28,29
+gap|42|Stillwater|default|in|-832,12,-1161|18,19,20
+gap|42|Stillwater|default|out|-579,26,-1068|0,10
+gap|42|Stillwater|default|out|-848,10,-1130|6
+gap|42|Stillwater|service|in|-504,19,-776|30,31,32
+gap|42|Stillwater|service|in|-528,22,-832|0,1,2
+gap|42|Stillwater|service|in|-808,5,-1044|3,6,9,12,15,21,24,27
+gap|42|Stillwater|service|in|-810,5,-1041|4,7,10,13,16,22,25,28
+gap|42|Stillwater|service|in|-832,12,-1161|18,19,20
+gap|42|Stillwater|service|out|-579,26,-1068|0,10
+gap|42|Stillwater|service|out|-848,10,-1130|6
+gap|42|Tern Island|default|in|1984,9,-303|0,1
+gap|42|Tern Island|service|in|1988,10,-313|2
+gap|42|Tern Island|service|in|1988,10,-317|1
+gap|42|Tern Island|service|in|1988,11,-318|0
+gap|4242|Cedar Island|default|in|-559,11,921|30,31,32
+gap|4242|Cedar Island|default|in|-914,8,600|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+gap|4242|Cedar Island|default|out|-812,14,617|0,1,2,3,5,6,7,9,10
+gap|4242|Cedar Island|default|out|-862,23,413|4,8
+gap|4242|Cedar Island|service|in|-559,11,921|30,31,32
+gap|4242|Cedar Island|service|in|-914,8,600|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+gap|4242|Cedar Island|service|out|-812,14,617|0,1,2,3,5,6,7,9,10
+gap|4242|Cedar Island|service|out|-862,23,413|4,8
+gap|4242|Driftwood|default|in|193,12,-462|30,31,32
+gap|4242|Driftwood|default|in|393,20,-332|21,22,23,24,25,26
+gap|4242|Driftwood|default|in|394,20,-333|27,28,29
+gap|4242|Driftwood|default|out|425,7,-131|0,1,2,3,4,5,6,7,8,9,10
+gap|4242|Driftwood|service|in|193,12,-462|30,31,32
+gap|4242|Driftwood|service|in|393,20,-332|21,22,23,24,25,26
+gap|4242|Driftwood|service|in|394,20,-333|27,28,29
+gap|4242|Driftwood|service|out|194,12,-452|10
+gap|4242|Driftwood|service|out|356,17,-300|7,8,9
+gap|4242|Fox Island|default|out|-1569,16,-1779|0,1,2,3,5
+gap|4242|Fox Island|service|in|-1417,5,-1521|0,3,6,9,15,24
+gap|4242|Fox Island|service|in|-1419,4,-1506|13,19,28
+gap|4242|Fox Island|service|in|-1425,5,-1506|12,18,27
+gap|4242|Fox Island|service|out|-1569,16,-1779|0,1,2,3,5
+gap|4242|Lumber Bay|default|in|1116,15,1978|30,31,32
+gap|4242|Lumber Bay|default|in|1163,17,1989|33,34,35
+gap|4242|Lumber Bay|default|in|643,7,1821|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26
+gap|4242|Lumber Bay|default|out|1117,15,1987|10
+gap|4242|Lumber Bay|default|out|1163,17,2003|11
+gap|4242|Lumber Bay|service|in|1116,15,1978|30,31,32
+gap|4242|Lumber Bay|service|in|1163,17,1989|33,34,35
+gap|4242|Lumber Bay|service|in|643,7,1821|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,24,25,26
+gap|4242|Lumber Bay|service|out|1117,15,1987|10
+gap|4242|Lumber Bay|service|out|1163,17,2003|11
+gap|4242|Northpoint|default|in|-1271,13,1910|30,31,32
+gap|4242|Northpoint|default|in|-1386,11,1855|0,1,2
+gap|4242|Northpoint|default|in|-1413,25,2027|33,34,35
+gap|4242|Northpoint|default|in|-1592,21,1911|3,4,5,6,7,8,9,10,11,12,13,14
+gap|4242|Northpoint|default|in|-1610,3,1711|21,22,23
+gap|4242|Northpoint|default|out|-1473,21,1872|0,10
+gap|4242|Northpoint|default|out|-1587,20,1886|1,2,3,4,11
+gap|4242|Northpoint|service|in|-1271,13,1910|30,31,32
+gap|4242|Northpoint|service|in|-1386,11,1855|0,1,2
+gap|4242|Northpoint|service|in|-1413,25,2027|33,34,35
+gap|4242|Northpoint|service|in|-1592,21,1911|3,4,5,6,7,8,9,10,11,12,13,14
+gap|4242|Northpoint|service|in|-1610,3,1711|21,22,23
+gap|4242|Northpoint|service|in|-1713,5,1742|15,18,24,27
+gap|4242|Northpoint|service|out|-1719,4,1729|0,1,2,3,4,5,6,7,8,9,10,11
+gap|4242|Seaglass Isle|default|in|719,9,-1751|0,1,2,3,4,5,6,7,8,9,10,11,18,19,20,24,25,26,27,28,29
+gap|4242|Seaglass Isle|default|in|997,19,-1806|12,13,14,15,16,17,21,22,23
+gap|4242|Seaglass Isle|default|out|748,27,-1872|0,1,2,3
+gap|4242|Seaglass Isle|default|out|749,27,-1872|8
+gap|4242|Seaglass Isle|default|out|826,14,-1777|4,5,7
+gap|4242|Seaglass Isle|service|in|997,19,-1806|12,13,14,15,16,17,21,22,23
+gap|4242|Seaglass Isle|service|out|748,27,-1872|0,1,2,3
+gap|4242|Seaglass Isle|service|out|749,27,-1872|8
+gap|4242|Seaglass Isle|service|out|826,14,-1777|4,5,7
+gap|4242|Tern Island|service|in|1954,5,-270|0,3,6,9,12,18,21,24,27
+gap|4242|Tern Island|service|in|1954,5,-274|1,4,7,10,13,19,22,25,28
+gap|7|Bramble Bay|default|out|-580,3,-415|0,1,2,3,4,5,6,7,8,9
+gap|7|Fox Island|default|in|1873,13,231|0,1,2,3,4,5,6,7,8,12,13,14,21,22,23,27,28,29
+gap|7|Fox Island|default|in|1877,12,229|15,16,17,24,25,26
+gap|7|Fox Island|default|in|2030,12,123|9,10,11,18,19,20
+gap|7|Fox Island|default|in|2097,13,26|30,31,32
+gap|7|Fox Island|default|out|1831,9,316|0,1,2,3,4,5,6,7,8,9,10
+gap|7|Fox Island|service|in|1873,13,231|0,1,2,3,4,5,6,7,8,12,13,14,21,22,23,27,28,29
+gap|7|Fox Island|service|in|1877,12,229|15,16,17,24,25,26
+gap|7|Fox Island|service|in|2030,12,123|9,10,11,18,19,20
+gap|7|Fox Island|service|in|2097,13,26|30,31,32
+gap|7|Fox Island|service|out|2104,13,33|10
+gap|7|Heron Key|default|in|546,9,1737|0,1,2,3,4,5,6,7,8,9,10,11,15,16,17,21,22,23,24,25,26,27,28,29
+gap|7|Heron Key|default|in|549,14,2128|30,31,32
+gap|7|Heron Key|default|in|704,20,1900|12,13,14,18,19,20
+gap|7|Heron Key|default|out|594,14,2091|10
+gap|7|Heron Key|default|out|658,17,1834|4,6
+gap|7|Heron Key|service|in|549,14,2128|30,31,32
+gap|7|Heron Key|service|in|704,20,1900|12,13,14,18,19,20
+gap|7|Heron Key|service|out|594,14,2091|10
+gap|7|Heron Key|service|out|658,17,1834|4,6
+gap|7|Kelp Harbor|default|in|1129,21,-1130|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+gap|7|Kelp Harbor|default|in|1215,9,-1092|21,22,23,27,28,29
+gap|7|Kelp Harbor|default|in|1306,18,-1077|9,10,11,18,19,20,24,25,26
+gap|7|Kelp Harbor|service|in|1129,21,-1130|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+gap|7|Kelp Harbor|service|in|1306,18,-1077|9,10,11,18,19,20,24,25,26
+gap|7|Lumber Bay|service|in|-1854,4,616|1
+gap|7|Lumber Bay|service|in|-1859,4,616|0
+gap|7|Lumber Bay|service|out|-1851,4,606|0
+gap|7|Madrona|default|in|-1220,14,-967|9,10,11,15,16,17
+gap|7|Madrona|default|in|-1280,3,-1069|0,1,2,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+gap|7|Madrona|default|in|-1329,12,-952|3,4,5,6,7,8
+gap|7|Madrona|default|out|-1391,13,-1005|1,2
+gap|7|Madrona|service|in|-1220,14,-967|9,10,11,15,16,17
+gap|7|Madrona|service|in|-1289,4,-1071|0,12,18,21,24,27
+gap|7|Madrona|service|in|-1329,12,-952|3,4,5,6,7,8
+gap|7|Madrona|service|out|-1391,13,-1005|1,2
+gap|7|Pinehurst|default|in|-164,3,-1405|0,1,2,3,4,5,12,13,14,15,16,17,21,22,23,24,25,26,27,28,29
+gap|7|Pinehurst|default|in|-4,13,-1512|6,7,8,9,10,11,18,19,20
+gap|7|Pinehurst|default|out|-77,10,-1491|2,3,6
+gap|7|Pinehurst|service|in|-4,13,-1512|6,7,8,9,10,11,18,19,20
+gap|7|Pinehurst|service|out|-77,10,-1491|2,3,6
+gap|7|Tern Island|default|in|-1122,13,1839|24,25,26
+gap|7|Tern Island|default|in|-1450,13,1609|30,31,32
+gap|7|Tern Island|default|in|-970,18,1935|15,16,17,18,19,20
+gap|7|Tern Island|default|out|-1067,3,1714|0,1,2,3,4,5,6,7,8,9,10
+gap|7|Tern Island|service|in|-1122,13,1839|24,25,26
+gap|7|Tern Island|service|in|-1450,13,1609|30,31,32
+gap|7|Tern Island|service|in|-970,18,1935|15,16,17,18,19,20
+gap|7|Tern Island|service|out|-1048,14,1860|8
+gap|7|Tern Island|service|out|-1154,6,1696|10
+gap|7|Tern Island|service|out|-944,14,1846|5,6
+gap|777|Bramble Bay|default|in|-119,24,1345|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+gap|777|Bramble Bay|default|in|-120,9,1318|9,10,11,21,22,23,24,25,26,27,28,29
+gap|777|Bramble Bay|default|in|-574,18,1538|30,31,32
+gap|777|Bramble Bay|default|out|-211,24,1353|0,1,2,4,5,6
+gap|777|Bramble Bay|default|out|-563,18,1547|10
+gap|777|Bramble Bay|service|in|-119,24,1345|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17,18,19,20
+gap|777|Bramble Bay|service|in|-574,18,1538|30,31,32
+gap|777|Bramble Bay|service|out|-211,24,1353|0,1,2,4,5,6
+gap|777|Bramble Bay|service|out|-563,18,1547|10
+gap|777|Driftwood|default|in|-569,4,-1477|0,1,2
+gap|777|Gull Rock|default|in|112,15,7|15,16,17
+gap|777|Gull Rock|default|in|112,15,8|0,1,2,3,4,5,6,7,8,9,10,11
+gap|777|Gull Rock|default|in|123,8,-142|21,22,23
+gap|777|Gull Rock|default|out|108,13,-7|0,1,2,3,5
+gap|777|Gull Rock|service|in|112,15,7|15,16,17
+gap|777|Gull Rock|service|in|112,15,8|0,1,2,3,4,5,6,7,8,9,10,11
+gap|777|Gull Rock|service|in|123,8,-142|21,22,23
+gap|777|Gull Rock|service|in|29,4,-100|13,19,25,28
+gap|777|Gull Rock|service|in|29,5,-96|12,18,24,27
+gap|777|Gull Rock|service|out|108,13,-7|0,1,2,3,5
+gap|777|Lumber Bay|default|in|-2047,15,-1442|6,7,8,9,10,11
+gap|777|Lumber Bay|default|in|-2273,16,-1358|30,31,32
+gap|777|Lumber Bay|default|out|-2059,16,-1447|2,3,10
+gap|777|Lumber Bay|service|in|-1815,5,-1487|2,5,14,17,20,23,26,29
+gap|777|Lumber Bay|service|in|-1823,5,-1480|1,4,13,16,19,22,25,28
+gap|777|Lumber Bay|service|in|-1825,5,-1482|0,3,12,15,18,21,24,27
+gap|777|Lumber Bay|service|in|-2047,15,-1442|6,7,8,9,10,11
+gap|777|Lumber Bay|service|in|-2273,16,-1358|30,31,32
+gap|777|Lumber Bay|service|out|-2059,16,-1447|2,3,10
+gap|777|Madrona|default|in|-1523,4,-240|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,24,25,26,27,28,29
+gap|777|Madrona|default|in|-1545,12,-120|21,22,23
+gap|777|Madrona|service|in|-1545,12,-120|21,22,23
+gap|777|Orca Point|default|in|1002,13,775|6,7,8,12,13,14,18,19,20
+gap|777|Orca Point|default|in|1010,12,464|30,31,32
+gap|777|Orca Point|default|out|1096,14,1164|0,1,3,5
+gap|777|Orca Point|default|out|977,16,808|2,4,6,10
+gap|777|Orca Point|service|in|1002,13,775|6,7,8,12,13,14,18,19,20
+gap|777|Orca Point|service|in|1010,12,464|30,31,32
+gap|777|Orca Point|service|out|1096,14,1164|0,1,3,5
+gap|777|Orca Point|service|out|977,16,808|2,4,6,10
+gap|777|Tern Island|default|in|1706,12,-1074|30,31,32
+gap|777|Tern Island|default|out|1796,4,-674|0,1,2,3,4,5,6,7,8,9,10
+gap|777|Tern Island|service|in|1706,12,-1074|30,31,32
+gap|777|Tern Island|service|out|1698,12,-1072|10
+gap|opening|Bellweather|default|in|1006,11,1023|0,1,2,12,13,14,15,16,17,21,22,23
+gap|opening|Bellweather|default|in|1152,14,1122|3,4,5,18,19,20
+gap|opening|Bellweather|default|out|1074,12,1062|0,4,5,7
+gap|opening|Bellweather|default|out|1125,5,877|8
+gap|opening|Bellweather|default|out|1167,12,1097|1,6
+gap|opening|Bellweather|service|in|1006,11,1023|0,1,2,12,13,14,15,16,17,21,22,23
+gap|opening|Bellweather|service|in|1152,14,1122|3,4,5,18,19,20
+gap|opening|Bellweather|service|out|1125,5,877|8
+gap|opening|Bellweather|service|out|1144,4,980|0,1,4,5,6,7
+gap|opening|Cattle Head Point|default|in|418,47,-766|15,16,17
+gap|opening|Cattle Head Point|default|in|453,34,-880|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+gap|opening|Cattle Head Point|default|out|165,4,-1188|0,1,2,3,4,5,6,7,8,9
+gap|opening|Cattle Head Point|service|in|418,47,-766|15,16,17
+gap|opening|Cattle Head Point|service|in|453,34,-880|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+gap|opening|Cattle Head Point|service|out|302,23,-998|0,1,2,3,4,5,6,7,8,9
+gap|opening|Cordova|default|in|293,13,1831|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23,24,25,26,27,28,29
+gap|opening|Cordova|default|in|358,16,1892|15,16,17
+gap|opening|Cordova|default|out|313,14,1845|0,1,2,3,4,7,8,9
+gap|opening|Cordova|default|out|319,14,1858|5
+gap|opening|Cordova|service|in|199,9,1982|19
+gap|opening|Cordova|service|in|202,9,1985|18
+gap|opening|Cordova|service|in|293,13,1831|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,21,22,23,24,25,26,27,28,29
+gap|opening|Cordova|service|in|358,16,1892|15,16,17
+gap|opening|Cordova|service|out|190,9,1988|0,1,2,3,4,5,6,7,8,9
+gap|opening|Driftwood|default|in|-1062,13,906|33,34,35
+gap|opening|Driftwood|default|in|-1095,14,948|30,31,32
+gap|opening|Driftwood|default|in|-689,18,1080|6,7,8,9,10,11,15,16,17
+gap|opening|Driftwood|default|in|-771,4,917|0,1,2,3,4,5,12,13,14,18,19,20,21,22,23,24,25,26,27,28,29
+gap|opening|Driftwood|default|out|-793,5,837|0,1,2,3,4,5,6,7,8,9,10,11
+gap|opening|Driftwood|service|in|-1062,13,906|33,34,35
+gap|opening|Driftwood|service|in|-1095,14,948|30,31,32
+gap|opening|Driftwood|service|in|-689,18,1080|6,7,8,9,10,11,15,16,17
+gap|opening|Driftwood|service|out|-793,5,837|0,1,2,3,4,5,6,7,8,9,10,11
+gap|opening|Eastdale|default|out|-335,4,-1909|0,1,2,3,4,5,6,7,8,9
+gap|opening|Eastdale|service|in|-353,5,-1906|0,3,6,9,12,15,18,21,24,27
+gap|opening|Eastdale|service|out|-340,4,-1914|0,1,2,3,4,5,6,7,8,9
+gap|opening|Gullhaven|default|in|278,12,-2205|30,31,32
+gap|opening|Gullhaven|default|in|486,4,-2459|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+gap|opening|Gullhaven|default|out|362,11,-2323|10
+gap|opening|Gullhaven|service|in|278,12,-2205|30,31,32
+gap|opening|Gullhaven|service|in|488,4,-2465|0,3,6,9,12,15,18,21,24,27
+gap|opening|Gullhaven|service|out|362,11,-2323|10
+gap|opening|Iron Head|default|in|-1073,10,-2302|18,19,20
+gap|opening|Iron Head|default|in|-1299,9,-2365|0,1,2,6,7,8,12,13,14,24,25,26
+gap|opening|Iron Head|default|out|-1161,4,-2284|0,1,2,3,4,5,6,7,8,9
+gap|opening|Iron Head|service|in|-1073,10,-2302|18,19,20
+gap|opening|Iron Head|service|in|-1299,9,-2365|0,1,2,6,7,8,12,13,14,24,25,26
+gap|opening|Iron Head|service|out|-1117,10,-2372|6
+gap|opening|Pinewater|default|out|-378,4,-131|0,1,2,3,4,5,6,7,8,9
+gap|opening|Pinewater|service|in|-370,5,-146|0,3,6,9,12,15,18,21,24,27
+gap|opening|Pinewater|service|in|-374,4,-143|1,4,7,10,13,16,19,22,25,28
+gap|opening|Pinewater|service|out|-370,4,-132|0,1,2,3,4,5,6,7,8,9
+gap|opening|Port Rosario|default|in|2386,5,-135|0,1,2,9,10,11,12,13,14,24,25,26
+gap|opening|Port Rosario|default|in|2642,23,34|18,19,20
+gap|opening|Port Rosario|default|out|2644,23,38|6
+gap|opening|Port Rosario|default|out|2680,29,-172|7
+gap|opening|Port Rosario|service|in|2382,4,-154|3,6,15,21,27
+gap|opening|Port Rosario|service|in|2382,5,-138|1,10,13,25
+gap|opening|Port Rosario|service|in|2383,5,-137|0,9,12,24
+gap|opening|Port Rosario|service|in|2642,23,34|18,19,20
+gap|opening|Port Rosario|service|out|2378,4,-141|1,2,5,7,9
+gap|opening|Port Rosario|service|out|2644,23,38|6
+gap|opening|Port Two Tree|default|in|1356,9,-1409|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+gap|opening|Port Two Tree|default|in|1476,19,-1820|30,31,32
+gap|opening|Port Two Tree|default|out|1254,4,-1505|10
+gap|opening|Port Two Tree|service|in|1476,19,-1820|30,31,32
+gap|opening|Port Two Tree|service|out|1254,4,-1505|10
+gap|opening|Squak Harbor|default|in|-1523,14,-956|18,19,20
+gap|opening|Squak Harbor|default|in|-1553,16,-1044|27,28,29
+gap|opening|Squak Harbor|default|in|-1738,16,-1008|21,22,23,24,25,26
+gap|opening|Squak Harbor|default|out|-1720,9,-1089|0,1,2,3,4,5,6,7,8,9
+gap|opening|Squak Harbor|service|in|-1523,14,-956|18,19,20
+gap|opening|Squak Harbor|service|in|-1553,16,-1044|27,28,29
+gap|opening|Squak Harbor|service|in|-1738,16,-1008|21,22,23,24,25,26
+gap|opening|Squak Harbor|service|out|-1732,15,-989|0,1,2,3,4,5,6,9
+gap|opening|Squak Harbor|service|out|-1735,15,-996|7,8
+gap|opening|Thursday Cove|default|in|1002,4,-246|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29
+gap|opening|Westsound|default|in|-2418,11,1762|9,10,11
+gap|opening|Westsound|default|out|-2343,4,1601|0,1,2,3,4,5,6,7,8,9
+gap|opening|Westsound|service|in|-2418,11,1762|9,10,11
+gap|opening|Westsound|service|out|-2379,9,1768|3
+gap|opening|Wingtip Point|default|in|-2155,12,324|30,31,32
+gap|opening|Wingtip Point|default|in|-2264,17,312|33,34,35
+gap|opening|Wingtip Point|default|in|-2292,5,-111|9,10,11
+gap|opening|Wingtip Point|default|out|-2288,5,-91|0,4,5,6,7,10,11
+gap|opening|Wingtip Point|default|out|-2344,4,-188|3
+gap|opening|Wingtip Point|service|in|-2155,12,324|30,31,32
+gap|opening|Wingtip Point|service|in|-2264,17,312|33,34,35
+gap|opening|Wingtip Point|service|in|-2288,4,-91|4,7,25,28
+gap|opening|Wingtip Point|service|in|-2292,5,-91|3,6,24,27
+gap|opening|Wingtip Point|service|out|-2285,5,-91|0,4,5,6,7,10,11
+gap|opening|Wingtip Point|service|out|-2344,4,-188|3
+grade|123|Bramble Bay|default|out|-403,15,-317|0,1,2,3,4,5,6,7,8,9,10
+grade|123|Bramble Bay|service|out|-403,15,-317|0,1,2,3,4,5,6,7,8,9,10
+grade|32395|Alder Cove|service|in|-838,9,-280|0
+grade|32395|Heron Key|default|in|1608,12,666|33,34,35
+grade|32395|Heron Key|service|in|1608,12,666|33,34,35
+grade|42|Orca Point|default|out|-1659,6,440|0,1,2,3,4,5,6,7,8,9
+grade|42|Orca Point|service|out|-1659,6,439|0,1,2,3,4,5,6,7,8,9
+grade|4242|Lumber Bay|default|in|1159,17,2003|33,34,35
+grade|4242|Lumber Bay|service|in|1159,17,2003|33,34,35
+grade|7|Heron Key|service|in|546,10,1737|0,3,6,9,12,15,18,21,24,27,30
+grade|7|Kelp Harbor|service|in|1214,10,-1092|1,4,7,10,13,16,19,22,25,28
+grade|7|Kelp Harbor|service|in|1219,11,-1087|0,3,6,9,12,15,18,21,24,27
+grade|7|Pinehurst|service|in|-140,4,-1407|2,5,8,11,14,17,20,23,26,29
+grade|opening|Cattle Head Point|default|out|172,4,-1173|0,1,2,3,4,5,6,7,8,9
+grade|opening|Cattle Head Point|service|out|172,4,-1173|0,1,2,3,4,5,6,7,8,9
+verge|123|Driftwood|default|in|-1886,15,2509|30,31,32
+verge|123|Driftwood|default|out|-1888,15,2513|10
+verge|123|Driftwood|service|in|-1886,15,2509|30,31,32
+verge|123|Driftwood|service|out|-1888,15,2513|10
+verge|123|Lumber Bay|default|in|-445,14,1970|30,31,32
+verge|123|Lumber Bay|default|out|-448,14,1973|10
+verge|123|Lumber Bay|service|in|-445,14,1970|30,31,32
+verge|123|Lumber Bay|service|out|-448,14,1973|10
+verge|123|Sunset Point|default|in|-1681,18,-1384|30,31,32
+verge|123|Sunset Point|default|out|-1685,18,-1383|10
+verge|123|Sunset Point|default|out|-1698,13,-1294|5
+verge|123|Sunset Point|service|in|-1681,18,-1384|30,31,32
+verge|123|Sunset Point|service|out|-1685,18,-1383|10
+verge|123|Sunset Point|service|out|-1698,13,-1294|5
+verge|123|Tern Island|default|in|830,12,-1186|0,1,2
+verge|123|Tern Island|default|in|857,10,-1157|30,31,32
+verge|123|Tern Island|default|out|861,10,-1155|10
+verge|123|Tern Island|service|in|830,12,-1186|0,1,2
+verge|123|Tern Island|service|in|857,10,-1157|30,31,32
+verge|123|Tern Island|service|out|861,10,-1155|10
+verge|32395|Fox Island|default|in|-397,13,1592|30,31,32
+verge|32395|Fox Island|default|out|-402,13,1591|10
+verge|32395|Fox Island|service|in|-397,13,1592|30,31,32
+verge|32395|Fox Island|service|out|-402,13,1591|10
+verge|32395|Heron Key|default|in|1531,12,715|0,1,2,33,34,35
+verge|32395|Heron Key|default|in|1551,11,689|30,31,32
+verge|32395|Heron Key|default|out|1546,11,691|10
+verge|32395|Heron Key|default|out|1612,12,668|11
+verge|32395|Heron Key|service|in|1531,12,715|0,1,2,33,34,35
+verge|32395|Heron Key|service|in|1551,11,689|30,31,32
+verge|32395|Heron Key|service|out|1546,11,691|10
+verge|32395|Heron Key|service|out|1612,12,668|11
+verge|32395|Westcove|default|in|391,30,-98|30,31,32
+verge|32395|Westcove|default|out|241,16,-342|5
+verge|32395|Westcove|default|out|391,30,-103|10
+verge|32395|Westcove|service|in|391,30,-98|30,31,32
+verge|32395|Westcove|service|out|241,16,-342|5
+verge|32395|Westcove|service|out|391,30,-103|10
+verge|42|Fox Island|default|in|32,20,1446|30,31,32
+verge|42|Fox Island|default|out|27,20,1447|10
+verge|42|Fox Island|service|in|32,20,1446|30,31,32
+verge|42|Fox Island|service|out|27,20,1447|10
+verge|42|Heron Key|default|in|2027,11,1392|30,31,32
+verge|42|Heron Key|default|out|2029,11,1388|10
+verge|42|Heron Key|service|in|2027,11,1392|30,31,32
+verge|42|Heron Key|service|out|2029,11,1388|10
+verge|42|Stillwater|default|in|-491,19,-782|30,31,32
+verge|42|Stillwater|default|out|-492,19,-786|10
+verge|42|Stillwater|service|in|-491,19,-782|30,31,32
+verge|42|Stillwater|service|out|-492,19,-786|10
+verge|4242|Cedar Island|default|in|-568,11,925|30,31,32
+verge|4242|Cedar Island|default|out|-583,10,896|10
+verge|4242|Cedar Island|service|in|-568,11,925|30,31,32
+verge|4242|Cedar Island|service|out|-583,10,896|10
+verge|4242|Driftwood|default|in|189,12,-454|30,31,32
+verge|4242|Driftwood|default|out|193,12,-451|10
+verge|4242|Driftwood|service|in|189,12,-454|30,31,32
+verge|4242|Driftwood|service|out|193,12,-451|10
+verge|4242|Lumber Bay|default|in|1113,15,1986|30,31,32
+verge|4242|Lumber Bay|default|out|1117,15,1988|10
+verge|4242|Lumber Bay|default|out|1163,17,2005|11
+verge|4242|Lumber Bay|service|in|1113,15,1986|30,31,32
+verge|4242|Lumber Bay|service|out|1117,15,1988|10
+verge|4242|Lumber Bay|service|out|1163,17,2005|11
+verge|4242|Northpoint|default|in|-1265,13,1902|30,31,32
+verge|4242|Northpoint|default|in|-1424,25,2037|33,34,35
+verge|4242|Northpoint|default|out|-1268,13,1899|10
+verge|4242|Northpoint|default|out|-1421,25,2041|11
+verge|4242|Northpoint|service|in|-1265,13,1902|30,31,32
+verge|4242|Northpoint|service|in|-1424,25,2037|33,34,35
+verge|4242|Northpoint|service|out|-1268,13,1899|10
+verge|4242|Northpoint|service|out|-1421,25,2041|11
+verge|7|Fox Island|default|in|2100,13,35|30,31,32
+verge|7|Fox Island|default|out|2104,13,33|10
+verge|7|Fox Island|service|in|2100,13,35|30,31,32
+verge|7|Fox Island|service|out|2104,13,33|10
+verge|7|Heron Key|default|in|557,14,2125|30,31,32
+verge|7|Heron Key|default|out|555,14,2119|10
+verge|7|Heron Key|service|in|557,14,2125|30,31,32
+verge|7|Heron Key|service|out|555,14,2119|10
+verge|7|Tern Island|default|in|-1449,13,1600|30,31,32
+verge|7|Tern Island|default|out|-1454,13,1600|10
+verge|7|Tern Island|service|in|-1449,13,1600|30,31,32
+verge|7|Tern Island|service|out|-1454,13,1600|10
+verge|777|Bramble Bay|default|in|-567,18,1551|30,31,32
+verge|777|Bramble Bay|default|out|-562,18,1549|10
+verge|777|Bramble Bay|service|in|-567,18,1551|30,31,32
+verge|777|Bramble Bay|service|out|-562,18,1549|10
+verge|777|Lumber Bay|default|in|-2282,16,-1355|30,31,32
+verge|777|Lumber Bay|default|out|-2281,16,-1351|10
+verge|777|Lumber Bay|service|in|-2282,16,-1355|30,31,32
+verge|777|Lumber Bay|service|out|-2281,16,-1351|10
+verge|777|Orca Point|default|in|1004,12,475|30,31,32
+verge|777|Orca Point|default|out|1041,10,525|10
+verge|777|Orca Point|service|in|1004,12,475|30,31,32
+verge|777|Orca Point|service|out|1041,10,525|10
+verge|777|Tern Island|default|in|1698,12,-1076|30,31,32
+verge|777|Tern Island|default|out|1696,12,-1073|10
+verge|777|Tern Island|service|in|1698,12,-1076|30,31,32
+verge|777|Tern Island|service|out|1696,12,-1073|10
+verge|opening|Driftwood|default|in|-1064,12,892|33,34,35
+verge|opening|Driftwood|default|in|-1079,14,961|3,4,5
+verge|opening|Driftwood|default|in|-1087,14,948|30,31,32
+verge|opening|Driftwood|default|out|-1069,12,892|11
+verge|opening|Driftwood|default|out|-1086,14,943|10
+verge|opening|Driftwood|service|in|-1064,12,892|33,34,35
+verge|opening|Driftwood|service|in|-1079,14,961|3,4,5
+verge|opening|Driftwood|service|in|-1087,14,948|30,31,32
+verge|opening|Driftwood|service|out|-1069,12,892|11
+verge|opening|Driftwood|service|out|-1086,14,943|10
+verge|opening|Gullhaven|default|in|283,12,-2212|30,31,32
+verge|opening|Gullhaven|default|out|279,12,-2215|10
+verge|opening|Gullhaven|service|in|283,12,-2212|30,31,32
+verge|opening|Gullhaven|service|out|279,12,-2215|10
+verge|opening|Port Two Tree|default|in|1481,19,-1812|30,31,32
+verge|opening|Port Two Tree|default|out|1485,19,-1815|10
+verge|opening|Port Two Tree|service|in|1481,19,-1812|30,31,32
+verge|opening|Port Two Tree|service|out|1485,19,-1815|10
+verge|opening|Wingtip Point|default|in|-2160,12,331|30,31,32
+verge|opening|Wingtip Point|default|in|-2252,16,306|33,34,35
+verge|opening|Wingtip Point|default|out|-2156,12,334|10
+verge|opening|Wingtip Point|default|out|-2253,16,301|11
+verge|opening|Wingtip Point|service|in|-2160,12,331|30,31,32
+verge|opening|Wingtip Point|service|in|-2252,16,306|33,34,35
+verge|opening|Wingtip Point|service|out|-2156,12,334|10
+verge|opening|Wingtip Point|service|out|-2253,16,301|11
+walk|123|Bramble Bay|default|in|-279,20,-150|30,31,32
+walk|123|Bramble Bay|default|in|-462,9,-283|0,3,6,9,12,15,18,21,24,27
+walk|123|Bramble Bay|default|in|-466,9,-282|1,4,7,10,13,16,19,22,25,28
+walk|123|Bramble Bay|default|out|-475,9,-277|0,1,2,3,4,5,6,7,8,9,10
+walk|123|Bramble Bay|service|in|-279,20,-150|30,31,32
+walk|123|Bramble Bay|service|out|-280,20,-155|10
+walk|123|Driftwood|default|in|-1858,24,1755|15,16,17
+walk|123|Driftwood|default|out|-1856,24,1759|5
+walk|123|Driftwood|default|out|-1920,3,1929|4
+walk|123|Driftwood|service|in|-1858,24,1755|15,16,17
+walk|123|Driftwood|service|out|-1856,24,1759|5
+walk|123|Driftwood|service|out|-1920,3,1929|4
+walk|123|Lumber Bay|service|in|-598,5,1506|0,3,6,9,12,15,18,21,24,27,30
+walk|123|Lumber Bay|service|in|-601,5,1505|1,4,7,10,13,16,19,22,25,28,31
+walk|123|Northpoint|default|out|-1731,13,203|7
+walk|123|Northpoint|service|out|-1731,13,203|7
+walk|123|Sunset Point|default|in|-1727,9,-1205|12,13,14
+walk|123|Sunset Point|default|out|-1725,10,-1211|4
+walk|123|Sunset Point|service|in|-1497,5,-1327|1,4,7,10,16,19,22,25,28,31
+walk|123|Sunset Point|service|in|-1500,5,-1330|0,3,6,9,15,18,21,24,27,30
+walk|123|Sunset Point|service|in|-1727,9,-1205|12,13,14
+walk|123|Sunset Point|service|out|-1488,5,-1331|0,1,2,3,4,5,6,7,8,9,10
+walk|123|Tern Island|default|in|280,4,-1313|27,28,29
+walk|123|Tern Island|default|out|405,4,-1302|0,1,2,3,4,5,6,7,8,9,10
+walk|123|Tern Island|service|in|280,4,-1313|27,28,29
+walk|32395|Alder Cove|default|out|-839,9,-298|0
+walk|32395|Fox Island|default|in|63,6,1753|0,1,2,3,4,5
+walk|32395|Fox Island|service|in|-53,5,1779|7,10,13,16,19,22,25,28,31
+walk|32395|Fox Island|service|in|-55,5,1782|6,9,12,15,18,21,24,27,30
+walk|32395|Fox Island|service|in|63,6,1753|0,1,2,3,4,5
+walk|32395|Heron Key|default|in|1438,13,967|6,7,8,12,13,14,18,19,20
+walk|32395|Heron Key|default|out|1389,3,1196|0,1,2,3,4,5,6,7,8,9,10,11
+walk|32395|Heron Key|service|in|1405,5,1183|0,3,9,15,21,24,27,30,33
+walk|32395|Heron Key|service|in|1438,13,967|6,7,8,12,13,14,18,19,20
+walk|32395|Heron Key|service|out|1498,13,1341|1,3,8
+walk|32395|Lumber Bay|default|in|-1395,5,1362|15,16,17,24,25,26,27,28,29
+walk|32395|Lumber Bay|default|in|-1710,13,1494|0,1,2,9,10,11,12,13,14,21,22,23
+walk|32395|Lumber Bay|default|out|-1402,4,1375|5,8,9
+walk|32395|Lumber Bay|default|out|-1414,5,1380|0,3,4,7
+walk|32395|Lumber Bay|service|in|-1415,5,1379|4,7,19
+walk|32395|Lumber Bay|service|in|-1418,5,1377|3,6,18
+walk|32395|Lumber Bay|service|in|-1710,13,1494|0,1,2,9,10,11,12,13,14,21,22,23
+walk|32395|Lumber Bay|service|out|-1407,4,1373|1,2,6
+walk|32395|Lumber Bay|service|out|-1412,5,1382|0,3,4,7
+walk|32395|Northpoint|default|in|43,5,-2011|6,7,8,15,16,17
+walk|32395|Northpoint|service|in|18,5,-2024|0,3,9,12,18,21,24,27
+walk|32395|Northpoint|service|in|36,4,-2011|8,17
+walk|32395|Northpoint|service|in|40,5,-2011|7,16
+walk|32395|Northpoint|service|in|41,5,-2011|6,15
+walk|32395|Northpoint|service|out|27,4,-2016|0,1,3,4,6,7,8,9
+walk|32395|Sunset Point|default|out|-913,5,-1527|0,1,2,3,4,5,6,7,8,9
+walk|32395|Westcove|default|in|462,23,-439|21,22,23
+walk|32395|Westcove|default|in|463,23,-439|6,7,8,12,13,14
+walk|32395|Westcove|default|out|457,23,-436|2,4,7
+walk|32395|Westcove|service|in|182,5,-387|1,4,10,16,19,25,28,31
+walk|32395|Westcove|service|in|184,5,-378|2,5,11,17,20,26,29,32
+walk|32395|Westcove|service|in|184,5,-389|0,3,9,15,18,24,27,30
+walk|32395|Westcove|service|in|462,23,-439|21,22,23
+walk|32395|Westcove|service|in|463,23,-439|6,7,8,12,13,14
+walk|32395|Westcove|service|out|457,23,-436|2,4,7
+walk|42|Bramble Bay|default|out|-1837,9,1536|0,1,2,3,4,5,6,7,8,9
+walk|42|Fox Island|default|in|286,8,1323|0,1,2,6,7,8,12,13,14,18,19,20,27,28,29,30,31,32
+walk|42|Fox Island|default|out|328,4,1185|0,1,2,3,4,5,6,7,8,9,10
+walk|42|Fox Island|service|in|286,8,1323|0,1,2,6,7,8,12,13,14,18,19,20,27,28,29,30,31,32
+walk|42|Fox Island|service|out|273,8,1200|0,1,2,3,4,5,6,7,8,9,10
+walk|42|Heron Key|default|out|1675,9,1586|0,1,2,3,4,5,6,7,8,9,10
+walk|42|Orca Point|default|out|-1636,3,418|0,1,2,3,4,5,6,7,8,9
+walk|42|Orca Point|service|in|-1648,4,437|0,3,6,9,12,15,18,21,24,27
+walk|42|Orca Point|service|out|-1663,6,444|0,1,2,3,4,5,6,7,8,9
+walk|42|Stillwater|service|in|-806,5,-1045|0,3,6,9,12,15,18,21,24,27,30
+walk|42|Stillwater|service|in|-808,5,-1043|1,4,7,10,13,16,19,22,25,28,31
+walk|42|Stillwater|service|out|-801,5,-1037|0,1,2,3,4,5,6,7,8,9,10
+walk|42|Tern Island|service|in|1988,11,-320|0
+walk|42|Tern Island|service|in|1989,11,-317|2
+walk|42|Tern Island|service|in|1989,11,-318|1
+walk|4242|Cedar Island|default|in|-807,14,616|9,10,11,21,22,23,27,28,29
+walk|4242|Cedar Island|default|out|-827,4,644|0,1,2,3,4,5,6,7,8,9,10
+walk|4242|Cedar Island|service|in|-807,14,616|9,10,11,21,22,23,27,28,29
+walk|4242|Cedar Island|service|out|-814,14,616|0,1,2,3,5,6,7,9,10
+walk|4242|Cedar Island|service|out|-864,23,415|4,8
+walk|4242|Fox Island|default|in|-1416,4,-1517|0,1,2,3,4,5,6,7,8,9,10,11,15,16,17,24,25,26
+walk|4242|Fox Island|default|out|-1414,4,-1505|7
+walk|4242|Fox Island|service|in|-1417,4,-1515|14,20,29
+walk|4242|Fox Island|service|in|-1417,4,-1516|0,3,6,9,15,24
+walk|4242|Fox Island|service|in|-1422,4,-1507|13,19,28
+walk|4242|Fox Island|service|in|-1427,5,-1506|12,18,27
+walk|4242|Lumber Bay|default|out|541,4,1824|0,1,2,3,4,5,6,7,8,9,10,11
+walk|4242|Lumber Bay|service|in|551,5,1834|0,3,6,9,12,15,18,21,24,27,30,33
+walk|4242|Lumber Bay|service|out|785,20,1883|0,1,2,3,4,5,10,11
+walk|4242|Northpoint|default|out|-1712,4,1724|0,1,2,3,4,5,6,7,8,9,10,11
+walk|4242|Northpoint|service|in|-1714,5,1744|0,3,6,9,12,15,18,21,24,27,30,33
+walk|4242|Northpoint|service|out|-1720,4,1732|0,1,2,3,4,5,6,7,8,9,10,11
+walk|4242|Seaglass Isle|service|in|729,11,-1750|0,3,6,9,12,15,18,21,24,27
+walk|4242|Tern Island|default|in|1958,4,-288|15,16,17
+walk|4242|Tern Island|service|in|1953,5,-270|1,4,7,10,13,19,22,25,28
+walk|4242|Tern Island|service|in|1954,5,-268|0,3,6,9,12,18,21,24,27
+walk|7|Bramble Bay|default|out|-580,3,-416|0,1,2,3,4,5,6,7,8,9
+walk|7|Fox Island|default|in|1874,13,231|0,1,2,3,4,5,6,7,8,12,13,14,21,22,23,27,28,29
+walk|7|Fox Island|default|in|1880,12,229|15,16,17,24,25,26
+walk|7|Fox Island|default|in|2032,12,116|30,31,32
+walk|7|Fox Island|default|in|2033,12,125|9,10,11,18,19,20
+walk|7|Fox Island|default|out|1953,19,288|7,9
+walk|7|Fox Island|default|out|2032,12,119|3,6
+walk|7|Fox Island|service|in|1874,13,231|0,1,2,3,4,5,6,7,8,12,13,14,21,22,23,27,28,29
+walk|7|Fox Island|service|in|1880,12,229|15,16,17,24,25,26
+walk|7|Fox Island|service|in|2032,12,116|30,31,32
+walk|7|Fox Island|service|in|2033,12,125|9,10,11,18,19,20
+walk|7|Fox Island|service|out|1953,19,288|7,9
+walk|7|Fox Island|service|out|2032,12,119|3,6
+walk|7|Kelp Harbor|default|in|1131,21,-1133|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+walk|7|Kelp Harbor|service|in|1131,21,-1133|0,1,2,3,4,5,6,7,8,12,13,14,15,16,17
+walk|7|Lumber Bay|service|in|-1857,4,615|1
+walk|7|Lumber Bay|service|in|-1861,5,615|0
+walk|7|Lumber Bay|service|out|-1853,4,606|0
+walk|7|Madrona|service|in|-1289,4,-1072|1,4,7,10,13,16,19,22,25,28
+walk|7|Madrona|service|in|-1292,4,-1074|0,3,6,9,12,15,18,21,24,27
+walk|7|Pinehurst|service|in|-155,4,-1410|0,3,6,9,12,15,18,21,24,27
+walk|7|Tern Island|default|out|-1067,3,1712|0,1,2,3,4,5,6,7,8,9,10
+walk|7|Tern Island|service|out|-1028,7,1746|0,1,2,3,4,5,6,7,8,9,10
+walk|777|Gull Rock|service|in|28,5,-94|0,3,6,9,12,15,18,21,24,27
+walk|777|Gull Rock|service|in|28,5,-96|1,4,7,10,13,16,19,22,25,28
+walk|777|Lumber Bay|service|in|-1816,5,-1487|2,5,8,11,14,17,20,23,26,29,32
+walk|777|Lumber Bay|service|in|-1824,5,-1482|1,4,7,10,13,16,19,22,25,28,31
+walk|777|Lumber Bay|service|in|-1825,5,-1483|0,3,6,9,12,15,18,21,24,27,30
+walk|777|Madrona|default|in|-1542,12,-121|21,22,23
+walk|777|Madrona|service|in|-1542,12,-121|21,22,23
+walk|777|Orca Point|default|out|1095,14,1163|0,1,3,5
+walk|777|Orca Point|service|out|1095,14,1163|0,1,3,5
+walk|777|Tern Island|default|out|1787,6,-720|0,1,2,3,4,5,6,7,8,9,10
+walk|777|Tern Island|service|out|1787,6,-720|0,1,2,3,4,5,6,7,8,9,10
+walk|opening|Bellweather|default|in|1142,4,974|24,25,26
+walk|opening|Bellweather|default|out|1124,5,878|8
+walk|opening|Bellweather|default|out|1154,4,986|2,3,9
+walk|opening|Bellweather|service|in|1145,5,995|0,3,12,15,18,21
+walk|opening|Bellweather|service|in|1148,4,991|1,4,13,16,19,22
+walk|opening|Bellweather|service|out|1124,5,878|8
+walk|opening|Bellweather|service|out|1143,4,983|0,1,4,5,6,7
+walk|opening|Cattle Head Point|default|in|186,4,-1167|24,25,26,27,28,29
+walk|opening|Cattle Head Point|default|in|291,34,-945|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+walk|opening|Cattle Head Point|default|in|452,34,-878|15,16,17
+walk|opening|Cattle Head Point|default|out|192,4,-1154|0,1,2,3,4,5,6,7,8,9
+walk|opening|Cattle Head Point|service|in|291,34,-945|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,21,22,23
+walk|opening|Cattle Head Point|service|in|452,34,-878|15,16,17
+walk|opening|Cattle Head Point|service|out|192,4,-1154|0,1,2,3,4,5,6,7,8,9
+walk|opening|Cordova|service|in|201,9,1985|1,4,7,10,13,16,19,22,25,28
+walk|opening|Cordova|service|in|203,9,1988|0,3,6,9,12,15,18,21,24,27
+walk|opening|Cordova|service|out|192,9,1989|0,1,2,3,4,5,6,7,8,9
+walk|opening|Driftwood|default|out|-792,5,838|0,1,2,3,4,5,6,7,8,9,10,11
+walk|opening|Driftwood|service|out|-792,5,838|0,1,2,3,4,5,6,7,8,9,10,11
+walk|opening|Eastdale|service|in|-349,5,-1906|1,4,7,10,13,16,19,22,25,28
+walk|opening|Eastdale|service|in|-354,5,-1908|0,3,6,9,12,15,18,21,24,27
+walk|opening|Eastdale|service|out|-344,4,-1914|0,1,2,3,4,5,6,7,8,9
+walk|opening|Gullhaven|service|in|489,4,-2464|1,4,7,10,13,16,19,22,25,28,31
+walk|opening|Gullhaven|service|in|492,5,-2467|0,3,6,9,12,15,18,21,24,27,30
+walk|opening|Iron Head|default|out|-1163,4,-2282|0,1,2,3,4,5,6,7,8,9
+walk|opening|Pinewater|service|in|-368,5,-146|0,3,6,9,12,15,18,21,24,27
+walk|opening|Pinewater|service|in|-372,5,-144|1,4,7,10,13,16,19,22,25,28
+walk|opening|Pinewater|service|out|-368,4,-134|0,1,2,3,4,5,6,7,8,9
+walk|opening|Port Rosario|default|in|2390,5,-131|0,1,2,9,10,11,12,13,14,18,19,20,24,25,26
+walk|opening|Port Rosario|service|in|2378,4,-139|2,11,14,20,26
+walk|opening|Port Rosario|service|in|2383,5,-154|3,6,15,21,27
+walk|opening|Port Rosario|service|in|2384,5,-136|1,10,13,19,25
+walk|opening|Port Rosario|service|in|2385,5,-135|0,9,12,18,24
+walk|opening|Port Rosario|service|out|2378,4,-140|1,2,5,7,9
+walk|opening|Squak Harbor|default|in|-1524,14,-960|18,19,20
+walk|opening|Squak Harbor|default|in|-1730,15,-998|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,27,28,29
+walk|opening|Squak Harbor|default|in|-1739,16,-1016|21,22,23,24,25,26
+walk|opening|Squak Harbor|default|out|-1718,9,-1090|0,1,2,3,4,5,6,7,8,9
+walk|opening|Squak Harbor|service|in|-1524,14,-960|18,19,20
+walk|opening|Squak Harbor|service|in|-1729,15,-999|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,27,28,29
+walk|opening|Squak Harbor|service|in|-1739,16,-1016|21,22,23,24,25,26
+walk|opening|Squak Harbor|service|out|-1733,15,-1004|0,1,2,3,4,5,6,9
+walk|opening|Squak Harbor|service|out|-1733,15,-1005|7,8
+walk|opening|Westsound|default|out|-2342,4,1601|0,1,2,3,4,5,6,7,8,9
+walk|opening|Wingtip Point|default|in|-2248,12,185|30,31,32
+walk|opening|Wingtip Point|default|in|-2284,5,-88|0,1,2,12,13,14,15,16,17,18,19,20,21,22,23,33,34,35
+walk|opening|Wingtip Point|default|in|-2294,6,-115|9,10,11
+walk|opening|Wingtip Point|default|out|-2285,4,-102|3
+walk|opening|Wingtip Point|default|out|-2288,4,-93|0,4,5,6,7,10,11
+walk|opening|Wingtip Point|service|in|-2248,12,185|30,31,32
+walk|opening|Wingtip Point|service|in|-2291,5,-92|4,7,25,28
+walk|opening|Wingtip Point|service|in|-2294,5,-92|3,6,24,27
+walk|opening|Wingtip Point|service|out|-2285,5,-92|0,4,5,6,7,10,11
+walk|opening|Wingtip Point|service|out|-2289,4,-101|1,2,8,9
+walk|opening|Wingtip Point|service|out|-2342,4,-186|3
