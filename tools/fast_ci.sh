@@ -107,6 +107,7 @@ if [[ $suite == traffic ]]; then
   check plaza-trailer-sweep test --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd
   check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
+  check street-bend test --fixed-fps 30 --script tests/traffic/street_bend_test.gd
   check tanker-pavement test --fixed-fps 30 --script tests/traffic/tanker_pavement_test.gd -- --seed=123 --terminal-pair
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
   check reader-priority test --fixed-fps 30 --script tests/traffic/reader_priority_test.gd

@@ -13,6 +13,8 @@ const SHADER_PATH := "res://shaders/road.gdshader"
 ## Half the asphalt's width (must match RD_ASPHALT_HALF in road_detail.gdshaderinc),
 ## and half the whole road's, shoulders and all.
 const ASPHALT_HALF := 3.7
+## 2.4 m lane offset plus 1.5 m tanker half-track and 25 cm clearance.
+const PILOT_HALF := 4.15
 const HALF := RoadGeometry.HALF_WIDTH
 ## The shoulders fall away this much to their outer edge.
 const SHOULDER_DROP := 0.05
@@ -237,6 +239,8 @@ static func junction(
 			return atan2(da.z, da.x) < atan2(db.z, db.x)
 	)
 	var lift := Vector3(0, 0.03, 0)
+	var street_bend := plaza != null and n == 2 and apron_arm < 0
+	var asphalt := PILOT_HALF if plaza else ASPHALT_HALF
 	var rim := PackedVector3Array()
 	var none := Vector2(0.0, Style.NONE)
 	for oi in n:
@@ -244,15 +248,21 @@ static func junction(
 		var j := order[(oi + 1) % n]
 		var ri := tangents[i].cross(Vector3.UP)
 		var rj := tangents[j].cross(Vector3.UP)
-		rim.append(mouths[i] - ri * ASPHALT_HALF)
-		rim.append(mouths[i] + ri * ASPHALT_HALF)
+		rim.append(mouths[i] - ri * asphalt)
+		rim.append(mouths[i] + ri * asphalt)
 		# The corner from arm i's high side round to arm j's low side.
 		var walk := _walked(styles[i]) and _walked(styles[j])
 		var band_style: int = Style.CORE_WALK if walk else Style.DASHED
 		var inner := _corner(
-			mouths[i] + ri * ASPHALT_HALF, tangents[i], mouths[j] - rj * ASPHALT_HALF, tangents[j]
+			mouths[i] + ri * asphalt,
+			tangents[i],
+			mouths[j] - rj * asphalt,
+			tangents[j],
+			street_bend
 		)
-		var outer := _corner(mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j])
+		var outer := _corner(
+			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], street_bend
+		)
 		var s := 0.0
 		# A pilot apron can also reach the opposite kerb. Do not leave
 		# isolated triangles of sidewalk in the turning area.
@@ -332,23 +342,33 @@ static func _walked(style: int) -> bool:
 ## A kerb line curving from `a` (on a street heading out along `da`) to `b` (heading
 ## out along `db`): a quadratic through where the two edges would meet, or straight
 ## across when they don't.
-static func _corner(a: Vector3, da: Vector3, b: Vector3, db: Vector3) -> PackedVector3Array:
+static func _corner(
+	a: Vector3, da: Vector3, b: Vector3, db: Vector3, street_bend: bool
+) -> PackedVector3Array:
 	# Solve a - da*t = b - db*u on the ground plane.
 	var den := -da.x * db.z + da.z * db.x
 	var ctrl := a.lerp(b, 0.5)
+	var flare := Vector3.ZERO
 	if absf(den) > 0.05:
 		var wx := b.x - a.x
 		var wz := b.z - a.z
-		var t := (-wx * db.z + wz * db.x) / den
+		# Pilot bends intersect the two inward rays. Keep the shipped join elsewhere.
+		var t := (wx * db.z - wz * db.x) / den
+		if not street_bend:
+			t = -t
 		var u := (-da.x * wz + da.z * wx) / den
 		if t > 0.0 and u > 0.0 and t < 40.0 and u < 40.0:
 			ctrl = a - da * t
-			ctrl.y = lerpf(a.y, b.y, 0.5)
+			ctrl.y = lerpf(a.y, b.y, t / (t + u) if street_bend else .5)
+			if street_bend and da.cross(db).y > 0.0:
+				# Keep the same mouths and taper the outside shoulder back to
+				# both street edges. Limit the flare on short, shallow bends.
+				flare = (da + db).normalized() * minf(4.8, minf(t, u) * .36)
 	var out := PackedVector3Array()
 	const STEPS := 8
 	for k in STEPS + 1:
 		var f := float(k) / STEPS
-		out.append(a.lerp(ctrl, f).lerp(ctrl.lerp(b, f), f))
+		out.append(a.lerp(ctrl, f).lerp(ctrl.lerp(b, f), f) - flare * sin(PI * f))
 	return out
 
 
@@ -453,6 +473,7 @@ static func _approach_widths(
 	widths.fill(ASPHALT_HALF)
 	if not plaza:
 		return widths
+	widths.fill(PILOT_HALF)
 	var frame: Transform3D = plaza.square_frame
 	var square := frame.affine_inverse().origin
 	if not (points[0].is_equal_approx(square) or points[-1].is_equal_approx(square)):
@@ -461,5 +482,7 @@ static func _approach_widths(
 	for i in range(1, centres.size() - 1):
 		var local := frame * centres[i]
 		var radius := Vector2(local.x, local.z).length()
-		widths[i] += .6 * (1.0 - smoothstep(reach, reach + 15.0, radius))
+		widths[i] = maxf(
+			PILOT_HALF, ASPHALT_HALF + .6 * (1.0 - smoothstep(reach, reach + 15.0, radius))
+		)
 	return widths
