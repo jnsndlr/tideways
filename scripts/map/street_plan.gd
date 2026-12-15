@@ -522,7 +522,10 @@ func _square_tree() -> Array:
 
 ## The street points from the square to node `n` (empty if unreachable).
 func path_to_node(n: int) -> PackedVector3Array:
-	var tree := _square_tree()
+	return _path_to_node(n, _square_tree())
+
+
+func _path_to_node(n: int, tree: Array) -> PackedVector3Array:
 	var start: int = tree[0]
 	var prev_e: PackedInt32Array = tree[2]
 	if n != start and prev_e[n] < 0:
@@ -550,6 +553,42 @@ func drives_from_square(count := 10, built = null) -> Array[PackedVector3Array]:
 	if nodes.is_empty() or edges.is_empty():
 		return out
 	var tree := _square_tree()
+	for n in _drive_nodes(tree, count, built):
+		out.append(_path_to_node(n, tree))
+	return out
+
+
+## The last developed edge for each selected drive, plus store entrances.
+## Map the approach edges to their destination streets so the view can
+## show their surface without changing any routing or development state.
+func drive_approaches(town: MapData.Town) -> Dictionary:
+	var tree := _square_tree()
+	var incoming: PackedInt32Array = tree[2]
+	var result := {}
+	for n in _drive_nodes(tree, 10, town.street_built):
+		_record_approach(n, incoming[n], incoming, result)
+	for lot in town.growth_lots:
+		if (
+			lot.completed
+			and lot.kind == MapData.TownLot.Kind.BIG_BOX
+			and lot.store_drive.size() > 1
+		):
+			_record_approach(edges[lot.street].a, lot.street, incoming, result)
+	return result
+
+
+func _record_approach(
+	node: int, destination: int, incoming: PackedInt32Array, result: Dictionary
+) -> void:
+	while node >= 0 and incoming[node] >= 0:
+		var edge := incoming[node]
+		(result.get_or_add(edge, []) as Array).append(destination)
+		var link := edges[edge]
+		node = link.a if link.b == node else link.b
+
+
+func _drive_nodes(tree: Array, count: int, built) -> Array[int]:
+	var out: Array[int] = []
 	var start: int = tree[0]
 	var dist: PackedFloat32Array = tree[1]
 	var prev_e: PackedInt32Array = tree[2]
@@ -560,7 +599,6 @@ func drives_from_square(count := 10, built = null) -> Array[PackedVector3Array]:
 	reach.sort_custom(func(x: int, y: int) -> bool: return dist[x] > dist[y])
 	var stride := maxi(1, reach.size() / count)
 	for r in range(0, reach.size(), stride):
-		var path := PackedVector3Array()
 		var n: int = reach[r]
 		if built != null:
 			# Back off to the farthest built street; those nearer the square show too.
@@ -569,19 +607,7 @@ func drives_from_square(count := 10, built = null) -> Array[PackedVector3Array]:
 				n = e0.a if e0.b == n else e0.b
 			if n == start:
 				continue
-		while n != start:
-			var e: Dictionary = edges[prev_e[n]]
-			var pts: PackedVector3Array = e.pts.duplicate()
-			var from: int = e.a if e.b == n else e.b
-			if e.a == n:
-				pts.reverse()  # pts now run from → n
-			# prepend
-			if not path.is_empty():
-				pts.append_array(path.slice(1))
-			path = pts
-			n = from
-		if path.size() > 1:
-			out.append(path)
+		out.append(n)
 		if out.size() >= count:
 			break
 	return out

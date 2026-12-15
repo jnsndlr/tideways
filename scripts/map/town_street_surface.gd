@@ -12,7 +12,7 @@ const UNREACHED := -2
 
 ## Streets inherit at least the best surface they connect back to the town square.
 ## Edges outside the square's connected component remain hidden, even when pinned.
-static func stages(town: MapData.Town) -> PackedInt32Array:
+static func stages(town: MapData.Town, show_routes := false) -> PackedInt32Array:
 	var plan := town.street_plan
 	var result := PackedInt32Array()
 	if plan == null:
@@ -56,7 +56,21 @@ static func stages(town: MapData.Town) -> PackedInt32Array:
 		var parent := parents[edge]
 		if parent >= 0:
 			result[parent] = maxi(result[parent], result[edge])
+	if show_routes:
+		_reveal_approaches(town, result)
 	return result
+
+
+## A short drive can use more edges than the original construction order.
+## Preserve those streets and expose the approaches drivers actually take.
+static func _reveal_approaches(town: MapData.Town, stages: PackedInt32Array) -> void:
+	var approaches := town.street_plan.drive_approaches(town)
+	var original := stages.duplicate()
+	for edge in approaches:
+		if original[edge] != Stage.HIDDEN:
+			continue
+		for destination: int in approaches[edge]:
+			stages[edge] = maxi(stages[edge], original[destination])
 
 
 static func _square_node(town: MapData.Town) -> int:
