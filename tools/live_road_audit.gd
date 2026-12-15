@@ -9,7 +9,10 @@ var missed := 0
 
 
 func _initialize() -> void:
-	main = load("res://scenes/sandbox.tscn").instantiate()
+	var scene := "res://scenes/sandbox.tscn"
+	if "--opening" in OS.get_cmdline_user_args():
+		scene = "res://scenes/main_map.tscn"
+	main = load(scene).instantiate()
 	root.add_child(main)
 
 
