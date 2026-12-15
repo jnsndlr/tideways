@@ -50,3 +50,14 @@ class RoadLayouts(unittest.TestCase):
         rows[2] = rows[2].replace("(inf, inf, inf)", "(7, 0, 9)")
         with self.assertRaisesRegex(ValueError, "PATH"):
             compare(*read(rows), baseline)
+
+    def test_driveway_coverage(self):
+        site = "DRIVEWAY|123|Port|mega_mart|5"
+        rows = [site, *audit()]
+        baseline = list(render(*read(rows)))
+        compare(*read(rows), baseline)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            read([site, *rows])
+        for changed in [audit(), [site[:-1] + "6", *audit()]]:
+            with self.assertRaisesRegex(ValueError, "Driveway"):
+                compare(*read(changed), baseline)
