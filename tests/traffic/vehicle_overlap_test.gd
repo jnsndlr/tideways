@@ -229,6 +229,17 @@ func _coverage_ok() -> bool:
 	if paired and check_booths and booth_contacts > 0:
 		push_error("Expected clear paired terminal booths")
 		return false
+	if not _junctions_clear(paired):
+		return false
+	if check_boarding:
+		print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
+		if boarding_hits > 0 or boarding_samples == 0:
+			push_error("Expected active boarding without vehicle contacts")
+			return false
+	return _deck_coverage_ok()
+
+
+func _junctions_clear(paired: bool) -> bool:
 	if windows:
 		print("Junction frames ", windows.frames, ", contacts ", windows.observations)
 		if not windows.covered():
@@ -245,12 +256,7 @@ func _coverage_ok() -> bool:
 		if not lumber.covered() or not lumber.crossing_active or lumber.observations > 0:
 			push_error("Expected active, clear Lumber Bay exit")
 			return false
-	if check_boarding:
-		print("Boarding vehicle-frames ", boarding_samples, ", contacts ", boarding_hits)
-		if boarding_hits > 0 or boarding_samples == 0:
-			push_error("Expected active boarding without vehicle contacts")
-			return false
-	return _deck_coverage_ok()
+	return true
 
 
 func _deck_coverage_ok() -> bool:

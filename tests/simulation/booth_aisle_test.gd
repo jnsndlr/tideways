@@ -24,6 +24,7 @@ func _run() -> void:
 	_check_reader_departure()
 	_check_lumber_exit()
 	_check_long_exit()
+	_check_straightening_exit()
 	_check_exit_followers()
 	_check_release(true)
 	_check_release(false)
@@ -495,3 +496,36 @@ func _check_exit_followers() -> void:
 		next.advance_service(STEP)
 	_expect(next.path.is_empty(), "The reader reopens after the queue moves")
 	next.free()
+
+
+## The pickup stopped inside the following margin as the cab straightened.
+## Its bumper is still outside the crossing until the trailer clears.
+func _check_straightening_exit() -> void:
+	var traffic := RoadTraffic.new()
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	var truck := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_reefer", 0)
+	for car: Vehicle in [pickup, truck]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	pickup.position = Vector3(-5.315, 0, -79.019)
+	pickup.rotation.y = atan2(.998, .064)
+	pickup.drive(PackedVector3Array([Vector3(23.1, 0, -77.2)]))
+	pickup.entering_lot = true
+	truck.position = Vector3(2.4, 0, -82.17)
+	truck.rotation.y = PI
+	truck.straighten()
+	truck.drive(PackedVector3Array([Vector3(2.4, 0, -160)]), truck.finish_road_exit)
+	var stop := pickup.position
+	pickup.advance_service(STEP)
+	_expect(
+		pickup.position.is_equal_approx(stop),
+		"Following margin cannot release an occupied crossing"
+	)
+	var clear := true
+	for tick in 24:
+		truck.advance_service(STEP)
+		pickup.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(pickup, truck)
+	_expect(clear and pickup.path.is_empty(), "Cross behind the trailer")
+	pickup.free()
+	truck.free()

@@ -86,8 +86,12 @@ static func exit_room(
 		return INF
 	var side := axis.cross(Vector3.UP)
 	var distance := (front - nose).dot(side) / heading.dot(side)
-	var gap := distance - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP
-	if gap < -.01 or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[0])):
+	# A straightening cab can shift the projected stop line past a waiting
+	# bumper. Only a bumper inside the crossing is committed.
+	if (
+		distance < Vehicle.FOLLOW_WIDTH
+		or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[0]))
+	):
 		return INF
 	var point := nose + heading * distance
 	if (
@@ -99,4 +103,4 @@ static func exit_room(
 	var clearance := distance + car.length + Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
 	if travel > clearance * exit_speed / car.speed + Vehicle.FOLLOW_GAP:
 		return INF
-	return maxf(0, gap)
+	return maxf(0, distance - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP)
