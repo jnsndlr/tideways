@@ -290,6 +290,10 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 		for o: Vessel in others:
 			if o == v or VesselYield.paired(v, o):
 				continue
+			# Straight-course boats already supplied their live position and
+			# direction. Keep all CPA checks and all possible hull contacts.
+			if pending.has(o) and _distant(mine.box, v, o, shown_lengths.get(o, 0.0)):
+				continue
 			var margin := MARGIN
 			if v is MarinaBoat and o is MarinaBoat and v.entering_finger_beside(o):
 				margin = BERTHING_MARGIN
@@ -327,6 +331,20 @@ func update(vessels: Array[Vessel], dt: float, neighborhood: VesselNeighborhood 
 						_limit(v, o, mine.ds[k2 - 1], false)
 		if v is RailVessel:
 			_contact_breaker(v, dt)
+
+
+## The advertised path may be longer than the stopping distance. Expand
+## by both hulls, the path margin and rounding slack at map coordinates.
+func _distant(box: Rect2, viewer: Vessel, other: Vessel, shown: float) -> bool:
+	var row: int = _slot[other] * 11
+	var start := _batch_rows[row + 5]
+	if other.rank > viewer.rank and not viewer.free_nav:
+		var range_m := CPA_RANGE + viewer.half_seg + other.half_seg
+		if viewer.pos2().distance_squared_to(start) <= range_m * range_m:
+			return false
+	var end := start + _batch_rows[row + 6] * shown
+	var pad := viewer.hull_radius + other.hull_radius + MARGIN + other.half_seg + 1.55
+	return not Rect2(start, Vector2.ZERO).expand(end).grow(pad).intersects(box)
 
 
 ## Jammed against a hull: sidestep away from it, as far as clears both hulls.
