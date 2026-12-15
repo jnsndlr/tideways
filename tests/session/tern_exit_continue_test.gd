@@ -36,6 +36,7 @@ func _run() -> void:
 		game.free()
 		finish()
 		return
+	_check_pavement(game.builder, port.town)
 	_empty_queues(sim)
 	var car := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_van", 0)
 	car.road_traffic = sim.road_traffic
@@ -153,3 +154,42 @@ func _check_wheels(ground: RefCounted, route: PackedVector3Array) -> void:
 			car.free()
 	print("Tern tyre samples ", samples, " missed ", misses, " worst ", worst)
 	check(misses == 0 and worst <= .20, "All tyres supported through the merge")
+
+
+## Sample the rendered triangles. Simulation heights alone miss grass above asphalt.
+func _check_pavement(builder: WorldBuilder, town: MapData.Town) -> void:
+	const Surface = preload("res://scripts/world/road_surface.gd")
+	var ground := Surface.new()
+	var road := Surface.new()
+	var centre := town.street_plan.nodes[16]
+	for child in builder.root.get_children():
+		if (
+			child is MeshInstance3D
+			and child.name.begins_with("Terrain_")
+			and child.mesh
+			and (child.global_transform * child.get_aabb()).grow(80.).has_point(centre)
+		):
+			ground.add(child.global_transform * child.mesh.get_faces())
+	for index in [8, 16]:
+		var entry: Array = builder.junction_nodes[Vector2i(town.id, index)]
+		var junction: MeshInstance3D = entry[0]
+		check(junction.visible, "Hillside junction is open")
+		road.add(junction.mesh.get_faces())
+		for edge: int in entry[1]:
+			var street: Node3D = builder.street_nodes.get(Vector2i(town.id, edge))
+			if street and street.visible:
+				var lane: MeshInstance3D = street.get_node("Road")
+				road.add(lane.mesh.get_faces())
+	for spot in [Vector3(359, 10, -1380), Vector3(324, 6, -1351)]:
+		var worst := -INF
+		var samples := 0
+		for j in range(-40, 41):
+			for i in range(-40, 41):
+				var p: Vector3 = spot + Vector3(i * .25, 0, j * .25)
+				var pavement := road.height(p)
+				var grass := ground.height(p)
+				if is_finite(pavement) and is_finite(grass):
+					samples += 1
+					worst = maxf(worst, grass - pavement)
+		print("Tern pavement ", spot, " samples ", samples, " worst cover ", worst)
+		check(samples > 2000 and worst < 0., "Clear pavement at %s" % spot)
