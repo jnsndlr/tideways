@@ -155,7 +155,8 @@ func build_lanes(
 			length - t1,
 			isl.plaza,
 			retain,
-			RoadMesh.SKIRT + rise
+			RoadMesh.SKIRT + rise,
+			by_plan and plan.edges[li].get("graded_verge", false)
 		)
 		if uphill:
 			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
@@ -293,3 +294,45 @@ static func junction_arms(
 			at[n][3].append([pts, end == 1, zone_style[e.zone]])
 			at[n][2].append("%d_%d" % [li, end])
 	return at
+
+
+static func junction_reach(
+	arms: Array[Vector3], at: Array, plaza: RefCounted
+) -> PackedFloat32Array:
+	var reach := RoadGeometry.junction_reach(arms)
+	if plaza and plaza.truck_corner:
+		for i in arms.size():
+			var key: String = at[2][i]
+			if key != "lot":
+				var edge_index := int(key.get_slice("_", 0))
+				reach[i] = maxf(reach[i], plaza.truck_corner.reach_at(edge_index, at[0]))
+	if plaza and arms.size() == 2 and not at[2].has("lot"):
+		# Ease the outer kerb before the front axle reaches the turn.
+		# Leave room for a second bend at the other end of a short link.
+		for i in arms.size():
+			var length := RoadGeometry.length_of(at[3][i][0])
+			# Stop before a second turn changes the mouth tangent by over 18 degrees.
+			var extended := minf(12.0, length * .4)
+			var line: PackedVector3Array = at[3][i][0]
+			var reverse: bool = at[3][i][1]
+			var end := RoadGeometry.point_along(line, reverse, extended)
+			var direction := RoadGeometry.point_along(line, reverse, extended + 1.0) - end
+			direction.y = 0.0
+			if direction.normalized().dot(arms[i]) > .95:
+				reach[i] = maxf(reach[i], extended)
+	return reach
+
+
+static func add_junction(
+	root: Node3D, nodes: Dictionary, id: Vector2i, mesh: Mesh, keys: Array
+) -> void:
+	var jmi := MeshInstance3D.new()
+	jmi.name = "Junction_%d_%d" % [id.x, id.y]
+	jmi.mesh = mesh
+	jmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	jmi.visible = false
+	root.add_child(jmi)
+	var lanes: Array[int] = []
+	for k: String in keys:
+		lanes.append(int(k.get_slice("_", 0)))
+	nodes[id] = [jmi, lanes]

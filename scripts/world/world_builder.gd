@@ -531,6 +531,12 @@ func _build_terrain() -> void:
 ## Builds the terrain tiles again over `rect` (grid vertex indices), after the
 ## editor re-stamps an island, and the water's seabed with them.
 func rebuild_terrain(rect: Rect2i) -> void:
+	refresh_tiles(rect)
+	(water_material.get_shader_parameter("seabed_height") as ImageTexture).update(_seabed_image())
+
+
+## Presentation-only road cuts leave the water and simulation height grid unchanged.
+func refresh_tiles(rect: Rect2i) -> void:
 	var g := rect.grow(1)
 	for tj in range(
 		maxi(g.position.y, 0) / TERRAIN_TILE, mini(g.end.y, terrain.n - 1) / TERRAIN_TILE + 1
@@ -543,7 +549,6 @@ func rebuild_terrain(rect: Rect2i) -> void:
 				root.remove_child(old)
 				old.queue_free()
 			_terrain_tile_node(ti, tj)
-	(water_material.get_shader_parameter("seabed_height") as ImageTexture).update(_seabed_image())
 
 
 func _terrain_tile_node(ti: int, tj: int) -> void:
@@ -1488,6 +1493,12 @@ func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
 	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
+	if grade_trial and terrain_material and grade_trial.junction.x == isl.id and grounding:
+		var changed := grade_trial.prepare(
+			street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface
+		)
+		if changed.has_area():
+			refresh_tiles(changed)
 
 
 ## The driveway pilot needs the occupied lots before choosing the visual grade.
@@ -1545,6 +1556,8 @@ func _build_roads() -> void:
 		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(mb.verts, first)
 		# Build lamps after indexing all streets, including future approaches.
+		if grade_trial:
+			lights.exclusion = grade_trial.lamp_exclusion(isl.id, street_nodes, junction_nodes)
 		for li in isl.road_lanes.size():
 			var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 			if node:
@@ -1578,27 +1591,7 @@ func _junctions(
 				trims[k] = 0.0  # a dead end or a street running straight on
 			continue
 		var plaza = map.towns[tid].plaza if tid >= 0 else null
-		var reach := RoadGeometry.junction_reach(arms)
-		if plaza and plaza.truck_corner:
-			for i in arms.size():
-				var key: String = at[n][2][i]
-				if key != "lot":
-					var edge_index := int(key.get_slice("_", 0))
-					reach[i] = maxf(reach[i], plaza.truck_corner.reach_at(edge_index, at[n][0]))
-		if plaza and arms.size() == 2 and not at[n][2].has("lot"):
-			# Ease the outer kerb before the front axle reaches the turn.
-			# Leave room for a second bend at the other end of a short link.
-			for i in arms.size():
-				var length := RoadGeometry.length_of(at[n][3][i][0])
-				# Stop before a second turn changes the mouth tangent by over 18 degrees.
-				var extended := minf(12.0, length * .4)
-				var line: PackedVector3Array = at[n][3][i][0]
-				var reverse: bool = at[n][3][i][1]
-				var end := RoadGeometry.point_along(line, reverse, extended)
-				var direction := RoadGeometry.point_along(line, reverse, extended + 1.0) - end
-				direction.y = 0.0
-				if direction.normalized().dot(arms[i]) > .95:
-					reach[i] = maxf(reach[i], extended)
+		var reach := StreetView.junction_reach(arms, at[n], plaza)
 		var mouths := PackedVector3Array()
 		var tangents := PackedVector3Array()
 		var styles: Array[int] = []
@@ -1626,20 +1619,24 @@ func _junctions(
 				for key: String in keys:
 					rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
 			RoadMesh.junction(
-				jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza, RoadMesh.SKIRT + rise
+				jmb,
+				at[n][0],
+				mouths,
+				tangents,
+				styles,
+				ROAD,
+				-1,
+				plaza,
+				RoadMesh.SKIRT + rise,
+				(
+					grade_trial != null
+					and grade_trial.matched
+					and grade_trial.junction == Vector2i(tid, n)
+				)
 			)
 			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
-			var jmi := MeshInstance3D.new()
-			jmi.name = "Junction_%d_%d" % [tid, n]
-			jmi.mesh = jmb.commit(mat)
-			jmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			jmi.visible = false
-			root.add_child(jmi)
-			var lanes: Array[int] = []
-			for k: String in keys:
-				lanes.append(int(k.get_slice("_", 0)))
-			junction_nodes[Vector2i(tid, n)] = [jmi, lanes]
+			StreetView.add_junction(root, junction_nodes, Vector2i(tid, n), jmb.commit(mat), keys)
 		for i in arms.size():
 			trims[at[n][2][i]] = reach[i]
 	return trims
