@@ -422,6 +422,19 @@ func _room_ahead() -> float:
 			and ((o.entering_lot and o.plaza == plaza) or not is_nan(o._parking_yaw))
 		):
 			room = minf(room, Crossing.swing_room(self, o))
+		if (
+			plaza
+			and plaza.compact
+			and entering_lot
+			and not trailer
+			and not o.trailer
+			and path.size() > 1
+		):
+			if (
+				(o.entering_lot and o.plaza == plaza and o.path.size() == 1)
+				or not is_nan(o._parking_yaw)
+			):
+				room = minf(room, _parking_room(o))
 		if entering_lot and o.entering_lot:
 			room = minf(room, _returning_nose_room(o))
 		if plaza and entering_lot and o.entering_lot:
@@ -451,6 +464,21 @@ func _room_ahead() -> float:
 				room = minf(room, _crossing_room(pin, o._g_front))
 			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
 				room = minf(room, _street_turn_room(o))
+	return room
+
+
+## At a compact reader the next driver can reach the swinging rear bumper
+## before the parking callback. Reserve the turn on both sides of that callback.
+func _parking_room(other: Vehicle) -> float:
+	var pivot := (
+		other.get_parent_node_3d().to_global(other.path[0])
+		if other.entering_lot
+		else other.global_position
+	)
+	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
+	var room := _crossing_room(back, pivot, FOLLOW_WIDTH + 1.5)
+	if other.global_position.distance_squared_to(pivot) <= FOLLOW_WIDTH * FOLLOW_WIDTH:
+		room = minf(room, _crossing_room(other._g_tail, back, FOLLOW_WIDTH + 1.5))
 	return room
 
 
