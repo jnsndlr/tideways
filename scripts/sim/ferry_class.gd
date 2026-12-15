@@ -156,7 +156,7 @@ var ribs: Array = []  # her rescue boats ([model-metre origin, yaw], see MID_RIB
 # Slots no car may take (index row * lanes + lane): the Guemes' engine room box.
 var blocked := PackedInt32Array()
 # Lanes outboard of throat_x can't run straight out over the end: they turn in to it
-# (at the end, end_z) from turn_z, beyond their last row.
+# (at the end, end_z) from turn_z when the turn lies between the slot and the end.
 var throat_x := INF
 var turn_z := 0.0
 var tall := PackedInt32Array()  # lanes with the headroom for trucks (none listed: all)
@@ -378,6 +378,12 @@ func _place_nets() -> void:
 	net_z = minf(row_z[0] + 4.5, end_z - 1.5)
 	var into := maxf(0.0, net_z - (half_length - chamfer)) / chamfer
 	net_half_w = half_beam - end_in * into - 0.6
+
+
+## A Guemes wing spot can lie past the engine-room turn. Routing through
+## that point would reverse across the next parked car on entry and exit.
+func needs_wing_turn(spot: Vector3, end_sign: float) -> bool:
+	return absf(spot.x) > throat_x and spot.z * end_sign < turn_z
 
 
 ## Whether lane `c` suits a truck (`truck`) or a car: trucks want the headroom,

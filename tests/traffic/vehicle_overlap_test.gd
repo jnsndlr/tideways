@@ -5,6 +5,7 @@ extends SceneTree
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
 ## With --seed=123 use --junction-windows for selected intervals or --junction-all for all frames.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
+## Add --deck-contacts to check moving vehicles against parked bodies on every service tick.
 ## Add --booth-contacts to inspect rigid inbound crossings every frame.
 ##
 ##   python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
@@ -24,6 +25,8 @@ var check_surfaces := false
 var check_boarding := false
 var boarding_samples := 0
 var boarding_hits := 0
+var deck_samples := [0, 0]
+var deck_contacts := 0
 var check_booths := false
 var booth_contacts := 0
 var worst := 0.0
@@ -64,6 +67,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	root.add_child(main)
+	if "--deck-contacts" in OS.get_cmdline_user_args():
+		physics_frame.connect(_check_decks)
 
 
 func _collect(n: Node, out: Array) -> void:
@@ -235,6 +240,15 @@ func _coverage_ok() -> bool:
 		if boarding_hits > 0 or boarding_samples == 0:
 			push_error("Expected active boarding without vehicle contacts")
 			return false
+	return _deck_coverage_ok()
+
+
+func _deck_coverage_ok() -> bool:
+	if physics_frame.is_connected(_check_decks):
+		print("Deck pairs boarding / leaving ", deck_samples, ", contacts ", deck_contacts)
+		if deck_samples.has(0) or deck_contacts > 0:
+			push_error("Expected clear deck traffic in both directions")
+			return false
 	return true
 
 
@@ -273,3 +287,31 @@ func _check_boarding() -> void:
 					boarding_hits += 1
 					print("BOARD ", frames, " ", term.town.name, " ", car.model, " / ", other.model)
 			break
+
+
+## Read the previous completed service step before the next physics callbacks.
+## Parked vehicles belong to the ferry, outside sim.traffic.
+func _check_decks() -> void:
+	if FerryServiceClock.step_seconds <= 0.0:
+		return
+	for ferry: Ferry in main.sim.ferries:
+		if ferry.state not in [FerryVoyage.State.LOADING, FerryVoyage.State.UNLOADING]:
+			continue
+		var parked: Array[Vehicle] = []
+		for child in ferry.get_children():
+			if child is Vehicle:
+				parked.append(child)
+		for car: Vehicle in main.sim.moving_vehicles:
+			var leaving := car.is_leaving_terminal()
+			if not leaving and not ferry.deck.occupants.has(car.get_instance_id()):
+				continue
+			for other in parked:
+				var reach := car.length + other.length
+				if car.global_position.distance_squared_to(other.global_position) > reach * reach:
+					continue
+				deck_samples[int(leaving)] += 1
+				if ContactSamples.surfaces_intersect(car, other):
+					deck_contacts += 1
+					print(
+						"Deck contact ", frames, " ", ferry.name, " ", car.model, " / ", other.model
+					)
