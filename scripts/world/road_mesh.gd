@@ -222,7 +222,7 @@ static func junction(
 	styles: Array[int],
 	col: Color,
 	apron_arm := -1,
-	both_sides := false
+	plaza: RefCounted = null
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -249,17 +249,20 @@ static func junction(
 		# The corner from arm i's high side round to arm j's low side.
 		var walk := _walked(styles[i]) and _walked(styles[j])
 		var band_style: int = Style.CORE_WALK if walk else Style.DASHED
-		# The curved ticket apron replaces the incoming side of the lot road.
-		if i == apron_arm or (both_sides and j == apron_arm):
-			band_style = Style.NONE
 		var inner := _corner(
 			mouths[i] + ri * ASPHALT_HALF, tangents[i], mouths[j] - rj * ASPHALT_HALF, tangents[j]
 		)
 		var outer := _corner(mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j])
 		var s := 0.0
-		var d := Vector2(
-			0.0 if i == apron_arm or (both_sides and j == apron_arm) else 1.0, band_style
-		)
+		# A pilot apron can also reach the opposite kerb. Do not leave
+		# isolated triangles of sidewalk in the turning area.
+		var paved := i == apron_arm or (plaza != null and j == apron_arm)
+		if plaza and not paved:
+			for point: Vector3 in outer:
+				if plaza.apron.contains(plaza.square_frame * point):
+					paved = true
+					break
+		var d := none if paved else Vector2(1.0, band_style)
 		for k in inner.size():
 			if k > 0:
 				rim.append(inner[k])

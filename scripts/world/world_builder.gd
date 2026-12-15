@@ -1726,7 +1726,7 @@ func _junctions(
 				styles,
 				ROAD,
 				keys.find("lot"),
-				tid >= 0 and map.towns[tid].plaza != null
+				map.towns[tid].plaza if tid >= 0 else null
 			)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.

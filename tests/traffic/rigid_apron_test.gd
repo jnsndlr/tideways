@@ -83,10 +83,14 @@ func audit(town: MapData.Town, builder: WorldBuilder) -> void:
 	mb.xform = town.lot_xform()
 	var surface := Surface.new()
 	View.build(mb, GlowBuilder.new(), plan, town, surface)
+	# Include the joined square as well as the strips that end at its kerbs.
+	var strips: Array[MeshInstance3D] = [builder.root.get_node("Roads")]
 	for index in plan.setbacks:
 		var node: Node3D = builder.street_nodes[Vector2i(town.id, index)]
 		check(node.visible, "Visible approach %d" % index)
-		var mesh := (node.get_node("Road") as MeshInstance3D).mesh
+		strips.append(node.get_node("Road"))
+	for strip in strips:
+		var mesh := strip.mesh
 		var arrays := mesh.surface_get_arrays(0)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
@@ -165,7 +169,10 @@ func sweep(
 			check_posts(pose.translated_local(bounds.get_center()), bounds.size, plan.apron)
 		for p: Vector3 in wheels:
 			var local := plan.square_frame * (body.global_transform * p)
-			if absf(local.x) > 45 or local.z < 0 or local.z > plan.depth - .001:
+			# Follow the turning wheels across the street side of the square.
+			# Beyond that, the town street owns the surface.
+			var crossing := local.z >= -7.0 and absf(local.x) <= 16.0
+			if absf(local.x) > 45 or (local.z < 0 and not crossing) or local.z > plan.depth - .001:
 				continue
 			samples += 1
 			if not is_finite(surface.height(body.global_transform * p)):
