@@ -22,6 +22,8 @@ static func build(
 	var apron: Apron = plan.apron
 	var origin: float = Layout.LOT_BACK - plan.depth
 	_pave(mb, plan, town, surface)
+	if surface and town and town.name in ["Northpoint", "Bramble Bay"]:
+		build_guides(mb, plan, surface)
 	for i in range(1, apron.readers.size()):
 		var x := (apron.readers[i - 1] + apron.readers[i]) * .5
 		if apron.readers[i] - apron.readers[i - 1] > Layout.LANE_WIDTH + .1:
@@ -83,6 +85,56 @@ static func build(
 			Vector3(x, Y + 6.45, z), Vector3(1.8, .14, 2), ModelLights.lamp_glass(GlowBuilder.WARM)
 		)
 		glows.pool(Vector3(x, Y + .18, z), GlowBuilder.WARM, 6, .35)
+
+
+## Extend each reader divider a short way into the turn. Stop before
+## adjacent paths converge or the turn reaches the through street.
+static func build_guides(mb: MeshBuilder, plan: RefCounted, surface: RefCounted) -> void:
+	var inverse := mb.xform.affine_inverse()
+	var starts := PackedVector3Array()
+	for left in plan.movements:
+		if left.booth < 0:
+			continue
+		for right in plan.movements:
+			if right.street != left.street or right.booth != left.booth + 1:
+				continue
+			if absf(plan.gates[right.booth] - plan.gates[left.booth]) > Layout.LANE_WIDTH + .1:
+				continue
+			var distance := 0.
+			for k in range(left.line.size() - 2, 0, -1):
+				var a: Vector3 = (left.line[k] + right.line[k]) * .5
+				var b: Vector3 = (left.line[k - 1] + right.line[k - 1]) * .5
+				distance += a.distance_to(b)
+				if distance > 10. or left.line[k].distance_to(right.line[k]) < 2.:
+					break
+				if (
+					distance < 2.3
+					or (inverse * a).z > Layout.LOT_BACK - (7. if plan.compact else 18.)
+				):
+					continue
+				if _near_guide(a, starts):
+					continue
+				var direction := (b - a).normalized()
+				var side := direction.cross(Vector3.UP).normalized() * .1
+				var points := PackedVector3Array(
+					[a - side, a + side, a + direction * 1.45 + side, a + direction * 1.45 - side]
+				)
+				for j in points.size():
+					var point := points[j]
+					point.y = surface.height(point) + .035
+					if not point.is_finite():
+						break
+					points[j] = inverse * point
+					if j == 3:
+						mb.quad(points[0], points[1], points[2], points[3], TRIM, Vector3.UP)
+						starts.append(a)
+
+
+static func _near_guide(point: Vector3, starts: PackedVector3Array) -> bool:
+	for start in starts:
+		if start.distance_squared_to(point) < 9.:
+			return true
+	return false
 
 
 static func retaining_face(mb: MeshBuilder, p: Vector3, q: Vector3, side: Vector3) -> void:
