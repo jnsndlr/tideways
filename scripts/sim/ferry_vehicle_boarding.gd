@@ -6,6 +6,23 @@ var count := 0
 var spaces := 0
 
 
+## Walk-ons can use the ramp while the last exit is backed up. Vehicles
+## must wait for the rear to pass the lane heads in the raised lot frame.
+func forecourt_busy(term: Terminal) -> bool:
+	if not term.town.plaza:
+		return false
+	for car: Vehicle in term.sim.moving_vehicles:
+		if (
+			car.road_site == term.town.key
+			and car.is_leaving_terminal()
+			and not car.is_queued_for_deletion()
+		):
+			var rear := term.to_local(car.tail_position()).z + term.town.lot_shift()
+			if rear >= Layout.LANE_HEAD:
+				return true
+	return false
+
+
 ## Keep the selected lane in place until the previous lane clears the merge.
 ## Same-lane followers already have a leader and keep their normal spacing.
 func can_enter(lane: TerminalLane, ferry: Ferry) -> bool:

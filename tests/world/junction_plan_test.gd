@@ -1,8 +1,10 @@
 extends "res://tests/rule_test_case.gd"
+const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 
 
 func _initialize() -> void:
+	_check_street_growth()
 	var raw := StreetPlan.new()
 	raw.nodes = PackedVector3Array(
 		[Vector3.ZERO, Vector3(1, 0, 1), Vector3(48, 2, 3), Vector3(-13, 0, 0)]
@@ -39,7 +41,7 @@ func _initialize() -> void:
 	var loop := PackedVector3Array(
 		[Vector3.ZERO, Vector3(-13, 0, 0), Vector3(-45, 0, 0), Vector3(0, 0, 1), Vector3(48, 2, 3)]
 	)
-	var routes := preload("res://scripts/sim/terminal_drives.gd").new()
+	var routes := Drives.new()
 	var site := MapData.Town.new()
 	site.road_main_a = PackedVector3Array([Vector3.BACK * 26, Vector3.ZERO])
 	site.road_main_b = loop
@@ -160,3 +162,35 @@ func _check_street_mouths() -> void:
 	check(point.is_equal_approx(Vector3(6, 0.8, 0)), "Use horizontal distance on the slope")
 	check(point.is_equal_approx(RoadGeometry.point_along(slope, true, 6.0)), "Match the other end")
 	check(RoadGeometry.point_along(slope, true, 20.0) == slope[0], "Never extrapolate a short arm")
+
+
+## A future street is part of the plan before the first lot opens on it.
+func _check_street_growth() -> void:
+	var town := MapData.Town.new()
+	town.dock_dir = Vector3.BACK
+	town.road_main_a = PackedVector3Array([Vector3(0, 1, 26), Vector3.ZERO])
+	var arm := PackedVector3Array([Vector3.ZERO, Vector3(48, 0, 0)])
+	town.road_lanes.append(arm)
+	town.street_plan = StreetPlan.new()
+	town.street_plan.nodes = arm
+	town.street_plan.edges.append({"a": 0, "b": 1, "pts": arm})
+	var plan := Plan.new()
+	plan.build_for_town(town)
+	town.plaza = plan
+	var drives := Drives.new()
+	var arrivals: Array[PackedVector3Array] = []
+	var exits: Array[PackedVector3Array] = []
+	drives.rebuild(town, arrivals, exits)
+	check(not plan.square_only, "Keep the planned street")
+	check(arrivals.size() == 3 and exits.size() == 1, "Square has all routes")
+	var start := Vector3.RIGHT * plan.gates[0]
+	var straight := PackedVector3Array([start, start + town.road_main_a[0]])
+	check(arrivals[0] == straight, "Unbuilt street starts at the square at the right height")
+	check(exits[0][-1] == Vector3.RIGHT * Layout.EXIT_V, "Return to the square")
+	var rig := plan.place_square_arrival(arrivals[0], 22, 0)
+	check(rig[0].distance_to(start) > 11, "Trailer tail fits on the apron")
+	town.street_built[0] = 1
+	drives.rebuild(town, arrivals, exits)
+	check(arrivals[0] == plan.movements[1].line, "New frontage activates its approach")
+	check(exits[0] == plan.movements[0].line, "Exit follows the new street")
+	check(plan.place_square_arrival(arrivals[0], 22, 0) == arrivals[0], "Keep the street turn")

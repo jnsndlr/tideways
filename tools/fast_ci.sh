@@ -84,7 +84,9 @@ if [[ $suite == traffic ]]; then
   check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
   check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows |
+    tee "$logs/road-traffic.log"
+  python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
   for exit_mode in menu quit; do
     for phase in "$exit_mode" reopen; do
@@ -156,6 +158,7 @@ compare_service triangle --triangle
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check terminal-apron test --script tests/simulation/terminal_apron_test.gd
 check northpoint-attendant test --fixed-fps 30 --script tests/traffic/northpoint_attendant_test.gd
+check return-turn test --fixed-fps 30 --script tests/traffic/return_turn_test.gd
 check plaza-priority test --fixed-fps 30 --script tests/traffic/plaza_priority_test.gd
 check plaza-growth test --fixed-fps 30 --script tests/traffic/plaza_growth_test.gd
 check booth-aisle test --script tests/simulation/booth_aisle_test.gd
@@ -196,6 +199,7 @@ check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_groundi
 check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
 check plaza-wait test --script tests/session/plaza_wait_test.gd
+check plaza-schedule test --script tests/session/plaza_schedule_test.gd
 check terminal-holding-restore test --script tests/session/terminal_holding_snapshot_test.gd
 check terminal-walking-queue-restore test --script tests/session/terminal_walking_queue_snapshot_test.gd
 check unloading-restore test --script tests/session/ferry_unloading_snapshot_test.gd

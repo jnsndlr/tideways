@@ -104,6 +104,7 @@ func _compare_pair(live: Simulation, rows: Array) -> void:
 		hull._last_vehicle_clear_of_lot() == ferry._last_vehicle_clear_of_lot(),
 		"Lot clearance uses the restored last vehicle"
 	)
+	_check_shifted_exit(hull)
 	var ledger := fresh.ledger.snapshot(fresh.map.routes)
 	for frame in 6000:
 		for car in _active_cars(fresh):
@@ -204,3 +205,30 @@ func _two_sites() -> void:
 		check(active[i].plaza == null, "A new drive releases the old junction")
 	live.free()
 	fresh.free()
+
+
+func _check_shifted_exit(hull: Ferry) -> void:
+	var term := hull.here()
+	var town := term.town
+	var bays := town.approach_bays
+	var plan := town.plaza
+	var car := hull.dock_service.dispatch_leader
+	var start := car.global_position
+	var site := car.road_site
+	town.approach_bays = 8
+	town.plaza = preload("res://scripts/map/terminal_junction.gd").new()
+	car.road_site = town.key
+	var line := term.lot_point(Layout.EXIT_V, Layout.LANE_HEAD)
+	car.global_position += line + term.global_basis.z - car.tail_position()
+	check(
+		hull.boarding.forecourt_busy(term),
+		"A restored tail still in the raised lot blocks vehicle dispatch"
+	)
+	car.global_position -= term.global_basis.z * 2.0
+	check(
+		not hull.boarding.forecourt_busy(term), "Release when the rear passes the actual lane heads"
+	)
+	car.road_site = site
+	car.global_position = start
+	town.approach_bays = bays
+	town.plaza = plan
