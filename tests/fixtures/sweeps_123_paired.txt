@@ -1,3 +1,2 @@
 SWEEP|123|508-509|Northpoint square|(-2014.923, 3.6, 302.4855)|sedan_nineties,in,offset=0.00,remaining=10|truck_box,in,offset=0.00,remaining=1|-0.157|--cam=-2014.92,302.49,58,0,65
-SWEEP|123|1505-1506|Northpoint square|(-2010.851, 3.6, 302.9037)|pickup_midsize,in,offset=0.00,remaining=10|pickup_midsize,in,offset=0.00,remaining=1|-0.269|--cam=-2010.85,302.90,58,0,65
 SWEEP|123|1676-1677|Northpoint square|(-2026.947, 3.92232, 279.0712)|pickup_midsize,in,offset=0.00,remaining=65|truck_reefer,in,offset=0.00,remaining=14|-0.135|--cam=-2026.95,279.07,58,0,65
