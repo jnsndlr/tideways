@@ -71,6 +71,19 @@ static func pick_paint(u: float) -> int:
 	return 0
 
 
+## Tyres belong to the unpainted part. Read its CPU vertices instead of
+## asking the renderer for every surface when this model first starts moving.
+static func wheel_contacts(model: String, low: float) -> Vector3:
+	var fixed: MeshBuilder = ModelParts.library(ASSET)[model.replace("_", "") + "fixed"]
+	var rear := INF
+	var front := -INF
+	for point in fixed.verts:
+		if point.y <= low + .02:
+			rear = minf(rear, point.z)
+			front = maxf(front, point.z)
+	return Vector3(rear, front, low)
+
+
 ## Vehicle `model` (a VehicleData key) in paint `paint`, at its modelled (real) size.
 static func body_mesh(model: String, paint: int) -> ArrayMesh:
 	var lib := ModelParts.library(ASSET)
@@ -83,33 +96,37 @@ static func body_mesh(model: String, paint: int) -> ArrayMesh:
 	):
 		paint = 0
 	return ModelMeshCache.get_or_build(
-		"%s_%d" % [model, paint],
-		func():
-			var mb := MeshBuilder.new()
-			mb.append_part(lib[key + "fixed"], Transform3D.IDENTITY)
-			var col: Color = PAINTS[paint % PAINTS.size()][0]
-			if lib.has(key + "body"):  # (some trailers have nothing painted)
-				mb.append_part(lib[key + "body"], Transform3D.IDENTITY, Color.WHITE, col)
-			if lib.has(key + "accent"):
-				# A two-tone band: a darker shade of the paint.
-				mb.append_part(
-					lib[key + "accent"], Transform3D.IDENTITY, Color.WHITE, col.darkened(0.45)
-				)
-			if lib.has(key + "head"):  # (trailers have none)
-				mb.append_part(
-					lib[key + "head"],
-					Transform3D.IDENTITY,
-					Color.WHITE,
-					ModelLights.lamp_glass(GlowBuilder.HEADLIGHT)
-				)
-			mb.append_part(
-				lib[key + "tail"],
-				Transform3D.IDENTITY,
-				Color.WHITE,
-				ModelLights.lamp_glass(GlowBuilder.TAIL)
-			)
-			return mb.commit()
+		"%s_%d" % [model, paint], func(): return body_parts(model, paint).commit()
 	)
+
+
+## Rebuild only when an articulated trailer first needs separate wheel geometry.
+## Share the exact part order and paint with the parked mesh.
+static func body_parts(model: String, paint: int) -> MeshBuilder:
+	var lib := ModelParts.library(ASSET)
+	var key := model.replace("_", "")
+	var mb := MeshBuilder.new()
+	mb.append_part(lib[key + "fixed"], Transform3D.IDENTITY)
+	var col: Color = PAINTS[paint % PAINTS.size()][0]
+	if lib.has(key + "body"):  # (some trailers have nothing painted)
+		mb.append_part(lib[key + "body"], Transform3D.IDENTITY, Color.WHITE, col)
+	if lib.has(key + "accent"):
+		# A two-tone band: a darker shade of the paint.
+		mb.append_part(lib[key + "accent"], Transform3D.IDENTITY, Color.WHITE, col.darkened(0.45))
+	if lib.has(key + "head"):  # (trailers have none)
+		mb.append_part(
+			lib[key + "head"],
+			Transform3D.IDENTITY,
+			Color.WHITE,
+			ModelLights.lamp_glass(GlowBuilder.HEADLIGHT)
+		)
+	mb.append_part(
+		lib[key + "tail"],
+		Transform3D.IDENTITY,
+		Color.WHITE,
+		ModelLights.lamp_glass(GlowBuilder.TAIL)
+	)
+	return mb
 
 
 static func classic_truck(color_index: int) -> ArrayMesh:
