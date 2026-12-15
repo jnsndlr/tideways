@@ -227,6 +227,7 @@ check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
 check plaza-site-growth test --script tests/session/plaza_site_growth_test.gd
 check plaza-wait test --script tests/session/plaza_wait_test.gd
+check freight-entry test --script tests/session/freight_entry_test.gd
 check plaza-drain test --script tests/session/plaza_drain_test.gd
 check plaza-continue test --script tests/session/plaza_continue_test.gd
 check plaza-landmark test --script tests/session/plaza_landmark_test.gd

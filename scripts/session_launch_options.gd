@@ -98,3 +98,5 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				junction.build_for_town(town)
 				if not junction.movements.is_empty() and junction.short_arms.is_empty():
 					town.plaza = junction
+					if values.has("freight-approach"):
+						preload("res://scripts/map/freight_entry.gd").install(town)
