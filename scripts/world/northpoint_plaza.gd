@@ -129,7 +129,7 @@ static func street_finish(pavement: MeshBuilder) -> ArrayMesh:
 		var blend := smoothstep(Layout.LOT_BACK - 6., Layout.LOT_BACK, local[i].z)
 		pavement.colors[i] = RoadMesh.ASPHALT_COLOR.lerp(Lot.ASPHALT, blend)
 		pavement.uvs[i] = Vector2(0, -blend)
-	return pavement.commit(RoadMesh.material())
+	return pavement.commit(RoadMesh.material(true))
 
 
 static func retaining_face(mb: MeshBuilder, p: Vector3, q: Vector3, side: Vector3) -> void:

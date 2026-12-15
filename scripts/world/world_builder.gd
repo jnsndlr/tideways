@@ -1519,7 +1519,7 @@ func _build_initial_roads() -> void:
 
 
 func _build_roads() -> void:
-	var road_mat := RoadMesh.material()
+	var road_mat := RoadMesh.material(map.towns.any(func(t): return t.plaza != null))
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
 	if (

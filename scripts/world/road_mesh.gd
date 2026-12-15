@@ -21,9 +21,10 @@ const SHOULDER_DROP := 0.05
 const SKIRT := 0.60
 
 
-static func material() -> ShaderMaterial:
+static func material(soft_wear := false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER_PATH)
+	mat.set_shader_parameter("soft_wear", soft_wear)
 	return mat
 
 

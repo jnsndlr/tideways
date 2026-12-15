@@ -212,6 +212,13 @@ func _guides(town: MapData.Town) -> void:
 	View.build(pavement, GlowBuilder.new(), town.plaza, town, road, asphalt)
 	var mesh := View.street_finish(asphalt)
 	check(
+		mesh.surface_get_material(0).get_shader_parameter("soft_wear") == true,
+		"Pilot uses soft asphalt"
+	)
+	check(
+		RoadMesh.material().get_shader_parameter("soft_wear") == false, "Default streets unchanged"
+	)
+	check(
 		mesh.surface_get_material(0).shader.resource_path == RoadMesh.SHADER_PATH,
 		"Shared street material"
 	)
