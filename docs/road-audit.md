@@ -38,3 +38,19 @@ godot --headless --audio-driver Dummy --fixed-fps 30 \
 Inspect the Bramble Bay uphill CONTACT rows around frame 5200.
 The windows only cover selected frames. A passing traffic check can
 still report contacts.
+
+## Compare the readers assigned by the opening schedules
+
+Append `-- --service` to the Godot command above. Run the same Python
+report on the resulting log. This third mode installs the pilot plan in
+the diagnostic region only, starts the simulation and opens remaining
+dock sites. READERS records the resulting offsets. Each service route
+must match the terminal's stored points in order, both inbound and
+outbound. A missing terminal or mismatch prevents AUDIT COMPLETE.
+
+For example, on seed 123 Bramble Bay's third reader moves from −2.85 m
+to +8.70 m. On 733014c all 2,180 service routes matched across 55 sites.
+The service and generic pilot modes each reported 896 first crossings at
+136 positions. That count alone cannot tell whether the routes match.
+The audit checks the opening configuration. It does not measure which
+routes are used later or establish that streets or sidewalks are clear.
