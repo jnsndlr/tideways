@@ -79,3 +79,39 @@ reviewed fix removes a finding, remove the corresponding fixture entry in the
 same change so a recurrence fails. Review route renumbering and cell boundary
 changes against the raw log before accepting a fixture change. Do not regenerate
 the fixture just to turn a failing check green.
+
+## Northpoint exit 7 at street node 9
+
+On 44e7b17, seed 123, the default and service-aligned routes both report
+a sidewalk at (-1730.987, 13.492, 202.769) and a gap at
+(-1728.375, 13.340, 201.075). Neither rounded path reports a self-crossing
+here. Node 9 joins two edges, about 290 m away from the terminal square.
+
+To reproduce with a clean imported checkout, run:
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_exit_probe.gd -- --seed=123 --terminal-pair
+```
+
+The probe follows the same clock as vehicle_overlap_test.gd. It matches the
+unique Northpoint exit endpoint at (-1722.005, 12.725, 159.197), then records
+the nearest sampled vehicle centre to the flagged location. It does not
+infer wheel positions from those distances.
+
+| Vehicle | First observed on route | Closest frame | Distance (m) |
+| --- | ---: | ---: | ---: |
+| Compact sedan | 3809 | 3959 | 0.68 |
+| Midsize pickup | 3889 | 4046 | 1.49 |
+| Luxury sedan | 3893 | 4049 | 0.46 |
+
+For a rendered replay, use a noon view aimed at the gap, pitch 78 degrees
+and distance 36, then pitch 12 degrees, yaw 1.8 radians and distance 28.
+Matching Metal captures at frames 3959 and 4045 show the compact sedan and
+pickup riding onto the outside sidewalk. The road itself remains continuous.
+The gap sample alone does not prove missing pavement or a collision.
+
+Trace the branch from StreetPlan.drives_from_square through TerminalDrives
+and StreetTurn.keep_right, then Vehicle corner rounding. Both the default
+and pilot share this street beyond the terminal setback. Compare the driven
+line with the rendered street join before changing booth placement or
+widening the terminal. Check both directions and other two-edge bends.
