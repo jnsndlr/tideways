@@ -71,9 +71,8 @@ func setup(r: CameraRig, g: Seagulls, d: DayCycle, b: WorldBuilder = null) -> vo
 
 
 func _ready() -> void:
-	# Headless runs (tests, CI) have nobody listening, and the dummy driver holds
-	# streams past exit (see Music).
-	if DisplayServer.get_name() == "headless":
+	# Silent rendered replays also retain streams on the Dummy driver (see Music).
+	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
 		set_process(false)
 		return
 	GameSettings.ensure()
