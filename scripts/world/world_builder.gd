@@ -59,12 +59,7 @@ const LIFT_CELL := 2.0
 # The most the ground may fall (m) across a building's plan; steeper lots are
 # left empty rather than graded.
 const KIT_MAX_DROP := TownBuildingCatalog.KIT_MAX_DROP
-## Street stages (road_detail's road_stage): a street shows once a building stands on
-## it or it leads to a developed street. Its lamps light up when paved.
-## Sodium lamps every LAMP_GAP along a road, alternating sides, none in the
-## junction at `crossing`.
-const STREETLIGHT := "res://assets/models/streetlight.glb"
-const LAMP_SCALE := 1.8
+const StreetLights = preload("res://scripts/world/street_lights.gd")
 ## Back gardens from the garden kit: a fenced yard behind each house, with a bed,
 ## border or orchard plot in it. Lots without room behind get no yard.
 const GARDENS := [
@@ -1550,6 +1545,7 @@ func _build_roads() -> void:
 	road_mat.shader = load(ROAD_SHADER)
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
+	var lights := StreetLights.new(grounding, _perch)
 	var aprons := MeshBuilder.new()
 	for isl in map.towns:
 		if isl.road_main_a.is_empty():
@@ -1621,12 +1617,6 @@ func _build_roads() -> void:
 			RoadMesh.strip(lane_mb, line, ROAD, lane_style, show, t0, length - t1, isl.plaza)
 			if isl.plaza:
 				grounding.surface.add(lane_mb.verts)
-			var lane_lamps := MeshBuilder.new()
-			var main_glows := glows
-			glows = GlowBuilder.new()
-			_street_lamps(lane_lamps, line, isl.road_main_a[-1], isl.plaza)
-			var lane_glows := glows
-			glows = main_glows
 			var node := Node3D.new()
 			node.name = "Street_%d_%d" % [isl.id, li]
 			node.visible = false
@@ -1635,24 +1625,20 @@ func _build_roads() -> void:
 			rmi.mesh = lane_mb.commit(road_mat)
 			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(rmi)
-			var lmi := MeshInstance3D.new()
-			lmi.name = "Lamps"
-			lmi.mesh = lane_lamps.commit()
-			lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if not lane_glows.is_empty():
-				var gmi := MeshInstance3D.new()
-				gmi.name = "Glow"
-				gmi.mesh = lane_glows.commit()
-				gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.set_meta("glow", gmi)
-				_lane_glows.append(gmi)
-			node.add_child(lmi)
 			root.add_child(node)
 			street_nodes[Vector2i(isl.id, li)] = node
 		if isl.plaza:
 			grounding.surface.add(mb.verts, first)
+		# Build lamps after indexing all streets, including future approaches.
+		for li in isl.road_lanes.size():
+			var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
+			if node:
+				var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
+				var glow := lights.add_lane(node, line, isl.road_main_a[-1], isl.plaza)
+				if glow:
+					_lane_glows.append(glow)
 		for line in lines:
-			_street_lamps(lamps, line, isl.road_main_a[isl.road_main_a.size() - 1])
+			lights.build(lamps, glows, line, isl.road_main_a[-1], isl.plaza)
 	_add_mesh(mb.commit(road_mat), "Roads", false)
 	_add_mesh(lamps.commit(), "StreetLamps", false)
 	_add_mesh(aprons.commit(), "TicketApproaches", false)
@@ -1703,7 +1689,22 @@ func _junctions(
 			for k: String in at[n][2]:
 				trims[k] = 0.0  # a dead end or a street running straight on
 			continue
+		var plaza = map.towns[tid].plaza if tid >= 0 else null
 		var reach := RoadGeometry.junction_reach(arms)
+		if plaza and arms.size() == 2 and not at[n][2].has("lot"):
+			# Ease the outer kerb before the front axle reaches the turn.
+			# Leave room for a second bend at the other end of a short link.
+			for i in arms.size():
+				var length := RoadGeometry.length_of(at[n][3][i][0])
+				# Stop before a second turn changes the mouth tangent by over 18 degrees.
+				var extended := minf(12.0, length * .4)
+				var line: PackedVector3Array = at[n][3][i][0]
+				var reverse: bool = at[n][3][i][1]
+				var end := RoadGeometry.point_along(line, reverse, extended)
+				var direction := RoadGeometry.point_along(line, reverse, extended + 1.0) - end
+				direction.y = 0.0
+				if direction.normalized().dot(arms[i]) > .95:
+					reach[i] = maxf(reach[i], extended)
 		var mouths := PackedVector3Array()
 		var tangents := PackedVector3Array()
 		var styles: Array[int] = []
@@ -1718,20 +1719,13 @@ func _junctions(
 			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			RoadMesh.junction(
-				mb,
-				at[n][0],
-				mouths,
-				tangents,
-				styles,
-				ROAD,
-				keys.find("lot"),
-				map.towns[tid].plaza if tid >= 0 else null
-			)
+			RoadMesh.junction(mb, at[n][0], mouths, tangents, styles, ROAD, keys.find("lot"), plaza)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
-			RoadMesh.junction(jmb, at[n][0], mouths, tangents, styles, ROAD)
+			RoadMesh.junction(jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza)
+			if plaza:
+				grounding.surface.add(jmb.verts)
 			var jmi := MeshInstance3D.new()
 			jmi.name = "Junction_%d_%d" % [tid, n]
 			jmi.mesh = jmb.commit(mat)
@@ -1745,35 +1739,6 @@ func _junctions(
 		for i in arms.size():
 			trims[at[n][2][i]] = reach[i]
 	return trims
-
-
-func _street_lamps(
-	mb: MeshBuilder, line: PackedVector3Array, crossing: Vector3, plaza: RefCounted = null
-) -> void:
-	glows.xform = Transform3D.IDENTITY
-	for spot: Array in TownGround.street_lamp_spots(line, crossing):
-		var p: Vector3 = spot[0]
-		if plaza and plaza.apron.contains(plaza.square_frame * p):
-			continue
-		var out: Vector3 = spot[1]
-		var xf := Transform3D(
-			Basis(Vector3.UP, atan2(-out.z, out.x)).scaled(Vector3.ONE * LAMP_SCALE), p
-		)
-		Models._append_part(mb, ModelParts.baked(STREETLIGHT), xf)
-		var head := xf * Vector3(1.55, 5.18, 0.0)
-		glows.glow(
-			head,
-			GlowBuilder.SODIUM,
-			0.66,
-			5.0,
-			p.y < 12.0,
-			0.0,
-			Vector3.ZERO,
-			ModelLights.LAMP_ON_AT
-		)
-		glows.pool(Vector3(head.x, p.y + 0.36, head.z) + out * 1.5, GlowBuilder.SODIUM, 15.0, 0.22)
-		var cap := xf * Vector3(1.55, 5.4, 0.0)
-		_perch(cap, cap, 0.0, Seagulls.Kind.LAMP)
 
 
 func _build_towns() -> void:
