@@ -165,7 +165,7 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 	sim = s
 	name = "MarineTraffic"
 	# Before the vessels move this frame.
-	process_priority = -10
+	process_physics_priority = FerryServiceClock.CLEARANCE_PRIORITY
 	rng.seed = s.map.map_seed * 7 + 11
 	var t0 := Time.get_ticks_msec()
 	if charts != null:
@@ -221,6 +221,10 @@ func register(v: Vessel, base_rank: int) -> void:
 
 
 func _register(v: Vessel, base_rank: int) -> void:
+	if not v is Ferry:
+		v.process_physics_priority = FerryServiceClock.MARINE_PRIORITY
+		v.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		v.reset_physics_interpolation()
 	v.rank = base_rank + _next
 	_next += 1
 	roster_changed()
@@ -944,8 +948,8 @@ func _group_berths() -> void:
 		group.add(boat)
 
 
-func _process(delta: float) -> void:
-	# Paused: nothing moves.
+func _physics_process(_delta: float) -> void:
+	var delta := FerryServiceClock.step_seconds
 	if delta <= 0.0:
 		return
 	if not _grouped_berths and FleetKernel.available:

@@ -106,7 +106,7 @@ func wake_hull() -> Vector4:
 
 
 ## The subs are painted in vertex colours, which the imported materials ignore.
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	if lead != null and not is_instance_valid(lead):
 		lead = null
@@ -174,7 +174,7 @@ func _leave() -> void:
 		for escort: NavalVessel in traffic.convoy.duplicate():
 			if escort.lead == self:
 				escort._leave()
-	set_process(false)
+	set_physics_process(false)
 	traffic.remove(self)
 	queue_free()
 

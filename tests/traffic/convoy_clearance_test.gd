@@ -34,7 +34,7 @@ func run() -> void:
 		traffic.convoy.append(escort)
 		escort.blocker = cargo
 		escort.clear = 0.0
-		lead._process(0.1)
+		lead.advance_marine(0.1)
 		check(lead.speed == 0.0, "A blocked flank slows the formation")
 		check(
 			lead.yielding.waits_for(cargo),
@@ -42,7 +42,7 @@ func run() -> void:
 		)
 		escort.blocker = null
 		escort.clear = INF
-		lead._process(0.1)
+		lead.advance_marine(0.1)
 		check(
 			lead.speed > 0.0 and not lead.yielding.waits_for(cargo),
 			"A cleared flank releases the formation"

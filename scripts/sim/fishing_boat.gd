@@ -58,7 +58,7 @@ func setup(
 	_tie_up()
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	match state:
 		State.ALONGSIDE:

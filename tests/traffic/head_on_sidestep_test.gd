@@ -57,7 +57,7 @@ func _run(sim: Simulation, traffic: MarineTraffic, run_up: float) -> String:
 	for i in 20 * 400:
 		clear.update(vs, dt)
 		for v: NavalVessel in vs:
-			v._process(dt)
+			v.advance_marine(dt)
 		var gap := (
 			MarineClearance.segment_distance(
 				a.pos2() - a.heading2() * a.half_seg,

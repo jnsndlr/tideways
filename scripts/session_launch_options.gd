@@ -49,3 +49,15 @@ func take_initial_entry() -> Entry:
 	var requested := _initial_entry
 	_initial_entry = Entry.MENU
 	return requested
+
+
+## The opt-in replay must use the same pilot selection as a playable launch.
+func prepare_terminal_pilot(map: MapData) -> void:
+	var pair := values.has("terminal-pair")
+	if map.map_seed == 123 and (pair or values.has("northpoint-plaza")):
+		for town in map.terminal_towns():
+			if town.name == "Northpoint" or (pair and town.name == "Bramble Bay"):
+				var junction = preload("res://scripts/map/terminal_junction.gd").new()
+				junction.build_for_town(town)
+				if not junction.movements.is_empty() and junction.short_arms.is_empty():
+					town.plaza = junction

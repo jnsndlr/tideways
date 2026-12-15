@@ -41,7 +41,8 @@ func run() -> void:
 	)
 	for boat in boats:
 		check(
-			boat.berth_group == null and boat.is_processing(), "Each vessel resumes normal updates"
+			boat.berth_group == null and boat.is_physics_processing(),
+			"Each vessel resumes normal updates"
 		)
 		var id := boat.get_instance_id()
 		boat.free()
