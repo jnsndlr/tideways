@@ -12,16 +12,25 @@ const SIGN_CENTER = Apron.SIGN_CENTER
 const SIGN_HEIGHT = Apron.SIGN_HEIGHT
 
 
+static func build_terminal(
+	mb: MeshBuilder, glows: GlowBuilder, town: MapData.Town, surface: RefCounted
+) -> ArrayMesh:
+	var pavement := MeshBuilder.new()
+	build(mb, glows, town.plaza, town, surface, pavement)
+	return street_finish(pavement)
+
+
 static func build(
 	mb: MeshBuilder,
 	glows: GlowBuilder,
 	plan: RefCounted,
 	town: MapData.Town = null,
-	surface: RefCounted = null
+	surface: RefCounted = null,
+	pavement: MeshBuilder = null
 ) -> void:
 	var apron: Apron = plan.apron
 	var origin: float = Layout.LOT_BACK - plan.depth
-	_pave(mb, plan, town, surface)
+	_pave(mb, plan, town, surface, pavement)
 	if surface and town and town.name in ["Northpoint", "Bramble Bay"]:
 		build_guides(mb, plan, surface)
 	for i in range(1, apron.readers.size()):
@@ -87,54 +96,40 @@ static func build(
 		glows.pool(Vector3(x, Y + .18, z), GlowBuilder.WARM, 6, .35)
 
 
-## Extend each reader divider a short way into the turn. Stop before
-## adjacent paths converge or the turn reaches the through street.
+## The turn is shared by both streets. End the paint at the straight
+## throat of each pair of adjacent booths, independent of approach order.
 static func build_guides(mb: MeshBuilder, plan: RefCounted, surface: RefCounted) -> void:
+	var readers: PackedFloat32Array = plan.apron.readers
 	var inverse := mb.xform.affine_inverse()
-	var starts := PackedVector3Array()
-	for left in plan.movements:
-		if left.booth < 0:
+	var z := Layout.LOT_BACK - (8. if plan.compact else 20.)
+	for i in range(1, readers.size()):
+		if readers[i] - readers[i - 1] > Layout.LANE_WIDTH + .1:
 			continue
-		for right in plan.movements:
-			if right.street != left.street or right.booth != left.booth + 1:
-				continue
-			if absf(plan.gates[right.booth] - plan.gates[left.booth]) > Layout.LANE_WIDTH + .1:
-				continue
-			var distance := 0.
-			for k in range(left.line.size() - 2, 0, -1):
-				var a: Vector3 = (left.line[k] + right.line[k]) * .5
-				var b: Vector3 = (left.line[k - 1] + right.line[k - 1]) * .5
-				distance += a.distance_to(b)
-				if distance > 10. or left.line[k].distance_to(right.line[k]) < 2.:
-					break
-				if (
-					distance < 2.3
-					or (inverse * a).z > Layout.LOT_BACK - (7. if plan.compact else 18.)
-				):
-					continue
-				if _near_guide(a, starts):
-					continue
-				var direction := (b - a).normalized()
-				var side := direction.cross(Vector3.UP).normalized() * .1
-				var points := PackedVector3Array(
-					[a - side, a + side, a + direction * 1.45 + side, a + direction * 1.45 - side]
-				)
-				for j in points.size():
-					var point := points[j]
-					point.y = surface.height(point) + .035
-					if not point.is_finite():
-						break
-					points[j] = inverse * point
-					if j == 3:
-						mb.quad(points[0], points[1], points[2], points[3], TRIM, Vector3.UP)
-						starts.append(a)
+		var x := (readers[i] + readers[i - 1]) * .5
+		var points := PackedVector3Array()
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var point := mb.xform * Vector3(x + .08 * corner.x, Y, z + .8 * corner.y)
+			point.y = surface.height(point) + .035
+			if not point.is_finite():
+				break
+			points.append(inverse * point)
+		if points.size() == 4:
+			mb.quad(points[0], points[1], points[2], points[3], TRIM, Vector3.UP)
 
 
-static func _near_guide(point: Vector3, starts: PackedVector3Array) -> bool:
-	for start in starts:
-		if start.distance_squared_to(point) < 9.:
-			return true
-	return false
+## Match street asphalt, including world-space grain and wet weather.
+static func street_finish(pavement: MeshBuilder) -> ArrayMesh:
+	pavement.uvs.resize(pavement.verts.size())
+	pavement.uv2s.resize(pavement.verts.size())
+	pavement.uv2s.fill(Vector2(0, RoadMesh.Style.CORE_WALK))
+	# Fade the last few metres to the holding lot under the canopy.
+	var local := pavement.xform.affine_inverse() * pavement.verts
+	const Lot = preload("res://scripts/world/terminal_pavement.gd")
+	for i in local.size():
+		var blend := smoothstep(Layout.LOT_BACK - 6., Layout.LOT_BACK, local[i].z)
+		pavement.colors[i] = RoadMesh.ASPHALT_COLOR.lerp(Lot.ASPHALT, blend)
+		pavement.uvs[i] = Vector2(0, -blend)
+	return pavement.commit(RoadMesh.material())
 
 
 static func retaining_face(mb: MeshBuilder, p: Vector3, q: Vector3, side: Vector3) -> void:
@@ -246,8 +241,15 @@ static func ground_caps(town: MapData.Town, terrain: Terrain, caps: Dictionary[i
 
 ## Match the grade on each approach, fading into the level holding lot.
 static func _pave(
-	mb: MeshBuilder, plan: RefCounted, town: MapData.Town, surface: RefCounted
+	mb: MeshBuilder,
+	plan: RefCounted,
+	town: MapData.Town,
+	surface: RefCounted,
+	pavement: MeshBuilder = null
 ) -> void:
+	if not pavement:
+		pavement = mb
+	pavement.xform = mb.xform
 	var roads: Array[PackedVector3Array] = []
 	if town:
 		var streets := StreetJunctionPlan.visible_plan(town)
@@ -270,9 +272,9 @@ static func _pave(
 				p.y += _rise(mb.xform * p, roads, plan.trial_approach)
 			points.append(p)
 		if not prev.is_empty():
-			var start := mb.verts.size()
+			var start := pavement.verts.size()
 			for j in STEPS:
-				mb.quad(
+				pavement.quad(
 					prev[j],
 					points[j],
 					points[j + 1],
@@ -281,7 +283,7 @@ static func _pave(
 					Vector3.UP
 				)
 			if surface:
-				surface.add(mb.verts, start)
+				surface.add(pavement.verts, start)
 			# Close the exposed cut below the uphill apron. A vertical face
 			# ends at the pavement so it cannot obstruct a joining street.
 			if plan.trial_approach and prev[0].z - origin < 6.99:

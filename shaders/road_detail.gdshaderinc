@@ -84,13 +84,16 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 
 	// Asphalt: broad mottling, fine aggregate, darker newer patches and the polished
 	// tracks the tyres wear into each lane.
+	vec3 base_asphalt = albedo;
 	vec3 asphalt = albedo * (1.0 + 0.16 * mottle + 0.22 * grain);
 	vec2 off;
 	vec3 cell = gd_voronoi(p * 0.16, off);
 	float repair = step(0.84, cell.z) * smoothstep(0.02, 0.08, cell.y) * (1.0 - smoothstep(0.5, 0.9, mpp * 0.16));
 	asphalt *= 1.0 - 0.14 * repair;
 	float track = 1.0 - smoothstep(0.12, 0.5, min(abs(ax - 0.95), abs(ax - 2.75)));
-	track *= 1.0 - shoulder;
+	// Negative show is the paved transition from the street into a terminal.
+	float street = smoothstep(-1.0, 0.0, uv2.x);
+	track *= (1.0 - shoulder) * street;
 	asphalt *= 1.0 - 0.07 * track;
 
 	// Street types by marking style: 2/3 the main street (kerb and concrete sidewalk
@@ -125,7 +128,7 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 		float edge_grass = smoothstep(4.85, 5.05, ax);
 		verge = mix(walk, verge_color * (1.0 + 0.3 * grain), edge_grass);
 		verge_rough = 0.85;
-		asphalt *= 1.0 - 0.3 * gutter;
+		asphalt *= 1.0 - 0.3 * gutter * street;
 	}
 
 	albedo = mix(asphalt, verge, shoulder);
@@ -166,6 +169,13 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 	rough = mix(rough, 0.32, w);
 	rough = mix(rough, 0.06, puddle);
 	gloss = w * (0.35 + 0.65 * puddle);
+
+	// Only the terminal apron uses negative longitudinal UVs, ending at
+	// the plain holding lot. Keep the join continuous even in rain.
+	float lot = clamp(-s, 0.0, 1.0);
+	albedo = mix(albedo, base_asphalt, lot);
+	rough = mix(rough, 0.92, lot);
+	gloss *= 1.0 - lot;
 
 	// The paint's glass beads catch the light at night, just enough to show the lanes.
 	emit = (paint_y * yellow + paint_w * white) * night_lights * 0.05;

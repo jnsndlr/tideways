@@ -94,7 +94,13 @@ func nav(p: Vector3, size: float, energy: float, facing := Vector3.ZERO) -> void
 ## A soft round pool of light on the ground (or water); with `length`, an oval
 ## that long (radius) along local z.
 func pool(
-	p: Vector3, col: Color, radius: float, energy: float, on_at := -1.0, length := 0.0
+	p: Vector3,
+	col: Color,
+	radius: float,
+	energy: float,
+	on_at := -1.0,
+	length := 0.0,
+	grade := Vector2.ZERO
 ) -> void:
 	var c := xform * p
 	_quad(
@@ -104,7 +110,7 @@ func pool(
 		radius,
 		_on_at(c, on_at),
 		0.0,
-		Vector3(0, 0, length if length > 0.0 else radius),
+		Vector3(grade.x, grade.y, length if length > 0.0 else radius),
 		energy
 	)
 

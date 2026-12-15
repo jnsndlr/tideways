@@ -70,6 +70,14 @@ func build(
 			Vector3.ZERO,
 			ModelLights.LAMP_ON_AT
 		)
-		glows.pool(Vector3(head.x, p.y + 0.36, head.z) + out * 1.5, GlowBuilder.SODIUM, 15.0, 0.22)
+		glows.pool(
+			Vector3(head.x, p.y + 0.36, head.z) + out * 1.5,
+			GlowBuilder.SODIUM,
+			15.0,
+			0.22,
+			-1.,
+			0.,
+			spot[2] if plaza else Vector2.ZERO
+		)
 		var cap := xf * Vector3(1.55, 5.4, 0.0)
 		_perch.call(cap, cap, 0.0, Seagulls.Kind.LAMP)
