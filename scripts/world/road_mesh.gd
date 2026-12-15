@@ -65,7 +65,7 @@ static func strip(
 		rights.append(d.normalized().cross(Vector3.UP))
 	var xs: Array[float] = [-HALF, -ASPHALT_HALF, ASPHALT_HALF, HALF]
 	var drops: Array[float] = [SHOULDER_DROP, 0.0, 0.0, SHOULDER_DROP]
-	var flare := _approach_widths(points, centres, plaza)
+	var flare := _approach_widths(points, centres, plaza, style)
 	for i in centres.size() - 1:
 		var row0: Array[Vector3] = []
 		var row1: Array[Vector3] = []
@@ -462,11 +462,11 @@ static func ticket_approach(
 				)
 
 
-## Borrow shoulder width only on arms meeting the pilot square. Allow one
+## Widen pilot gravel bends and approaches to the square. Allow one
 ## truck length beyond the turn, then taper back before the next junction.
 ## UVs stay at the shader's asphalt boundary. The outer kerb never moves.
 static func _approach_widths(
-	points: PackedVector3Array, centres: PackedVector3Array, plaza: RefCounted
+	points: PackedVector3Array, centres: PackedVector3Array, plaza: RefCounted, style: Style
 ) -> PackedFloat32Array:
 	var widths := PackedFloat32Array()
 	widths.resize(centres.size())
@@ -477,6 +477,8 @@ static func _approach_widths(
 	var frame: Transform3D = plaza.square_frame
 	var square := frame.affine_inverse().origin
 	if not (points[0].is_equal_approx(square) or points[-1].is_equal_approx(square)):
+		if style == Style.DASHED:
+			_widen_gravel_bends(centres, widths)
 		return widths
 	var reach: float = plaza.SETBACK + 17.0
 	for i in range(1, centres.size() - 1):
@@ -486,3 +488,17 @@ static func _approach_widths(
 			PILOT_HALF, ASPHALT_HALF + .6 * (1.0 - smoothstep(reach, reach + 15.0, radius))
 		)
 	return widths
+
+
+## Four stations span about eight metres on each side of the axle.
+## Use the whole bend so the extra asphalt tapers onto the straight.
+static func _widen_gravel_bends(centres: PackedVector3Array, widths: PackedFloat32Array) -> void:
+	# At a bend the front axle swings wider than the steering path.
+	# Keep the mouths fixed and borrow up to 75 cm from the shoulder.
+	for i in range(1, centres.size() - 1):
+		var incoming := centres[i] - centres[maxi(0, i - 4)]
+		var outgoing := centres[mini(centres.size() - 1, i + 4)] - centres[i]
+		incoming.y = 0.0
+		outgoing.y = 0.0
+		var turn := incoming.angle_to(outgoing)
+		widths[i] = PILOT_HALF + .75 * smoothstep(.08, .18, turn)

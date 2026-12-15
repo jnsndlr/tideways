@@ -37,6 +37,7 @@ func run() -> void:
 			break
 	print("Northpoint bend samples ", samples, " misses ", misses)
 	check(samples > 0 and misses == 0, "Both directions stay on the paved street")
+	await _heron_key()
 	finish()
 
 
@@ -116,3 +117,66 @@ func check_lamps(plan: Plan) -> void:
 		if glow:
 			glow.free()
 		node.free()
+
+
+## Seed 32395, the Mega Mart truck approaching the junction of streets 66 and 58.
+func _heron_key() -> void:
+	seed(32395)
+	var generator := MapGenerator.new()
+	var data := generator.generate(32395)
+	await TownOpening.prepare_without_scenery(data, generator.terrain)
+	for town in data.towns:
+		if town.name != "Heron Key":
+			continue
+		town.plaza = Plan.new()
+		town.plaza.build_for_town(town)
+		for lot in town.growth_lots:
+			if lot.model != "mega_mart" or lot.store_drive.size() < 3:
+				continue
+			var surface := SurfaceAudit.new(data, generator.terrain, true)
+			var trial := preload("res://scripts/sim/plaza_admissions.gd").new()
+			trial.paths = Drives.new().arrivals_for_drive(town, lot.store_drive)
+			trial.street_count = 0
+			for dt: float in [4.0 / 30, 4.0 / 60, 1.0 / 60, 8.0 / 30]:
+				var rig := VehicleFactory.from_parts(
+					true, "tractor_longnose", 0, "trailer_container", 0
+				)
+				rig.road_traffic.fit_wheels = surface.grounding.fit
+				root.add_child(rig)
+				_sweep_rig(rig, trial.arrival_path(2, rig), dt, surface)
+				rig.free()
+			return
+	check(false, "Find the Heron Key store approach")
+
+
+func _sweep_rig(rig: Vehicle, path: PackedVector3Array, dt: float, surface: SurfaceAudit) -> void:
+	const TURN := Vector3(1533.824, 12.464, 718.865)
+	rig.position = path[0]
+	var direction := path[1] - path[0]
+	rig.rotation.y = atan2(direction.x, direction.z)
+	rig.straighten()
+	rig.drive(path)
+	rig.entering_lot = true
+	var cab := rig.get_child(0) as MeshInstance3D
+	var trailer := rig.trailer.get_child(0) as MeshInstance3D
+	var tyres := {cab: Tyres.patches(cab.mesh), trailer: Tyres.patches(trailer.mesh)}
+	var traversed := {cab: false, trailer: false}
+	var total := 0
+	var outside := 0
+	for tick in 600:
+		if rig.path.is_empty() or rig.position.x > 1590:
+			break
+		for body: MeshInstance3D in tyres:
+			var distance := body.global_position.distance_to(TURN)
+			if distance > 24:
+				continue
+			if distance < 6:
+				traversed[body] = true
+			for point: Vector3 in tyres[body]:
+				total += 1
+				if surface.classify(body.global_transform * point, true) != "road":
+					outside += 1
+		rig.advance_service(dt)
+	print("Heron Key step ", dt, " samples ", total, " misses ", outside)
+	check(traversed[cab] and traversed[trailer] and total > 0, "Both bodies cross the bend")
+	check(outside == 0, "Keep tractor and trailer tyres on the paved bend")
