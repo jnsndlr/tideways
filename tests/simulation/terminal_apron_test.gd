@@ -16,6 +16,7 @@ func _run() -> void:
 		for speed in [1.0, 4.0, 8.0]:
 			for offset in [8.7, 15.9]:
 				_paired(side, speed / 30.0, offset)
+	_check_full_queues()
 	_check_staging()
 	_check_merge()
 	_check_queue_entry()
@@ -299,7 +300,7 @@ func _inside_mouth(sv: float, x: float, distance: float) -> bool:
 
 func _paired(side: float, delta: float, offset: float) -> void:
 	var term := _terminal()
-	term.town.plaza = preload("res://scripts/map/terminal_junction.gd").new()
+	term.town.plaza = Apron.Plan.new()
 	var sv := side * 30
 	term.town.slips.append(MapData.Slip.new())
 	term.town.slips[0].v = sv
@@ -322,3 +323,61 @@ func _paired(side: float, delta: float, offset: float) -> void:
 		rail = rail and _inside_rail(term, truck, sv)
 	_expect(clear and rail and truck.path.is_empty(), "Keep the trailer clear at a paired slip")
 	term.sim.free()
+
+
+## Enter from the span so trailer yaw is established before the turn.
+## The canopy sweep starts in the lot and cannot see these contacts.
+func _check_full_queues() -> void:
+	var term := _terminal()
+	term.town.plaza = Apron.Plan.new()
+	term.town.slips.append(MapData.Slip.new())
+	term.town.lot_half_width = 75.0
+	var parked: Array[Vehicle] = []
+	for v in Layout.lane_positions(term.town.lot_half_width, 1)[0]:
+		var lane := TerminalLane.new(v)
+		lane.stop_line = Apron.head_margin(term, lane)
+		for i in term.slots_per_lane:
+			var car := _park(term, lane, "pickup_dually")
+			if i:
+				_expect(not Contacts.surfaces_intersect(car, parked.back()), "Queue spacing")
+			parked.append(car)
+		_expect(lane.queued_slots() == term.slots_per_lane, "Keep every waiting slot")
+		_expect(Apron.stop_line(term, lane) == lane.stop_line, "Full lane keeps its margin")
+	var runs := 0
+	for slip in 2:
+		var sv := term.town.slip_offset(slip)
+		var path := term.trestle_path(sv + 3., true)
+		path.append_array(Apron.exit_turn(term, sv, true))
+		for cab in VehicleSpec.TRACTORS:
+			for tow in VehicleSpec.TRAILERS:
+				var rig := VehicleFactory.from_parts(true, cab, 0, tow, 0)
+				term.sim.traffic.add_child(rig)
+				rig.position = Vector3(sv + 3., term.town.lot_y, 15.)
+				rig.rotation.y = PI
+				rig.straighten()
+				rig.drive(path)
+				var result := _exit_conflict(term, rig, sv, parked)
+				rig.free()
+				runs += 1
+				if not result.is_empty():
+					_expect(false, "%s %s at %s m: %s" % [cab, tow, sv, result])
+					term.sim.free()
+					return
+	_expect(runs == 80, "Both slips and every tractor and trailer")
+	term.sim.free()
+
+
+func _exit_conflict(term: Terminal, rig: Vehicle, sv: float, parked: Array[Vehicle]) -> String:
+	var reach := rig.length + Layout.SLOT
+	for tick in 600:
+		if rig.path.is_empty():
+			return ""
+		rig.advance_service(1. / 60.)
+		if not _inside_rail(term, rig, sv):
+			return "outside rail at tick %d" % tick
+		for car in parked:
+			if rig.position.distance_squared_to(car.position) > reach * reach:
+				continue
+			if Contacts.surfaces_intersect(rig, car):
+				return "hit parked car in lane %s at tick %d" % [car.lane_v, tick]
+	return "exit stalled"
