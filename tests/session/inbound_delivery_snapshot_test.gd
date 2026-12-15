@@ -24,7 +24,7 @@ func _run() -> void:
 		return
 	var tug := ferry.tow
 	for tick in 60:
-		tug._process(0.1)
+		tug.advance_marine(0.1)
 	var far := _save(sim)
 	var restored := _restore(far)
 	if restored:
@@ -36,7 +36,7 @@ func _run() -> void:
 	# vessel poses and let production arrival dispatch the handoff.
 	tug.s = tug.path.length - 12.0
 	tug.committed = true
-	tug._process(0.0)
+	tug.advance_marine(0.0)
 	var near := _save(sim)
 	var closing := _restore(near)
 	if closing:
@@ -112,8 +112,8 @@ func _compare_tow(live: Simulation, restored: Simulation) -> void:
 	check(is_equal_approx(a.minutes_left(), b.minutes_left()), "The delivery ETA matches")
 	var bill := restored.ledger.snapshot(restored.map.routes)
 	for tick in 5:
-		a._process(0.1)
-		b._process(0.1)
+		a.advance_marine(0.1)
+		b.advance_marine(0.1)
 	check(
 		(
 			a.s == b.s
@@ -136,8 +136,8 @@ func _check_handoff(a: Simulation, b: Simulation) -> void:
 	var reopened := b.tows[0]
 	_compare_tow(a, b)
 	for tick in 2000:
-		tug._process(0.1)
-		reopened._process(0.1)
+		tug.advance_marine(0.1)
+		reopened.advance_marine(0.1)
 		if tug.phase == DeliveryTow.Phase.LEAVING:
 			break
 	check(
@@ -152,7 +152,7 @@ func _check_handoff(a: Simulation, b: Simulation) -> void:
 		),
 		"Both hulls arrive at the same berth"
 	)
-	reopened._process(0.1)
+	reopened.advance_marine(0.1)
 	check(
 		counts == [1, 1] and b.ledger.today.purchases == 30000,
 		"The departing tug cannot deliver or charge twice"
@@ -247,7 +247,7 @@ func _check_assigned() -> void:
 	var bought := sim.buy_ferry(1)
 	var route: Array[int] = [bought.here().town.id, bought.destination().town.id]
 	check(sim.reschedule(bought, route, [540]), "Assign a paid ferry under tow")
-	bought.tow._process(0.25)
+	bought.tow.advance_marine(0.25)
 	var other := _restore(_save(sim))
 	if other:
 		var copy := other.ferries[-1]

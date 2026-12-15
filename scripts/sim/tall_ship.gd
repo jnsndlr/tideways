@@ -106,7 +106,7 @@ func _off_berth() -> Vector2:
 	return _berth() + d * OFF_BERTH
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	match state:
 		State.MOORED:

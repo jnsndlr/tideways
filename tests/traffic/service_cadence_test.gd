@@ -87,6 +87,18 @@ func _start() -> void:
 		var generator := MapGenerator.new()
 		map = generator.generate(123)
 		terrain = generator.terrain
+		launch.prepare_terminal_pilot(map)
+		if options.has("terminal-pair"):
+			var active: Array[String] = []
+			for town in map.terminal_towns():
+				if town.plaza:
+					active.append(town.name)
+			active.sort()
+			if active != ["Bramble Bay", "Northpoint"]:
+				records.close()
+				push_error("The paired replay requires both terminal pilots")
+				quit(1)
+				return
 		var problem := await _prepare_busy_opening(map, terrain)
 		if not problem.is_empty():
 			records.close()

@@ -45,6 +45,20 @@ func run() -> void:
 			)
 			check(safe == expected, "Hull clearance for gaps %s, known=%s" % [row, known])
 			check(traffic.queries == (1 if known else row[2]), "Hull query count for %s" % [row])
+	# A ship may leave between a clearance refresh and the next helm query.
+	var clearance := MarineClearance.new()
+	var ship := Vessel.new()
+	root.add_child(ship)
+	var fleet: Array[Vessel] = [ship]
+	clearance.update(fleet, 1.0 / 30.0)
+	check(clearance.hull_gap(fleet, boat, Vector2.ZERO, Vector2.DOWN) < 0.0, "Ship blocks helm")
+	fleet.clear()
+	clearance.invalidate_roster()
+	ship.free()
+	check(
+		clearance.hull_gap(fleet, boat, Vector2.ZERO, Vector2.DOWN) == INF,
+		"Retired ship cleared before next service tick"
+	)
 	boat.free()
 	traffic.free()
 	sim.free()

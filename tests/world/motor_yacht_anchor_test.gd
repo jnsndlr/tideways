@@ -31,11 +31,11 @@ func _run() -> void:
 		yacht.spot = spot
 		yacht.dest = marina
 		yacht._let_go_anchor()
-		yacht._process(1.0)
+		yacht.advance_marine(1.0)
 		expect(yacht.state == MotorYacht.State.SETTING, "The yacht pays out its anchor line")
 		if with_view:
 			check_gear(yacht, view, lamps, false, true, true, "setting")
-		yacht._process(MotorYacht.SCOPE / MotorYacht.SET_SPEED)
+		yacht.advance_marine(MotorYacht.SCOPE / MotorYacht.SET_SPEED)
 		expect(
 			yacht.state == MotorYacht.State.ANCHORED,
 			"The yacht lies at anchor once the line is paid out"
@@ -48,18 +48,18 @@ func _run() -> void:
 			check_gear(yacht, view, lamps, false, true, true, "anchored")
 
 		yacht._leave_at = yacht._now()
-		yacht._process(0.25)
+		yacht.advance_marine(0.25)
 		expect(yacht.state == MotorYacht.State.WEIGHING, "The yacht weighs anchor when due")
-		yacht._process(16.75)
+		yacht.advance_marine(16.75)
 		if with_view:
 			check_gear(yacht, view, lamps, false, true, true, "before 17 seconds")
-		yacht._process(0.25)
+		yacht.advance_marine(0.25)
 		if with_view:
 			check_gear(yacht, view, lamps, false, true, false, "at 17 seconds")
-		yacht._process(0.25)
+		yacht.advance_marine(0.25)
 		if with_view:
 			check_gear(yacht, view, lamps, false, true, false, "after 17 seconds")
-		yacht._process(2.75)
+		yacht.advance_marine(2.75)
 		expect(yacht.state == MotorYacht.State.CRUISING and spot.taken_by == null,
 			"The yacht frees its spot and cruises home at 20 seconds")
 		if with_view:

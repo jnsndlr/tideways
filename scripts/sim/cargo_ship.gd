@@ -50,7 +50,7 @@ func setup(
 	_place()
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	var pilot := _pilot_speed()
 	_slowed = (

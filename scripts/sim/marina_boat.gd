@@ -52,7 +52,7 @@ class BerthGroup:
 		)
 		boat.berth_group = self
 		if not boat.berth_lead:
-			boat.set_process(false)
+			boat.set_physics_process(false)
 
 	func release() -> void:
 		for i in actors.size():
@@ -63,7 +63,7 @@ class BerthGroup:
 				if boat is MotorYacht:
 					boat._swing = rows[7 * i + 3]
 				boat.berth_group = null
-				boat.set_process(true)
+				boat.set_physics_process(true)
 
 	func tick(delta: float) -> bool:
 		var updated := FleetKernel.step_berths(rows, delta, Units.game_minutes(delta))
@@ -73,7 +73,7 @@ class BerthGroup:
 				var boat := ref.get_ref() as MarinaBoat
 				if boat:
 					boat._tick_individual(delta)
-					boat.berth_release_frame = Engine.get_process_frames()
+					boat.berth_release_frame = Engine.get_physics_frames()
 			return true
 		rows = updated
 		return true

@@ -1,5 +1,5 @@
 class_name RailVessel
-extends Vessel
+extends MarineVessel
 ## Follows a fixed path and can sidestep when traffic clearance requests it.
 
 const DODGE_SLOPE := 0.3  # metres across per metre run while sidestepping

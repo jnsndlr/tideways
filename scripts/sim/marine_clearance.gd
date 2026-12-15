@@ -135,6 +135,8 @@ class Claim:
 
 
 func invalidate_roster() -> void:
+	# Use the live fleet until the next service tick rebuilds the hull index.
+	_grid_built = false
 	_roster_ready = false
 	native_current = false
 

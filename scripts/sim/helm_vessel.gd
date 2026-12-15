@@ -1,5 +1,5 @@
 class_name HelmVessel
-extends Vessel
+extends MarineVessel
 ## A vessel that steers its own way out on open water (see Helm): sailboats,
 ## motor yachts, fishing boats, pilot boats and tugs. This is the part they share:
 ## making way on the heading and speed its helm asks for, as fast as the hull
