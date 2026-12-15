@@ -9,6 +9,7 @@ const ZONE_STYLES := [
 	RoadMesh.Style.DASHED,
 	RoadMesh.Style.CORE_WALK
 ]
+var exit_outline := PackedVector2Array()
 var _frontages: Dictionary[Vector2i, Frontage] = {}
 
 
@@ -70,6 +71,44 @@ func refresh(
 	refresh_junctions(isl.id, junction_nodes, stages)
 
 
+## Build the main street and crossing arms. Return their centrelines for lamps.
+static func build_arms(
+	mb: MeshBuilder, isl: MapData.Town, style: RoadMesh.Style, trims: Dictionary
+) -> Array[PackedVector3Array]:
+	var main := isl.road_main_a.duplicate()
+	var centre := RoadGeometry.length_of(isl.road_main_a)
+	if isl.road_main_b.size() > 1:
+		main.append_array(isl.road_main_b.slice(1))
+	var total := RoadGeometry.length_of(main)
+	var crossed := not isl.road_cross.is_empty()
+	var main_stop: float = total - float(trims.get("lot", 0.0))
+	# No markings over the lot's apron, through the junction or right at the end.
+	var show_main := func(s: float) -> float:
+		var k := smoothstep(3.0, 9.0, s) * smoothstep(0.0, 4.0, main_stop - s)
+		k = k * smoothstep(6.0, 11.0, absf(s - centre)) if crossed else k
+		return 0.5 + 0.5 * k  # the sidewalk runs right up to the lot and the junction
+	if not isl.plaza:
+		RoadMesh.strip(
+			mb,
+			main,
+			RoadMesh.ASPHALT_COLOR,
+			style,
+			show_main,
+			0.0,
+			main_stop if trims.has("lot") else INF
+		)
+	var lines: Array[PackedVector3Array] = [main]
+	for line in isl.road_cross:
+		var length := RoadGeometry.length_of(line)
+		var show := func(s: float) -> float:
+			return (
+				smoothstep(RoadMesh.HALF, RoadMesh.HALF + 5.0, s) * smoothstep(0.0, 4.0, length - s)
+			)
+		RoadMesh.strip(mb, line, RoadMesh.ASPHALT_COLOR, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
+		lines.append(line)
+	return lines
+
+
 func build_lanes(
 	isl: MapData.Town,
 	plan: StreetPlan,
@@ -110,7 +149,9 @@ func build_lanes(
 			Callable(),
 			RoadMesh.SKIRT + rise
 		)
-		if isl.plaza or store_grades:
+		if isl.exit_connector:
+			lane_mb = clip_exit(lane_mb, grounding.surface)
+		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
 		if store_grades:
@@ -119,6 +160,61 @@ func build_lanes(
 			)
 		root.add_child(node)
 		street_nodes[Vector2i(isl.id, li)] = node
+
+
+func clip_exit(src: MeshBuilder, surface: RefCounted, first := 0) -> MeshBuilder:
+	var outline := exit_outline
+	var bounds := Rect2(outline[0], Vector2.ZERO)
+	for point in outline:
+		bounds = bounds.expand(point)
+	var result := MeshBuilder.new()
+	if first > 0:
+		result.verts = src.verts.slice(0, first)
+		result.normals = src.normals.slice(0, first)
+		result.colors = src.colors.slice(0, first)
+		result.uvs = src.uvs.slice(0, first)
+		result.uv2s = src.uv2s.slice(0, first)
+	for i in range(first, src.verts.size(), 3):
+		var tri := PackedVector2Array()
+		for k in 3:
+			var v := src.verts[i + k]
+			tri.append(Vector2(v.x, v.z))
+		var u := tri[1] - tri[0]
+		var v := tri[2] - tri[0]
+		var det := u.cross(v)
+		var far := not bounds.intersects(
+			Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2]), true
+		)
+		if absf(det) < .0001 or far:
+			var inside := not far and Geometry2D.is_point_in_polygon(tri[0], outline)
+			if not inside:
+				for j in range(i, i + 3):
+					result.verts.append(src.verts[j])
+					result.normals.append(src.normals[j])
+					result.colors.append(src.colors[j])
+					result.uvs.append(src.uvs[j])
+					result.uv2s.append(src.uv2s[j])
+			continue
+		for poly in Geometry2D.clip_polygons(tri, outline):
+			var indices := Geometry2D.triangulate_polygon(poly)
+			for k in range(0, indices.size(), 3):
+				for offset in [0, 1, 2] if det > 0 else [0, 2, 1]:
+					var point: Vector2 = poly[indices[k + offset]]
+					var d := point - tri[0]
+					var b := d.cross(v) / det
+					var c := u.cross(d) / det
+					var a := 1. - b - c
+					var vertex := src.verts[i] * a + src.verts[i + 1] * b + src.verts[i + 2] * c
+					if point not in tri:
+						var h: float = surface.height(vertex)
+						if is_finite(h):
+							vertex.y = h
+					result.verts.append(vertex)
+					result.normals.append(src.normals[i])
+					result.colors.append(src.colors[i])
+					result.uvs.append(src.uvs[i] * a + src.uvs[i + 1] * b + src.uvs[i + 2] * c)
+					result.uv2s.append(src.uv2s[i] * a + src.uv2s[i + 1] * b + src.uv2s[i + 2] * c)
+	return result
 
 
 static func junction_arms(
