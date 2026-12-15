@@ -491,12 +491,22 @@ func _check_exit_followers() -> void:
 		next.advance_service(STEP)
 		clear = clear and not Contacts.surfaces_intersect(next, lead)
 	_expect(clear and next.position.z < -82, "A waiting car keeps the booth behind it clear")
-	_expect(next._waiting_at_exit(), "An occupied crossing protects the queue")
+	_expect(next.drive_motion().creep <= 0., "An occupied crossing protects the queue")
 	lead.free()
 	# Seed 777 at Lumber Bay. A request can remain after the car in front
 	# leaves. The reservation alone must not disable timeout recovery.
 	_expect(traffic.booth_aisle.has_request(next.get_instance_id()), "Request still recorded")
-	_expect(not next._waiting_at_exit(), "Clear crossing allows queue recovery")
+	var blocker := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	blocker.road_traffic = traffic
+	lot.add_child(blocker)
+	blocker.position = next.position + Vector3.BACK * 6.
+	blocker.drive(PackedVector3Array([blocker.position + Vector3.BACK * 20.]))
+	for tick in 40:
+		next.advance_service(STEP)
+		if next.drive_motion().creep > 0.:
+			break
+	_expect(next.drive_motion().creep > 0., "Clear crossing allows queue recovery")
+	blocker.free()
 	for tick in 24:
 		next.advance_service(STEP)
 	_expect(next.path.is_empty(), "The reader reopens after the queue moves")
