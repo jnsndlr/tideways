@@ -56,6 +56,9 @@ case "$OUTCOME" in
     if [[ " $* " == *" $FAIL_SCRIPT "* ]]; then exit 5; fi ;;
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
+if [[ " $* " == *" --junction-windows "* ]]; then
+  echo 'Junction frames 530, contacts 0'
+fi
 echo 'TEST PASSED'
 ENGINE
 chmod +x "$fixture/engine"
@@ -66,6 +69,9 @@ for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
   if [[ $suite == fast ]]; then
     sed -n 's/^Running //p' "$fixture/control" | LC_ALL=C sort > "$fixture/all-fast"
+  fi
+  if [[ $suite == traffic ]]; then
+    grep -Fxq 'Seed 123: 0 moving mesh observations in 530 junction frames' "$fixture/control"
   fi
   for fps in 30 60; do
     grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"

@@ -38,3 +38,43 @@ static func occupied(
 			and (Vector2(front.x, front.z).length() < RADIUS - EPSILON or front.z >= plan.depth)
 		)
 	return front.x < RIGHT_STOP - EPSILON and tail.x > 3 and absf(tail.z) < 10 and tail.x < 55
+
+
+## The straight into one reader is shared. On the bend an approaching
+## driver's current tangent may miss the tail ahead. Decide against the
+## same target for both drivers, regardless of their final holding lanes.
+static func reader_room(car: Vehicle, other: Vehicle, forward: Vector3) -> float:
+	if car.plaza != other.plaza or car.trailer or other.trailer:
+		return INF
+	if car.path.size() < 2 or other.path.size() < 2:
+		return INF
+	var delta := other.position - car.position
+	if delta.length_squared() > 400 or delta.dot(forward) <= 0:
+		return INF
+	# Rounding shifts the last point before the holding lane by up to
+	# half the 2.4 m run beyond the reader, to either side.
+	var end := car.path[-2]
+	var other_end := other.path[-2]
+	if end.distance_squared_to(other_end) > 4 * Vehicle.FOLLOW_WIDTH * Vehicle.FOLLOW_WIDTH:
+		return INF
+	if car.position.distance_squared_to(end) > car.plaza.SETBACK * car.plaza.SETBACK:
+		return INF
+	var gate := _reader(car.plaza, end)
+	if gate < 0 or gate != _reader(car.plaza, other_end):
+		return INF
+	var target: Vector3 = (end + other_end) * .5
+	if car.position.distance_squared_to(target) <= other.position.distance_squared_to(target):
+		return INF
+	return maxf(0, delta.length() - (other.length + car.length) * .5 - Vehicle.FOLLOW_GAP)
+
+
+static func _reader(plan: RefCounted, point: Vector3) -> int:
+	var local: Vector3 = plan.square_frame * point
+	var closest := -1
+	var distance := Vehicle.FOLLOW_WIDTH
+	for i in plan.gates.size():
+		var gap := absf(local.x - plan.gates[i])
+		if gap < distance:
+			distance = gap
+			closest = i
+	return closest
