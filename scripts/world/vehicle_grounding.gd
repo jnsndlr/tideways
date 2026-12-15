@@ -2,6 +2,8 @@ extends RefCounted
 ## The pilot draws the wheel contacts on the road without moving the
 ## simulation root, collision hull, hitch path or saved trailer yaw.
 const Surface = preload("res://scripts/world/road_surface.gd")
+## Outboard sample on the shared tandem tyres (0.73–1.25 m from the centre).
+const HALF_TRACK := 1.2
 var surface := Surface.new()
 var _bogies := preload("res://scripts/world/trailer_bogie.gd").new()
 var _axles: Dictionary[String,Vector3] = {}
@@ -62,8 +64,23 @@ func _fit_trailer(car: Vehicle, body: MeshInstance3D) -> void:
 	var pivot := car.trailer.global_transform
 	var origin := body.global_transform * hitch
 	var wheels := axles(car.trailer_model, tow.mesh)
-	var back := surface.height(origin - pivot.basis.z * (pin.z - wheels.x))
-	var forward := surface.height(origin - pivot.basis.z * (pin.z - wheels.y))
+	var back_at := origin - pivot.basis.z * (pin.z - wheels.x)
+	var front_at := origin - pivot.basis.z * (pin.z - wheels.y)
+	# Average each axle for pitch and both left/right pairs for crossfall.
+	var side := pivot.basis.x * HALF_TRACK
+	var left_back := surface.height(back_at - side)
+	var right_back := surface.height(back_at + side)
+	var left_front := surface.height(front_at - side)
+	var right_front := surface.height(front_at + side)
+	var back := (left_back + right_back) * .5
+	var forward := (left_front + right_front) * .5
+	var roll := 0.0
+	if is_finite(back) and is_finite(forward):
+		roll = atan2(right_back + right_front - left_back - left_front, 4.0 * side.length())
+	else:
+		# A missing shoulder cannot tell us the crossfall. Use the centreline.
+		back = surface.height(back_at)
+		forward = surface.height(front_at)
 	var span := wheels.y - wheels.x
 	var scale := pivot.basis.y.length()
 	var slope := 0.0
@@ -88,7 +105,7 @@ func _fit_trailer(car: Vehicle, body: MeshInstance3D) -> void:
 		contact = car.global_position.y
 	tow.rotation.x = _pitch(reach, depth, (contact - origin.y) / scale, slope)
 	tow.position = pivot.affine_inverse() * origin - tow.basis * pin
-	_bogies.follow(car, tow, wheels, slope if is_finite(back) and is_finite(forward) else NAN)
+	_bogies.follow(car, tow, wheels, slope if is_finite(back) and is_finite(forward) else NAN, roll)
 
 
 ## Resolve the height relative to the ground normal. Pitch changes both

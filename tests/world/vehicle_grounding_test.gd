@@ -29,7 +29,8 @@ func run() -> void:
 		for cab in VehicleSpec.TRACTORS:
 			for tow in VehicleSpec.TRAILERS:
 				exercise(true, cab, tow, slope)
-	check_grade_break()
+	for crossfall in [-.14, 0.0, .14]:
+		check_grade_break(crossfall)
 	check_single_contact()
 	check_surface_exit()
 	print("Grounding cases ", cases, " worst wheel error ", worst)
@@ -187,7 +188,7 @@ func check_single_contact() -> void:
 	car.free()
 
 
-func check_grade_break() -> void:
+func check_grade_break(crossfall: float) -> void:
 	for key in VehicleSpec.TRAILERS:
 		var road := Ground.new()
 		var car := VehicleFactory.from_parts(true, "tractor_day", 1, key, 0)
@@ -198,10 +199,10 @@ func check_grade_break() -> void:
 		var original := tow.mesh
 		var mid := (wheels.x + wheels.y) * .5
 		var start := tow.global_transform * Vector3(0, wheels.z, mid)
-		var a := Vector3(-8, 1.2, start.z - 8)
-		var b := Vector3(8, 1.2, start.z - 8)
-		var c := Vector3(8, -.6, start.z + 4)
-		var d := Vector3(-8, -.6, start.z + 4)
+		var a := Vector3(-8, 1.2 - 8 * crossfall, start.z - 8)
+		var b := Vector3(8, 1.2 + 8 * crossfall, start.z - 8)
+		var c := Vector3(8, -.6 + 8 * crossfall, start.z + 4)
+		var d := Vector3(-8, -.6 - 8 * crossfall, start.z + 4)
 		road.surface.add(PackedVector3Array([a, b, c, a, c, d]))
 		road.surface.add(
 			PackedVector3Array([Vector3(-15, 0, -5), Vector3(15, 0, -5), Vector3(0, 0, 15)])

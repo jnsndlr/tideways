@@ -6,12 +6,12 @@ const TYRE_RADIUS := .5
 var _parts: Dictionary[Mesh,Array] = {}
 
 
-func follow(car: Vehicle, tow: MeshInstance3D, wheels: Vector3, slope: float) -> void:
+func follow(car: Vehicle, tow: MeshInstance3D, wheels: Vector3, slope: float, roll: float) -> void:
 	var bogie := tow.get_node_or_null("Bogie") as MeshInstance3D
 	var angle := (
 		clampf(-atan(slope) - tow.rotation.x, -MAX_TRAVEL, MAX_TRAVEL) if is_finite(slope) else 0.0
 	)
-	if absf(angle) < .01:
+	if absf(angle) < .01 and absf(roll) < .01:
 		if bogie:
 			bogie.transform = Transform3D.IDENTITY
 		return
@@ -22,7 +22,7 @@ func follow(car: Vehicle, tow: MeshInstance3D, wheels: Vector3, slope: float) ->
 			return
 		car.road_pose_cleared.connect(_restore.bind(tow, source, bogie), CONNECT_ONE_SHOT)
 	var centre := Vector3(0, wheels.z + TYRE_RADIUS, (wheels.x + wheels.y) * .5)
-	bogie.rotation.x = angle
+	bogie.rotation = Vector3(angle, 0, clampf(roll, -MAX_TRAVEL, MAX_TRAVEL))
 	bogie.position = centre - bogie.basis * centre
 
 
