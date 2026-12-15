@@ -32,9 +32,8 @@ var _ducked := false
 
 ## Starts the music if needed and fades it to `mood`.
 static func set_mood(tree: SceneTree, mood: Mood) -> void:
-	# Headless runs (tests, CI) have nobody listening, and the dummy audio driver
-	# never lets go of the stream, which shows as a leak at exit.
-	if DisplayServer.get_name() == "headless":
+	# Rendered replays can also run silently. Dummy retains the last MP3 at exit.
+	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
 		return
 	var music := tree.root.get_node_or_null("Music") as Music
 	if music == null:

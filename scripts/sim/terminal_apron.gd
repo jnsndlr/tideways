@@ -2,6 +2,7 @@ extends RefCounted
 ## Space between the head of each holding lane and the transfer span.
 ## A trailer cuts across the inside of a turn long after its tractor has passed.
 
+const Plan = preload("res://scripts/map/terminal_junction.gd")
 const SWING := 4.0
 const ENTRY := -3.0
 
@@ -82,6 +83,22 @@ static func boarding_path(
 	else:
 		path.append(term.to_global(Vector3(sv + ENTRY, Layout.LOT_Y, Layout.PIER_END)))
 	return path
+
+
+## Join the slip's exit to the selected street. A long bypass starts
+## inside the lot, replacing the last point of the ordinary exit.
+static func append_exit(
+	term: Terminal,
+	path: PackedVector3Array,
+	sv: float,
+	trailer: bool,
+	road: PackedVector3Array,
+	plan: Plan
+) -> void:
+	path.append_array(exit_turn(term, sv, trailer))
+	if plan and not plan.compact and not plan.square_only and road.size() > Plan.SAMPLES + 2:
+		path.remove_at(path.size() - 1)
+	path.append_array(road)
 
 
 ## A trailer needs to swing past the exit lane before straightening.

@@ -85,11 +85,13 @@ if [[ $suite == traffic ]]; then
   check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
   check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows |
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows --junction-sweep |
     tee "$logs/road-traffic.log"
+  python3 tools/check_junction_sweeps.py default < "$logs/road-traffic.log"
   python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
   GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --terminal-pair \
-    --junction-windows --boarding-contacts --booth-contacts | tee "$logs/paired-traffic.log"
+    --junction-windows --junction-sweep --boarding-contacts --booth-contacts | tee "$logs/paired-traffic.log"
+  python3 tools/check_junction_sweeps.py paired < "$logs/paired-traffic.log"
   grep -Fxq 'Junction frames 530, contacts 0' "$logs/paired-traffic.log"
   grep -Fxq 'Rigid booth contact frames 0' "$logs/paired-traffic.log"
   grep -Eq '^Boarding vehicle-frames [1-9][0-9]*, contacts 0$' "$logs/paired-traffic.log"
@@ -142,6 +144,7 @@ check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
 check ferry-corridor-run test --script tests/traffic/ferry_corridor_run_test.gd
 check region-voyage test --script tests/world/art_free_region_test.gd
+check silent-render-exit test --audio-driver Dummy --script tests/world/silent_render_exit_test.gd
 check opening-scenery test --script tests/world/opening_scenery_test.gd
 check terminal-refit test --script tests/rules/terminal_refit_test.gd
 check dock-site-restore test --script tests/session/dock_site_snapshot_test.gd
@@ -212,6 +215,7 @@ check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apr
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
+check plaza-site-growth test --script tests/session/plaza_site_growth_test.gd
 check plaza-wait test --script tests/session/plaza_wait_test.gd
 check plaza-continue test --script tests/session/plaza_continue_test.gd
 check plaza-landmark test --script tests/session/plaza_landmark_test.gd
