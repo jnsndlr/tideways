@@ -426,6 +426,13 @@ func _room_ahead() -> float:
 			and ((o.entering_lot and o.plaza == plaza) or not is_nan(o._parking_yaw))
 		):
 			room = minf(room, Crossing.swing_room(self, o))
+			# The cab can still be approaching its reader while its trailer
+			# spans the final leg from a neighbouring compact booth.
+			if plaza.compact and path.size() == 1 and not trailer and o.entering_lot:
+				var hitch := o.global_transform * o._hitch
+				var size: Vector3 = VehicleData.VARIANTS[o.trailer_model].size
+				var width := FOLLOW_WIDTH + o.scale.x * size.x * .5
+				room = minf(room, _crossing_room(o._g_tail, hitch, width))
 		if (
 			plaza
 			and plaza.compact
