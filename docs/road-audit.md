@@ -20,6 +20,25 @@ default flags grouped into 222 positions and the 896 pilot flags into 136.
 These are geometry candidates. An individual vehicle can round a turn
 differently, and a crossing in one path alone cannot establish a collision.
 
+## Locate tight turns on rounded routes
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_audit.gd -- --service --turns > turns.log
+python3 -B tools/road_audit_sites.py --turns turns.log
+```
+
+The original REVERSE row identifies the first raw waypoint over 120 degrees.
+TURN rows cover the whole rounded rigid route. Look for a heading change
+over 120 degrees in one direction within 6 horizontal metres, the standard
+turn radius. The report groups overlapping windows and uses the point
+where the sharpest window passes half its heading change. A point can
+fall between street nodes. Use the printed position to set the camera.
+
+On seed 123, inspect Tern Island default exits 0, 1, 2, 3 and 10 near
+(370, 9, -1374). A trailer can sweep into following traffic well behind
+the apex. Confirm contact with a live mesh replay before changing a route.
+The report does not model trailer articulation or change the CI baseline.
+
 ## Terminal connections
 
 The scheduled traffic suite checks every dock in the nine authored configurations
