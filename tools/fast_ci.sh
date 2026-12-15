@@ -220,6 +220,7 @@ check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
 check road-turn-audit test --script tests/tooling/road_turn_audit_test.gd
+check road-connectivity test --script tests/tooling/road_connectivity_test.gd
 check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check live-road-audit test --script tests/tooling/live_road_audit_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd

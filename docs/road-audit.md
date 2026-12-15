@@ -128,6 +128,13 @@ first position rounded to metres. Topology findings retain the edge and the
 reported position, including both ends of a gap. The short segment on seed
 777 at Bramble Bay starts on edge 34 near (−387, 17, 1386).
 
+The scan walks from the ferry square through each town's source graph and
+again after nearby junctions are joined. A disconnected street fails the
+audit with the layout, town, graph, edge index and first point. Removed
+arms carry no traffic and cannot connect two streets. A cul-de-sac only
+needs its entrance connected. These checks do not establish that a
+particular vehicle fits or that a street has opened for service.
+
 The scheduled scan also checks the terrain height above the highest road
 triangle. A `buried` candidate means the ground is more than 5 cm above
 an otherwise clear road sample. This margin excludes small seams. Gaps,
