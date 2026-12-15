@@ -541,6 +541,15 @@ func _street_turn_room(other: Vehicle) -> float:
 	var offset := other._g_front - _g_front
 	if offset.length_squared() > REACH * REACH:
 		return INF
+	if (
+		plaza
+		and plaza == other.plaza
+		and Crossing.opposing_turn(plaza, _g_front, _g_fwd, other._g_tail, other._g_fwd)
+	):
+		# Leave room for the nose to swing inward between updates.
+		return maxf(
+			0.0, _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0) - FOLLOW_GAP * .5
+		)
 	var index := path.size() - other.path.size()
 	if (index > 0 and path[index].is_equal_approx(other.path[0])) or _approaching_turn(other):
 		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
