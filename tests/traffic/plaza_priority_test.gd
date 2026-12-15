@@ -16,6 +16,7 @@ func run() -> void:
 				exercise(reverse, outbound_first, compact)
 		for compact in [false, true]:
 			for fps in [30, 60]:
+				_check_inbound_tail(compact, reverse, fps)
 				var live := check_tail(compact, reverse, fps, false)
 				var restored := check_tail(compact, reverse, fps, true)
 				check(live == restored, "Motion restore preserves the trailer release tick")
@@ -113,6 +114,52 @@ func _check_exit_queue() -> void:
 	check(follower.position.z < before, "Resume as the exit clears")
 	follower.free()
 	lead.free()
+
+
+## Seed 123, Bramble Bay 2832. The first tractor turns into its reader
+## while the log truck approaches the exposed side of its trailer.
+func _check_inbound_tail(compact: bool, reverse: bool, fps: int) -> void:
+	var site := MapData.Town.new()
+	var plan := Plan.new()
+	site.plaza = plan
+	plan.compact = compact
+	plan.depth = 12 if compact else 26
+	plan.square_frame = Transform3D.IDENTITY
+	plan.apron = Plan.Apron.new(plan.depth, 36, Plan.standard_gates(), compact)
+	var traffic := RoadTraffic.new()
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var lead := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_van", 0)
+	var next := VehicleFactory.from_parts(true, "tractor_midroof", 0, "trailer_logs", 0)
+	var order: Array[Vehicle] = [lead, next]
+	if reverse:
+		order.reverse()
+	for car in order:
+		car.road_traffic = traffic
+		frame.add_child(car)
+		var axis := Vector3.BACK if car == lead else Vector3.RIGHT
+		car.position = axis * (10 if car == lead else -14)
+		car.rotation.y = atan2(axis.x, axis.z)
+		car.straighten()
+		car.drive(PackedVector3Array([axis * 50, axis * 100]))
+		car.approach(site)
+		car.entering_lot = true
+	var hits := 0
+	var waits := 0
+	for tick in fps / 2:
+		var before := next.position
+		for car in order:
+			car.advance_service(4.0 / fps)
+		if Samples.surfaces_intersect(next, lead):
+			hits += 1
+		if next.position == before:
+			waits += 1
+	check(hits == 0, "Inbound tractor clears the turning trailer")
+	check(
+		waits > 0 and next.position.x > 0 and lead.position.z > 30,
+		"Wait for the tail and then release both rigs"
+	)
+	frame.free()
 
 
 ## Hold a long departure with the cab clear but its trailer still in the
