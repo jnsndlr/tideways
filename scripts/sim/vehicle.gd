@@ -767,13 +767,21 @@ func _plaza_step(step: float) -> float:
 	var gap := Crossing.stop_gap(plaza, entering_lot, frame * _g_front, frame.basis * _g_fwd)
 	if gap < -Crossing.EPSILON or gap > step:
 		return step
-	for other in road_traffic.nearby(_g_front, 4900):
+	const RANGE_SQUARED := 70.0 * 70.0
+	for other in road_traffic.nearby(_g_front, RANGE_SQUARED):
 		if other == self or other.plaza != plaza or other.is_queued_for_deletion():
 			continue
 		if entering_lot:
 			if not other.is_leaving_terminal():
 				continue
 		elif not other.entering_lot or (not plaza.compact and not other.trailer):
+			continue
+		# The grid returns whole cells. A parallel street can run at
+		# reader depth without either end of the vehicle coming near us.
+		if (
+			_g_front.distance_squared_to(other._g_tail) > RANGE_SQUARED
+			and _g_front.distance_squared_to(other._g_front) > RANGE_SQUARED
+		):
 			continue
 		if Crossing.occupied(
 			plaza, entering_lot, frame * other._g_front, frame * other._g_tail, other.delay <= 0
@@ -799,14 +807,17 @@ func advance_service(delta: float) -> void:
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		# A shared exit can legitimately queue behind a long crossing.
+		# Either stream can queue while the shared aisle is occupied.
 		# Never apply deadlock recovery through the car stopped ahead.
-		if _held > MAX_HOLD and not (plaza and plaza.compact and is_leaving_terminal()):
+		if (
+			_held > MAX_HOLD
+			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
+		):
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
 	step = _booth_aisle_step(step)
-	if plaza and (is_leaving_terminal() or (entering_lot and trailer)):
+	if plaza and (is_leaving_terminal() or (entering_lot and (trailer or plaza.compact))):
 		step = _plaza_step(step)
 	var parking_weight := 0.0
 	while step > 0.0 and not path.is_empty():
