@@ -30,6 +30,7 @@ func _run() -> void:
 		for clear_water in [false, true]:
 			_check_purchase(kind, clear_water)
 	_check_successive()
+	_check_outer_queue()
 	finish()
 
 
@@ -202,3 +203,86 @@ func _check_successive() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame._path))
 	SaveGame._path = previous
 	sim.free()
+
+
+func _pilot_world() -> Simulation:
+	var sim := _world(TerminalUpgrade.Kind.SLIP, false)
+	var term := sim.ferries[0].destination()
+	term.town.plaza = preload("res://scripts/map/terminal_junction.gd").new()
+	return sim
+
+
+func _check_outer_queue() -> void:
+	var live := _pilot_world()
+	var term := live.ferries[0].destination()
+	var offer := term.find_upgrade(TerminalUpgrade.Kind.SLIP)
+	var cap := term.capacity()
+	var first := term.town.slip_offset(0)
+	check(offer != null and term.buy(offer), "Purchase an outer slip with occupied lanes")
+	var seen := 0
+	for group in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.queue.is_empty() or not is_equal_approx(absf(lane.v), Layout.EXIT_CLEAR):
+				continue
+			var car := instance_from_id(lane.queue.front().vehicle_id) as Vehicle
+			var target := term.queue_position(lane.v, 0, car, lane.stop_line)
+			check(
+				(
+					lane.parking_v == lane.v
+					and (car.position if car.path.is_empty() else car.path[-1]).is_equal_approx(
+						target
+					)
+				),
+				"Keep the parked row in place until it advances"
+			)
+			seen += 1
+	check(seen > 0, "Exercise occupied inner lanes")
+	var saved := CompanySnapshot.capture(live)
+	var copy := CompanySnapshot.restore(saved, _pilot_world, VehicleFactory.from_parts)
+	check(copy != null, "Continue with a newly reserved apron")
+	if copy:
+		var other := copy.ferries[0].destination()
+		check(
+			(
+				other.capacity() == cap
+				and other.town.slip_offset(0) == first
+				and other.town.slip_offset(1) == offer.v
+			),
+			"Keep surveyed and original offsets and capacity"
+		)
+		check(
+			TerminalHoldingSnapshot.capture(term) == TerminalHoldingSnapshot.capture(other),
+			"Keep queue order and parking motion"
+		)
+		_check_advanced_line(other)
+		copy.free()
+	live.free()
+
+
+func _check_advanced_line(term: Terminal) -> void:
+	var lane := term.lane_at_offset(Layout.EXIT_CLEAR)
+	if not lane:
+		lane = term.lane_at_offset(-Layout.EXIT_CLEAR)
+	check(lane != null and not lane.queue.is_empty(), "Occupied inner queue")
+	if not lane or lane.queue.is_empty():
+		return
+	var departed := instance_from_id(lane.take_front()) as Vehicle
+	Terminal.Apron.advance_line(term, lane, departed)
+	departed.free()
+	check(absf(lane.parking_v) > absf(lane.v), "Free the aisle after the first departure")
+	var saved := TerminalHoldingSnapshot.capture(term)
+	check(
+		TerminalHoldingSnapshot.restore(saved, term, VehicleFactory.from_parts),
+		"Restore the adjusted line"
+	)
+	var other := term.lane_at_offset(lane.v)
+	check(other.parking_v == lane.parking_v, "Keep the in-lane parking offset")
+	var broken := saved.duplicate(true)
+	for group in broken.lanes.values():
+		for row in group:
+			if row.has("parking_v"):
+				row.parking_v = 0.
+	check(
+		not TerminalHoldingSnapshot.restore(broken, term, VehicleFactory.from_parts),
+		"Reject moving the parked row into the exit aisle"
+	)

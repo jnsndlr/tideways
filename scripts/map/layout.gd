@@ -209,9 +209,16 @@ static func paired_approach(v: float) -> bool:
 	return is_equal_approx(absf(v), SLIP_SPACING * 0.5)
 
 
-static func trestle_edge(v: float, x: float, distance: float) -> float:
-	if not paired_approach(v) or absf(x) < TRESTLE_ROAD_HALF - 0.5:
+## An outer slip feeds the same central exit as the original pair.
+static func flared_approach(v: float, pilot: bool) -> bool:
+	return paired_approach(v) or (pilot and absf(v) >= SLIP_SPACING)
+
+
+static func trestle_edge(v: float, x: float, distance: float, pilot := false) -> float:
+	if not flared_approach(v, pilot) or absf(x) < TRESTLE_ROAD_HALF - 0.5:
 		return x
 	var taper := clampf(1.0 - distance / TRESTLE_BAY, 0.0, 1.0)
 	var width := TRESTLE_FLARE if v * x < 0.0 else TRESTLE_OUTER_FLARE
+	if absf(v) >= SLIP_SPACING and v * x < 0.0:
+		width = 35.0
 	return x + signf(x) * width * taper

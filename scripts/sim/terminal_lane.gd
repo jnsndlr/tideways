@@ -18,6 +18,9 @@ class WaitingVehicle:
 var v: float
 ## Temporary setback in metres from the normal waiting position during a wide turn.
 var stop_line := 0.0
+## A purchased outer berth changes the parking line on the next advance.
+## The reader and saved lane identity stay at v.
+var parking_v: float
 var queue: Array[WaitingVehicle] = []
 var enroute := 0
 ## Vehicles still driving toward this lane. A transfer retains its first lot arrival.
@@ -31,6 +34,7 @@ func reserve_arrival(vehicle_id: int, slots: int, transfer: bool) -> void:
 
 func _init(offset: float) -> void:
 	v = offset
+	parking_v = offset
 
 
 func queued_slots() -> int:

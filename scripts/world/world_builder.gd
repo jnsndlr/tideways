@@ -239,7 +239,7 @@ func build_bought_slip(town: MapData.Town, i: int) -> void:
 	else:
 		_build_slip(mb, town, v)
 		mb.xform = town.lot_xform()
-		_forecourt(mb, town.lot_half_width, v)
+		SlipModel.append_forecourt(mb, town, v)
 	if not mb.is_empty():
 		_add_mesh(mb.commit(), "%s Slip %d" % [town.name, i])
 	if not glows.is_empty() and night_lights:
@@ -281,27 +281,6 @@ func _rebuild_tie_up_pier(town: MapData.Town, mb: MeshBuilder) -> void:
 		var mark := ModelLights.slip_mark(v in pier.port_rows)
 		ModelLights.add_cage_lantern(mb, cap, mark, ModelLights.DOLPHIN_LANTERN)
 		_add_dolphin_glow(glows, cap, mark)
-
-
-## Paving along the front of the lot out to a slip at `v` beyond its edge (`hw`),
-## where cars cross from the lanes to the pier and back.
-func _forecourt(mb: MeshBuilder, hw: float, v: float) -> void:
-	var reach := absf(v) + 7.5 - hw
-	if reach <= 0.0:
-		return
-	var mid := signf(v) * (hw + reach * 0.5)
-	var u0 := Layout.LANE_HEAD + 1.5
-	var u1 := Layout.LOT_FRONT + 1.2
-	mb.box(
-		Vector3(mid, Layout.LOT_Y - 0.9, (u0 + u1) * 0.5),
-		Vector3(reach + 0.6, 1.8, u1 - u0),
-		ASPHALT
-	)
-	mb.box(
-		Vector3(mid, Layout.LOT_Y - 1.35, (u0 + u1) * 0.5),
-		Vector3(reach + 2.4, 2.4, u1 - u0 + 1.8),
-		CONCRETE
-	)
 
 
 func cancel_build() -> void:
@@ -1274,7 +1253,7 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	for i in n:
 		var u := u0 + i * Layout.TRESTLE_BAY
 		var part := SlipModel.trestle_part("landing" if i == n - 1 else "bay")
-		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road, u0)
+		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road, u0, isl.plaza != null)
 		if i > 0:
 			Models._append_part(
 				mb,
@@ -1289,7 +1268,7 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		if i % 2 == 1 or n == 1:
 			var lu := u + Layout.TRESTLE_BAY * 0.5
 			var foot := Vector3(
-				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0),
+				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0, isl.plaza != null),
 				isl.road_y(lu) + Layout.TRESTLE_LAMP_Y,
 				lu
 			)
@@ -1319,7 +1298,7 @@ func _lot_edge(mb: MeshBuilder, isl: MapData.Town) -> void:
 		if isl.slips[i].tie_up:
 			gaps.append(Vector2(sv - 1.5, sv + 1.5))
 		else:
-			gaps.append(SlipModel.mouth(sv))
+			gaps.append(SlipModel.mouth(sv, isl.plaza != null))
 	gaps.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	var runs: Array[Vector2] = []
 	var from := -hw - 1.8
