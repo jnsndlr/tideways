@@ -194,6 +194,7 @@ check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
+check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
 check road-grade test --script tests/world/road_grade_test.gd
