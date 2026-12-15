@@ -11,6 +11,8 @@ func _initialize() -> void:
 func run() -> void:
 	_check_exit_queue()
 	for reverse in [false, true]:
+		for rate in [30, 60]:
+			_check_opposing_turns(reverse, rate)
 		for outbound_first in [false, true]:
 			for compact in [false, true]:
 				exercise(reverse, outbound_first, compact)
@@ -233,3 +235,75 @@ func check_tail(compact: bool, reverse: bool, fps: int, reopen: bool) -> int:
 	check(released == clear_tick, "Release on first clear update " + label)
 	frame.free()
 	return released
+
+
+## Seed 123, Northpoint 1455. The sedan crosses the pickup's rear between
+## physics ticks while turning toward a different reader.
+func _check_opposing_turns(reverse: bool, rate: int) -> void:
+	var site := MapData.Town.new()
+	site.plaza = Plan.new()
+	site.plaza.square_frame = (
+		Transform3D(Basis(Vector3.UP, -.06712), Vector3(-2009.08, 3.6, 275.01)).affine_inverse()
+	)
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var pickup := VehicleFactory.from_parts(false, "pickup_fullsize", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	var order: Array[Vehicle] = [pickup, sedan]
+	if reverse:
+		order.reverse()
+	for car in order:
+		car.road_traffic = traffic
+		frame.add_child(car)
+		var lead := car == pickup
+		car.position = (
+			Vector3(-2016.557, 3.731919, 276.6999)
+			if lead
+			else Vector3(-2008.994, 4.101784, 272.4136)
+		)
+		car.rotation.y = atan2(.898128, .439734) if lead else atan2(-.976942, .213506)
+		var turns := (
+			PackedVector3Array(
+				[
+					Vector3(-2014.081, 3.651061, 278.6824),
+					Vector3(-2012.784, 3.610163, 281.576),
+					Vector3(-2012.591, 3.6, 284.761),
+					Vector3(-2013.665, 3.6, 300.7621)
+				]
+			)
+			if lead
+			else PackedVector3Array(
+				[
+					Vector3(-2012.02, 3.940559, 273.4224),
+					Vector3(-2014.7, 3.79494, 275.1447),
+					Vector3(-2016.714, 3.686034, 277.6112),
+					Vector3(-2019.652, 3.6, 300.3597)
+				]
+			)
+		)
+		car.drive(turns.duplicate())
+		car.path = turns
+		car.approach(site)
+		car.entering_lot = true
+	var hits := 0
+	for tick in rate / 2:
+		var a := pickup.transform
+		var b := sedan.transform
+		for car in order:
+			if not car.path.is_empty():
+				car.advance_service(4.0 / rate)
+		var end_a := pickup.transform
+		var end_b := sedan.transform
+		if tick == 0:
+			check(end_a.origin != a.origin, "Pickup clears the square first")
+		for sample in range(1, 13):
+			pickup.transform = a.interpolate_with(end_a, sample / 12.0)
+			sedan.transform = b.interpolate_with(end_b, sample / 12.0)
+			if Samples.surfaces_intersect(pickup, sedan):
+				hits += 1
+		pickup.transform = end_a
+		sedan.transform = end_b
+	check(hits == 0, "Opposing turns clear between ticks %s %d: %d hits" % [reverse, rate, hits])
+	check(pickup.path.is_empty() and sedan.path.is_empty(), "Both reach their readers promptly")
+	frame.free()

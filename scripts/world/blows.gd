@@ -45,17 +45,21 @@ func _init() -> void:
 	drop_fade_tex.gradient = drop_fade
 	for i in POOL:
 		var m := _emitter(MIST, mist_draw)
-		var pm: ParticleProcessMaterial = m.process_material
+		var pm := ParticleProcessMaterial.new()
 		pm.scale_curve = grow_tex
 		pm.color_ramp = fade_tex
 		pm.lifetime_randomness = 0.45
 		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		# Bind only the completed material. Changing shader features after binding
+		# leaks a particle shader variant on Godot 4.7.2 Metal.
+		m.process_material = pm
 		_mist.append(m)
 		var d := _emitter(DROPS, drop_draw)
-		var dm: ParticleProcessMaterial = d.process_material
+		var dm := ParticleProcessMaterial.new()
 		dm.color_ramp = drop_fade_tex
 		dm.lifetime_randomness = 0.3
 		dm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		d.process_material = dm
 		_drops.append(d)
 
 
@@ -121,7 +125,6 @@ func _emitter(amount: int, draw: Mesh) -> GPUParticles3D:
 	p.explosiveness = 0.75
 	p.local_coords = false
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.process_material = ParticleProcessMaterial.new()
 	p.draw_pass_1 = draw
 	add_child(p)
 	return p
