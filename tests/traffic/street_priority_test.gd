@@ -29,8 +29,11 @@ func run() -> void:
 		var junction := Vector3(-375.367, 19.28479, -297.757)
 		check(t.plaza.street_center(junction).is_equal_approx(junction), "Bramble Bay junction")
 		check(not t.plaza.street_center(t.road_main_a[-1]).is_finite(), "Separate square")
+		_check_merge_boundaries(t, junction)
 		for reverse in [true, false]:
 			for fps in [30, 60]:
+				for truck in [false, true]:
+					_merge(t, arrivals[0], arrivals[21], truck, reverse, fps)
 				exercise(t, arrivals[21], exits[1], "pickup_compact", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
@@ -111,4 +114,89 @@ func exercise(
 		label + " committed SUV clears first"
 	)
 	check(outgoing.position.x > -370 and incoming.position.x < -380, label + " both clear")
+	frame.free()
+
+
+## Start at frames 805 and 1141. The main street pickup leads in the first
+## case, but the side street pickup is already closer in the second.
+func _merge(
+	town: MapData.Town,
+	straight: PackedVector3Array,
+	side: PackedVector3Array,
+	truck: bool,
+	reverse: bool,
+	fps: int
+) -> void:
+	var traffic := RoadTraffic.new()
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var through := VehicleFactory.from_parts(truck, "truck_box" if truck else "pickup_midsize", 0)
+	var joining := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+	for car: Vehicle in [through, joining]:
+		car.road_traffic = traffic
+		frame.add_child(car)
+		var path := straight if car == through else side
+		var forward := Vector3(-.605914, 0, -.79553)
+		car.position = (
+			Vector3(-364.8897, 17.82031, -287.9619)
+			if truck
+			else Vector3(-365.538, 17.96387, -288.813)
+		)
+		if car == joining:
+			forward = Vector3(-.997723, 0, .067443)
+			car.position = (
+				Vector3(-363.8157, 18.05624, -300.9433)
+				if truck
+				else Vector3(-357.4883, 17.19503, -301.371)
+			)
+		var i := 0
+		while i < path.size() and (path[i] - car.position).dot(forward) < 0:
+			i += 1
+		car.rotation.y = atan2(forward.x, forward.z)
+		car.drive(path.slice(i))
+		car.approach(town)
+		car.entering_lot = true
+	var hits := 0
+	var first: Vehicle
+	for tick in fps * 2 / 3:
+		for car: Vehicle in [through, joining] if reverse else [joining, through]:
+			car.advance_service(4.0 / fps)
+		if not first and minf(through.position.z, joining.position.z) < -304:
+			first = through if through.position.z < joining.position.z else joining
+		if Samples.surfaces_intersect(through, joining):
+			hits += 1
+	var label := "Uphill %s at %d FPS, through first %s" % [through.model, fps, reverse]
+	check(hits == 0, label + " bodies clear")
+	check(first == (joining if truck else through), label + " closer approach goes first")
+	check(maxf(through.position.z, joining.position.z) < -312, label + " both released")
+	frame.free()
+
+
+func _check_merge_boundaries(town: MapData.Town, junction: Vector3) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var a := Vehicle.new()
+	var b := Vehicle.new()
+	var straight := Vector3.FORWARD
+	var side := straight.rotated(Vector3.UP, deg_to_rad(55))
+	for car: Vehicle in [a, b]:
+		frame.add_child(car)
+		car.approach(town)
+		car.path = PackedVector3Array([junction, junction + 20 * straight])
+	a.position = junction - straight * 12
+	b.position = junction - side * 12
+	var from_a := Vehicle.StreetPriority.merge_room(a, b, straight, side)
+	var from_b := Vehicle.StreetPriority.merge_room(b, a, side, straight)
+	check(is_finite(from_a) != is_finite(from_b), "Only one approach waits in a tie")
+	b.position = junction - side * 8
+	check(is_finite(Vehicle.StreetPriority.merge_room(a, b, straight, side)), "Closing on a merge")
+	b.path = PackedVector3Array([junction, junction + 20 * side])
+	check(is_inf(Vehicle.StreetPriority.merge_room(a, b, straight, side)), "Separate exits")
+	b.path = a.path
+	side = straight.rotated(Vector3.UP, deg_to_rad(75))
+	b.position = junction - side * 8
+	check(
+		is_inf(Vehicle.StreetPriority.merge_room(a, b, straight, side)),
+		"Steep crossing stays separate"
+	)
 	frame.free()
