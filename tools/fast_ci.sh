@@ -112,12 +112,15 @@ if [[ $suite == traffic ]]; then
   check compact-crossing test --fixed-fps 30 --script tests/traffic/compact_crossing_test.gd
   check northpoint-clearance test --fixed-fps 30 --script tests/traffic/northpoint_clearance_test.gd
   check northpoint-crossing test --fixed-fps 30 --script tests/traffic/northpoint_crossing_test.gd
+  check plaza-inventory test --fixed-fps 30 --script tests/traffic/plaza_inventory_test.gd
   check plaza-trailer-sweep test --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd
   check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
   check uphill-road test --script tests/traffic/uphill_road_test.gd
   check uphill-continue test --fixed-fps 30 --script tests/session/uphill_continue_test.gd -- --uphill-roads
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
   check plaza-exit-pavement test --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
+  check tern-lots test --script tests/traffic/tern_lots_test.gd
+  check tern-exit-continue test --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --seed=123 --tern-exit
   check street-bend test --fixed-fps 30 --script tests/traffic/street_bend_test.gd
   check tanker-pavement test --fixed-fps 30 --script tests/traffic/tanker_pavement_test.gd -- --seed=123 --terminal-pair
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
@@ -214,6 +217,7 @@ check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
+check road-turn-audit test --script tests/tooling/road_turn_audit_test.gd
 check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check live-road-audit test --script tests/tooling/live_road_audit_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd

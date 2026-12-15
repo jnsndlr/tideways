@@ -13,6 +13,11 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	# Equal endpoints can hide a broken turn in either direction.
+	var turn := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.ONE])
+	var detour := PackedVector3Array([Vector3.ZERO, Vector3.LEFT, Vector3.ONE])
+	for exit in [false, true]:
+		check(not _follows(detour, turn, exit), "Accepted a disconnected turn")
 	var sites := 0
 	for label in Layouts.LAYOUTS:
 		var generator := MapGenerator.new()

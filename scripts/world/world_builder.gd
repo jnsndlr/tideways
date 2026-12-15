@@ -76,15 +76,14 @@ const FENCES := [
 const FENCE_SPAN := 2.4
 const StreetView = preload("res://scripts/world/street_view.gd")
 const DockKit := preload("res://scripts/world/dock_kit.gd")
-## How much further the tall ship's marina runs its head, and how far her centre
-## lies off its face.
-
 ## Where the pier meets the land: an archway over the deck (one of the two kit
 ## arches, at random) and the marina office on the shore beside it.
 const MARINA_OFFICE := "res://assets/models/dock_kit/marina_office.glb"
 
 const MARINA_HEAD_C := MarinaDockLayout.HEAD_C
 const Frontage = preload("res://scripts/world/store_frontage.gd")
+const ExitView = preload("res://scripts/world/exit_connector_view.gd")
+const GradeTrial = preload("res://scripts/world/street_grade_trial.gd")
 const Grounding = preload("res://scripts/world/vehicle_grounding.gd")
 var airfields: Array[AirTraffic.Field] = []
 var seaplane_docks: Array[AirTraffic.WaterDock] = []
@@ -93,6 +92,7 @@ var street_nodes := {}  # Vector2i(town id, plan edge) -> Node3D (see refresh_st
 
 var scenery: OpeningScenery
 var map: MapData
+var grade_trial: GradeTrial
 var store_grades := false
 var show_routes := false
 var grounding: RefCounted
@@ -486,7 +486,12 @@ static func _hash(x: float, z: float) -> float:
 
 func _build_terrain() -> void:
 	_apron_caps.clear()
+	if grade_trial and grounding == null:
+		grounding = Grounding.new()
+		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
 	for town in map.terminal_towns():
+		if town.exit_connector:
+			ExitView.cut(town.exit_connector.line, terrain, _apron_caps)
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
 	if not _apron_caps.is_empty():
@@ -1517,14 +1522,23 @@ func _build_roads() -> void:
 	road_mat.shader = load(ROAD_SHADER)
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
-	if store_grades and grounding == null:
+	if (
+		grounding == null
+		and (store_grades or map.towns.any(func(t): return t.exit_connector != null))
+	):
 		grounding = Grounding.new()
 	var lights := StreetLights.new(grounding, _perch)
 	var aprons := MeshBuilder.new()
 	for isl in map.towns:
 		if isl.road_main_a.is_empty():
 			continue
+		if isl.exit_connector:
+			var view := ExitView.new()
+			var ramp := view.build(isl.exit_connector, grounding.surface)
+			_streets.exit_outline = view.outline
+			_add_mesh(ramp.commit(), "ExitConnector", false)
 		var first := mb.verts.size()
+		lights.connector = isl.exit_connector
 		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
 		var plan := StreetJunctionPlan.visible_plan(isl)
 		if store_grades and plan:
@@ -1535,48 +1549,19 @@ func _build_roads() -> void:
 			if isl.population >= DOUBLE_LINE_POP
 			else RoadMesh.Style.DASHED_EDGES
 		)
-		# road_lanes holds the plan's edges in order: each street's zone picks its look.
-		var zone_style := [
-			RoadMesh.Style.CORE_WALK,
-			RoadMesh.Style.CORE_WALK,
-			RoadMesh.Style.DASHED,
-			RoadMesh.Style.CORE_WALK
-		]
+		var zone_style := StreetView.ZONE_STYLES
 		var trims := (
 			_junctions(mb, plan, isl.road_main_a, style, zone_style, isl.id, road_mat)
 			if by_plan
 			else {}
 		)
-		var main := isl.road_main_a.duplicate()
-		var centre := RoadGeometry.length_of(isl.road_main_a)
-		if isl.road_main_b.size() > 1:
-			main.append_array(isl.road_main_b.slice(1))
-		var total := RoadGeometry.length_of(main)
-		var crossed := not isl.road_cross.is_empty()
-		var main_stop: float = total - float(trims.get("lot", 0.0))
-		# No markings over the lot's apron, through the junction or right at the end.
-		var show_main := func(s: float) -> float:
-			var k := smoothstep(3.0, 9.0, s) * smoothstep(0.0, 4.0, main_stop - s)
-			k = k * smoothstep(6.0, 11.0, absf(s - centre)) if crossed else k
-			return 0.5 + 0.5 * k  # the sidewalk runs right up to the lot and the junction
-		if not isl.plaza:
-			RoadMesh.strip(
-				mb, main, ROAD, style, show_main, 0.0, main_stop if trims.has("lot") else INF
-			)
-		var lines: Array[PackedVector3Array] = [main]
-		for line in isl.road_cross:
-			var length := RoadGeometry.length_of(line)
-			var show := func(s: float) -> float:
-				return (
-					smoothstep(RoadMesh.HALF, RoadMesh.HALF + 5.0, s)
-					* smoothstep(0.0, 4.0, length - s)
-				)
-			RoadMesh.strip(mb, line, ROAD, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
-			lines.append(line)
+		var lines := StreetView.build_arms(mb, isl, style, trims)
 		_streets.build_lanes(
 			isl, plan, trims, zone_style, road_mat, grounding, store_grades, root, street_nodes
 		)
-		if isl.plaza or store_grades:
+		if isl.exit_connector:
+			mb = _streets.clip_exit(mb, grounding.surface, first)
+		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(mb.verts, first)
 		# Build lamps after indexing all streets, including future approaches.
 		for li in isl.road_lanes.size():

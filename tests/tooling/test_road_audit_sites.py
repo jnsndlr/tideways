@@ -29,6 +29,24 @@ class RoadSitesTest(unittest.TestCase):
             "123|Bay|pilot|(2, 5, 6)|none|inf|in:1",
         ])
 
+    def test_turns_include_later_sites_and_require_measured_routes(self):
+        rows = [
+            "NODE|123|Tern|3|(1, 2, 3)|2",
+            "PATH|123|Tern|default|out|1|(9, 2, 3)|end",
+            "TURN|123|Tern|default|out|1|(1, 2, 3)",
+            "TURN|123|Tern|default|out|1|(2, 2, 3)",
+            "TURN|123|Tern|default|out|2|(1, 2, 3)",
+            "AUDIT COMPLETE",
+        ]
+        with self.assertRaises(ValueError):
+            list(sites(rows, turns=True))
+        rows.insert(0, "TURN AUDIT")
+        self.assertEqual(list(sites(rows, turns=True)), [
+            "123|Tern|default|(1, 2, 3)|3|0.00|out:1,out:2",
+            "123|Tern|default|(2, 2, 3)|3|1.00|out:1",
+        ])
+        self.assertEqual(list(sites(rows)), ["123|Tern|default|(9, 2, 3)|3|8.00|out:1"])
+
     def test_reject_truncated_log(self):
         with self.assertRaises(ValueError):
             list(sites(["NODE|7|Bay|2|(2, 4, 6)|3"]))

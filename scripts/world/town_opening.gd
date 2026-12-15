@@ -127,6 +127,7 @@ func _place_town(
 		catalog.civic_groups,
 		town_rng
 	)
+	var displaced: Array[int] = []
 	for idx in candidates.size():
 		if used_idx.has(idx):
 			continue
@@ -143,8 +144,22 @@ func _place_town(
 			continue
 		used_idx[idx] = true
 		lot.kind = MapData.TownLot.Kind.COMMERCIAL
-		_commit(isl, candidate, lot, plan, commercial.claim_initial(fit.variant))
-	isl.initial_commercial = commercial.initial_count
+		var built := commercial.claim_initial(fit.variant)
+		if candidate.get("reserved_exit", false):
+			if built:
+				displaced.append(fit.variant)
+			continue
+		if not built and not displaced.is_empty():
+			var original := taken.pop_back() as PackedVector2Array
+			var replacement := _relocate_shop(displaced, candidate, catalog, streets, taken)
+			if replacement:
+				lot = replacement
+				plan = catalog.shop_plans[lot.variant]
+				built = true
+			else:
+				taken.append(original)
+		_commit(isl, candidate, lot, plan, built)
+	isl.initial_commercial = commercial.initial_count - displaced.size()
 
 	var residential := TownHousePlacement.new(isl.population, catalog.house_plans, town_rng)
 	for idx in candidates.size():
@@ -152,7 +167,7 @@ func _place_town(
 			continue
 		var candidate := candidates[idx]
 		var fit := residential.choose_fit(candidate)
-		if fit == null:
+		if fit == null or candidate.get("reserved_exit", false):
 			continue
 		var plan := catalog.house_plans[fit.variant]
 		var lot := _accept(candidate, fit, plan, streets, taken, BUILDING_GAP)
@@ -164,6 +179,29 @@ func _place_town(
 		lot.yard_back = yard.y
 		_commit(isl, candidate, lot, plan, residential.claim_initial())
 	isl.initial_houses = residential.initial_count
+
+
+## Use already planned commercial reserves without rerolling choices for later towns.
+func _relocate_shop(
+	displaced: Array[int],
+	candidate: Dictionary,
+	catalog: TownBuildingCatalog,
+	streets: Dictionary,
+	taken: Array[PackedVector2Array]
+) -> MapData.TownLot:
+	for variant in displaced:
+		var plans: Array[Rect2] = [catalog.shop_plans[variant]]
+		var fit := TownLotFit.choose(candidate, plans, 0, 1, 1.)
+		if not fit:
+			continue
+		fit.variant = variant
+		var gap := CITY_HALL_CLEAR if variant == catalog.city_hall_index else BUILDING_GAP
+		var lot := _accept(candidate, fit, plans[0], streets, taken, gap)
+		if lot:
+			lot.kind = MapData.TownLot.Kind.COMMERCIAL
+			displaced.erase(variant)
+			return lot
+	return null
 
 
 ## A rejected footprint must leave both the quota and the candidate available.
@@ -287,6 +325,8 @@ func _plan_lot_candidates(isl: MapData.Town) -> Array[Dictionary]:
 				"sort_r": float(lot.rank),
 				"drop": hmax - hmin,
 				"h": h,
+				"reserved_exit":
+				isl.exit_connector != null and isl.exit_connector.overlaps(lot.quad),
 				"edge": int(lot.edge),
 				"zone": int(lot.zone)
 			}

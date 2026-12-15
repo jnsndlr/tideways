@@ -2,6 +2,14 @@ extends RefCounted
 ## A street and its lamps appear in stages. A junction inherits the most
 ## advanced surface among the connected streets.
 const Frontage = preload("res://scripts/world/store_frontage.gd")
+# road_lanes holds the plan's edges in order: each street's zone picks its look.
+const ZONE_STYLES := [
+	RoadMesh.Style.CORE_WALK,
+	RoadMesh.Style.CORE_WALK,
+	RoadMesh.Style.DASHED,
+	RoadMesh.Style.CORE_WALK
+]
+var exit_outline := PackedVector2Array()
 var _frontages: Dictionary[Vector2i, Frontage] = {}
 
 
@@ -63,6 +71,44 @@ func refresh(
 	refresh_junctions(isl.id, junction_nodes, stages)
 
 
+## Build the main street and crossing arms. Return their centrelines for lamps.
+static func build_arms(
+	mb: MeshBuilder, isl: MapData.Town, style: RoadMesh.Style, trims: Dictionary
+) -> Array[PackedVector3Array]:
+	var main := isl.road_main_a.duplicate()
+	var centre := RoadGeometry.length_of(isl.road_main_a)
+	if isl.road_main_b.size() > 1:
+		main.append_array(isl.road_main_b.slice(1))
+	var total := RoadGeometry.length_of(main)
+	var crossed := not isl.road_cross.is_empty()
+	var main_stop: float = total - float(trims.get("lot", 0.0))
+	# No markings over the lot's apron, through the junction or right at the end.
+	var show_main := func(s: float) -> float:
+		var k := smoothstep(3.0, 9.0, s) * smoothstep(0.0, 4.0, main_stop - s)
+		k = k * smoothstep(6.0, 11.0, absf(s - centre)) if crossed else k
+		return 0.5 + 0.5 * k  # the sidewalk runs right up to the lot and the junction
+	if not isl.plaza:
+		RoadMesh.strip(
+			mb,
+			main,
+			RoadMesh.ASPHALT_COLOR,
+			style,
+			show_main,
+			0.0,
+			main_stop if trims.has("lot") else INF
+		)
+	var lines: Array[PackedVector3Array] = [main]
+	for line in isl.road_cross:
+		var length := RoadGeometry.length_of(line)
+		var show := func(s: float) -> float:
+			return (
+				smoothstep(RoadMesh.HALF, RoadMesh.HALF + 5.0, s) * smoothstep(0.0, 4.0, length - s)
+			)
+		RoadMesh.strip(mb, line, RoadMesh.ASPHALT_COLOR, RoadMesh.Style.DASHED, show, RoadMesh.HALF)
+		lines.append(line)
+	return lines
+
+
 func build_lanes(
 	isl: MapData.Town,
 	plan: StreetPlan,
@@ -113,7 +159,9 @@ func build_lanes(
 		)
 		if uphill:
 			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
-		if isl.plaza or store_grades:
+		if isl.exit_connector:
+			lane_mb = clip_exit(lane_mb, grounding.surface)
+		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
 		if wall and not wall.verts.is_empty():
@@ -137,8 +185,32 @@ func _trim(src: MeshBuilder, plan: RefCounted, surface: RefCounted) -> MeshBuild
 	for j in range(plan.apron.rows.size() - 1, -1, -1):
 		var row: Vector3 = plan.apron.rows[j]
 		outline.append(Vector2(row.z, row.x))
+	return _clip(src, surface, outline, local, plan.apron)
+
+
+func clip_exit(src: MeshBuilder, surface: RefCounted, first := 0) -> MeshBuilder:
+	return _clip(src, surface, exit_outline, Transform3D.IDENTITY, null, first)
+
+
+func _clip(
+	src: MeshBuilder,
+	surface: RefCounted,
+	outline: PackedVector2Array,
+	local: Transform3D,
+	apron: RefCounted,
+	first := 0
+) -> MeshBuilder:
+	var bounds := Rect2(outline[0], Vector2.ZERO)
+	for point in outline:
+		bounds = bounds.expand(point)
 	var result := MeshBuilder.new()
-	for i in range(0, src.verts.size(), 3):
+	if first > 0:
+		result.verts = src.verts.slice(0, first)
+		result.normals = src.normals.slice(0, first)
+		result.colors = src.colors.slice(0, first)
+		result.uvs = src.uvs.slice(0, first)
+		result.uv2s = src.uv2s.slice(0, first)
+	for i in range(first, src.verts.size(), 3):
 		var tri := PackedVector2Array()
 		for k in 3:
 			var v := local * src.verts[i + k]
@@ -146,8 +218,20 @@ func _trim(src: MeshBuilder, plan: RefCounted, surface: RefCounted) -> MeshBuild
 		var u := tri[1] - tri[0]
 		var v := tri[2] - tri[0]
 		var det := u.cross(v)
-		if absf(det) < .0001 or tri[0].length() > 65.:
-			if not plan.apron.contains(local * src.verts[i]):
+		var far := (
+			tri[0].length() > 65.
+			if apron
+			else not bounds.intersects(
+				Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2]), true
+			)
+		)
+		if absf(det) < .0001 or far:
+			var inside := (
+				bool(apron.contains(local * src.verts[i]))
+				if apron
+				else (not far and Geometry2D.is_point_in_polygon(tri[0], outline))
+			)
+			if not inside:
 				for j in range(i, i + 3):
 					result.verts.append(src.verts[j])
 					result.normals.append(src.normals[j])

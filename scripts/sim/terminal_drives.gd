@@ -32,6 +32,9 @@ func rebuild(
 			fit_aisle(exits[-1], box.z * Units.VEHICLE_MODEL_SCALE, false)
 	if arrivals.is_empty():
 		_add_drive(_fallback(site))
+	if site.exit_connector:
+		for i in exits.size():
+			exits[i] = site.exit_connector.redirect(exits[i])
 	return street_count if site.trial_store_access else -1
 
 
@@ -115,9 +118,24 @@ func _add_drive(b: PackedVector3Array) -> void:
 				town.lateral() * (v + Layout.EXIT_V) * Layout.ticket_spread(inland, length)
 			)
 		_inbound.append(_simplify(ticket_path, ROAD_TOLERANCE))
-	var outbound := town.road_main_a.duplicate()
-	outbound.append_array(b)
-	_outbound.append(StreetTurn.trim(StreetTurn.keep_right(_simplify(outbound, ROAD_TOLERANCE))))
+	_outbound.append(_outbound_path(town, b))
+
+
+static func _outbound_path(site: MapData.Town, branch: PackedVector3Array) -> PackedVector3Array:
+	var path := site.road_main_a.duplicate()
+	path.append_array(branch)
+	return StreetTurn.trim(StreetTurn.keep_right(_simplify(path, ROAD_TOLERANCE)))
+
+
+## Before town placement no streets are marked built. Reserve space using
+## the full graph. Actual traffic still selects its usual developed destinations.
+static func plan_exit(site: MapData.Town) -> RefCounted:
+	if not site.street_plan or site.road_main_a.size() < 2:
+		return null
+	var routes: Array[PackedVector3Array] = []
+	for branch in site.street_plan.drives_from_square(site.street_plan.nodes.size()):
+		routes.append(_outbound_path(site, branch))
+	return preload("res://scripts/map/exit_connector.gd").plan(site, routes)
 
 
 func _plaza_drive(branch: PackedVector3Array) -> bool:

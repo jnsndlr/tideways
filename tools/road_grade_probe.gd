@@ -1,5 +1,5 @@
 extends SceneTree
-## Sample departing tyre vertices against actual road triangles near grade flags.
+## Sample moving tyres near outbound grade or inbound terrain flags.
 ## Only probe visible roads. A missing sample can also mean a different surface.
 const Patches = preload("res://tools/tyre_samples.gd")
 const Surface = preload("res://scripts/world/road_surface.gd")
@@ -7,6 +7,7 @@ var main: Node
 var frame := 0
 var layers := Layers.new()
 
+var buried_site := ""
 var focus: Vector3
 var seen := {}
 var patches := {}
@@ -58,6 +59,13 @@ class Layers:
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
+	for arg in args:
+		if arg.begins_with("--buried-in="):
+			buried_site = arg.trim_prefix("--buried-in=")
+			if buried_site.is_empty() or "--controlled" in args or "--terminal-pair" in args:
+				push_error("Inbound terrain checks require a default live site")
+				quit(1)
+				return
 	var scene := (
 		"res://scenes/main_map.tscn" if "--opening" in args else "res://scenes/sandbox.tscn"
 	)
@@ -73,7 +81,7 @@ func _process(_delta: float) -> bool:
 			"opening" if "--opening" in OS.get_cmdline_user_args() else str(main.map.map_seed)
 		)
 		if not _select(key):
-			push_error("Expected one default outbound grade site for " + key)
+			push_error("Expected one matching default road site for " + key)
 			quit(1)
 			return true
 		uphill = "--uphill-roads" in OS.get_cmdline_user_args()
@@ -90,6 +98,7 @@ func _process(_delta: float) -> bool:
 	if uphill:
 		_check_contacts()
 	for car: Vehicle in main.sim.moving_vehicles:
+		var moving := car.is_leaving_terminal() if buried_site.is_empty() else car.entering_lot
 		if uphill:
 			if not (car.is_leaving_terminal() or car.entering_lot):
 				continue
@@ -98,7 +107,7 @@ func _process(_delta: float) -> bool:
 				and (square * car.position).length() > 65
 			):
 				continue
-		elif not car.is_leaving_terminal() or car.position.distance_squared_to(focus) > 1600:
+		elif not moving or car.position.distance_squared_to(focus) > 1600:
 			continue
 		_sample(car, car.get_child(0), car.model)
 		if car.trailer:
@@ -126,8 +135,9 @@ func _process(_delta: float) -> bool:
 			)
 			print("CONTACTS|", observations, "|", contacts)
 			print("MISSING_TERRAIN|", absent)
-		_report("live-both" if uphill else "live-out")
-		print("GRADE_EXIT|", label, "|", seen.size(), "|", count, "|", missing, "|", worst)
+		_report("live-both" if uphill else "live-out" if buried_site.is_empty() else "live-in")
+		var tag := "GRADE_EXIT|" if buried_site.is_empty() else "BURIED_IN|"
+		print(tag, label, "|", seen.size(), "|", count, "|", missing, "|", worst)
 		quit(
 			int(count == 0 or (uphill and (contacts > 0 or observations == 0 or not _supported())))
 		)
@@ -165,10 +175,11 @@ func _select(key: String) -> bool:
 		var parts := line.split("|")
 		if (
 			parts.size() != 7
-			or parts[0] != "grade"
+			or parts[0] != ("grade" if buried_site.is_empty() else "buried")
 			or parts[1] != key
 			or parts[3] != "default"
-			or parts[4] != "out"
+			or parts[4] != ("out" if buried_site.is_empty() else "in")
+			or (not buried_site.is_empty() and parts[5] != buried_site)
 		):
 			continue
 		if not label.is_empty():
@@ -221,7 +232,7 @@ static func _matches(a: Color, b: Color) -> bool:
 
 func _index_roads() -> void:
 	for node in main.builder.root.get_children():
-		if not node.visible:
+		if not node is Node3D or not node.visible:
 			continue
 		if uphill and node is MeshInstance3D and node.name.begins_with("Terrain_"):
 			var box: AABB = node.global_transform * node.get_aabb()

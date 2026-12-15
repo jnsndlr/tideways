@@ -88,7 +88,11 @@ for suite in fast traffic; do
     sed -n 's/^Running //p' "$fixture/control" | LC_ALL=C sort > "$fixture/all-fast"
   fi
   if [[ $suite == traffic ]]; then
+    grep -Fxq 'Running plaza-inventory' "$fixture/control"
     grep -Fxq 'Seed 123: 0 moving mesh observations in 530 junction frames' "$fixture/control"
+  elif grep -Fxq 'Running plaza-inventory' "$fixture/control"; then
+    echo "Unexpected scheduled terminal inventory in fast checks" >&2
+    exit 1
   fi
   for fps in 30 60; do
     grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"
