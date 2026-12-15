@@ -9,6 +9,7 @@ func run() -> void:
 	var traffic := MarineTraffic.new()
 	traffic.rng.seed = 123
 	var path := NavPath.new(PackedVector2Array([Vector2.ZERO, Vector2(200, 0), Vector2(200, 200)]))
+	check_rail_predictions(path)
 	var cargo := Vessel.new()
 	var lead := NavalVessel.new()
 	root.add_child(lead)
@@ -52,3 +53,25 @@ func run() -> void:
 	lead.free()
 	traffic.free()
 	finish()
+
+
+func check_rail_predictions(path: NavPath) -> void:
+	var ship := CargoShip.new()
+	ship.path = path
+	ship.s = 100
+	var lead := NavalVessel.new()
+	lead.spec = NavalVessel.make_spec("sub")
+	lead.path = path
+	lead.s = ship.s
+	for vessel: RailVessel in [ship, lead]:
+		var span := 4.5 if vessel == ship else lead.spec.half_length * .4
+		for change: Vector2 in [Vector2.ZERO, Vector2(0, 12), Vector2(-18, 0), Vector2(20, -10)]:
+			vessel.dodge = change.x
+			vessel.dodge_want = change.y
+			for d: float in [1, 15, 98, 100, 104, 220, 400]:
+				var at := ship.s + d
+				var right := RailVessel.starboard(path.tangent(at, span))
+				var expected := path.sample(at) + right * vessel.dodge_at(d)
+				check(vessel.ahead(d) == expected, "Match sampled rail through a bend at %s" % d)
+	ship.free()
+	lead.free()
