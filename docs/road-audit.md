@@ -68,6 +68,13 @@ godot --headless --audio-driver Dummy --fixed-fps 30 \
   --verify --seed=123 --frames=6000 --junction-windows
 ```
 
+The paired replay also checks Lumber Bay separately on frames 5240–5500.
+It requires arriving and unloading vehicles near one another, complete
+frame coverage and no moving mesh contacts. Inspect the pickup approaching
+the straightening tractor at frame 5312 with the camera at
+`--cam=-644.205,1501.938,57,0,71`. Repeat with `--freight-approach` for
+the step truck. This extra window does not change the three-site sweep.
+
 Inspect the Bramble Bay uphill CONTACT rows around frame 5200.
 The windows only cover selected frames. A passing traffic check can
 still report contacts.

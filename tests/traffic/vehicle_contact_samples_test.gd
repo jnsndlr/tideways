@@ -39,6 +39,7 @@ func run() -> void:
 	trailer.rotation.y = 0.4
 	check(ContactSamples.surfaces_intersect(first, second), "Detect a rotated trailer body")
 	_check_windows(first, second)
+	_check_lumber(first, second)
 	_check_full_run(first, second)
 	trailer.hide()
 	check(not ContactSamples.surfaces_intersect(first, second), "Skip hidden geometry")
@@ -76,6 +77,25 @@ func _check_windows(first: Vehicle, second: Vehicle) -> void:
 			not Windows.active(interval.x - 1) and not Windows.active(interval.y + 1),
 			"Exclude adjacent frames"
 		)
+
+
+func _check_lumber(first: Vehicle, second: Vehicle) -> void:
+	var scan := Windows.new(Windows.LUMBER_END, Windows.LUMBER_START, Windows.LUMBER)
+	var cars: Array[Vehicle] = [first, second]
+	first.position = Windows.LUMBER["Lumber Bay exit"]
+	second.position = first.position
+	first.entering_lot = true
+	scan.inspect(Windows.LUMBER_START - 1, cars)
+	check(scan.frames == 0, "Exclude the frame before the exit window")
+	for frame in range(Windows.LUMBER_START, Windows.LUMBER_END):
+		scan.inspect(frame, [first])
+	check(not scan.covered() and not scan.crossing_active, "One stream cannot verify a crossing")
+	second.drive(PackedVector3Array([second.position + Vector3.RIGHT]), second.finish_road_exit)
+	scan.inspect(Windows.LUMBER_END, cars)
+	check(scan.covered() and scan.crossing_active, "Include the last crossing frame")
+	check(scan.observations == 1, "Report a Lumber Bay mesh contact")
+	first.entering_lot = false
+	second.drive(PackedVector3Array())
 
 
 func _check_full_run(first: Vehicle, second: Vehicle) -> void:

@@ -789,7 +789,26 @@ func _physics_process(_delta: float) -> void:
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
-	if not entering_lot or path.is_empty() or trailer:
+	if not entering_lot or path.is_empty():
+		return step
+	if not plaza and path.size() == 1:
+		# A stream of departing vehicles can take longer than MAX_HOLD.
+		# Keep the crossing gate active during deadlock recovery, too.
+		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
+			if other.is_leaving_terminal():
+				step = minf(
+					step,
+					BoothAisleReservations.exit_room(
+						self,
+						_g_front,
+						_g_fwd,
+						other._g_front,
+						other._g_tail,
+						other._g_fwd,
+						other.speed
+					)
+				)
+	if trailer:
 		return step
 	var turn := path[-2] if path.size() > 1 else position
 	var to_gate := (
@@ -852,6 +871,26 @@ func defer_entry(seconds: float) -> void:
 	_list(false)
 
 
+## A reservation can outlast the crossing it protected. In that case
+## the normal recovery must still be able to clear the booth queue.
+func _waiting_at_exit() -> bool:
+	if not entering_lot or plaza:
+		return false
+	if path.size() == 1:
+		return true
+	if not road_traffic.booth_aisle.has_request(get_instance_id()):
+		return false
+	const QUEUE_RANGE_SQUARED := 30.0 * 30.0
+	for other in road_traffic.nearby(_g_front, QUEUE_RANGE_SQUARED):
+		if (
+			other.entering_lot
+			and other.path.size() == 1
+			and _g_front.distance_squared_to(other._g_tail) < QUEUE_RANGE_SQUARED
+		):
+			return true
+	return false
+
+
 func advance_service(delta: float) -> void:
 	# Even a stationary step can claim an aisle or reset the queue timer.
 	if delta <= 0.0:
@@ -879,6 +918,7 @@ func advance_service(delta: float) -> void:
 		# Never apply deadlock recovery through the car stopped ahead.
 		if (
 			_held > MAX_HOLD
+			and not _waiting_at_exit()
 			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
 		):
 			_held = 0.0

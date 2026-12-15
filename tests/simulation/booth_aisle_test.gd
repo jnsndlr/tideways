@@ -22,6 +22,10 @@ func _run() -> void:
 	_check_split_bend()
 	_check_pickup_turn()
 	_check_reader_departure()
+	_check_lumber_exit()
+	_check_long_exit()
+	_check_straightening_exit()
+	_check_exit_followers()
 	_check_release(true)
 	_check_release(false)
 	lot.free()
@@ -396,3 +400,147 @@ func _check_reader_departure() -> void:
 		_expect(lead.path.is_empty() and next.path.is_empty(), "Release both pickups")
 		lead.free()
 		next.free()
+
+
+## Seed 123, Lumber Bay. An arrival crosses the stream coming off the ferry.
+func _check_lumber_exit() -> void:
+	for reverse in [false, true]:
+		for rate in [30, 60]:
+			var traffic := RoadTraffic.new()
+			var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+			var truck := VehicleFactory.from_parts(true, "truck_step", 0)
+			var cars := [truck, pickup] if reverse else [pickup, truck]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			pickup.position = Vector3(-12.785, 0, -79.497)
+			pickup.rotation.y = atan2(.998, .064)
+			pickup.drive(PackedVector3Array([Vector3(23.1, 0, -77.2)]))
+			pickup.entering_lot = true
+			truck.position = Vector3(2.4, 0, -64.71)
+			truck.rotation.y = PI
+			truck.drive(PackedVector3Array([Vector3(2.4, 0, -140)]), truck.finish_road_exit)
+			var clear := true
+			for tick in rate * 3 / 4:
+				for car in cars:
+					car.advance_service(4.0 / rate)
+					clear = clear and not Contacts.surfaces_intersect(pickup, truck)
+			_expect(clear, "Lumber Bay pickup crosses clear of the step truck")
+			_expect(pickup.path.is_empty() and truck.position.z < -95, "Both streams resume")
+			truck.free()
+			pickup.free()
+
+
+## A queue can hold the aisle beyond the ordinary four-second creep timeout.
+func _check_long_exit() -> void:
+	var traffic := RoadTraffic.new()
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_step", 0)
+	for car: Vehicle in [pickup, truck]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	pickup.position = Vector3(-12.785, 0, -79.497)
+	pickup.rotation.y = atan2(.998, .064)
+	pickup.drive(PackedVector3Array([Vector3(23.1, 0, -77.2)]))
+	pickup.entering_lot = true
+	truck.position = Vector3(2.4, 0, -78.5)
+	truck.rotation.y = PI
+	truck.drive(PackedVector3Array([Vector3(2.4, 0, -140)]), truck.finish_road_exit)
+	for tick in 50:
+		pickup.advance_service(STEP)
+	_expect(pickup.position.x < -4, "A delayed exit keeps the aisle past the creep timeout")
+	var motion := VehicleMotionSnapshot.capture(pickup)
+	pickup.free()
+	pickup = VehicleFactory.from_parts(false, "pickup_trail", 0)
+	pickup.road_traffic = traffic
+	_expect(VehicleMotionSnapshot.restore(motion, pickup), "Restore the waiting pickup")
+	pickup.entering_lot = true
+	pickup.resume_drive(Callable())
+	lot.add_child(pickup)
+	var stop := pickup.position
+	pickup.advance_service(STEP)
+	_expect(pickup.position.is_equal_approx(stop), "Restored pickup still yields to the exit")
+	truck.free()
+	for tick in 15:
+		pickup.advance_service(STEP)
+	_expect(pickup.path.is_empty(), "A retired exit releases the crossing")
+	pickup.free()
+
+
+## At frame 5466 the next reader is still occupied when the recovery timer expires.
+func _check_exit_followers() -> void:
+	var traffic := RoadTraffic.new()
+	var lead := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	var next := VehicleFactory.from_parts(false, "suv_ev", 2)
+	for car: Vehicle in [lead, next]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	lead.position = Vector3(-11.9685, 0, -79.46945)
+	lead.rotation.y = atan2(.998, .054)
+	lead.drive(PackedVector3Array([Vector3(30.3, 0, -77.2)]))
+	lead.entering_lot = true
+	next.position = Vector3(-14.4, 0, -90.24835)
+	next.drive(
+		PackedVector3Array(
+			[Vector3(-14.4, 0, -82), Vector3(-14.4, 0, -79.6), Vector3(37.5, 0, -77.2)]
+		)
+	)
+	next.entering_lot = true
+	var clear := true
+	for tick in 60:
+		next.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(next, lead)
+	_expect(clear and next.position.z < -82, "A waiting car keeps the booth behind it clear")
+	_expect(next.drive_motion().creep <= 0., "An occupied crossing protects the queue")
+	lead.free()
+	# Seed 777 at Lumber Bay. A request can remain after the car in front
+	# leaves. The reservation alone must not disable timeout recovery.
+	_expect(traffic.booth_aisle.has_request(next.get_instance_id()), "Request still recorded")
+	var blocker := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	blocker.road_traffic = traffic
+	lot.add_child(blocker)
+	blocker.position = next.position + Vector3.BACK * 6.
+	blocker.drive(PackedVector3Array([blocker.position + Vector3.BACK * 20.]))
+	for tick in 40:
+		next.advance_service(STEP)
+		if next.drive_motion().creep > 0.:
+			break
+	_expect(next.drive_motion().creep > 0., "Clear crossing allows queue recovery")
+	blocker.free()
+	for tick in 24:
+		next.advance_service(STEP)
+	_expect(next.path.is_empty(), "The reader reopens after the queue moves")
+	next.free()
+
+
+## The pickup stopped inside the following margin as the cab straightened.
+## Its bumper is still outside the crossing until the trailer clears.
+func _check_straightening_exit() -> void:
+	var traffic := RoadTraffic.new()
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	var truck := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_reefer", 0)
+	for car: Vehicle in [pickup, truck]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	pickup.position = Vector3(-5.315, 0, -79.019)
+	pickup.rotation.y = atan2(.998, .064)
+	pickup.drive(PackedVector3Array([Vector3(23.1, 0, -77.2)]))
+	pickup.entering_lot = true
+	truck.position = Vector3(2.4, 0, -82.17)
+	truck.rotation.y = PI
+	truck.straighten()
+	truck.drive(PackedVector3Array([Vector3(2.4, 0, -160)]), truck.finish_road_exit)
+	var stop := pickup.position
+	pickup.advance_service(STEP)
+	_expect(
+		pickup.position.is_equal_approx(stop),
+		"Following margin cannot release an occupied crossing"
+	)
+	var clear := true
+	for tick in 24:
+		truck.advance_service(STEP)
+		pickup.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(pickup, truck)
+	_expect(clear and pickup.path.is_empty(), "Cross behind the trailer")
+	pickup.free()
+	truck.free()
