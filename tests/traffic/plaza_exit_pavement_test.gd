@@ -10,6 +10,20 @@ var misses := 0
 var runs := 0
 
 
+## Build only the roads. Parent the pending lamp glows here because this
+## fixture stops before the normal night-light assembly.
+class RoadFixture:
+	extends WorldBuilder
+
+	func build_roads() -> void:
+		root = Node3D.new()
+		grounding = preload("res://scripts/world/vehicle_grounding.gd").new()
+		_build_roads()
+		for glow in _lane_glows:
+			root.add_child(glow)
+		_lane_glows.clear()
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -30,10 +44,8 @@ func run() -> void:
 		var plan := Plan.new()
 		plan.build_for_town(town, Plan.service_gates(term.lanes.values(), []))
 		town.plaza = plan
-		var builder := WorldBuilder.new(data, gen.terrain)
-		builder.root = Node3D.new()
-		builder.grounding = preload("res://scripts/world/vehicle_grounding.gd").new()
-		builder._build_roads()
+		var builder := RoadFixture.new(data, gen.terrain)
+		builder.build_roads()
 		for turn in plan.movements:
 			if turn.booth == Plan.EXIT and turn.street == 4:
 				var street: Node3D = builder.street_nodes[Vector2i(town.id, turn.street)]
@@ -44,8 +56,6 @@ func run() -> void:
 				for cab in VehicleSpec.TRACTORS:
 					for tow in VehicleSpec.TRAILERS:
 						sweep(cab, tow, path, plan, surface)
-		for glow in builder._lane_glows:
-			glow.free()
 		builder.root.free()
 		term.free()
 	print("Northpoint cab sweeps ", runs, " tyre samples ", samples, " misses ", misses)
