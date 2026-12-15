@@ -1,9 +1,12 @@
 extends SceneTree
 ## Diagnostic only. Run with godot --headless --path . --script tools/road_audit.gd
+## Add -- --surfaces for opening road geometry, service alignment and first
+## flagged centre per category and route. Samples are at most one metre apart.
 ## Report candidates on both default and pilot routes. These are not observed contacts.
 ## REVERSE is the first turn exceeding 120 degrees. PATH records the first
 ## same-grade interior self-crossing of a rounded rigid route, or INF if clear.
 
+const SurfaceAudit = preload("res://tools/road_audit_surface.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const WALK = RoadMesh.Style.CORE_WALK
@@ -23,8 +26,10 @@ func run() -> void:
 			push_error("No docks for " + key)
 			quit(1)
 			return
-		var service := "--service" in OS.get_cmdline_user_args()
-		audit(data, key, service)
+		var surfaces := "--surfaces" in OS.get_cmdline_user_args()
+		var service := surfaces or "--service" in OS.get_cmdline_user_args()
+		var baseline := SurfaceAudit.new(data, generator.terrain) if surfaces else null
+		audit(data, key, service, baseline)
 		if service and not await _verify_service(data, key, generator):
 			quit(1)
 			return
@@ -33,7 +38,7 @@ func run() -> void:
 	quit()
 
 
-func audit(data: MapData, key: String, service: bool) -> void:
+func audit(data: MapData, key: String, service: bool, baseline: SurfaceAudit) -> void:
 	var builder := WorldBuilder.new(data, null)
 	var docks := data.dock_towns()
 	for town: MapData.Town in data.towns:
@@ -51,7 +56,7 @@ func audit(data: MapData, key: String, service: bool) -> void:
 			)
 			topology(name, town, plan, trims)
 		if town in docks:
-			paths(name + "|default", town)
+			paths(name + "|default", town, null, baseline)
 			var original := town.plaza
 			var pilot := Plan.new()
 			pilot.build_for_town(town)
@@ -68,18 +73,23 @@ func _verify_service(data: MapData, key: String, generator: MapGenerator) -> boo
 	root.add_child(sim)
 	var scenario := Scenario.load_file("res://maps/opening.json") if key == "opening" else null
 	await sim.setup(data, generator.terrain, scenario)
+	# Opening a closed terminal can realign the readers and change the apron.
+	for town in data.dock_towns():
+		if not sim.terminals.has(town.id):
+			sim.open_terminal(town)
+	var surface: SurfaceAudit
+	if "--surfaces" in OS.get_cmdline_user_args():
+		surface = SurfaceAudit.new(data, generator.terrain)
 	var valid := true
 	for town in data.dock_towns():
 		var term: Terminal = sim.terminals.get(town.id)
-		if not term:
-			term = sim.open_terminal(town)
 		var label := "%s|%s|service" % [key, town.name]
 		if not term or not town.plaza:
 			push_error("Missing service terminal " + label)
 			valid = false
 			continue
 		print("READERS|", label, "|", town.plaza.gates)
-		if not paths(label, town, term):
+		if not paths(label, town, term, surface):
 			valid = false
 	sim.free()
 	return valid
@@ -125,7 +135,9 @@ func topology(label: String, town: MapData.Town, plan: StreetPlan, trims: Dictio
 		print("NODE|", label, "|", n, "|", nodes[n][0], "|", nodes[n].size())
 
 
-func paths(label: String, town: MapData.Town, live: Terminal = null) -> bool:
+func paths(
+	label: String, town: MapData.Town, live: Terminal = null, surface: SurfaceAudit = null
+) -> bool:
 	var arrivals: Array[PackedVector3Array] = []
 	var exits: Array[PackedVector3Array] = []
 	Drives.new().rebuild(town, arrivals, exits)
@@ -155,6 +167,8 @@ func paths(label: String, town: MapData.Town, live: Terminal = null) -> bool:
 			for p in car._round_corners(route):
 				if p.distance_to(path[-1]) > 0.001:
 					path.append(p)
+			if surface:
+				surface.report("%s|%s|%d" % [label, direction, index], path)
 			var crossing := first_crossing(path)
 			for i in range(1, route.size() - 1):
 				var a := route[i] - route[i - 1]

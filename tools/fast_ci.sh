@@ -106,6 +106,7 @@ if [[ $suite == traffic ]]; then
   check northpoint-clearance test --fixed-fps 30 --script tests/traffic/northpoint_clearance_test.gd
   check northpoint-crossing test --fixed-fps 30 --script tests/traffic/northpoint_crossing_test.gd
   check plaza-trailer-sweep test --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd
+  check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
   check lot-lanes test --fixed-fps 30 --script tests/traffic/lot_lanes_test.gd
   check lane-sharing test --fixed-fps 30 --script tests/traffic/lane_sharing_test.gd -- --scenario=lane_sharing
@@ -158,6 +159,7 @@ compare_service triangle --triangle
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check terminal-apron test --script tests/simulation/terminal_apron_test.gd
 check northpoint-attendant test --fixed-fps 30 --script tests/traffic/northpoint_attendant_test.gd
+check return-turn test --fixed-fps 30 --script tests/traffic/return_turn_test.gd
 check plaza-priority test --fixed-fps 30 --script tests/traffic/plaza_priority_test.gd
 check plaza-growth test --fixed-fps 30 --script tests/traffic/plaza_growth_test.gd
 check booth-aisle test --script tests/simulation/booth_aisle_test.gd
@@ -193,6 +195,7 @@ check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
+check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd
 check vehicle-grounding test --fixed-fps 30 --script tests/world/vehicle_grounding_test.gd
 check road-grade test --script tests/world/road_grade_test.gd

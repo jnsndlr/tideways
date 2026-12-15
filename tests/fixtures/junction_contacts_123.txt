@@ -1,9 +1,5 @@
 CONTACT|123|1510|Northpoint square|(-2013.907, 3.59755, 275.9631)|sedan_nineties,in,offset=0.00,remaining=59|sedan_boxy,in,offset=0.00,remaining=37
 CONTACT|123|1511|Northpoint square|(-2013.137, 3.59866, 277.4956)|sedan_nineties,in,offset=0.00,remaining=59|sedan_boxy,in,offset=0.00,remaining=28
-CONTACT|123|1519|Bramble Bay canopy|(-465.103, 9.057795, -280.4294)|pickup_trail,in,offset=0.00,remaining=17|suv_offroad,in,offset=0.00,remaining=39
-CONTACT|123|1520|Bramble Bay canopy|(-464.7759, 9.057795, -281.9457)|pickup_trail,in,offset=0.00,remaining=13|suv_offroad,in,offset=0.00,remaining=39
-CONTACT|123|1524|Bramble Bay canopy|(-469.4573, 9.027052, -279.3417)|suv_crossover,in,offset=0.00,remaining=41|suv_offroad,in,offset=0.00,remaining=10
-CONTACT|123|1525|Bramble Bay canopy|(-471.719, 9.008326, -280.2967)|suv_crossover,in,offset=0.00,remaining=40|suv_offroad,in,offset=0.00,remaining=10
 CONTACT|123|1550|Northpoint square|(-2012.757, 3.598528, 279.4458)|sedan_modern,in,offset=0.00,remaining=59|pickup_fullsize,in,offset=0.00,remaining=11
 CONTACT|123|1552|Northpoint square|(-2014.026, 3.597525, 276.1172)|pickup_midsize,in,offset=0.00,remaining=39|sedan_modern,in,offset=0.00,remaining=34
 CONTACT|123|1553|Northpoint square|(-2012.955, 3.598634, 277.8041)|pickup_midsize,in,offset=0.00,remaining=39|sedan_modern,in,offset=0.00,remaining=28
@@ -14,6 +10,3 @@ CONTACT|123|4518|Northpoint square|(-2013.279, 3.598376, 277.659)|sedan_compact,
 CONTACT|123|4519|Northpoint square|(-2012.326, 3.599487, 279.005)|sedan_compact,in,offset=0.00,remaining=57|truck_step,in,offset=0.00,remaining=24
 CONTACT|123|4522|Northpoint square|(-2015.237, 3.597524, 277.8332)|suv_threerow,in,offset=0.00,remaining=59|sedan_compact,in,offset=0.00,remaining=27
 CONTACT|123|5200|Bramble Bay uphill|(-373.8575, 19.21284, -297.3478)|pickup_fullsize,in,offset=0.00,remaining=116|sedan_sport,out,offset=8.70,remaining=24
-CONTACT|123|5259|Bramble Bay canopy|(-466.9107, 9.068106, -279.1078)|pickup_fullsize,in,offset=0.00,remaining=39|truck_tank,in,offset=0.00,remaining=15
-CONTACT|123|5260|Bramble Bay canopy|(-467.5025, 9.028229, -279.5769)|pickup_fullsize,in,offset=0.00,remaining=38|truck_tank,in,offset=0.00,remaining=12
-CONTACT|123|5261|Bramble Bay canopy|(-468.5413, 9.009522, -280.3214)|pickup_fullsize,in,offset=0.00,remaining=38|truck_tank,in,offset=0.00,remaining=8
