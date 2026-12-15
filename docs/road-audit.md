@@ -55,6 +55,31 @@ The service and generic pilot modes each reported 896 first crossings at
 The audit checks the opening configuration. It does not measure which
 routes are used later or establish that streets or sidewalks are clear.
 
+## Scheduled layout comparison
+
+After a clean import, run the nightly check locally with the pinned engine.
+
+```sh
+bash tools/check_road_layouts.sh road-layouts.log
+python3 -B tools/check_road_layouts.py road-layouts.log --report > candidate.txt
+diff -u tests/fixtures/road_layouts.txt candidate.txt
+```
+
+The traffic workflow keeps the raw log for seven days. The fixture records
+default, pilot and service-aligned movements for six seeds and the authored
+opening. Each TOWN row gives the inbound and outbound route counts per mode.
+A finding groups route indices by category, layout, town, mode, direction and
+first position rounded to metres. The short segment on seed 777 at Bramble Bay
+uses street edge 34. These are existing candidates for investigation, including
+centreline samples over sidewalks and unpaved ground. The moving vehicle check
+uses its own contact records and runs separately.
+
+Missing coverage and new findings fail even if other sites improve. When a
+reviewed fix removes a finding, remove the corresponding fixture entry in the
+same change so a recurrence fails. Review route renumbering and cell boundary
+changes against the raw log before accepting a fixture change. Do not regenerate
+the fixture just to turn a failing check green.
+
 ## Northpoint exit 7 at street node 9
 
 On 44e7b17, seed 123, the default and service-aligned routes both report

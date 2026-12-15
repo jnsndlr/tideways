@@ -12,6 +12,7 @@ signal construction_completed(job: BuildJob)
 signal milestone_unlocked(town: MapData.Town, milestone_id: String, title: String, detail: String)
 signal island_radio_tower_unlocked(island: MapData.Island)
 
+const BuildSite = preload("res://scripts/sim/town_build_site.gd")
 const BIG_BOX_BUILD_MINUTES := 720.0
 const PEOPLE_PER_HOUSE := 75
 const PEOPLE_PER_COMMERCIAL := 250
@@ -869,9 +870,7 @@ func _queue_needed_builds(town: MapData.Town, st: TownState) -> void:
 	while st.active_builds.size() < dev_max_builds:
 		# 1. Priority: milestone landmarks.
 		if not st.pending_milestones.is_empty():
-			var lot := _claim_lot(town, MapData.TownLot.Kind.LANDMARK)
-			if lot == null:
-				lot = _claim_lot(town, MapData.TownLot.Kind.COMMERCIAL)
+			var lot := BuildSite.claim_landmark(town, st.pending_milestones[0].model)
 			# No room for it yet: keep it pending, but don't let it hold up the
 			# shops and houses behind it (that stalled towns at their first milestone).
 			if lot != null:
@@ -896,7 +895,7 @@ func _queue_needed_builds(town: MapData.Town, st: TownState) -> void:
 		# 2. Commercial buildings: 1 per 250 people.
 		var pending_comm := _count_active(st, MapData.TownLot.Kind.COMMERCIAL)
 		if st.built_commercial + pending_comm < target_commercial_for(town.population):
-			var lot := _claim_lot(town, MapData.TownLot.Kind.COMMERCIAL)
+			var lot := BuildSite.claim(town, MapData.TownLot.Kind.COMMERCIAL)
 			if lot != null:
 				_start_build(
 					town, st, lot, MapData.TownLot.Kind.COMMERCIAL, COMMERCIAL_BUILD_MINUTES
@@ -906,7 +905,7 @@ func _queue_needed_builds(town: MapData.Town, st: TownState) -> void:
 		# 3. Houses: 1 per 75 people.
 		var pending_houses := _count_active(st, MapData.TownLot.Kind.HOUSE)
 		if st.built_houses + pending_houses < target_houses_for(town.population):
-			var lot := _claim_lot(town, MapData.TownLot.Kind.HOUSE)
+			var lot := BuildSite.claim(town, MapData.TownLot.Kind.HOUSE)
 			if lot != null:
 				_start_build(town, st, lot, MapData.TownLot.Kind.HOUSE, HOUSE_BUILD_MINUTES)
 				continue
@@ -933,14 +932,6 @@ func _claim_big_box(town: MapData.Town) -> MapData.TownLot:
 			and not lot.occupied
 			and town.population >= lot.need_pop
 		):
-			lot.occupied = true
-			return lot
-	return null
-
-
-func _claim_lot(town: MapData.Town, kind: int) -> MapData.TownLot:
-	for lot in town.growth_lots:
-		if not lot.occupied and lot.kind == kind:
 			lot.occupied = true
 			return lot
 	return null
