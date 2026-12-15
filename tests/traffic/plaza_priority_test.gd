@@ -9,8 +9,11 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	_check_exit_queue()
+	_check_queue(false)
+	_check_queue(true)
 	for reverse in [false, true]:
+		for model in ["suv_ev", "truck_box", "sedan_compact"]:
+			_check_rigid_entry(model, reverse)
 		for rate in [30, 60]:
 			_check_opposing_turns(reverse, rate)
 		for outbound_first in [false, true]:
@@ -84,7 +87,7 @@ func exercise(reverse: bool, outbound_first: bool, compact: bool) -> void:
 
 ## A follower must never use deadlock recovery to drive through the
 ## vehicle waiting for a shared crossing, even after multiple timeouts.
-func _check_exit_queue() -> void:
+func _check_queue(inbound: bool) -> void:
 	var site := MapData.Town.new()
 	var plan := Plan.new()
 	site.plaza = plan
@@ -100,14 +103,19 @@ func _check_exit_queue() -> void:
 		root.add_child(car)
 		car.position.z = 50 if car == lead else 62
 		car.rotation.y = PI
-		car.drive(PackedVector3Array([Vector3(0, 0, -40)]), car.finish_road_exit)
+		car.drive(
+			PackedVector3Array([Vector3(0, 0, -40), Vector3(0, 0, -65)]),
+			Callable() if inbound else car.finish_road_exit
+		)
 		car.approach(site)
-	follower.leader = lead
+		car.entering_lot = inbound
+	if not inbound:
+		follower.leader = lead
 	for i in 300:
 		follower.advance_service(1.0 / 30.0)
 	check(
 		follower.position.z >= lead.position.z + (follower.length + lead.length) * .5,
-		"Queue without creeping through a stopped exit"
+		"Queue without creeping through stopped traffic"
 	)
 	var held: float = follower.drive_motion().held
 	check(held > 0, "The queue has accumulated wait time")
@@ -117,7 +125,7 @@ func _check_exit_queue() -> void:
 	for i in 15:
 		lead.advance_service(1.0 / 30.0)
 		follower.advance_service(1.0 / 30.0)
-	check(follower.position.z < before, "Resume as the exit clears")
+	check(follower.position.z < before, "Resume as the queue clears")
 	follower.free()
 	lead.free()
 
@@ -239,6 +247,48 @@ func check_tail(compact: bool, reverse: bool, fps: int, reopen: bool) -> int:
 	check(released == clear_tick, "Release on first clear update " + label)
 	frame.free()
 	return released
+
+
+## Bramble Bay has one shared aisle. A rigid arrival reaches the left
+## stop line while a departing vehicle is already inside the crossing.
+func _check_rigid_entry(model: String, reverse: bool) -> void:
+	var site := MapData.Town.new()
+	var plan := Plan.new()
+	site.plaza = plan
+	plan.compact = true
+	plan.depth = 12
+	plan.square_frame = Transform3D.IDENTITY
+	plan.apron = Plan.Apron.new(12, 36, Plan.standard_gates(), true)
+	var traffic := RoadTraffic.new()
+	var incoming := VehicleFactory.from_parts(model == "truck_box", model, 0)
+	var outgoing := VehicleFactory.from_parts(false, "sedan_boxy", 0)
+	var frame := Node3D.new()
+	root.add_child(frame)
+	for car: Vehicle in [incoming, outgoing]:
+		frame.add_child(car)
+		car.road_traffic = traffic
+		if car == incoming:
+			car.position.x = -26.0 - car.length * .5 - car.center_offset
+			car.rotation.y = PI * .5
+			car.drive(PackedVector3Array([Vector3(60, 0, 0)]))
+		else:
+			car.position.z = 17
+			car.rotation.y = PI
+			car.drive(PackedVector3Array([Vector3(0, 0, -80)]), car.finish_road_exit)
+		car.approach(site)
+		car.entering_lot = car == incoming
+	var start := incoming.position.x
+	for tick in 9:
+		for car: Vehicle in [incoming, outgoing] if reverse else [outgoing, incoming]:
+			car.advance_service(4.0 / 30)
+	check(
+		is_equal_approx(incoming.position.x, start + 1.0),
+		model + " stops before the occupied crossing"
+	)
+	for tick in 18:
+		outgoing.advance_service(4.0 / 30)
+		incoming.advance_service(4.0 / 30)
+	check(incoming.position.x > start + 10, model + " resumes once the tail clears")
 
 
 ## Seed 123, Northpoint 1455. The sedan crosses the pickup's rear between

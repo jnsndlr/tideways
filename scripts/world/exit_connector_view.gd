@@ -1,0 +1,81 @@
+extends RefCounted
+## Preserve a wide paved inside shoulder for the trailer bogie.
+const PAVING := Color(.28, .29, .31)
+const EDGE := Color(.87, .86, .78)
+const WALL := Color(.41, .42, .40)
+
+var outline := PackedVector2Array()
+
+
+func build(connector: RefCounted, surface: RefCounted) -> MeshBuilder:
+	var mb := MeshBuilder.new()
+	var left := PackedVector3Array()
+	var right := PackedVector3Array()
+	var line: PackedVector3Array = connector.line.duplicate()
+	var merge := line.size() - 1
+	var end := line[merge]
+	var direction: Vector3 = connector.direction
+	for j in range(1, 18):
+		line.append(end + direction * (j * 2.))
+	for i in line.size():
+		var side: Vector3 = (
+			(line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)])
+			. cross(Vector3.UP)
+			. normalized()
+		)
+		var t := float(i) / (line.size() - 1)
+		var width := smoothstep(0., .21, t) * (1. - smoothstep(.60, .92, t))
+		var center := line[i] + Vector3.UP * .009
+		# Ease the final six panels into the cross street under the trailer.
+		if i >= merge - 6 and i < merge:
+			center.y = end.y - (merge - i) * .018 + .005
+		var outside := center - side * 2.45
+		if i <= 3:
+			outside.y = line[0].y + .038
+		if i >= merge:
+			var run := float(i - merge) * 2.
+			width = (1. - smoothstep(0., 17., run)) * .75 + .25 * (1. - smoothstep(15., 28., run))
+		if i == 0:
+			center -= (line[1] - line[0]).normalized() * 4.
+		left.append(outside)
+		right.append(center + side * (2.4 + 5.1 * width + 2.6 * (1. - smoothstep(.04, .18, t))))
+		if i == 0:
+			continue
+		mb.quad(left[i - 1], left[i], right[i], right[i - 1], PAVING, Vector3.UP)
+	surface.add(mb.verts)
+	for point in left:
+		outline.append(Vector2(point.x, point.z))
+	for j in range(right.size() - 1, -1, -1):
+		outline.append(Vector2(right[j].x, right[j].z))
+	for i in range(1, line.size()):
+		var side: Vector3 = (line[i] - line[i - 1]).cross(Vector3.UP).normalized()
+		for edge in [left, right]:
+			var normal := side if edge == right else -side
+			var a: Vector3 = edge[i - 1]
+			var b: Vector3 = edge[i]
+			mb.quad(a, b, b + Vector3.DOWN * 4, a + Vector3.DOWN * 4, WALL, normal)
+			if i > 3 and i < line.size() - 4 and (edge == right or i < merge - 6):
+				a += Vector3.UP * .018 - normal * .25
+				b += Vector3.UP * .018 - normal * .25
+				mb.quad(a, b, b - normal * .14, a - normal * .14, EDGE, Vector3.UP)
+	return mb
+
+
+static func cut(line: PackedVector3Array, terrain: Terrain, caps: Dictionary[int,float]) -> void:
+	var stride := terrain.n + 1
+	for point in line:
+		var mid := Vector2i(
+			((Vector2(point.x, point.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
+		)
+		var reach := ceili(8. / Terrain.CELL) + 1
+		for j in range(maxi(0, mid.y - reach), mini(stride, mid.y + reach + 1)):
+			for i in range(maxi(0, mid.x - reach), mini(stride, mid.x + reach + 1)):
+				var index := j * stride + i
+				var delta := (
+					Vector2(i, j) * Terrain.CELL
+					- Vector2.ONE * terrain.half_size
+					- Vector2(point.x, point.z)
+				)
+				if delta.length() > 8. + Terrain.CELL:
+					continue
+				caps[index] = minf(caps.get(index, terrain.h_grid[index]), point.y - .24)

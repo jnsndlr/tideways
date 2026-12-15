@@ -105,6 +105,7 @@ class Town:
 	var plaza: RefCounted
 	var trial_merge := false
 	var trial_store_access := false
+	var exit_connector: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre
 	var road_main_b := PackedVector3Array()  # town centre → inland end
 	var road_cross: Array[PackedVector3Array] = []  # from the square: the front street, each way

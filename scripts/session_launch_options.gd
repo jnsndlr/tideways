@@ -64,6 +64,12 @@ func prepare_terminal_pilot(map: MapData) -> void:
 		for town in map.dock_towns():
 			if town.name == "Tern Island":
 				town.trial_merge = true
+	if values.has("tern-exit") and map.map_seed == 123:
+		for town in map.dock_towns():
+			if town.name == "Tern Island" and not town.plaza:
+				town.exit_connector = preload("res://scripts/sim/terminal_drives.gd").plan_exit(
+					town
+				)
 	if values.has("store-access"):
 		for town in map.terminal_towns():
 			town.trial_store_access = true
