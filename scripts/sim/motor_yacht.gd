@@ -88,9 +88,9 @@ func setup(
 	_moor()
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	if (
-		berth_release_frame == Engine.get_process_frames()
+		berth_release_frame == Engine.get_physics_frames()
 		or (berth_group and (not berth_lead or berth_group.tick(delta)))
 	):
 		return

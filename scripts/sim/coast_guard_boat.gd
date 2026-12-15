@@ -157,7 +157,7 @@ func _plan_patrol() -> bool:
 	return true
 
 
-func _process(delta: float) -> void:
+func advance_marine(delta: float) -> void:
 	_bob += delta
 	if docked:
 		position.y = sin(_bob * 0.6) * 0.08
