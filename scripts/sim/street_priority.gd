@@ -58,7 +58,14 @@ static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: 
 	if car.plaza != other.plaza or car.trailer or other.trailer:
 		return INF
 	var facing := forward.dot(heading)
-	# Only shallow merges (up to 60 degrees) overlap the following corridor.
+	if (
+		car.plaza.trial_approach
+		and car.length >= LONG_RIGID
+		and other.length >= LONG_RIGID
+		and facing >= -.25
+		and facing < .5
+	):
+		return _turning_room(car, other, forward, heading)
 	if facing < .5 or facing >= Vehicle.SAME_WAY:
 		return INF
 	var offset := other.global_position - car.global_position
@@ -83,6 +90,36 @@ static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: 
 	if exit.dot(other_exit) < .98 or maxf(exit.dot(forward), other_exit.dot(heading)) < .98:
 		return INF
 	return maxf(0, ahead - car.length * .5 - car.center_offset - HALF - Vehicle.FOLLOW_GAP)
+
+
+## At a sharp uphill merge, yield to the through truck. The assigned
+## booth can change the remaining route length well beyond this junction.
+static func _turning_room(
+	car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3
+) -> float:
+	var offset := other.global_position - car.global_position
+	if offset.length_squared() > 24. * 24. or absf(offset.y) > MAX_RISE:
+		return INF
+	var center: Vector3 = car.plaza.street_center(car.global_position + offset * .5)
+	if not center.is_finite() or (center - car.global_position).dot(forward) <= 0:
+		return INF
+	var exit := _outgoing(car, center)
+	if exit.dot(heading) < .9 or exit.dot(_outgoing(other, center)) < .98:
+		return INF
+	return _path_room(car, other)
+
+
+static func _outgoing(car: Vehicle, center: Vector3) -> Vector3:
+	var parent := car.get_parent_node_3d()
+	var inside := false
+	for point in car.path:
+		var offset := parent.to_global(point) - center
+		offset.y = 0
+		if offset.length_squared() < 4 * HALF * HALF:
+			inside = true
+		elif inside:
+			return offset.normalized()
+	return Vector3.ZERO
 
 
 ## Check that the two approaches actually join the same through street.
@@ -194,6 +231,10 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	var theirs := _remaining(other)
 	if mine < theirs or (mine == theirs and car.position < other.position):
 		return INF
+	return _path_room(car, other)
+
+
+static func _path_room(car: Vehicle, other: Vehicle) -> float:
 	var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_WIDTH * .5
 	var from := car.position
 	var distance := 0.
