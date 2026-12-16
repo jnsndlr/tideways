@@ -422,6 +422,8 @@ func _room_ahead() -> float:
 	if leader != null:
 		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
+			if bend_site and leader.bend_site == bend_site:
+				room = minf(room, StreetPriority.bend_gap(self, leader, _g_fwd, leader._g_fwd))
 			# At the aisle exit the nose still points sideways. Reserve the
 			# bumper gap along the lane before turning into the queue.
 			if not is_nan(_parking_yaw) and lane_v == leader.lane_v:
