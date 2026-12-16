@@ -510,6 +510,9 @@ static func bend_gap(car: Vehicle, ahead: Vehicle, forward: Vector3, heading: Ve
 	if car.trailer or ahead.trailer or forward.dot(heading) >= Vehicle.SAME_WAY:
 		return INF
 	var gap := (car.length + ahead.length) * .5
+	# Leave space for the outside corner of the leader as its rear swings across.
+	if car.bend_site and car.bend_site.trial_ticket_curve:
+		gap += Vehicle.FOLLOW_GAP * .5
 	return maxf(0., car.position.distance_to(ahead.position) - gap)
 
 
