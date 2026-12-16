@@ -136,6 +136,23 @@ reports contacts even when the existing checks pass. Inspect the reported
 turns in motion before deciding whether to change priority or geometry.
 This check cannot establish clearance between frames.
 
+For a separate, strict diagnostic, substitute `--road-sweep` for `--road-scan`.
+For example, run
+`python3 tools/check_road_traffic.py -- --seed=777 --frames=6000 --road-sweep`.
+Expect a nonzero exit on known between-frame contacts. This also emits the
+ordinary frame observations, without adding interior hits to that baseline.
+
+For pairs clear at both ends, the sweep follows each continuously visible
+mesh part using linear translation and shortest rotation at constant scale.
+It checks up to 63 interior poses per candidate part pair. Each
+`ROAD_BETWEEN` row reports one witness per vehicle pair and interval, with
+the seed, frame range, fraction, nearest terminal, vehicles, lower bound
+on box clearance in metres, travel of each part origin and a camera flag.
+The bound is not penetration depth. Inspect large displacements for pose
+resets or placement jumps before treating them as driving conflicts.
+A sampled intersection does not prove a rendered crash, and even 63 samples
+can miss shorter contacts. Use the existing nightly baseline separately.
+
 After import, run `bash tools/check_live_contacts.sh /tmp/live-roads` or
 dispatch the roads suite. The nightly job scans the opening and six seeds
 at 30 FPS for 6,000 frames each, switching to 4× at frame 5. Allow about

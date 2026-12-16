@@ -20,6 +20,7 @@ class Motion:
 	var mesh: Mesh
 	var box: AABB
 	var travel: float
+	var envelope: AABB
 
 	func _init(from: Transform3D, to: Transform3D, shape: Mesh) -> void:
 		start = from
@@ -33,9 +34,10 @@ class Motion:
 			2.0 * atan2(Vector3(rotation.x, rotation.y, rotation.z).length(), absf(rotation.w))
 		)
 		var radius := (box.get_center().abs() + box.size * .5).length()
-		travel = (
-			from.origin.distance_to(to.origin) + angle * radius * from.basis.get_scale().length()
-		)
+		# Enclose the arc beyond the chord joining corresponding corners.
+		var scaled_radius := radius * from.basis.get_scale().length()
+		envelope = (from * box).merge(to * box).grow(scaled_radius * angle * angle / 8.)
+		travel = (from.origin.distance_to(to.origin) + angle * scaled_radius)
 
 
 ## Frame boundaries are checked by JunctionWindows. Only sample the interior

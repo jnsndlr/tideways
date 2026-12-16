@@ -197,4 +197,26 @@ func _check_roads() -> void:
 		scan.samples.observations == 2 and scan.samples.longest == 1,
 		"Separate interrupted contacts"
 	)
+	scan.sweep = true
+	trailer.position.x = 30.
+	scan.inspect(traffic)
+	trailer.position.x = 83.
+	scan.inspect(traffic)
+	check(scan.between == 1 and not scan.report(7), "Cross cells between two clear endpoints")
+	trailer.hide()
+	scan.inspect(traffic)
+	trailer.position.x = 30.
+	trailer.show()
+	scan.inspect(traffic)
+	check(scan.between == 1, "Never interpolate across a hidden frame")
+	trailer.position.x = 64.
+	trailer.position.z = -4.
+	trailer.mesh = BoxMesh.new()
+	trailer.mesh.size = Vector3(.4, .4, 10)
+	trailer.rotation.y = -1.
+	scan.inspect(traffic)
+	trailer.rotation.y = 1.
+	scan.inspect(traffic)
+	check(scan.between == 2, "Rotation reaches outside both endpoint bounds")
+	check(scan.samples.observations == 2, "Interior hits leave the frame baseline unchanged")
 	traffic.free()
