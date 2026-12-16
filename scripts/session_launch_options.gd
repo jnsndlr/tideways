@@ -107,9 +107,12 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				town.exit_connector = preload("res://scripts/sim/terminal_drives.gd").plan_exit(
 					town
 				)
-	if map.map_seed == 777 and values.has("lumber-slip"):
+	if map.map_seed == 777 and (values.has("lumber-slip") or values.has("madrona-slip")):
 		for town in map.dock_towns():
-			town.trial_slip_flare = town.name == "Lumber Bay"
+			if town.name == "Lumber Bay" and values.has("lumber-slip"):
+				town.trial_slip_flare = true
+			if town.name == "Madrona" and values.has("madrona-slip"):
+				town.trial_slip_flare = true
 	if values.has("store-access"):
 		for town in map.terminal_towns():
 			town.trial_store_access = true
