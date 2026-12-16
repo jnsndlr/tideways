@@ -135,3 +135,24 @@ static func allowance(
 	var before := rounded(car.position, original, radius)
 	var after := rounded(car.position, corrected, radius)
 	return maxf(0., RoadGeometry.length_of(before) - RoadGeometry.length_of(after)) / car.speed
+
+
+## The lane offset can leave a short backwards link at the end of the apron.
+## Meet the two straight runs once so the usual turn radius spans the corner.
+static func join_exit(lane: PackedVector3Array) -> void:
+	if lane.size() < 4 or lane[1].distance_to(lane[2]) > RoadGeometry.HALF_WIDTH:
+		return
+	var incoming := _xz(lane[1]) - _xz(lane[0])
+	var outgoing := _xz(lane[3]) - _xz(lane[2])
+	if incoming.dot(_xz(lane[2]) - _xz(lane[1])) >= 0.:
+		return
+	var join = Geometry2D.segment_intersects_segment(
+		_xz(lane[0]),
+		_xz(lane[1]),
+		_xz(lane[2]) - outgoing.normalized() * RoadGeometry.HALF_WIDTH,
+		_xz(lane[2])
+	)
+	if join == null or join.distance_to(_xz(lane[1])) > RoadGeometry.HALF_WIDTH:
+		return
+	lane[1] = _at_height(lane[0], lane[1], join)
+	lane.remove_at(2)

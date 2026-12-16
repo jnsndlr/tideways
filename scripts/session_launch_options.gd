@@ -77,6 +77,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 	if map.map_seed == 777 and values.has("lumber-ramp"):
 		for town in map.dock_towns():
 			town.trial_ramp_order = town.name == "Lumber Bay"
+	if values.has("local-exits"):
+		for town in map.dock_towns():
+			town.trial_local_exits = true
 	if map.map_seed == 123:
 		for town in map.dock_towns():
 			town.trial_exit_bends = (
@@ -113,6 +116,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 			if town.name == "Madrona":
 				town.trial_merge = true
 				town.trial_opposing_gap = true
+				town.trial_bend_following = values.has("madrona-exit")
+				town.trial_trim_fold = town.trial_bend_following
+				town.trial_ticket_curve = values.has("madrona-apron")
 				town.trial_street_entry = true
 	if map.map_seed == 777 and values.has("tern-entry"):
 		for town in map.dock_towns():
