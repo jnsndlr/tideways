@@ -18,7 +18,7 @@ func run() -> void:
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
 	var found := false
 	var lumber := false
-	SessionLaunchOptions.new(["--lumber-merge"]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new(["--lumber-merge", "--exit-bends"]).prepare_terminal_pilot(region)
 	for t in region.dock_towns():
 		if t.name == "Lumber Bay":
 			lumber = true
@@ -46,6 +46,9 @@ func run() -> void:
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
+	_street_entry(region, "Lumber Bay", "--lumber-merge")
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
 	_street_entry(region, "Driftwood", "--driftwood-merge")
 	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
 	_street_entry(region, "Sunset Point", "--sunset-merge")
@@ -223,6 +226,7 @@ func _lumber(town: MapData.Town) -> void:
 		for reverse in [false, true]:
 			_lumber_turn(town, admissions, fps, reverse, false)
 			_lumber_turn(town, admissions, fps, reverse, true)
+			_lumber_crossings(town, admissions, exits, fps, reverse)
 
 
 ## Frames 1064 and 4392. The logging trailer is still sweeping across the
@@ -424,9 +428,20 @@ func _bend(town: MapData.Town, route: PackedVector3Array, fps: int, reverse: boo
 func _resume_street(
 	car: Vehicle, town: MapData.Town, arrivals: Admissions, start: Vector3, next: Vector3
 ) -> void:
-	for route in arrivals.paths:
+	_resume_route(car, town, arrivals.paths, start, next, true)
+
+
+func _resume_route(
+	car: Vehicle,
+	town: MapData.Town,
+	routes: Array[PackedVector3Array],
+	start: Vector3,
+	next: Vector3,
+	inbound: bool
+) -> void:
+	for route in routes:
 		car.position = route[0]
-		car.drive(route.slice(1))
+		car.drive(route.slice(1), Callable() if inbound else car.finish_road_exit)
 		for i in car.path.size():
 			if car.path[i].distance_to(next) > .01:
 				continue
@@ -434,8 +449,8 @@ func _resume_street(
 			car.path = car.path.slice(i)
 			var toward := car.path[0] - start
 			car.rotation.y = atan2(toward.x, toward.z)
-			car.approach(town, true)
-			car.entering_lot = true
+			car.approach(town, inbound)
+			car.entering_lot = inbound
 			return
 	check(false, "Missing approach at %s" % start)
 
@@ -569,3 +584,72 @@ func _northpoint_merge(
 	check(hits == 0, "Clear Northpoint merge at %d FPS, reverse %s, van %s" % [fps, reverse, van])
 	check(maxf(pickup.position.x, through.position.x) < -1820., "Both leave Northpoint merge")
 	frame.free()
+
+
+## Seed 123. Pick up real drives just before frames 2574, 5351, 5406 and 5432.
+func _lumber_crossings(
+	town: MapData.Town,
+	arrivals: Admissions,
+	exits: Array[PackedVector3Array],
+	fps: int,
+	reverse: bool
+) -> void:
+	var cases := [
+		[
+			"sedan_nineties",
+			Vector3(-392.8798, 15.51454, 1563.113),
+			Vector3(-394.9217, 14.8782, 1568.472),
+			"minivan_suvish",
+			Vector3(-416.751, 12.95252, 1581.656),
+			Vector3(-409.9506, 13.0868, 1584.209)
+		],
+		[
+			"sedan_luxury",
+			Vector3(-566.5444, 9.845562, 1621.57),
+			Vector3(-564.6723, 9.903872, 1622.272),
+			"pickup_fullsize",
+			Vector3(-565.2482, 9.735416, 1605.142),
+			Vector3(-564.8644, 9.790744, 1608.238)
+		],
+		[
+			"sedan_compact",
+			Vector3(-559.1462, 9.194356, 1543.86),
+			Vector3(-557.5493, 9.124434, 1529.451),
+			"truck_reefer",
+			Vector3(-569.2256, 8.192078, 1524.434),
+			Vector3(-562.1893, 8.923891, 1527.075)
+		],
+		[
+			"suv_ev",
+			Vector3(-545.2558, 9.655132, 1528.303),
+			Vector3(-549.5768, 9.494079, 1526.681),
+			"minivan_modern",
+			Vector3(-572.9539, 7.771716, 1523.004),
+			Vector3(-565.55, 8.535559, 1525.776)
+		],
+	]
+	for sample in cases:
+		var frame := Node3D.new()
+		root.add_child(frame)
+		var traffic := RoadTraffic.new()
+		var incoming := VehicleFactory.from_parts(false, sample[0], 0)
+		var truck: bool = sample[3] == "truck_reefer"
+		var outgoing := VehicleFactory.from_parts(truck, sample[3], 0)
+		outgoing.speed = 20. if truck else 24.
+		incoming.road_traffic = traffic
+		outgoing.road_traffic = traffic
+		_resume_street(incoming, town, arrivals, sample[1], sample[2])
+		_resume_route(outgoing, town, exits, sample[4], sample[5], false)
+		frame.add_child(incoming)
+		frame.add_child(outgoing)
+		var hits := 0
+		for tick in int(fps * .45):
+			for car: Vehicle in [incoming, outgoing] if reverse else [outgoing, incoming]:
+				car.advance_service(4. / fps)
+			if Samples.surfaces_intersect(incoming, outgoing):
+				hits += 1
+		check(hits == 0, "Clear %s crossing at %d FPS, reverse %s" % [sample[0], fps, reverse])
+		check(
+			outgoing.position.distance_to(sample[4]) > 14., "Release %s after crossing" % sample[3]
+		)
+		frame.free()
