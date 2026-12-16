@@ -55,6 +55,14 @@ func _run() -> void:
 			check(row.y < row.z and row.x > last, "ordered positive width pavement")
 			last = row.x
 	check(count == 1, "pilot remains isolated")
+	var pair := SessionLaunchOptions.new(["--terminal-pair", "--uphill-roads"])
+	pair.prepare_terminal_pilot(region)
+	var checked := 0
+	for town in region.terminal_towns():
+		if town.plaza:
+			_guides(town)
+			checked += 1
+	check(checked == 2, "Both entrances inspected")
 	finish()
 
 
@@ -295,6 +303,25 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 		not Plaza.turning_in(Vector3.RIGHT * Plaza.RADIUS, Vector3.ZERO, 2),
 		"approach has no reservation"
 	)
+
+
+func _guides(town: MapData.Town) -> void:
+	const View = preload("res://scripts/world/northpoint_plaza.gd")
+	var road := preload("res://scripts/world/road_surface.gd").new()
+	var paint := MeshBuilder.new()
+	paint.xform = town.lot_xform()
+	View.build_guides(paint, town.plaza, road)
+	check(paint.verts.is_empty(), "No paint outside pavement")
+	var pavement := MeshBuilder.new()
+	pavement.xform = paint.xform
+	View.build(pavement, GlowBuilder.new(), town.plaza, town, road)
+	View.build_guides(paint, town.plaza, road)
+	check(
+		paint.verts.size() >= 6 and paint.verts.size() % 6 == 0,
+		"Short guide dashes at " + town.name
+	)
+	for point in paint.verts:
+		check(absf(point.y - road.height(point) - .035) < .001, "Guide follows road grade")
 
 
 ## Seed 123 frame 2452, before the tanker turns into the box truck's lane.
