@@ -183,7 +183,7 @@ func _check_wheels(ground: RefCounted, route: PackedVector3Array) -> void:
 			)
 			car.free()
 	print("Tern tyre samples ", samples, " missed ", misses, " worst ", worst)
-	check(misses == 0 and worst <= .20, "All tyres supported through the merge")
+	check(misses == 0 and worst <= .08, "All tyres supported through the merge")
 
 
 ## Sample the rendered triangles. Simulation heights alone miss grass above asphalt.

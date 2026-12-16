@@ -14,6 +14,7 @@ func build(connector: RefCounted, surface: RefCounted) -> MeshBuilder:
 	var line: PackedVector3Array = connector.line.duplicate()
 	var merge := line.size() - 1
 	var end := line[merge]
+	_ease_grade(line)
 	var direction: Vector3 = connector.direction
 	for j in range(1, 18):
 		line.append(end + direction * (j * 2.))
@@ -26,11 +27,8 @@ func build(connector: RefCounted, surface: RefCounted) -> MeshBuilder:
 		var t := float(i) / (line.size() - 1)
 		var width := smoothstep(0., .21, t) * (1. - smoothstep(.60, .92, t))
 		var center := line[i] + Vector3.UP * .009
-		# Ease the final six panels into the cross street under the trailer.
-		if i >= merge - 6 and i < merge:
-			center.y = end.y - (merge - i) * .018 + .005
 		var outside := center - side * 2.45
-		if i <= 3:
+		if i <= 1:
 			outside.y = line[0].y + .038
 		if i >= merge:
 			var run := float(i - merge) * 2.
@@ -59,6 +57,16 @@ func build(connector: RefCounted, surface: RefCounted) -> MeshBuilder:
 				b += Vector3.UP * .018 - normal * .25
 				mb.quad(a, b, b - normal * .14, a - normal * .14, EDGE, Vector3.UP)
 	return mb
+
+
+## Spread grade changes over the tractor wheelbase while holding both joins fixed.
+## This line belongs to the mesh. Vehicles keep the original driving path.
+static func _ease_grade(line: PackedVector3Array) -> void:
+	# Six local averages span the tandem and keep the first and last panels fixed.
+	for _pass in 6:
+		var previous := line.duplicate()
+		for i in range(2, line.size() - 2):
+			line[i].y = (previous[i - 1].y + 2. * previous[i].y + previous[i + 1].y) * .25
 
 
 static func cut(line: PackedVector3Array, terrain: Terrain, caps: Dictionary[int,float]) -> void:
