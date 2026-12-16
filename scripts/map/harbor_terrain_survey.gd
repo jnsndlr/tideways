@@ -22,7 +22,21 @@ static func marina_shore(terrain: Terrain, island: MapData.Island, direction: Ve
 		for v: float in [-33.0, -15.0, 0.0, 15.0, 33.0]:
 			if terrain.height_v(shore + direction * float(u) + lateral * v) > -6.0:
 				return Vector3.INF
-	return shore
+	return shore if visitor_tracks_clear(terrain, shore, direction) else Vector3.INF
+
+
+## Only the visitor tracks are fixed. On finished terrain, the dock planner
+## trims optional branches independently, so dry land beside them is fine.
+static func visitor_tracks_clear(terrain: Terrain, shore: Vector3, direction: Vector3) -> bool:
+	var lateral := Vector3.UP.cross(direction)
+	for i in Layout.MARINA_BERTHS:
+		var v := MapData.Marina.visitor_offset(i)
+		var u := Layout.MARINA_HEAD_U
+		while u <= Layout.MARINA_APPROACH_U + 18.0:
+			if terrain.height_v(shore + direction * u + lateral * v) > -6.0:
+				return false
+			u += 3.0
+	return true
 
 
 static func quay_shore(terrain: Terrain, island: MapData.Island, direction: Vector3) -> Vector3:
