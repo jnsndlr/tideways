@@ -467,3 +467,37 @@ static func _near_crossing(plan: StreetPlan, pos: Vector3) -> bool:
 		if center.distance_squared_to(pos) <= LOOK_AHEAD * LOOK_AHEAD:
 			return true
 	return false
+
+
+## A short departure waits outside the swept rear corner of a turning rigid.
+## Release once the lanes run parallel. Trucks use the existing crossing order.
+static func rigid_turn_room(
+	car: Vehicle, truck: Vehicle, forward: Vector3, heading: Vector3
+) -> float:
+	if (
+		car.trailer
+		or truck.trailer
+		or car.road_site != truck.road_site
+		or truck.length < LONG_RIGID
+		or car.length >= LONG_RIGID
+	):
+		return INF
+	var facing := forward.dot(heading)
+	var offset := truck.position - car.position
+	var ahead := offset.dot(forward)
+	if facing <= -.97 or facing >= .5 or ahead <= 0. or offset.length_squared() >= 30. * 30.:
+		return INF
+	# Add 15% of body length for overhang as the truck pivots.
+	return maxf(0., ahead - truck.length * .65 - car.length * .5 - Vehicle.FOLLOW_GAP)
+
+
+## Inbound rigid trucks must leave room for a departing trailer cutting inside.
+static func meets_trailer(car: Vehicle, rig: Vehicle, forward: Vector3, heading: Vector3) -> bool:
+	return (
+		rig.exit_site != null
+		and rig.exit_site.trial_exit_fold
+		and not car.trailer
+		and car.road_site == rig.road_site
+		and car.length >= LONG_RIGID
+		and forward.dot(heading) < -.5
+	)
