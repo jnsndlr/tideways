@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_lamp_grade()
 	for yaw in [0., .69, 2.1]:
 		for reverse in [true, false]:
 			_check_corner(yaw, reverse)
@@ -314,7 +315,24 @@ func _guides(town: MapData.Town) -> void:
 	check(paint.verts.is_empty(), "No paint outside pavement")
 	var pavement := MeshBuilder.new()
 	pavement.xform = paint.xform
-	View.build(pavement, GlowBuilder.new(), town.plaza, town, road)
+	var asphalt := MeshBuilder.new()
+	View.build(pavement, GlowBuilder.new(), town.plaza, town, road, asphalt)
+	var mesh := View.street_finish(asphalt)
+	check(
+		mesh.surface_get_material(0).get_shader_parameter("soft_wear") == true,
+		"Pilot uses soft asphalt"
+	)
+	check(
+		RoadMesh.material().get_shader_parameter("soft_wear") == false, "Default streets unchanged"
+	)
+	check(
+		mesh.surface_get_material(0).shader.resource_path == RoadMesh.SHADER_PATH,
+		"Shared street material"
+	)
+	check(
+		asphalt.uv2s.size() == asphalt.verts.size() and not asphalt.is_empty(),
+		"Apron street coordinates"
+	)
 	View.build_guides(paint, town.plaza, road)
 	check(
 		paint.verts.size() >= 6 and paint.verts.size() % 6 == 0,
@@ -322,6 +340,37 @@ func _guides(town: MapData.Town) -> void:
 	)
 	for point in paint.verts:
 		check(absf(point.y - road.height(point) - .035) < .001, "Guide follows road grade")
+
+	var readers: PackedFloat32Array = town.plaza.apron.readers
+	var expected := 0
+	var local := paint.xform.affine_inverse() * paint.verts
+	for i in range(1, readers.size()):
+		if readers[i] - readers[i - 1] > Layout.LANE_WIDTH + .1:
+			continue
+		var mid := (readers[i] + readers[i - 1]) * .5
+		for point in local.slice(expected, expected + 6):
+			check(absf(absf(point.x - mid) - .08) < .001, "Guide stays between booths")
+			check(
+				Layout.LOT_BACK - point.z <= (9. if town.plaza.compact else 21.),
+				"Turn remains open"
+			)
+		expected += 6
+	check(local.size() == expected, "One short guide per divider")
+
+
+func _lamp_grade() -> void:
+	var line := PackedVector3Array([Vector3.ZERO, Vector3(30, 5, 40)])
+	for path in [line, PackedVector3Array([line[1], line[0]])]:
+		var spots := TownGround.street_lamp_spots(path, Vector3(90, 0, 90))
+		var grade: Vector2 = spots[0][2]
+		check(grade.is_equal_approx(Vector2(.06, .08)), "Lamp follows incline in either direction")
+		var lights := GlowBuilder.new()
+		lights.pool(Vector3.ZERO, GlowBuilder.SODIUM, 15., .22, -1., 0., grade)
+		var data: PackedFloat32Array = lights.commit().surface_get_arrays(0)[Mesh.ARRAY_CUSTOM1]
+		check(
+			Vector2(data[0], data[1]).is_equal_approx(grade) and data[2] == 15.,
+			"Light slope and radius reach shader"
+		)
 
 
 ## Seed 123 frame 2452, before the tanker turns into the box truck's lane.

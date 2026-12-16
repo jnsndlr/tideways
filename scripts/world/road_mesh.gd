@@ -24,6 +24,13 @@ const BANK_U := ASPHALT_HALF + 0.1
 const BANK_DETAIL := Vector2(1.0, Style.NONE)
 
 
+static func material(soft_wear := false) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SHADER_PATH)
+	mat.set_shader_parameter("soft_wear", soft_wear)
+	return mat
+
+
 ## Adds a strip along `points` (its centreline, at the road's surface) to `mb`,
 ## starting `start` metres along (a side street starts at the edge of the road it
 ## leaves). `show` maps metres along to how strongly the markings show (0..1).
@@ -93,7 +100,14 @@ static func strip(
 		for k in 3:
 			var start_detail := d0
 			var end_detail := d1
-			if plaza and k != 1:
+			if plaza and k == 1:
+				# A negative show value fades the street's gutters and wheel tracks
+				# into the continuous apron even where the far sidewalk remains.
+				if plaza.apron.contains(plaza.square_frame * centres[i]):
+					start_detail.x = -1
+				if plaza.apron.contains(plaza.square_frame * centres[i + 1]):
+					end_detail.x = -1
+			elif plaza:
 				var edge := 0 if k == 0 else 3
 				if plaza.apron.contains(plaza.square_frame * row0[edge]):
 					start_detail.x = 0
@@ -266,6 +280,7 @@ static func junction(
 	var street_bend := plaza != null and n == 2 and apron_arm < 0
 	var asphalt := PILOT_HALF if plaza else ASPHALT_HALF
 	var rim := PackedVector3Array()
+	var openings: Dictionary[int, int] = {}
 	var none := Vector2(0.0, Style.NONE)
 	for oi in n:
 		var i := order[oi]
@@ -295,6 +310,8 @@ static func junction(
 				col,
 				tangents[i]
 			)
+		if plaza and apron_arm < 0:
+			openings[rim.size()] = i + 1
 		rim.append(mouths[i] - ri * asphalt)
 		rim.append(mouths[i] + ri * asphalt)
 		# The corner from arm i's high side round to arm j's low side.
@@ -381,18 +398,25 @@ static func junction(
 				away
 			)
 			s += seg
+	# UV2.x above 1 keeps junctions distinct from the negative apron fade.
+	# Tracks fade from rim (3) to hub (2). UV2.y measures across
+	# each road mouth. At the corners both ends are on the same verge.
+	var hub := Vector2(2., 0.) if not openings.is_empty() else none
+	var edge := Vector2(3., asphalt) if not openings.is_empty() else none
 	for i in rim.size():
+		# The street key stays constant across the triangle even at the hub.
+		var arm := Vector2(0., openings.get(i, 0))
 		_tri(
 			mb,
 			centre + lift,
 			rim[i] + lift,
 			rim[(i + 1) % rim.size()] + lift,
-			Vector2.ZERO,
-			Vector2.ZERO,
-			Vector2.ZERO,
-			none,
-			none,
-			none,
+			arm,
+			arm,
+			arm,
+			hub,
+			Vector2(3., -asphalt) if i in openings else edge,
+			edge,
 			col,
 			Vector3.UP
 		)

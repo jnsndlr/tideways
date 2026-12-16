@@ -212,13 +212,16 @@ func _index_terminal() -> bool:
 		var arrays := node.mesh.surface_get_arrays(0)
 		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 		var verts: PackedVector3Array = node.global_transform * arrays[Mesh.ARRAY_VERTEX]
-		var road := PackedVector3Array()
+		var apron: MeshInstance3D = main.builder.root.find_child(town.name + " Apron", true, false)
+		if not apron or not apron.is_visible_in_tree():
+			return false
+		var road: PackedVector3Array = (
+			apron.global_transform * apron.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		)
 		var lot := PackedVector3Array()
 		var level: float = town.lot_xform().origin.y + Layout.LOT_Y
 		for i in range(0, verts.size(), 3):
-			if _matches(colors[i], RoadMesh.ASPHALT_COLOR):
-				road.append_array(verts.slice(i, i + 3))
-			elif (
+			if (
 				_matches(colors[i], WorldBuilder.ASPHALT)
 				and absf(verts[i].y - level) < .001
 				and verts[i].y == verts[i + 1].y
