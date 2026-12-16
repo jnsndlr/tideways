@@ -466,7 +466,7 @@ static func _hash(x: float, z: float) -> float:
 
 
 func _build_terrain() -> void:
-	_apron_caps.clear()
+	_apron_caps.assign(_streets.ticket_caps)
 	if grade_trial:
 		grounding = grounding if grounding != null else Grounding.new()
 		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
@@ -1548,13 +1548,13 @@ func _build_roads() -> void:
 			_add_mesh(ramp.commit(), "ExitConnector", false)
 		var first := mb.verts.size()
 		lights.connector = isl.exit_connector
-		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
+		if not isl.trial_ticket_curve:
+			RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
 		var plan := StreetJunctionPlan.visible_plan(isl)
 		if grade_trial:
 			plan = grade_trial.street_plan(isl, plan)
 		if store_grades and plan:
 			plan = Frontage.graded_plan(isl, plan)
-		var by_plan := plan != null
 		var style := (
 			RoadMesh.Style.DOUBLE_EDGES
 			if isl.population >= DOUBLE_LINE_POP
@@ -1563,9 +1563,11 @@ func _build_roads() -> void:
 		var zone_style := StreetView.ZONE_STYLES
 		var trims := (
 			_junctions(mb, plan, isl.road_main_a, style, zone_style, isl.id, road_mat)
-			if by_plan
+			if plan
 			else {}
 		)
+		if isl.trial_ticket_curve:
+			_streets.build_ticket_curve(aprons, mb, isl, LINE_WHITE, trims, terrain)
 		var lines := StreetView.build_arms(mb, isl, style, trims)
 		_streets.build_lanes(
 			isl, plan, trims, zone_style, road_mat, grounding, store_grades, root, street_nodes
@@ -1580,7 +1582,7 @@ func _build_roads() -> void:
 		for li in isl.road_lanes.size():
 			var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 			if node:
-				var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
+				var line: PackedVector3Array = plan.edges[li].pts if plan else isl.road_lanes[li]
 				var glow := lights.add_lane(node, line, isl.road_main_a[-1], isl.plaza)
 				if glow:
 					_lane_glows.append(glow)
@@ -1615,10 +1617,7 @@ func _junctions(
 		var mouths := StreetView.Mouths.new(at[n], reach)
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			# The uphill apron already spans the square. Keep the trims below.
-			if not (plaza and plaza.trial_approach):
-				var connector := tid >= 0 and map.towns[tid].exit_connector != null
-				mouths.build(mb, ROAD, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector)
+			mouths.build_square(mb, keys, trims, map.towns[tid] if tid >= 0 else null)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var id := Vector2i(tid, n)

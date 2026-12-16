@@ -114,6 +114,7 @@ class Town:
 	var trial_street_entry := false
 	var trial_trim_approach := false
 	var trial_trim_fold := false
+	var trial_ticket_curve := false
 	var trial_store_access := false
 	var exit_connector: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre

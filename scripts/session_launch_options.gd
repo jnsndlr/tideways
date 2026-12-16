@@ -115,6 +115,7 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				town.trial_opposing_gap = true
 				town.trial_bend_following = values.has("madrona-exit")
 				town.trial_trim_fold = town.trial_bend_following
+				town.trial_ticket_curve = values.has("madrona-apron")
 				town.trial_street_entry = true
 	if map.map_seed == 777 and values.has("tern-entry"):
 		for town in map.dock_towns():

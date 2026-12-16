@@ -9,8 +9,22 @@ const ZONE_STYLES := [
 	RoadMesh.Style.DASHED,
 	RoadMesh.Style.CORE_WALK
 ]
+var ticket_caps: Dictionary[int,float] = {}
 var exit_outline := PackedVector2Array()
 var _frontages: Dictionary[Vector2i, Frontage] = {}
+
+
+func build_ticket_curve(
+	aprons: MeshBuilder,
+	road: MeshBuilder,
+	town: MapData.Town,
+	white: Color,
+	trims: Dictionary,
+	terrain: Terrain
+) -> void:
+	var start := road.verts.size()
+	RoadMesh.ticket_approach(aprons, road, town, white, trims.get("apron"))
+	RoadMesh.cap_ticket_edge(road.verts, start, terrain, ticket_caps)
 
 
 static func create(town_id: int, edge: int, mesh: Mesh) -> Node3D:
@@ -163,7 +177,12 @@ static func build_arms(
 			style,
 			show_main,
 			0.0,
-			main_stop if trims.has("lot") else INF
+			main_stop if trims.has("lot") else INF,
+			null,
+			Callable(),
+			RoadMesh.SKIRT,
+			false,
+			trims.has("apron")
 		)
 	var lines: Array[PackedVector3Array] = [main]
 	for line in isl.road_cross:
@@ -468,6 +487,20 @@ class Mouths:
 			flush,
 			connector,
 			gravel
+		)
+
+	func build_square(
+		mesh: MeshBuilder, keys: Array, trims: Dictionary, town: MapData.Town
+	) -> void:
+		var plaza = town.plaza if town else null
+		# The uphill apron already spans the square. Retain its trims.
+		if plaza and plaza.trial_approach:
+			return
+		if town and town.trial_ticket_curve and keys[0] == "lot" and keys.size() == 2:
+			trims["apron"] = self
+		var connector := town != null and town.exit_connector != null
+		build(
+			mesh, RoadMesh.ASPHALT_COLOR, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector
 		)
 
 	func street_mesh(
