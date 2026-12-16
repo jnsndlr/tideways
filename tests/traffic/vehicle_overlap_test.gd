@@ -17,6 +17,7 @@ const Windows = preload("res://tests/traffic/junction_windows.gd")
 const HALF_W := 0.9
 
 const RoadScan = preload("res://tests/traffic/road_contact_scan.gd")
+var entries := preload("res://tests/traffic/road_entry_scan.gd").new()
 var roads: RoadScan
 var windows: Windows
 var lumber: Windows
@@ -104,6 +105,7 @@ func _process(_delta: float) -> bool:
 		quit(1)
 		return false
 	frames += 1
+	entries.inspect(main.sim)
 	if frames == 1 and roads:
 		roads.towns = main.map.terminal_towns()
 		print(
@@ -133,6 +135,7 @@ func _process(_delta: float) -> bool:
 		)
 		if check_booths:
 			print("Rigid booth contact frames ", booth_contacts)
+		entries.report()
 		if not _coverage_ok():
 			quit(1)
 			return false
@@ -153,7 +156,7 @@ func _process(_delta: float) -> bool:
 		if check_surfaces:
 			_report_episodes("mesh surface", surfaces)
 		if "--verify" in OS.get_cmdline_user_args():
-			if stalls > 0 or vehicles_seen == 0:
+			if stalls > 0 or entries.stalls > 0 or vehicles_seen == 0:
 				push_error("Expected traffic to run without stalled vehicles")
 				quit(1)
 				return false

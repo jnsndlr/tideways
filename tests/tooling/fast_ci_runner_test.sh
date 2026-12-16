@@ -78,6 +78,7 @@ if [[ " $* " == *" --road-scan "* ]]; then
   echo 'Swept intervals 5999, pairs 50, candidates 2'
   echo 'Interpolated part contacts 0'
   echo 'Boarding vehicle-frames 10, contacts 0'
+  echo 'Entry frames 6000, terminals 6, stalls 0'
   echo 'stalls 0'
   if [[ $OUTCOME == pilot-hit ]]; then
     echo 'ROAD_HIT|2119|sedan_nineties|in|suv_threerow|in|(-510, 14, 1732)|1'

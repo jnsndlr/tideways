@@ -33,12 +33,13 @@ def check_pilot(console):
         "Junction frames ": r"Junction frames 6000, contacts 0",
         "Rigid booth contact frames ": r"Rigid booth contact frames 0",
         "Boarding vehicle-frames ": r"Boarding vehicle-frames [1-9]\d*, contacts 0",
+        "Entry frames ": r"Entry frames 6000, terminals [1-9]\d*, stalls 0",
         "stalls ": r"stalls 0",
     }
     seen = set()
     for raw in console:
         line = raw.decode(errors="replace").strip()
-        if line.startswith(("ROAD_HIT|", "CONTACT|", "INTERPOLATED|")):
+        if line.startswith(("ROAD_HIT|", "CONTACT|", "INTERPOLATED|", "ENTRY_STALL|")):
             raise ValueError(f"Combined pilot contact: {line}")
         for label, pattern in expected.items():
             if line.startswith(label):
