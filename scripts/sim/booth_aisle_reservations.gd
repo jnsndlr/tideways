@@ -91,7 +91,8 @@ static func exit_room(
 	front: Vector3,
 	tail: Vector3,
 	axis: Vector3,
-	exit_speed: float
+	exit_speed: float,
+	shared := false
 ) -> float:
 	if absf(heading.dot(axis)) > .4:
 		return INF
@@ -111,6 +112,8 @@ static func exit_room(
 	):
 		return INF
 	var travel := (point - front).dot(axis)
+	if shared and not car.trailer and next_gap(distance, travel):
+		return INF
 	var clearance := distance + car.length + Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
 	if travel > clearance * exit_speed / car.speed + Vehicle.FOLLOW_GAP:
 		return INF
@@ -145,6 +148,70 @@ static func crossing_room(
 	if maxf(z0, z1) <= 0.0:
 		return INF
 	return maxf(0.0, minf(z0, z1) - Vehicle.FOLLOW_GAP)
+
+
+## A short reader curve can consume the entire approach in one tick.
+## Wait before steering if the departing vehicle already occupies the turn.
+static func before_turn(car: Vehicle, front: Vector3, tail: Vector3, axis: Vector3) -> float:
+	var turn := car.path[-2]
+	var remaining := car.position.distance_to(turn)
+	if remaining > 2. * Vehicle.TURN_RADIUS:
+		return INF
+	var parent := car.get_parent_node_3d()
+	var corner := parent.to_global(turn)
+	var direction := corner.direction_to(parent.to_global(car.path[-1]))
+	var side := axis.cross(Vector3.UP)
+	if absf(direction.dot(axis)) > .4 or absf(car.global_basis.z.normalized().dot(axis)) <= .4:
+		return INF
+	var distance := (front - corner).dot(side) / direction.dot(side)
+	if distance < 0. or distance > 2. * Vehicle.FOLLOW_WIDTH:
+		return INF
+	var point := corner + direction * distance
+	if (
+		absf(point.y - front.y) > Vehicle.FOLLOW_WIDTH
+		or (tail - point).dot(axis) > Vehicle.FOLLOW_WIDTH
+	):
+		return INF
+	if (point - front).dot(axis) >= Vehicle.FOLLOW_WIDTH:
+		return INF
+	return maxf(
+		0.,
+		remaining - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP - car.length * .5 - car.center_offset
+	)
+
+
+## At the stop line let an already committed departure through and hold
+## the next one clear. Both parties use the same intersection distances.
+static func next_gap(distance: float, travel: float) -> bool:
+	return (
+		distance <= Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP + .01
+		and travel >= 2. * Vehicle.TURN_RADIUS
+	)
+
+
+## A rigid car on its last leg has priority once its nose passes the
+## centre of the outbound lane. Earlier it must yield under exit_room.
+static func committed_car(
+	front: Vector3, heading: Vector3, nose: Vector3, tail: Vector3, forward: Vector3
+) -> float:
+	var side := heading.cross(Vector3.UP)
+	if absf(nose.y - front.y) > Vehicle.FOLLOW_WIDTH or absf(heading.dot(forward)) > .4:
+		return INF
+	var distance := (front - nose).dot(side) / forward.dot(side)
+	if distance >= Vehicle.FOLLOW_WIDTH:
+		var travel := (nose + forward * distance - front).dot(heading)
+		if next_gap(distance, travel):
+			return travel - 2. * Vehicle.TURN_RADIUS
+
+		return INF
+	var gap := (tail - front).dot(heading)
+	if gap <= 0. or gap >= 2. * Vehicle.TURN_RADIUS:
+		return INF
+	var room := crossing_room(front, heading, tail, nose, Vehicle.FOLLOW_WIDTH + 1.)
+	# Keep the rear corner clear until the tail reaches the lane centre.
+	if (tail - front).dot(side) * forward.dot(side) <= 0.:
+		return maxf(0., room - .4)
+	return room
 
 
 ## Only give way once the cab has crossed the exit. Waiting sooner can

@@ -777,12 +777,14 @@ func _booth_aisle_step(step: float) -> float:
 				)
 			)
 		for other in road_traffic.nearby(_g_front, 60.0 * 60.0):
-			if (
-				not other._queue_following
-				or not other.entering_lot
-				or not other.trailer
-				or other.path.is_empty()
-			):
+			if not other._queue_following or not other.entering_lot or other.path.is_empty():
+				continue
+			if not other.trailer:
+				if other.path.size() == 1 or other._at_turn():
+					var room := BoothAisleReservations.committed_car(
+						_g_front, _g_fwd, other._g_front, other._g_tail, other._g_fwd
+					)
+					step = minf(step, room)
 				continue
 			var pin := other.global_transform * other._hitch
 			step = minf(
@@ -793,13 +795,34 @@ func _booth_aisle_step(step: float) -> float:
 			)
 	if not entering_lot or path.is_empty():
 		return step
+	if (
+		_queue_following
+		and not trailer
+		and path.size() > 1
+		and position.distance_to(path[-2]) <= 2. * TURN_RADIUS
+	):
+		for other in road_traffic.nearby(_g_front, 60. * 60.):
+			if other._exit_guard and other.is_leaving_terminal():
+				step = minf(
+					step,
+					BoothAisleReservations.before_turn(
+						self, other._g_front, other._g_tail, other._g_fwd
+					)
+				)
 	if not plaza and path.size() == 1:
 		# A stream of departing vehicles can take longer than MAX_HOLD.
 		# Keep the crossing gate active during deadlock recovery, too.
 		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
 			if other.is_leaving_terminal():
 				var room := BoothAisleReservations.exit_room(
-					self, _g_front, _g_fwd, other._g_front, other._g_tail, other._g_fwd, other.speed
+					self,
+					_g_front,
+					_g_fwd,
+					other._g_front,
+					other._g_tail,
+					other._g_fwd,
+					other.speed,
+					_queue_following and other._exit_guard
 				)
 				step = minf(step, room)
 	if trailer:
