@@ -43,8 +43,13 @@ static func refresh_junctions(
 			continue
 		var j: Array = junction_nodes[key]
 		var best := -1
-		for li: int in j[1]:
-			best = maxi(best, stages[li])
+		var hidden := 0
+		for arm in j[1].size():
+			var stage := stages[j[1][arm]]
+			best = maxi(best, stage)
+			if stage < 0 and arm < 31:
+				hidden |= 1 << arm
+		(j[0] as MeshInstance3D).set_instance_shader_parameter("hidden_arms", hidden)
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
 
