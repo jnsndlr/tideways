@@ -321,3 +321,18 @@ static func follow_room(car: Vehicle, other: Vehicle) -> float:
 			break
 		from = point
 	return INF
+
+
+## Keep a shorter departure off the swinging rear of an unrelated rigid truck.
+## The original Tern pilot uses a fixed allowance for trucks over two turn radii.
+static func exit_width(car: Vehicle, other: Vehicle) -> float:
+	if car.trailer or other.trailer or car.length >= other.length:
+		return 0.
+	if car.exit_site and car.exit_site == other.exit_site and other.length >= LONG_RIGID:
+		if not other.model.is_empty():
+			var size: Vector3 = VehicleData.VARIANTS[other.model].size
+			return Vehicle.FOLLOW_WIDTH + size.x * other.scale.x * .5
+		return Vehicle.FOLLOW_WIDTH + 1.
+	if car.trial_merge and other.trial_merge and other.length > Vehicle.TURN_RADIUS * 2.:
+		return Vehicle.FOLLOW_WIDTH + 1.
+	return 0.
