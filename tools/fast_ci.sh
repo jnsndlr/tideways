@@ -260,6 +260,7 @@ check inbound-delivery-restore test --script tests/session/inbound_delivery_snap
 check sale-tow-restore test --script tests/session/sale_tow_snapshot_test.gd
 check lay-up-restore test --script tests/session/ferry_lay_up_snapshot_test.gd
 check working-slip-restore test --script tests/session/working_slip_history_test.gd
+check terminal-exit-sequence test --script tests/session/terminal_exit_sequence_test.gd
 check outbound-traffic-restore test --script tests/session/outbound_traffic_snapshot_test.gd
 check tiny-region test --fixed-fps 30 --script tests/world/tiny_region_test.gd
 check convoy-clearance test --script tests/traffic/convoy_clearance_test.gd

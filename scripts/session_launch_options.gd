@@ -74,6 +74,9 @@ func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) 
 
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
+	if values.has("local-exits"):
+		for town in map.dock_towns():
+			town.trial_local_exits = true
 	if map.map_seed == 123:
 		for town in map.dock_towns():
 			town.trial_exit_bends = (
