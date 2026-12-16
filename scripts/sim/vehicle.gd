@@ -205,7 +205,9 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
-	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
+	_timed_turn = (
+		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
+	)
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
@@ -222,7 +224,9 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	exit_site = null
 	plaza = null
 	road_site = ""
-	path = _round_corners(points)
+	path = preload("res://scripts/sim/street_turn.gd").rounded(
+		position, points, maxf(TURN_RADIUS, length * .5)
+	)
 	_on_arrive = on_arrive
 	delay = start_delay
 	if trailer:
@@ -765,43 +769,6 @@ func _exit_tree() -> void:
 	_list(false)
 
 
-## The waypoints with each corner (the start included) eased into a curve, so the
-## vehicle steers round it instead of pivoting on the spot. The end point is kept.
-func _round_corners(points: PackedVector3Array) -> PackedVector3Array:
-	var pts := PackedVector3Array([position])
-	for p in points:
-		if p.distance_squared_to(pts[pts.size() - 1]) > 1e-6:
-			pts.append(p)
-	var out := PackedVector3Array()
-	var radius := maxf(TURN_RADIUS, length * 0.5)
-	for i in range(1, pts.size()):
-		var p := pts[i]
-		if i == pts.size() - 1:
-			out.append(p)
-			break
-		var a := pts[i - 1] - p
-		var b := pts[i + 1] - p
-		var la := a.length()
-		var lb := b.length()
-		a /= la
-		b /= lb
-		var turn := PI - a.angle_to(b)
-		var r := minf(radius, minf(la, lb) * 0.5)
-		if turn < 0.05 or r < 0.1:
-			out.append(p)
-			continue
-		# A quadratic Bezier from one leg to the other with the corner as its control.
-		var p0 := p + a * r
-		var p2 := p + b * r
-		var n := maxi(2, ceili(turn / (PI / 16.0)))
-		for k in range(n + 1):
-			var t := float(k) / n
-			out.append(p0.lerp(p, t).lerp(p.lerp(p2, t), t))
-	if out.is_empty() and not points.is_empty():
-		out.append(points[points.size() - 1])  # (already there: still arrive)
-	return out
-
-
 func _physics_process(_delta: float) -> void:
 	if FerryServiceClock.step_seconds > 0.0:
 		advance_service(FerryServiceClock.step_seconds)
@@ -922,7 +889,7 @@ func advance_service(delta: float) -> void:
 		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
 	if delay > 0.0:
 		delay -= delta
-		if delay >= 0. or not (pending_entry and _timed_turn):
+		if delay >= 0. or not _timed_turn:
 			return
 		delta = -delay
 		delay = 0.

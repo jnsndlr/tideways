@@ -23,6 +23,7 @@ func run() -> void:
 		if t.name == "Lumber Bay":
 			lumber = true
 			_lumber(t)
+			_folded_bend(t)
 		else:
 			check(not t.trial_inbound_merge, "Lumber pilot confined to one terminal")
 		if t.name != "Bramble Bay":
@@ -653,3 +654,30 @@ func _lumber_crossings(
 			outgoing.position.distance_to(sample[4]) > 14., "Release %s after crossing" % sample[3]
 		)
 		frame.free()
+
+
+## The uphill sedan used to double back between two sub-metre street links.
+func _folded_bend(town: MapData.Town) -> void:
+	const Turn = preload("res://scripts/sim/street_turn.gd")
+	var admissions := Admissions.new()
+	var exits: Array[PackedVector3Array] = []
+	admissions.refresh(town, exits)
+	check(town.trial_trim_fold, "Lumber pilot enables short loop correction")
+	var original := admissions.paths[0]
+	var corrected := Turn.trim_fold(original)
+	check(corrected.size() == original.size() - 2, "Remove two reversing links")
+	check(corrected[0] == original[0] and corrected[-1] == original[-1], "Same origin and booth")
+	check(Turn.trim_fold(corrected) == corrected, "No second correction")
+	var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	car.position = original[0]
+	var allowance := Turn.allowance(original, corrected, car)
+	check(allowance > 0. and allowance < .25, "Short wait for the removed turn")
+	var seen := false
+	for i in range(1, corrected.size() - 1):
+		if corrected[i].distance_to(Vector3(-399.59, 13.06, 1582.97)) < .1:
+			seen = true
+			var a := corrected[i] - corrected[i - 1]
+			var b := corrected[i + 1] - corrected[i]
+			check(a.normalized().dot(b.normalized()) > -.2, "No reversal on the uphill approach")
+	check(seen, "Exercise the frame 5432 bend")
+	car.free()
