@@ -8,6 +8,7 @@ var junction: Vector2i
 var centre: Vector3
 var matched := false
 var _registered := {}
+var _opened: Dictionary[Vector2i, int] = {}
 
 
 static func select(seed_value: int, flags: Dictionary) -> RefCounted:
@@ -26,7 +27,7 @@ static func select(seed_value: int, flags: Dictionary) -> RefCounted:
 	return null
 
 
-func _init(key: Vector2i, expected: Vector3) -> void:
+func _init(key := Vector2i.ZERO, expected := Vector3.ZERO) -> void:
 	junction = key
 	centre = expected
 
@@ -76,7 +77,7 @@ func prepare(
 		var node: Node3D = streets.get(Vector2i(junction.x, index))
 		if node and node.visible:
 			added = _register(node.get_node("Road"), surface) or added
-	return _cut(terrain, caps, surface) if added else Rect2i()
+	return _cut(terrain, caps, surface, centre, BLEND_END) if added else Rect2i()
 
 
 ## Streets only open. Gravel and paving change the shader on the same mesh.
@@ -91,12 +92,14 @@ func _register(road: MeshInstance3D, surface: Surface) -> bool:
 
 ## A terrain vertex just outside a kerb can lift a whole triangle through the walk.
 ## Sample adjacent half cells but keep pads and the simulation grid intact.
-func _cut(terrain: Terrain, caps: Dictionary[int,float], surface: Surface) -> Rect2i:
+static func _cut(
+	terrain: Terrain, caps: Dictionary[int,float], surface: Surface, position: Vector3, reach: float
+) -> Rect2i:
 	var changed := Rect2i()
 	var mid := Vector2i(
-		((Vector2(centre.x, centre.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
+		((Vector2(position.x, position.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
 	)
-	var radius := ceili(BLEND_END / Terrain.CELL) + 2
+	var radius := ceili(reach / Terrain.CELL) + 2
 	for j in range(maxi(0, mid.y - radius), mini(terrain.n, mid.y + radius) + 1):
 		for i in range(maxi(0, mid.x - radius), mini(terrain.n, mid.x + radius) + 1):
 			var index := j * (terrain.n + 1) + i
@@ -114,7 +117,7 @@ func _cut(terrain: Terrain, caps: Dictionary[int,float], surface: Surface) -> Re
 	return changed
 
 
-func _kerb_height(surface: Surface, p: Vector3) -> float:
+static func _kerb_height(surface: Surface, p: Vector3) -> float:
 	var lowest := INF
 	for x in [-1, 0, 1]:
 		for z in [-1, 0, 1]:
@@ -139,3 +142,37 @@ func lamp_exclusion(town: int, streets: Dictionary, joins: Dictionary) -> Surfac
 			if road.mesh and road.mesh.get_surface_count():
 				result.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	return result
+
+
+## A pilot junction can straddle two different grades. Use only its visible
+## mesh and open arms here. The tyre index also contains future streets.
+func open_crossings(
+	town: MapData.Town,
+	streets: Dictionary,
+	joins: Dictionary,
+	terrain: Terrain,
+	caps: Dictionary[int, float]
+) -> Rect2i:
+	var area := Rect2i()
+	for key: Vector2i in joins:
+		if key.x != town.id:
+			continue
+		var entry: Array = joins[key]
+		if entry[1].size() < 3 or not entry[0].visible:
+			continue
+		var arms: Array[MeshInstance3D] = [entry[0]]
+		for edge: int in entry[1]:
+			var node: Node3D = streets.get(Vector2i(town.id, edge))
+			if node and node.visible:
+				arms.append(node.get_node("Road"))
+		if arms.size() <= _opened.get(key, 0):
+			continue
+		_opened[key] = arms.size()
+		var surface := Surface.new()
+		for road in arms:
+			if road.mesh and road.mesh.get_surface_count():
+				surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		var cut := _cut(terrain, caps, surface, town.street_plan.nodes[key.y], 12.)
+		if cut.has_area():
+			area = area.merge(cut) if area.has_area() else cut
+	return area
