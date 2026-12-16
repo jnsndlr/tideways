@@ -13,6 +13,7 @@ func _run() -> void:
 		for reverse in [false, true]:
 			for pickup in [false, true]:
 				_compare(fps, reverse, pickup)
+	_check_feeder()
 	finish()
 
 
@@ -87,3 +88,32 @@ func _compare(fps: int, reverse: bool, pickup: bool) -> void:
 	frame.free()
 	port.free()
 	sim.free()
+
+
+## Two streets converging above the terminal. The right-side offset loops
+## through the main lane before returning to it on the frame 1443 approach.
+func _check_feeder() -> void:
+	var town := MapData.Town.new()
+	town.trial_signal = true
+	var car := VehicleFactory.from_parts(false, "sedan_boxy", 0)
+	var route := PackedVector3Array(
+		[
+			Vector3(-2052.155, 15.22654, -1447.135),
+			Vector3(-2063.732, 17.12065, -1458.149),
+			Vector3(-2064.569, 17.30001, -1456.99),
+			Vector3(-2064.739, 17.27234, -1455.494),
+			Vector3(-2062.772, 17.16362, -1455.598),
+			Vector3(-2035.218, 14.66288, -1457.108),
+			Vector3(-2019.469, 13.63889, -1458.117),
+			Vector3(-1993.88, 11.64577, -1460.223),
+		]
+	)
+	var admissions := preload("res://scripts/sim/plaza_admissions.gd").new()
+	admissions.start_arrival(town, car, route, Callable())
+	for point in car.path:
+		check(point.x > -2062., "Stay on the near side of the crossing")
+	check(car.path[-1] == route[-1], "Keep the assigned destination")
+	var original := Vehicle.StreetTurn.rounded(route[0], route, Vehicle.TURN_RADIUS)
+	var distance := RoadGeometry.length_of(car.path) + car.delay * car.speed
+	check(is_equal_approx(distance, RoadGeometry.length_of(original)), "Preserve driving time")
+	car.free()

@@ -311,8 +311,12 @@ func start_arrival(
 	)
 	var route := path
 	var delay := 0.
-	if town.trial_trim_fold and not car.trailer:
-		route = StreetTurn.trim_fold(path)
+	if town.trial_signal or (town.trial_trim_fold and not car.trailer):
+		if town.trial_signal:
+			# Only the town street can fold. Keep every point of the assigned lot turn.
+			route = StreetTurn.trim(path.slice(0, -2)) + path.slice(-2)
+		else:
+			route = StreetTurn.trim_fold(path)
 		if route != path and not wait:
 			delay = StreetTurn.allowance(path, route, car)
 	car.drive(route, on_arrive, delay)

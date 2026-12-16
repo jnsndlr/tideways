@@ -113,6 +113,7 @@ func prepare_terminal_pilot(map: MapData) -> void:
 			town.trial_queue_following = town.name == "Lumber Bay"
 			town.trial_signal = town.trial_queue_following and values.has("lumber-signal")
 			if town.trial_signal:
+				town.trial_opposing_gap = true
 				town.trial_inbound_merge = true
 				town.trial_street_entry = true
 	if map.map_seed == 777 and values.has("madrona-turns"):
