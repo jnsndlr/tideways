@@ -136,7 +136,13 @@ This check cannot establish clearance between frames.
 ### Combined pilot and service replay
 
 Run `python3 tools/check_road_traffic.py --combined-pilot` to fail on a road
-contact anywhere in the 6,000-frame seed 123 scan. The scheduled traffic
+contact anywhere in the 6,000-frame seed 123 scan. At the monitored Northpoint
+and Bramble Bay junctions the combined run also checks 5,999 consecutive
+intervals. If moving boxes could overlap, it samples mesh triangles at 63
+evenly spaced interior times using interpolated part transforms. A SWEEP
+line identifies a candidate. An INTERPOLATED line identifies a sampled
+contact and fails the run. Shorter contacts can still fall between samples.
+The scheduled traffic
 suite also runs the same pilot roads at 8× through noon. It compares each
 booking, departure and fare at 30 and 60 FPS. To reproduce just that pair
 in Bash from the repository root, use the shared selection including Tern

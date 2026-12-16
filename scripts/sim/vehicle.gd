@@ -510,6 +510,10 @@ func _room_ahead() -> float:
 					room = minf(
 						room, StreetPriority.bend_room(_g_front, _g_fwd, o, o._g_front, o._g_fwd)
 					)
+					if trailer and not o.trailer:
+						room = minf(
+							room, StreetPriority.rig_turn_room(self, o, _g_front, _g_fwd, o._g_fwd)
+						)
 					if StreetPriority.yield_at_bend(false, _g_front, _g_fwd, o, o._g_fwd):
 						room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
@@ -945,6 +949,7 @@ func advance_service(delta: float) -> void:
 	step = _booth_aisle_step(step)
 	if plaza and (is_leaving_terminal() or (entering_lot and (trailer or plaza.compact))):
 		step = _plaza_step(step)
+	var start := position
 	var parking_weight := 0.0
 	while step > 0.0 and not path.is_empty():
 		var target := path[0]
@@ -975,7 +980,12 @@ func advance_service(delta: float) -> void:
 			step = 0.0
 			var flat := dir.x * dir.x + dir.z * dir.z
 			if flat > 0.0001:
-				rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, delta * 12.0))
+				var heading := dir
+				if plaza and entering_lot and path.size() == 1:
+					heading = Crossing.reader_heading(self, start, dir)
+				rotation.y = lerp_angle(
+					rotation.y, atan2(heading.x, heading.z), minf(1.0, delta * 12.0)
+				)
 				_tip(dir.y / sqrt(flat), delta)
 	if trailer:
 		_drag_trailer()

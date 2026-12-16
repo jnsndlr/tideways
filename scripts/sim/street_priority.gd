@@ -52,6 +52,28 @@ static func room(car: Vehicle, other: Vehicle, forward: Vector3, other_heading: 
 	return INF
 
 
+## The cab can turn away while its trailer cuts across an oncoming car.
+## Leave one turn radius until the opposing vehicle has passed the cab.
+static func rig_turn_room(
+	car: Vehicle, other: Vehicle, front: Vector3, forward: Vector3, heading: Vector3
+) -> float:
+	if forward.dot(heading) >= -.9:
+		return INF
+	var delta := other.global_position - car.global_position
+	var oncoming := delta.dot(forward)
+	if absf(delta.y) > MAX_RISE or oncoming <= -other.length or oncoming >= LOOK_AHEAD:
+		return INF
+	if absf(delta.dot(forward.cross(Vector3.UP))) >= Vehicle.TURN_RADIUS:
+		return INF
+	var bend: Vector3 = car.plaza.street_center(front)
+	if not bend.is_finite():
+		return INF
+	var approach := (bend - car.global_position).dot(forward)
+	if approach <= 0 or not _turns_across(car, forward):
+		return INF
+	return maxf(0., approach - Vehicle.TURN_RADIUS)
+
+
 ## Two inbound approaches can merge before the normal following check
 ## sees aligned headings. Leave the crossing clear for the nearer driver.
 static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3) -> float:
@@ -220,7 +242,12 @@ static func tail_room(
 			or (crossing - nose).dot(heading) > reach
 		):
 			return INF
-		if (tail - crossing).dot(heading) > reach or tail.distance_to(crossing) > 18.:
+		# The two cars move in the same tick. Allow the rear to clear
+		# the gap before releasing the approaching driver.
+		if (
+			(tail - crossing).dot(heading) > reach + Vehicle.FOLLOW_GAP
+			or tail.distance_to(crossing) > 18.
+		):
 			return INF
 		return maxf(0., gap - reach)
 	var center: Vector3 = truck.plaza.street_center(nose)
@@ -229,7 +256,7 @@ static func tail_room(
 	var ahead := (center - front).dot(forward)
 	if ahead <= 0. or ahead >= 13. or (center - tail).dot(heading) <= -3.:
 		return INF
-	return maxf(0., ahead - HALF)
+	return maxf(0., ahead - HALF - Vehicle.FOLLOW_GAP)
 
 
 ## For approaches to the same terminal, compare distance left to the booth.

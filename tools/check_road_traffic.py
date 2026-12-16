@@ -19,7 +19,7 @@ PILOT_ROADS = (
 )
 PILOT = (
     "--frames=6000", "--road-scan", "--junction-all", "--boarding-contacts", "--booth-contacts",
-    *PILOT_ROADS,
+    "--junction-sweep", "--interpolated-contacts", *PILOT_ROADS,
 )
 
 
@@ -28,6 +28,8 @@ def check_pilot(console):
     expected = {
         "Road frames ": r"Road frames 6000, inbound/outbound vehicle-frames "
                         r"\[[1-9]\d*, [1-9]\d*\], candidates [1-9]\d*, contacts 0, longest 0",
+        "Swept intervals ": r"Swept intervals 5999, pairs [1-9]\d*, candidates \d+",
+        "Interpolated part contacts ": r"Interpolated part contacts 0",
         "Junction frames ": r"Junction frames 6000, contacts 0",
         "Rigid booth contact frames ": r"Rigid booth contact frames 0",
         "Boarding vehicle-frames ": r"Boarding vehicle-frames [1-9]\d*, contacts 0",
@@ -36,7 +38,7 @@ def check_pilot(console):
     seen = set()
     for raw in console:
         line = raw.decode(errors="replace").strip()
-        if line.startswith(("ROAD_HIT|", "CONTACT|")):
+        if line.startswith(("ROAD_HIT|", "CONTACT|", "INTERPOLATED|")):
             raise ValueError(f"Combined pilot contact: {line}")
         for label, pattern in expected.items():
             if line.startswith(label):
