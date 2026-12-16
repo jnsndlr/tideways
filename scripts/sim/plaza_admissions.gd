@@ -320,7 +320,7 @@ func start_arrival(
 			# Only the town street can fold. Keep every point of the assigned lot turn.
 			route = StreetTurn.trim(path.slice(0, -2)) + path.slice(-2)
 		else:
-			route = StreetTurn.trim_fold(path)
+			route = StreetTurn.trim(path) if town.trial_opposing_gap else StreetTurn.trim_fold(path)
 		if route != path and not wait:
 			delay = StreetTurn.allowance(path, route, car)
 	car.drive(route, on_arrive, delay)
