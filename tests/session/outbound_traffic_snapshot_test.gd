@@ -56,6 +56,7 @@ func _run() -> void:
 		_exit_bend(fps)
 		_exit_bend(fps, true)
 		_madrona_exit(fps)
+		_madrona_camper(fps)
 	finish()
 
 
@@ -429,3 +430,81 @@ func _madrona_exit(fps: int) -> void:
 		check(sedan.path.is_empty(), "Sedan finishes after the van clears")
 	live.free()
 	fresh.free()
+
+
+## With the Lumber Bay spacing pilot the camper meets a departing van
+## trailer on the inside of the Madrona bend, seed 777 at frame 2660.
+func _madrona_camper(fps: int) -> void:
+	var live := _world()
+	var fresh := _world()
+	var town := live.ferries[0].here().town
+	var truck := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_van", 0)
+	truck.position = Vector3(-1549.129, 4.029, -320.678)
+	truck.rotation.y = atan2(-.546154, -1.135481)
+	truck.path = PackedVector3Array(
+		[
+			Vector3(-1549.237, 4.031, -320.903),
+			Vector3(-1549.714, 4.042, -321.571),
+			Vector3(-1550.276, 4.054, -322.093),
+			Vector3(-1550.923, 4.068, -322.469),
+			Vector3(-1551.655, 4.084, -322.699),
+			Vector3(-1552.471, 4.103, -322.782),
+			Vector3(-1553.373, 4.123, -322.719),
+			Vector3(-1556.587, 4.257, -321.976),
+			Vector3(-1559.621, 4.511, -320.697),
+			Vector3(-1595.869, 8.374, -301.647)
+		]
+	)
+	truck.road_traffic = live.road_traffic
+	truck.dest = town.id
+	for sim in [live, fresh]:
+		_empty_queues(sim)
+		var site: MapData.Town = sim.map.town_by_key(town.key)
+		site.trial_merge = true
+		site.trial_bend_following = true
+		site.trial_opposing_gap = true
+	truck.approach(town)
+	truck.resume_drive(truck.finish_road_exit)
+	live.traffic.add_child(truck)
+	truck.straighten()
+	var camper := _approaching_camper(live, town)
+	var start := truck.position
+	truck.advance_service(4. / fps)
+	check(truck.position.is_equal_approx(start), "Wait before sweeping across the camper")
+	var rows: Array = OutboundTrafficSnapshot.capture(live)
+	var ok := OutboundTrafficSnapshot.restore(rows, fresh, VehicleFactory.from_parts)
+	check(ok, "Continue while yielding at the Madrona bend")
+	if ok:
+		var resumed: Vehicle = _active_cars(fresh)[0]
+		var approaching := _approaching_camper(fresh, fresh.map.town_by_key(town.key))
+		for tick in int(fps * .95):
+			for car: Vehicle in [truck, camper, resumed, approaching]:
+				if not car.path.is_empty():
+					car.advance_service(4. / fps)
+			check(
+				truck.position.is_equal_approx(resumed.position),
+				"Continue preserves trailer clearance"
+			)
+			check(not Samples.surfaces_intersect(truck, camper), "Camper clears the trailer")
+		check(truck.position.x < -1560., "Truck completes turn after camper passes")
+	live.free()
+	fresh.free()
+
+
+func _approaching_camper(sim: Simulation, town: MapData.Town) -> Vehicle:
+	var car := VehicleFactory.from_parts(false, "van_camper", 0)
+	car.road_traffic = sim.road_traffic
+	car.position = Vector3(-1588.552, 7.832, -300.07)
+	car.rotation.y = atan2(1.115351, -.586167)
+	car.path = PackedVector3Array(
+		[
+			Vector3(-1554.445, 4.198, -317.995),
+			Vector3(-1553.5, 4.05, -318.36),
+			Vector3(-1551.496, 3.986, -313.784),
+			Vector3(-1530.658, 4.369, -260.567)
+		]
+	)
+	car.approach(town, true)
+	car.entering_lot = true
+	sim.traffic.add_child(car)
+	return car
