@@ -2,6 +2,7 @@ extends "res://tests/rule_test_case.gd"
 ## Seed 123. Exercise both conflicts and the SUV already crossing ahead
 ## of the pickup. Recreate four frames of lead-in from each recorded pose.
 const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+const Sweep = preload("res://tests/traffic/junction_sweep.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
@@ -14,6 +15,7 @@ func _initialize() -> void:
 func run() -> void:
 	seed(123)
 	_uphill_connector()
+	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
@@ -24,6 +26,7 @@ func run() -> void:
 		if t.name == "Lumber Bay":
 			lumber = true
 			_lumber(t)
+			_folded_bend(t)
 		else:
 			check(not t.trial_inbound_merge, "Lumber pilot confined to one terminal")
 		if t.name != "Bramble Bay":
@@ -131,6 +134,45 @@ func exercise(
 	)
 	check(outgoing.position.x > -370 and incoming.position.x < -380, label + " both clear")
 	frame.free()
+
+
+func _check_shared_approach() -> void:
+	var car := Vehicle.new()
+	var leader := Vehicle.new()
+	car.length = 5.
+	leader.length = 7.
+	var turn := Vector3.RIGHT * Vehicle.TURN_RADIUS
+	car.path = PackedVector3Array([Vector3.ZERO, turn, turn + Vector3.BACK])
+	leader.path = PackedVector3Array([turn])
+	car.position = -turn
+	leader.position = turn
+	check(
+		Vehicle.StreetPriority.approaching_turn(car, leader, Vector3.RIGHT, Vector3.LEFT),
+		"Yield at the approach boundary"
+	)
+	check(
+		not Vehicle.StreetPriority.approaching_turn(car, leader, Vector3.LEFT, Vector3.LEFT),
+		"Ignore a bend behind the driver"
+	)
+	check(
+		Vehicle.StreetPriority.approaching_shared_bend(car, leader, Vector3.RIGHT, Vector3.LEFT),
+		"Recognize a returning leader"
+	)
+	check(
+		not Vehicle.StreetPriority.approaching_shared_bend(
+			car, leader, Vector3.RIGHT, Vector3.RIGHT
+		),
+		"Same direction uses following distance"
+	)
+	leader.path = PackedVector3Array([turn + Vector3.UP])
+	check(
+		not Vehicle.StreetPriority.approaching_shared_bend(
+			car, leader, Vector3.RIGHT, Vector3.LEFT
+		),
+		"Nearby but separate waypoints"
+	)
+	car.free()
+	leader.free()
 
 
 ## Start at frames 805 and 1141. The main street pickup leads in the first
@@ -371,6 +413,8 @@ func _northpoint(region: MapData) -> void:
 			for swap in [true, false]:
 				for van in [true, false]:
 					_northpoint_merge(town, admissions, rate, swap, van)
+		for reverse in [false, true]:
+			_parking_clearance(town, reverse)
 		var probe := VehicleFactory.from_parts(false, "sedan_ev", 0)
 		root.add_child(probe)
 		for index in admissions.paths.size():
@@ -500,11 +544,17 @@ func _sunset_turn(
 	frame.add_child(left)
 	frame.add_child(right)
 	var hits := 0
-	for tick in int(fps * .7):
-		for car: Vehicle in [left, right] if reverse else [right, left]:
-			car.advance_service(4. / fps)
+	var sweep := Sweep.new()
+	sweep.check_meshes = true
+	var cars: Array[Vehicle] = [left, right]
+	for tick in range(int(fps * .7) + 1):
+		if tick > 0:
+			for car: Vehicle in [left, right] if reverse else [right, left]:
+				car.advance_service(4. / fps)
+		sweep.inspect(tick, cars, func(_p): return "Sunset Point", func(v): return v.model)
 		if Samples.surfaces_intersect(left, right):
 			hits += 1
+	check(sweep.pairs > 0 and sweep.contacts == 0, "Sunset Point clear between ticks")
 	check(hits == 0, "Sunset Point %s merge at %d FPS, reverse %s" % [left.model, fps, reverse])
 	check(minf(left.position.z, right.position.z) > -1340, "Both drivers clear the merge")
 	frame.free()
@@ -691,5 +741,67 @@ func _uphill_connector() -> void:
 	check(
 		is_inf(Vehicle.StreetPriority.connector_room(tanker, rig)),
 		"Let a committed driver clear the connector"
+	)
+	frame.free()
+
+
+## The uphill sedan used to double back between two sub-metre street links.
+func _folded_bend(town: MapData.Town) -> void:
+	const Turn = preload("res://scripts/sim/street_turn.gd")
+	var admissions := Admissions.new()
+	var exits: Array[PackedVector3Array] = []
+	admissions.refresh(town, exits)
+	check(town.trial_trim_fold, "Lumber pilot enables short loop correction")
+	var original := admissions.paths[0]
+	var corrected := Turn.trim_fold(original)
+	check(corrected.size() == original.size() - 2, "Remove two reversing links")
+	check(corrected[0] == original[0] and corrected[-1] == original[-1], "Same origin and booth")
+	check(Turn.trim_fold(corrected) == corrected, "No second correction")
+	var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	car.position = original[0]
+	var allowance := Turn.allowance(original, corrected, car)
+	check(allowance > 0. and allowance < .25, "Short wait for the removed turn")
+	var seen := false
+	for i in range(1, corrected.size() - 1):
+		if corrected[i].distance_to(Vector3(-399.59, 13.06, 1582.97)) < .1:
+			seen = true
+			var a := corrected[i] - corrected[i - 1]
+			var b := corrected[i + 1] - corrected[i]
+			check(a.normalized().dot(b.normalized()) > -.2, "No reversal on the uphill approach")
+	check(seen, "Exercise the frame 5432 bend")
+	car.free()
+
+
+## Northpoint, tick 594. A step truck has just begun parking across the SUV's lane.
+func _parking_clearance(town: MapData.Town, reverse: bool) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var truck := VehicleFactory.from_parts(true, "truck_step", 0)
+	var suv := VehicleFactory.from_parts(false, "suv_luxury", 0)
+	var cars: Array[Vehicle] = [truck, suv]
+	if reverse:
+		cars.reverse()
+	truck.position = Vector3(-1988.275, 3.6, 309.9521)
+	truck.rotation.y = atan2(-.06706, .997749)
+	truck.park_in_lane(Vector3(-1990.168, 3.6, 338.1219), truck.rotation.y)
+	suv.position = Vector3(-1994.695, 3.6, 305.8406)
+	suv.rotation.y = atan2(.990302, .138931)
+	suv.drive(PackedVector3Array([Vector3(-1980.912, 3.6, 307.7743)]))
+	suv.approach(town, true)
+	suv.entering_lot = true
+	for car in cars:
+		car.road_traffic = traffic
+		frame.add_child(car)
+	var sweep := Sweep.new()
+	sweep.check_meshes = true
+	for tick in 8:
+		sweep.inspect(tick, cars, func(_p): return "Northpoint", func(v): return v.model)
+		check(not Samples.surfaces_intersect(suv, truck), "SUV clears parking truck")
+		for car in cars:
+			car.advance_service(4. / 30.)
+	check(
+		sweep.contacts == 0 and suv.path.is_empty(),
+		"SUV clears the rear between ticks and proceeds"
 	)
 	frame.free()

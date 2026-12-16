@@ -60,6 +60,36 @@ var _requests: Dictionary[int, Request] = {}
 var _next := 0
 
 
+## Limit a rigid vehicle's last approach to the aisle it is reserving.
+func entry_step(car: Vehicle, step: float, queued: bool) -> float:
+	var turn := car.path[-2] if car.path.size() > 1 else car.position
+	var to_gate := (
+		car.position.distance_to(turn)
+		- car.length * 0.5
+		- car.center_offset
+		- Vehicle.FOLLOW_WIDTH
+		- Vehicle.FOLLOW_GAP
+	)
+	if to_gate > step:
+		return step
+	var frame := car.get_parent_node_3d()
+	var allowed := allows(
+		car.get_instance_id(),
+		frame.to_global(turn),
+		frame.to_global(car.path[-1]),
+		(
+			car.length * .5 + car.center_offset + Vehicle.FOLLOW_GAP
+			if queued and car.path.size() > 1
+			else 0.
+		)
+	)
+	# A vehicle already inside must clear the aisle. Allow a centimetre of
+	# roundoff when a waiting car stops on the line at world coordinates.
+	if allowed or to_gate < -0.01:
+		return step
+	return minf(step, maxf(0.0, to_gate))
+
+
 func allows(car: int, turn: Vector3, destination: Vector3, clearance := 0.) -> bool:
 	if not _requests.has(car):
 		_requests[car] = Request.new(_next, turn, destination)
@@ -258,6 +288,14 @@ static func committed_turn(
 	if absf(heading.dot(forward)) > .55 or (nose - front).dot(side) * forward.dot(side) < 0.:
 		return INF
 	var ahead := (pin - front).dot(heading)
+	# As the hitch swings out, the trailer corner can still span our
+	# bumper between two clear poses. Wait until the hitch passes it.
+	if (
+		ahead > 0.
+		and ahead < Vehicle.FOLLOW_GAP
+		and absf((pin - front).dot(side)) < 2. * Vehicle.FOLLOW_WIDTH
+	):
+		return 0.
 	if ahead < 1. or minf(crossing_room(front, heading, pin, nose, 3.6), trailer_room) >= 30.:
 		return INF
 	return maxf(0., ahead - Vehicle.TURN_RADIUS)
@@ -307,3 +345,48 @@ static func _to_exit(car: Vehicle, frame: Transform3D) -> float:
 			return total + (frame * point).z - Layout.LOT_BACK
 		last = point
 	return INF
+
+
+## Check the nose at the end of the reader curve. A vehicle turning into
+## parking can still sweep across it after releasing its aisle reservation.
+static func reader_limit(car: Vehicle, other: Vehicle, step: float) -> float:
+	if step <= 0.:
+		return step
+	var turn := car.path[-2]
+	var reach := car.length * .5 + car.center_offset
+	var distance := car.position.distance_to(turn)
+	# The rear of a long truck pivots into the approach when it switches
+	# from crossing the aisle to parking. Keep that space until it aligns.
+	if (
+		not other.entering_lot
+		and other.length > Vehicle.StreetPriority.LONG_RIGID
+		and not other.path.is_empty()
+	):
+		var parking := other.position.direction_to(other.path[0])
+		if parking.dot(other.basis.z.normalized()) < Vehicle.SAME_WAY:
+			var rear_point := other.position - parking * (other.length * .5 - other.center_offset)
+			var offset := rear_point - car.position
+			var forward := car.basis.z.normalized()
+			var depth := offset.dot(forward)
+			if depth > 0. and absf(offset.dot(forward.cross(Vector3.UP))) < Vehicle.FOLLOW_WIDTH:
+				return minf(step, maxf(0., depth - reach - Vehicle.FOLLOW_GAP))
+	if distance >= Vehicle.TURN_RADIUS or distance > step + reach:
+		return step
+	var axis := turn.direction_to(car.path[-1])
+	var nose := turn + axis * reach
+	var heading := other.basis.z.normalized()
+	var relative := other.position - nose
+	var along := relative.dot(heading)
+	if along < 0. or absf(relative.dot(heading.cross(Vector3.UP))) > Vehicle.FOLLOW_WIDTH:
+		return step
+	var rear := along - other.length * .5
+	if absf(heading.dot(axis)) < Vehicle.SAME_WAY:
+		if distance > reach or rear > Vehicle.FOLLOW_GAP:
+			return step
+	else:
+		# Parallel traffic is already covered by ordinary following. Only
+		# guard a rear corner cutting diagonally across the turning nose.
+		var swing := absf(heading.cross(axis).y) * other.length
+		if rear > 0. or swing < Vehicle.FOLLOW_WIDTH * .25:
+			return step
+	return step * .5

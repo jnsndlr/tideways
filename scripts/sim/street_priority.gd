@@ -283,7 +283,22 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	if fwd.dot(other_fwd) < 0. and not car.model.is_empty():
 		var width: float = VehicleData.VARIANTS[car.model].size.x * car.scale.x
 		margin += (Vector2(car.length, width).length() - car.length) * .5
-	if other.length >= LONG_RIGID and fwd.dot(other_fwd) < 0.:
+		if (
+			other.length > Vehicle.TURN_RADIUS
+			and car.length > Vehicle.TURN_RADIUS
+			and not other.model.is_empty()
+		):
+			var adjacent: float = VehicleData.VARIANTS[other.model].size.x * other.scale.x
+			margin += adjacent * .5
+		if car.trial_opposing_gap:
+			margin += Vehicle.FOLLOW_GAP
+	# Once the truck straightens across the approach its normal body clearance
+	# is enough. Reserving another half-length can hold a follower past boarding.
+	if (
+		other.length >= LONG_RIGID
+		and fwd.dot(other_fwd) < 0.
+		and (not car.trial_turn_clearance or _turns_across(other, other_fwd))
+	):
 		# Leave space for the opposing cab to swing across the lane before the truck turns.
 		margin += other.length * .5
 	return _path_room(car, other.position, other.length * .5 + margin)
@@ -335,6 +350,19 @@ static func _remaining(car: Vehicle) -> float:
 	return remaining
 
 
+## A long body swings its tail into the opposing lane as it turns.
+## Let a car already alongside clear the rear before steering across.
+static func wait_for_passing_car(
+	truck: Vehicle, car: Vehicle, forward: Vector3, heading: Vector3
+) -> bool:
+	if truck.trailer or car.trailer or truck.length <= LONG_RIGID or forward.dot(heading) >= -.85:
+		return false
+	var offset := car.global_position - truck.global_position
+	if offset.length_squared() >= truck.length * truck.length or absf(offset.y) > MAX_RISE:
+		return false
+	return offset.dot(forward) > -truck.length * .5 and _turns_across(truck, forward)
+
+
 static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
 	for point in truck.path:
 		var delta := point - truck.position
@@ -371,10 +399,32 @@ static func follow_room(car: Vehicle, other: Vehicle) -> float:
 	return INF
 
 
-## Keep a shorter departure off the swinging rear of an unrelated rigid truck.
-## The original Tern pilot uses a fixed allowance for trucks over two turn radii.
-static func exit_width(car: Vehicle, other: Vehicle) -> float:
-	if car.trailer or other.trailer or car.length >= other.length:
+## When two cars leave different lanes, the one farther from the turn yields.
+## Preserve the existing priority for long trucks and articulated rigs.
+static func exit_width(car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3) -> float:
+	if car.trailer or other.trailer:
+		return 0.
+	# The shorter exit can end alongside a turn taken by a different convoy.
+	# Let the turning vehicle clear the final approach before driving past.
+	if (
+		car.bend_site
+		and car.bend_site == other.bend_site
+		and not car.path.is_empty()
+		and car.position.distance_to(car.path[-1]) < LOOK_AHEAD
+		and absf(forward.dot(heading)) < .55
+		and (other.position - car.position).dot(forward) > 0.
+	):
+		return Vehicle.FOLLOW_WIDTH + 1.
+	if (
+		car.exit_site
+		and car.exit_site == other.exit_site
+		and maxf(car.length, other.length) < LONG_RIGID
+		and absf(forward.dot(heading)) < .55
+	):
+		var offset := other.position - car.position
+		if offset.dot(forward) > maxf(0., -offset.dot(heading)):
+			return Vehicle.FOLLOW_WIDTH + 1.
+	if car.length >= other.length:
 		return 0.
 	if car.exit_site and car.exit_site == other.exit_site and other.length >= LONG_RIGID:
 		if not other.model.is_empty():
@@ -391,16 +441,31 @@ static func exit_width(car: Vehicle, other: Vehicle) -> float:
 static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 	# Allow for both bodies and the sweep of their corners through the turn.
 	const SWEEP := 3.5
-	if not car.exit_site or not car.exit_site.trial_inbound_merge:
+	if not car.bend_site and (not car.exit_site or not car.exit_site.trial_inbound_merge):
 		return INF
+	if (
+		car.bend_site
+		and car.trailer
+		and other.trial_opposing_gap
+		and car.road_site == other.road_site
+	):
+		return 0. if _wait_before_turn(car, other) else INF
 	if car.trailer or other.trailer or car.road_site != other.road_site:
 		return INF
 	var offset := other.position - car.position
 	if offset.length_squared() > 4 * LOOK_AHEAD * LOOK_AHEAD or absf(offset.y) > MAX_RISE:
 		return INF
-	var plan := car.exit_site.street_plan
-	if not plan or not _near_crossing(plan, car.position):
+	var plan := (car.bend_site if car.bend_site else car.exit_site).street_plan
+	var near_lane := (
+		car.bend_site
+		and not other.path.is_empty()
+		and (other.path.size() == 1 or other.position.distance_to(other.path[-2]) <= LOOK_AHEAD)
+	)
+	if not plan or (not _near_crossing(plan, car.position) and not near_lane):
 		return INF
+	# The box truck's corners sweep beyond the centre line of its lane.
+	var wide := car.bend_site != null and car.length >= LONG_RIGID
+	var reach := Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP if wide else SWEEP
 	var start := car.position
 	var travelled := 0.
 	for point in car.path:
@@ -408,12 +473,21 @@ static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 		var distance := 0.
 		for to in other.path:
 			var near := Geometry3D.get_closest_points_between_segments(start, point, from, to)
-			if near[0].distance_squared_to(near[1]) < SWEEP * SWEEP:
+			if near[0].distance_squared_to(near[1]) < reach * reach:
 				var here := travelled + start.distance_to(near[0])
 				var there := distance + from.distance_to(near[1])
 				var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_GAP
+				var at_square := (
+					car.bend_site
+					and not car.bend_site.road_main_a.is_empty()
+					and car.position.distance_to(car.bend_site.road_main_a[-1]) < LOOK_AHEAD
+				)
+				if at_square or wide:
+					gap += Vehicle.FOLLOW_GAP
 				if here > car.length * .5 and there <= here + gap:
 					var stop := car.length * .5 + Vehicle.FOLLOW_GAP + Vehicle.FOLLOW_WIDTH
+					if at_square:
+						stop += Vehicle.FOLLOW_GAP
 					return maxf(0., here - stop)
 				return INF
 			distance += from.distance_to(to)
@@ -542,3 +616,85 @@ static func _returns_after_bend(path: PackedVector3Array, i: int, forward: Vecto
 		if previous.distance_to(path[j]) > 2. and previous.direction_to(path[j]).dot(forward) > .95:
 			return true
 	return false
+
+
+## A vehicle turning across its follower can leave the forward bumper check.
+## Prevent body overlap without increasing the usual straight-road gap.
+static func bend_gap(car: Vehicle, ahead: Vehicle, forward: Vector3, heading: Vector3) -> float:
+	if car.trailer or ahead.trailer or forward.dot(heading) >= Vehicle.SAME_WAY:
+		return INF
+	var gap := (car.length + ahead.length) * .5
+	# Leave space for the outside corner of the leader as its rear swings across.
+	if car.bend_site and car.bend_site.trial_ticket_curve:
+		gap += Vehicle.FOLLOW_GAP * .5
+	return maxf(0., car.position.distance_to(ahead.position) - gap)
+
+
+## Before committing a trailer to a tight bend, let oncoming traffic clear
+## the inside lane. Look along the departing road, not behind the tractor.
+static func _wait_before_turn(rig: Vehicle, incoming: Vehicle) -> bool:
+	const APPROACH := 55.
+	const CORNER := 10.
+	if incoming.trailer or rig.path.size() < 2 or rig.position.distance_to(rig.path[0]) >= CORNER:
+		return false
+	var forward := rig.basis.z.normalized()
+	var turn := rig.path[0]
+	var offset := incoming.position - turn
+	var along := offset.dot(forward)
+	if along <= -8. or along >= 2. * CORNER or offset.length() >= APPROACH:
+		return false
+	for point in rig.path:
+		var direction := point - turn
+		if direction.length() < CORNER:
+			continue
+		return (
+			direction.normalized().dot(forward) < .5
+			# The opposite turn sweeps away from the oncoming lane.
+			and forward.cross(direction).y > 0.
+			and offset.dot(direction) > 0.
+			and _path_room(incoming, turn, CORNER * .5) < APPROACH
+		)
+	return false
+
+
+## Booth routes can round the same bend with different waypoints. Only
+## the car on the straight yields. A longer vehicle can swing back across
+## its approach even before the two centerlines meet.
+static func approaching_turn(
+	car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3
+) -> bool:
+	var approach := car.path[1] - car.path[0]
+	if (
+		approach.length() < Vehicle.TURN_RADIUS
+		or approach.normalized().dot(forward) < Vehicle.SAME_WAY
+	):
+		return false
+	var remaining := car.position.distance_to(car.path[0])
+	if remaining > Vehicle.TURN_RADIUS:
+		return false
+	var distance := car.path[1].distance_to(other.position)
+	if (
+		distance < Vehicle.FOLLOW_WIDTH
+		and other.path[0].distance_to(other.position) > Vehicle.TURN_RADIUS
+	):
+		return true
+	if other.length > Vehicle.TURN_RADIUS * 2.0 and remaining < Vehicle.FOLLOW_GAP:
+		return distance <= other.length
+	return (
+		distance <= Vehicle.TURN_RADIUS and other.length > car.length and forward.dot(heading) < 0.0
+	)
+
+
+## Different booth destinations change the remaining waypoint count.
+## Look for the leader doubling back over the end of our next straight,
+## while we still have space to yield before the rounded part of the turn.
+static func approaching_shared_bend(
+	car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3
+) -> bool:
+	return (
+		forward.dot(heading) < 0.0
+		and car.position.distance_to(car.path[0]) <= Vehicle.TURN_RADIUS
+		and car.path[0].distance_to(car.path[1]) >= Vehicle.TURN_RADIUS
+		and car.path[1].distance_to(other.path[0]) <= Vehicle.TURN_RADIUS
+		and car.path.find(other.path[0], 1) > 0
+	)
