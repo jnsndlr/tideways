@@ -383,10 +383,11 @@ static func junction(
 				away
 			)
 			s += seg
-	# Negative UV2.x fades tracks from rim (-2) to hub (-1). UV2.y measures across
+	# UV2.x above 1 keeps junctions distinct from the negative apron fade.
+	# Tracks fade from rim (3) to hub (2). UV2.y measures across
 	# each road mouth. At the corners both ends are on the same verge.
-	var hub := Vector2(-1., 0.) if not openings.is_empty() else none
-	var edge := Vector2(-2., asphalt) if not openings.is_empty() else none
+	var hub := Vector2(2., 0.) if not openings.is_empty() else none
+	var edge := Vector2(3., asphalt) if not openings.is_empty() else none
 	for i in rim.size():
 		# The street key stays constant across the triangle even at the hub.
 		var arm := Vector2(0., openings.get(i, 0))
@@ -399,7 +400,7 @@ static func junction(
 			arm,
 			arm,
 			hub,
-			Vector2(-2., -asphalt) if i in openings else edge,
+			Vector2(3., -asphalt) if i in openings else edge,
 			edge,
 			col,
 			Vector3.UP

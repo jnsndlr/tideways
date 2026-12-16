@@ -43,8 +43,9 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 	float x = uv.x;
 	float ax = abs(x);
 	float s = uv.y;
-	float show = clamp(uv2.x, 0.0, 1.0);
-	bool junction = uv2.x < 0.0;
+	// Pilot junctions use 2..3. Negative values belong to the terminal apron.
+	bool junction = uv2.x > 1.5;
+	float show = junction ? 0.0 : clamp(uv2.x, 0.0, 1.0);
 	int style = junction ? 0 : int(round(uv2.y));
 	vec2 p = wp.xz;
 	emit = vec3(0.0);
@@ -53,12 +54,12 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 		// Unpaved: a dirt track with two worn ruts and grass up the middle, or packed
 		// gravel; both narrower than tarmac and fraying into the grass at the sides.
 		// At an unmarked pilot junction the wheel tracks blend into a shared clearing.
-		float tracks = junction ? smoothstep(1.45, 2.0, -uv2.x) : 1.0;
+		float tracks = junction ? smoothstep(2.45, 3.0, uv2.x) : 1.0;
 		if (junction) {
 			// UV.y is the one-based street index at an opening, zero on corners.
 			int arm = int(round(s)) - 1;
 			bool closed = arm >= 0 && arm < 31 && (hidden_arms & (1 << clamp(arm, 0, 30))) != 0;
-			ax = closed ? (-uv2.x - 1.0) * RD_ASPHALT_HALF : abs(uv2.y);
+			ax = closed ? (uv2.x - 2.0) * RD_ASPHALT_HALF : abs(uv2.y);
 			if (closed) { tracks = 0.0; }
 		}
 		float g_grain = gd_octave(p, 2.6, mpp) + 0.7 * gd_octave(p, 6.5, mpp);
