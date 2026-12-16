@@ -440,6 +440,16 @@ func _room_ahead() -> float:
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
+		if (
+			plaza
+			and plaza.trial_bend_following
+			and entering_lot
+			and path.size() == 1
+			and not is_nan(o._parking_yaw)
+			and not trailer
+			and not o.trailer
+		):
+			room = minf(room, _crossing_room(o._g_tail, o._g_front))
 		# Parking clears the rig's approach state before its trailer is clear.
 		if (
 			plaza
@@ -471,7 +481,7 @@ func _room_ahead() -> float:
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
 			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
 				room = minf(room, _trailer_clearance(o))
-			var width := StreetPriority.exit_width(self, o)
+			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		if exit_site and o.entering_lot and is_leaving_terminal():
@@ -693,9 +703,10 @@ func _approaching_shared_bend(other: Vehicle) -> bool:
 	)
 
 
-## A long truck rounds a wider arc than a car. Its side can still block
-## a departing follower after its tail leaves the follower's lane.
+## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
+	if exit_site and exit_site == leader.exit_site and is_leaving_terminal():
+		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
 		return _g_fwd.dot(leader._g_fwd) < .95
 	return (
@@ -738,6 +749,13 @@ func _booth_room(crossing: Vehicle) -> float:
 	# Only the component of the rear bumper across the approach
 	# can still block the opposing turn after its centre clears.
 	var width := FOLLOW_WIDTH
+	if (
+		not plaza
+		and trial_merge
+		and crossing.trial_merge
+		and crossing.length > StreetPriority.LONG_RIGID
+	):
+		width += 1.
 	if plaza and crossing.plaza == plaza and opposing and not crossing.model.is_empty():
 		var size: Vector3 = VehicleData.VARIANTS[crossing.model].size
 		width += size.x * crossing.scale.x * .5 * absf(_g_fwd.dot(crossing._g_fwd))

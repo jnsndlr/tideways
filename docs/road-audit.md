@@ -175,7 +175,9 @@ This matches the moving traffic check's 150 samples every five frames.
 ### Combined pilot and service replay
 
 Run `python3 tools/check_road_traffic.py --combined-pilot` to fail on a road
-contact anywhere in the 6,000-frame seed 123 scan. At the monitored Northpoint
+contact anywhere in the 6,000-frame seed 123 scan. The pilot also checks moving road pairs between frames outside the
+junction windows. Missing pair coverage or a ROAD_BETWEEN hit fails the run.
+At the monitored Northpoint
 and Bramble Bay junctions the combined run also checks 5,999 consecutive
 intervals. If moving boxes could overlap, it samples mesh triangles at 63
 evenly spaced interior times using interpolated part transforms. A SWEEP
