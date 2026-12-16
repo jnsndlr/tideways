@@ -22,6 +22,23 @@ def audit():
 
 
 class RoadLayouts(unittest.TestCase):
+    def test_duplicate_coverage(self):
+        rows = audit()
+        for row in (rows[0], rows[1], rows[-1]):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "Duplicate"):
+                read([row, *rows])
+
+    def test_invalid_reader_inventory(self):
+        for readers in ("[]", "[0, 0]", "[NaN]", "[false]", '"none"'):
+            with self.subTest(readers=readers), self.assertRaisesRegex(ValueError, "READERS"):
+                read([row.replace("[0]", readers) for row in audit()])
+
+    def test_invalid_surface_counts(self):
+        for counts in ('"road": 5, "gap": -1', '"road": 4.0', '"road": 4, "gap": false',
+                       '"road": 3, "road": 4'):
+            with self.subTest(counts=counts), self.assertRaisesRegex(ValueError, "sample"):
+                read([row.replace('"road": 4', counts) for row in audit()])
+
     def test_missing_coverage(self):
         for row in audit():
             with self.subTest(row=row), self.assertRaises(ValueError):
