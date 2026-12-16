@@ -290,6 +290,8 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 		):
 			var adjacent: float = VehicleData.VARIANTS[other.model].size.x * other.scale.x
 			margin += adjacent * .5
+		if car.trial_opposing_gap:
+			margin += Vehicle.FOLLOW_GAP
 	# Once the truck straightens across the approach its normal body clearance
 	# is enough. Reserving another half-length can hold a follower past boarding.
 	if (

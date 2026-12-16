@@ -108,6 +108,7 @@ class Town:
 	var trial_exit_bends := false
 	var trial_inbound_merge := false
 	var trial_turn_clearance := false
+	var trial_opposing_gap := false
 	var trial_bend_following := false
 	var trial_street_entry := false
 	var trial_trim_approach := false
