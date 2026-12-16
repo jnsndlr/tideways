@@ -1,4 +1,5 @@
 extends "res://tests/support/company_snapshot_case.gd"
+const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
 
 
 func _initialize() -> void:
@@ -54,6 +55,7 @@ func _run() -> void:
 	for fps in [30, 60]:
 		_exit_bend(fps)
 		_exit_bend(fps, true)
+		_madrona_exit(fps)
 	finish()
 
 
@@ -312,9 +314,7 @@ func _exit_bend(fps: int, articulated := false) -> void:
 					original.position.is_equal_approx(copy[i].position),
 					"Same clearance after Continue"
 				)
-			if preload("res://tests/traffic/vehicle_contact_samples.gd").surfaces_intersect(
-				copy[0], copy[1]
-			):
+			if Samples.surfaces_intersect(copy[0], copy[1]):
 				hits += 1
 		check(hits == 0, "Keep %s clear of %s" % [car.model, truck.model])
 		check(
@@ -362,3 +362,70 @@ func _lumber_bend(truck: Vehicle, car: Vehicle) -> void:
 		)
 		+ truck.path
 	)
+
+
+## Seed 777, frame 2753. The sedan's destination is beside another convoy's turn.
+func _madrona_exit(fps: int) -> void:
+	var live := _world()
+	var fresh := _world()
+	var town := live.ferries[0].here().town
+	for sim in [live, fresh]:
+		_empty_queues(sim)
+		var site: MapData.Town = sim.map.town_by_key(town.key)
+		site.trial_merge = true
+		site.trial_bend_following = true
+	var van := VehicleFactory.from_parts(false, "van_hightop", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_modern", 0)
+	van.position = Vector3(-1514.387, 9.878613, -140.9103)
+	van.rotation.y = atan2(-1.216263, .329097)
+	van.path = PackedVector3Array(
+		[
+			Vector3(-1514.865, 9.908037, -140.7809),
+			Vector3(-1515.904, 9.994888, -140.3281),
+			Vector3(-1519.997, 10.38604, -138.1772),
+			Vector3(-1537.008, 11.47033, -129.2372),
+			Vector3(-1547.214, 11.93858, -123.8732)
+		]
+	)
+	sedan.position = Vector3(-1516.236, 9.189221, -148.0316)
+	sedan.rotation.y = atan2(.496558, 1.158029)
+	sedan.path = PackedVector3Array(
+		[
+			Vector3(-1514.923, 9.48627, -144.9687),
+			Vector3(-1514.146, 9.632584, -143.1665),
+			Vector3(-1513.362, 9.721998, -141.364),
+			Vector3(-1512.574, 9.782963, -139.5612)
+		]
+	)
+	for driver: Vehicle in [van, sedan]:
+		driver.road_traffic = live.road_traffic
+		driver.dest = town.id
+		driver.approach(town)
+		driver.resume_drive(driver.finish_road_exit)
+		live.traffic.add_child(driver)
+	var saved: Array = OutboundTrafficSnapshot.capture(live)
+	var ok := OutboundTrafficSnapshot.restore(saved, fresh, VehicleFactory.from_parts)
+	check(ok, "Continue before the van turns")
+	if ok:
+		var copy := _active_cars(fresh)
+		check(copy[1].bend_site == fresh.map.town_by_key(town.key), "Restore Madrona street rules")
+		var sweep := preload("res://tests/traffic/junction_sweep.gd").new()
+		sweep.check_meshes = true
+		for tick in range(1 + int(fps * .2)):
+			if tick > 0:
+				for i in 2:
+					var original: Vehicle = [van, sedan][i]
+					original.advance_service(4. / fps)
+					copy[i].advance_service(4. / fps)
+					check(
+						original.position.is_equal_approx(copy[i].position),
+						"Same turn after Continue"
+					)
+			sweep.inspect(tick, copy, func(_p): return "Madrona", func(v): return v.model)
+			check(not Samples.surfaces_intersect(copy[0], copy[1]), "Sedan clears van")
+			if sedan.path.is_empty():
+				break
+		check(sweep.pairs > 0 and sweep.contacts == 0, "Clear between frames")
+		check(sedan.path.is_empty(), "Sedan finishes after the van clears")
+	live.free()
+	fresh.free()

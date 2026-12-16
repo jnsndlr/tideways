@@ -31,6 +31,7 @@ var plaza: RefCounted
 var trial_merge := false
 var trial_turn_clearance := false
 var trial_opposing_gap := false
+var bend_site: MapData.Town
 var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
@@ -211,6 +212,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
 	)
 	trial_turn_clearance = inbound and site.trial_turn_clearance
+	bend_site = site if not inbound and site.trial_bend_following and site.trial_merge else null
 	trial_opposing_gap = inbound and site.trial_opposing_gap
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
@@ -225,6 +227,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	_parking_yaw = NAN
 	trial_turn_clearance = false
 	trial_opposing_gap = false
+	bend_site = null
 	trial_merge = false
 	_timed_turn = false
 	exit_site = null
@@ -490,7 +493,7 @@ func _room_ahead() -> float:
 			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
-		if exit_site and o.entering_lot and is_leaving_terminal():
+		if (bend_site or exit_site) and o.entering_lot and is_leaving_terminal():
 			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
@@ -711,7 +714,7 @@ func _approaching_shared_bend(other: Vehicle) -> bool:
 
 ## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
-	if exit_site and exit_site == leader.exit_site and is_leaving_terminal():
+	if (bend_site or (exit_site and exit_site == leader.exit_site)) and is_leaving_terminal():
 		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
 		return _g_fwd.dot(leader._g_fwd) < .95

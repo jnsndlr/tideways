@@ -400,6 +400,17 @@ static func follow_room(car: Vehicle, other: Vehicle) -> float:
 static func exit_width(car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3) -> float:
 	if car.trailer or other.trailer:
 		return 0.
+	# The shorter exit can end alongside a turn taken by a different convoy.
+	# Let the turning vehicle clear the final approach before driving past.
+	if (
+		car.bend_site
+		and car.bend_site == other.bend_site
+		and not car.path.is_empty()
+		and car.position.distance_to(car.path[-1]) < LOOK_AHEAD
+		and absf(forward.dot(heading)) < .55
+		and (other.position - car.position).dot(forward) > 0.
+	):
+		return Vehicle.FOLLOW_WIDTH + 1.
 	if (
 		car.exit_site
 		and car.exit_site == other.exit_site
@@ -426,15 +437,20 @@ static func exit_width(car: Vehicle, other: Vehicle, forward: Vector3, heading: 
 static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 	# Allow for both bodies and the sweep of their corners through the turn.
 	const SWEEP := 3.5
-	if not car.exit_site or not car.exit_site.trial_inbound_merge:
+	if not car.bend_site and (not car.exit_site or not car.exit_site.trial_inbound_merge):
 		return INF
 	if car.trailer or other.trailer or car.road_site != other.road_site:
 		return INF
 	var offset := other.position - car.position
 	if offset.length_squared() > 4 * LOOK_AHEAD * LOOK_AHEAD or absf(offset.y) > MAX_RISE:
 		return INF
-	var plan := car.exit_site.street_plan
-	if not plan or not _near_crossing(plan, car.position):
+	var plan := (car.bend_site if car.bend_site else car.exit_site).street_plan
+	var near_lane := (
+		car.bend_site
+		and not other.path.is_empty()
+		and (other.path.size() == 1 or other.position.distance_to(other.path[-2]) <= LOOK_AHEAD)
+	)
+	if not plan or (not _near_crossing(plan, car.position) and not near_lane):
 		return INF
 	var start := car.position
 	var travelled := 0.
@@ -447,8 +463,17 @@ static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 				var here := travelled + start.distance_to(near[0])
 				var there := distance + from.distance_to(near[1])
 				var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_GAP
+				var at_square := (
+					car.bend_site
+					and not car.bend_site.road_main_a.is_empty()
+					and car.position.distance_to(car.bend_site.road_main_a[-1]) < LOOK_AHEAD
+				)
+				if at_square:
+					gap += Vehicle.FOLLOW_GAP
 				if here > car.length * .5 and there <= here + gap:
 					var stop := car.length * .5 + Vehicle.FOLLOW_GAP + Vehicle.FOLLOW_WIDTH
+					if at_square:
+						stop += Vehicle.FOLLOW_GAP
 					return maxf(0., here - stop)
 				return INF
 			distance += from.distance_to(to)
