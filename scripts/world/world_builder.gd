@@ -467,8 +467,8 @@ static func _hash(x: float, z: float) -> float:
 
 func _build_terrain() -> void:
 	_apron_caps.clear()
-	if grade_trial and grounding == null:
-		grounding = Grounding.new()
+	if grade_trial:
+		grounding = grounding if grounding != null else Grounding.new()
 		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
 	for town in map.terminal_towns():
 		if town.exit_connector:
