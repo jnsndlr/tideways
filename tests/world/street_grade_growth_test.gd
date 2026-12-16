@@ -1,0 +1,137 @@
+extends "res://tests/rule_test_case.gd"
+## A hidden arm of the grade pilot opens when the first lot is completed.
+const Street = preload("res://scripts/world/street_view.gd")
+const Trial = preload("res://scripts/world/street_grade_trial.gd")
+
+
+class Fixture:
+	extends WorldBuilder
+
+	var updates: Array[Rect2i] = []
+
+	func refresh_tiles(rect: Rect2i) -> void:
+		updates.append(rect)
+
+
+func _initialize() -> void:
+	_check_lamps()
+	_check_join()
+	var terrain := Terrain.new(123, Terrain.CELL * 8)
+	terrain.h_grid.resize((terrain.n + 1) ** 2)
+	terrain.h_grid.fill(1.0)
+	var town := MapData.Town.new()
+	town.street_plan = StreetPlan.new()
+	var plan := town.street_plan
+	plan.nodes = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 24])
+	plan.edges.append({a = 0, b = 1, pts = plan.nodes, zone = StreetPlan.Zone.OUTER})
+	town.street_lots[0] = 5
+	var builder := Fixture.new(MapData.new(), terrain)
+	builder.grade_trial = Trial.new(Vector2i.ZERO, Vector3.ZERO)
+	builder.grade_trial.street_plan(town, plan)
+	builder.grounding = preload("res://scripts/world/vehicle_grounding.gd").new()
+	builder.terrain_material = ShaderMaterial.new()
+	var road := Street.create(0, 0, _patch(16))
+	var lamp := Node3D.new()
+	lamp.name = "Lamps"
+	road.add_child(lamp)
+	var crossing := MeshInstance3D.new()
+	crossing.mesh = _patch(0)
+	builder.street_nodes[Vector2i.ZERO] = road
+	builder.junction_nodes[Vector2i.ZERO] = [crossing, [0]]
+	var probe := Vector3.RIGHT * 16
+	var surface = builder.grounding.surface
+	builder.refresh_streets(town)
+	check(not road.visible and not crossing.visible and surface.cells.is_empty(), "Hidden road")
+	var planned := builder.grade_trial.lamp_exclusion(
+		town.id, builder.street_nodes, builder.junction_nodes
+	)
+	check(is_finite(planned.height(probe)), "Reserve the hidden arm before placing lamps")
+	check(surface.cells.is_empty(), "The lamp mask cannot support vehicles")
+	town.street_built[0] = 1
+	builder.refresh_streets(town)
+	check(road.visible and crossing.visible and not lamp.visible, "Dirt approach")
+	check(is_finite(surface.height(probe)), "Opened street must support tyres")
+	check(is_finite(surface.height(Vector3.ZERO)), "Opened crossing must support tyres")
+	check(builder.updates.size() == 1, "Refresh local terrain on opening")
+	var triangles := _count(surface.cells)
+	town.street_built[0] = 5
+	builder.refresh_streets(town)
+	check(lamp.visible, "Paving enables lamps")
+	check(_count(surface.cells) == triangles and builder.updates.size() == 1, "No duplicate work")
+	check(terrain.h_grid[0] == 1.0 and plan.edges[0].pts == plan.nodes, "Keep simulation inputs")
+	crossing.free()
+	road.free()
+	finish()
+
+
+func _count(cells: Dictionary) -> int:
+	var count := 0
+	for bucket in cells.values():
+		count += bucket.size()
+	return count
+
+
+func _patch(x: float) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+		[Vector3(x - 4, 0, -4), Vector3(x, 0, 4), Vector3(x + 4, 0, -4)]
+	)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _check_join() -> void:
+	var mesh := MeshBuilder.new()
+	var mouths := PackedVector3Array([Vector3.RIGHT * 8, Vector3.BACK * 8, Vector3.LEFT * 8])
+	var directions := PackedVector3Array([Vector3.RIGHT, Vector3.BACK, Vector3.LEFT])
+	var styles: Array[int] = [1, 1, 1]
+	RoadMesh.junction(
+		mesh,
+		Vector3.ZERO,
+		mouths,
+		directions,
+		styles,
+		RoadMesh.ASPHALT_COLOR,
+		-1,
+		null,
+		RoadMesh.SKIRT,
+		true
+	)
+	var surface := Trial.Surface.new()
+	surface.add(mesh.verts)
+	for mouth in mouths:
+		check(is_zero_approx(surface.height(mouth)), "Flush join at %s" % mouth)
+	var walls := 0
+	for i in mesh.verts.size():
+		if absf(mesh.normals[i].y) < .01:
+			walls += 1
+			check(is_equal_approx(mesh.uvs[i].x, RoadMesh.BANK_U), "Gravel bank")
+	check(walls > 0, "Exercise vertical road faces")
+
+
+func _check_lamps() -> void:
+	var line := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 48])
+	var spot: Vector3 = TownGround.street_lamp_spots(line, Vector3.ZERO)[0][0]
+	var lights := preload("res://scripts/world/street_lights.gd").new(
+		null, func(_a, _b, _s, _k): check(false, "Unexpected perch over a junction")
+	)
+	lights.exclusion = Trial.Surface.new()
+	lights.exclusion.add(
+		PackedVector3Array(
+			[
+				spot + Vector3.LEFT + Vector3.BACK,
+				spot + Vector3.RIGHT + Vector3.BACK,
+				spot + Vector3.FORWARD
+			]
+		)
+	)
+	var node := Node3D.new()
+	var glow := lights.add_lane(node, line, Vector3.ZERO, null)
+	var lamps: MeshInstance3D = node.get_node("Lamps")
+	check(not lamps.mesh or not lamps.mesh.get_surface_count(), "Keep posts off future streets")
+	check(glow == null, "No floating light")
+	if glow:
+		glow.free()
+	node.free()

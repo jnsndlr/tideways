@@ -1,5 +1,6 @@
 extends "res://tests/rule_test_case.gd"
 
+const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
 const TruckCorner = preload("res://scripts/map/truck_corner.gd")
 
 
@@ -45,6 +46,11 @@ func _run() -> void:
 		)
 		_check_grades(town, corner)
 		_check_priority(town, corner.center)
+		for fps in [30, 60]:
+			for truck_first in [true, false]:
+				_tanker_turn(town, fps, truck_first)
+				_truck_merge(town, fps, truck_first, false)
+				_truck_merge(town, fps, truck_first, true)
 		var last := -INF
 		for row: Vector3 in town.plaza.apron.rows:
 			check(row.y < row.z and row.x > last, "ordered positive width pavement")
@@ -144,6 +150,77 @@ func _check_grades(town: MapData.Town, corner: TruckCorner) -> void:
 	check(before == town.street_plan.edges, "visible grades leave driving data unchanged")
 
 
+## Seed 123, uphill roads alone. Replay the two remaining rounded paths
+## from frame 5197 in the terminal frame, before the tanker centre enters.
+func _tanker_turn(town: MapData.Town, fps: int, truck_first: bool) -> void:
+	var world: Transform3D = town.plaza.square_frame.affine_inverse()
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var tanker := VehicleFactory.from_parts(true, "truck_tank", 0)
+	var van := VehicleFactory.from_parts(false, "minivan_family", 0)
+	var inbound := PackedVector3Array(
+		[
+			Vector3(-99.012, 10.012, -29.045),
+			Vector3(-98.668, 10.201, -27.109),
+			Vector3(-98.212, 10.269, -25.190),
+			Vector3(-97.079, 10.266, -23.024),
+			Vector3(-94.482, 10.173, -21.823),
+			Vector3(-90.679, 9.862, -20.734),
+			Vector3(-88.787, 9.624, -20.188),
+			Vector3(-83.117, 8.818, -18.517),
+			Vector3(-45.563, 3.420, -5.611)
+		]
+	)
+	var outbound := PackedVector3Array(
+		[
+			Vector3(-89.384, 9.844, -25.350),
+			Vector3(-92.186, 10.088, -26.123),
+			Vector3(-94.961, 10.181, -26.979),
+			Vector3(-97.647, 10.064, -28.028),
+			Vector3(-100.295, 9.803, -29.173),
+			Vector3(-102.936, 9.463, -30.314),
+			Vector3(-132.325, 5.234, -42.999)
+		]
+	)
+	for car: Vehicle in [tanker, van]:
+		var incoming := car == tanker
+		car.road_traffic = traffic
+		car.position = (
+			world
+			* (Vector3(-100.211, 9.119, -35.785) if incoming else Vector3(-88.145, 9.693, -24.993))
+		)
+		var direction := (
+			world.basis * (Vector3(.175, 0, .985) if incoming else Vector3(-.961, 0, -.277))
+		)
+		car.rotation.y = atan2(direction.x, direction.z)
+		car.path = world * (inbound if incoming else outbound)
+		car.approach(town)
+		car.entering_lot = incoming
+		frame.add_child(car)
+		car.resume_drive(Callable() if incoming else car.finish_road_exit)
+	var held := false
+	var hits := 0
+	for tick in fps / 3:
+		var previous := van.position
+		for car: Vehicle in [tanker, van] if truck_first else [van, tanker]:
+			car.advance_service(4. / fps)
+		held = held or van.position.is_equal_approx(previous)
+		if Samples.surfaces_intersect(tanker, van):
+			hits += 1
+	var label := "Tanker turn %d FPS truck first %s" % [fps, truck_first]
+	check(hits == 0, label + " no contact")
+	check(held, label + " van yields")
+	check(
+		(
+			(town.plaza.square_frame * van.position).x < -102.
+			and (town.plaza.square_frame * tanker.position).x > -87.
+		),
+		label + " both clear"
+	)
+	frame.free()
+
+
 func _check_priority(town: MapData.Town, center: Vector3) -> void:
 	const Street = preload("res://scripts/sim/street_priority.gd")
 	const Plaza = preload("res://scripts/sim/plaza_priority.gd")
@@ -191,6 +268,36 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 		"release after tail clears"
 	)
 	box.free()
+	# A minivan can enter the diagonal approach while a pickup is still
+	# short of the centre. Protect the pickup's whole crossing.
+	var pickup := VehicleFactory.from_parts(false, "pickup_midsize", 0)
+	pickup.plaza = town.plaza
+	var entry := center + Vector3(6, 0, 5)
+	var direction := Vector3(-.6, 0, -.8)
+	var front_edge := center + Vector3(-4, 0, 2)
+	var back := front_edge - Vector3.RIGHT * pickup.length
+	var allowed := Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 6.)
+	check(allowed < 1., "Short arrival waits before an oblique crossing")
+	var clear := center + Vector3(9, 0, 2)
+	check(
+		is_inf(
+			Street.tail_room(
+				entry,
+				direction,
+				pickup,
+				clear + Vector3.RIGHT * pickup.length,
+				clear,
+				Vector3.RIGHT,
+				6.
+			)
+		),
+		"Short arrival resumes when the pickup clears"
+	)
+	check(
+		is_inf(Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 11.)),
+		"A tanker retains its own priority"
+	)
+	pickup.free()
 	check(Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 2), "hold during turn")
 	check(not Plaza.turning_in(Vector3.ZERO, Vector3.ZERO, 1), "release on final leg")
 	check(
@@ -264,3 +371,87 @@ func _lamp_grade() -> void:
 			Vector2(data[0], data[1]).is_equal_approx(grade) and data[2] == 15.,
 			"Light slope and radius reach shader"
 		)
+
+
+## Seed 123 frame 2452, before the tanker turns into the box truck's lane.
+func _truck_merge(town: MapData.Town, fps: int, tanker_first: bool, committed: bool) -> void:
+	var traffic := RoadTraffic.new()
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var tank := VehicleFactory.from_parts(true, "truck_tank", 0)
+	tank.position = Vector3(-300.446, 15.92734, -174.8344)
+	tank.rotation.y = 2.0032313
+	tank.path = PackedVector3Array(
+		[
+			Vector3(-290.6368, 16.65335, -179.362),
+			Vector3(-289.751, 16.68451, -179.7787),
+			Vector3(-288.8948, 16.70675, -180.2434),
+			Vector3(-288.0977, 16.71115, -180.804),
+			Vector3(-287.3236, 16.70657, -181.4178),
+			Vector3(-286.9311, 16.70143, -181.7786),
+			Vector3(-286.6345, 16.6912, -182.1625),
+			Vector3(-286.4338, 16.67589, -182.5696),
+			Vector3(-286.3291, 16.65549, -182.9997),
+			Vector3(-286.3202, 16.63001, -183.453),
+			Vector3(-286.4073, 16.59945, -183.9294),
+			Vector3(-286.5902, 16.5638, -184.4289),
+			Vector3(-286.5915, 16.5636, -184.4316),
+			Vector3(-287.4944, 16.39691, -186.1635),
+			Vector3(-288.584, 16.16457, -187.7764),
+			Vector3(-310.0799, 11.34681, -215.9994),
+			Vector3(-313.6873, 10.86855, -220.7357),
+			Vector3(-317.3047, 11.04856, -225.4851),
+			Vector3(-325.033, 12.1348, -235.6319)
+		]
+	)
+	var box := VehicleFactory.from_parts(true, "truck_box", 0)
+	box.position = Vector3(-280.657, 17.5315, -173.9502)
+	box.rotation.y = 3.6161847
+	box.path = PackedVector3Array(
+		[
+			Vector3(-283.1906, 17.03107, -178.8815),
+			Vector3(-284.1513, 16.87109, -180.747),
+			Vector3(-285.1174, 16.76965, -182.6139),
+			Vector3(-285.1174, 16.76965, -182.6139),
+			Vector3(-286.1598, 16.64502, -184.4295),
+			Vector3(-287.3497, 16.41549, -186.1412),
+			Vector3(-309.787, 11.40864, -215.6127),
+			Vector3(-313.6879, 10.89438, -220.7359),
+			Vector3(-317.5999, 11.09005, -225.8727),
+			Vector3(-325.033, 12.1348, -235.6319),
+			Vector3(-325.6289, 12.20572, -236.4143)
+		]
+	)
+
+	if committed:
+		tank.position = Vector3(-295.6145, 16.28493, -177.0644)
+		box.position = Vector3(-278.2297, 18.01096, -169.2255)
+	var leader := tank if committed else box
+	var follower := box if committed else tank
+	for car: Vehicle in [tank, box]:
+		car.road_traffic = traffic
+		car.approach(town)
+		car.entering_lot = true
+		frame.add_child(car)
+		car.resume_drive(Callable())
+	var through := box.path
+	var dir := follower.basis.z
+	var axis := leader.basis.z
+	check(is_finite(Vehicle.StreetPriority.merge_room(follower, leader, dir, axis)), "shared exit")
+	box.path = PackedVector3Array([through[1], through[1] + Vector3.RIGHT * 30.])
+	check(is_inf(Vehicle.StreetPriority.merge_room(follower, leader, dir, axis)), "separate exits")
+	box.path = through
+	var hits := 0
+	var yielded := false
+	for tick in fps * 2 / 3:
+		var before := follower.position
+		for car: Vehicle in [tank, box] if tanker_first else [box, tank]:
+			car.advance_service(4. / fps)
+		if follower.position.distance_to(before) < .8 * 4. * follower.speed / fps:
+			yielded = true
+		if Samples.surfaces_intersect(tank, box):
+			hits += 1
+	var label := "Bramble merge %d FPS first %s lead %s" % [fps, tanker_first, committed]
+	check(hits == 0 and yielded, label + " follower yields without contact")
+	check(leader.position.z < follower.position.z and follower.position.z < -195., label)
+	frame.free()

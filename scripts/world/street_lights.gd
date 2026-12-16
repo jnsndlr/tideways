@@ -4,6 +4,7 @@ extends RefCounted
 const STREETLIGHT := "res://assets/models/streetlight.glb"
 const LAMP_SCALE := 1.8
 var connector: RefCounted
+var exclusion: RefCounted
 var _grounding: RefCounted
 var _perch: Callable
 
@@ -44,6 +45,8 @@ func build(
 	glows.xform = Transform3D.IDENTITY
 	for spot: Array in TownGround.street_lamp_spots(line, crossing):
 		var p: Vector3 = spot[0]
+		if exclusion and is_finite(exclusion.height(p)):
+			continue
 		if connector and is_finite(_grounding.surface.height(p)):
 			continue
 		if (

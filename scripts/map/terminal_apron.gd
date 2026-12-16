@@ -24,6 +24,7 @@ const ROWS = [
 	[26, -36, 36]
 ]
 
+var extensions: Array = []
 var rows: Array[Vector3] = []
 var posts := PackedFloat32Array()
 var canopy: float
@@ -89,6 +90,9 @@ func flare_arrival(arm: Vector3) -> void:
 
 
 func contains(point: Vector3) -> bool:
+	for area: Rect2 in extensions:
+		if area.has_point(Vector2(point.x, point.z)):
+			return true
 	if point.z < rows[0].x or point.z > rows[-1].x:
 		return false
 	for i in range(1, rows.size()):
@@ -104,6 +108,17 @@ func contains(point: Vector3) -> bool:
 
 ## Include side and corner contacts even when the centre is clear.
 func overlaps_footprint(footprint: PackedVector2Array) -> bool:
+	for area: Rect2 in extensions:
+		var corners := PackedVector2Array(
+			[
+				area.position,
+				Vector2(area.end.x, area.position.y),
+				area.end,
+				Vector2(area.position.x, area.end.y)
+			]
+		)
+		if not Geometry2D.intersect_polygons(corners, footprint).is_empty():
+			return true
 	var outline := PackedVector2Array()
 	for row in rows:
 		outline.append(Vector2(row.y, row.x))

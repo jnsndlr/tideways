@@ -53,7 +53,8 @@ static func append_on_profile(
 	v: float,
 	u: float,
 	height: Callable,
-	front: float
+	front: float,
+	pilot := false
 ) -> void:
 	var verts := PackedVector3Array()
 	verts.resize(part.verts.size())
@@ -61,7 +62,7 @@ static func append_on_profile(
 		var p := part.verts[i]
 		p.z += u
 		if p.z < front + Layout.TRESTLE_BAY:
-			p.x = Layout.trestle_edge(v, p.x, p.z - front)
+			p.x = Layout.trestle_edge(v, p.x, p.z - front, pilot)
 		p.x += v
 		p.y += height.call(p.z)
 		verts[i] = xf * p
@@ -70,17 +71,24 @@ static func append_on_profile(
 	mb.colors.append_array(part.colors)
 
 
-static func mouth(v: float) -> Vector2:
+static func mouth(v: float, pilot := false) -> Vector2:
 	return Vector2(
-		v + Layout.trestle_edge(v, Layout.TRESTLE_V_WALK, 0.0),
-		v + Layout.trestle_edge(v, Layout.TRESTLE_V_OUT, 0.0)
+		v + Layout.trestle_edge(v, Layout.TRESTLE_V_WALK, 0.0, pilot),
+		v + Layout.trestle_edge(v, Layout.TRESTLE_V_OUT, 0.0, pilot)
 	)
 
 
 static func append_abutment(mb: MeshBuilder, town: MapData.Town, v: float) -> void:
 	var u := town.lot_front_u()
 	append_on_profile(
-		mb, trestle_part("abutment"), mb.xform, v, u, func(_z: float) -> float: return town.lot_y, u
+		mb,
+		trestle_part("abutment"),
+		mb.xform,
+		v,
+		u,
+		func(_z: float) -> float: return town.lot_y,
+		u,
+		town.plaza != null
 	)
 
 
@@ -100,7 +108,7 @@ static func append_plain_trestle(
 		deck.box(Vector3(0, -0.6, center), Vector3(15.0, 1.2, next - u), CONCRETE)
 		deck.box(Vector3(0, 0.03, center), Vector3(0.36, 0.06, next - u), LINE_YELLOW)
 		u = next
-	append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y, front)
+	append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y, front, isl.plaza != null)
 	u = front + 3.0
 	while u < end:
 		for side: float in [-6.6, 6.6]:
@@ -111,3 +119,26 @@ static func append_plain_trestle(
 				ModelPalette.WOOD
 			)
 		u += 9.0 if not mid else 4.5
+
+
+## Paving along the front of the lot out to a slip at `v` beyond its edge (`hw`),
+## where cars cross from the lanes to the pier and back.
+static func append_forecourt(mb: MeshBuilder, town: MapData.Town, v: float) -> void:
+	var hw := town.lot_half_width
+	var pilot := town.plaza != null and absf(v) >= Layout.SLIP_SPACING
+	var reach := absf(v) + (9.0 if pilot else 7.5) - hw
+	if reach <= 0.0:
+		return
+	var mid := signf(v) * (hw + reach * 0.5)
+	var u0 := Layout.LANE_HEAD - 2.0 if pilot else Layout.LANE_HEAD + 1.5
+	var u1 := Layout.LOT_FRONT + 1.2
+	mb.box(
+		Vector3(mid, Layout.LOT_Y - 0.9, (u0 + u1) * 0.5),
+		Vector3(reach + 0.6, 1.8, u1 - u0),
+		Color(0.26, 0.27, 0.29)
+	)
+	mb.box(
+		Vector3(mid, Layout.LOT_Y - 1.35, (u0 + u1) * 0.5),
+		Vector3(reach + 2.4, 2.4, u1 - u0 + 1.8),
+		Color(0.62, 0.62, 0.6)
+	)

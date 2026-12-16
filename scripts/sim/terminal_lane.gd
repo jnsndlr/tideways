@@ -18,6 +18,9 @@ class WaitingVehicle:
 var v: float
 ## Temporary setback in metres from the normal waiting position during a wide turn.
 var stop_line := 0.0
+## A purchased outer berth changes the parking line on the next advance.
+## The reader and saved lane identity stay at v.
+var parking_v: float
 var queue: Array[WaitingVehicle] = []
 var enroute := 0
 ## Vehicles still driving toward this lane. A transfer retains its first lot arrival.
@@ -31,6 +34,7 @@ func reserve_arrival(vehicle_id: int, slots: int, transfer: bool) -> void:
 
 func _init(offset: float) -> void:
 	v = offset
+	parking_v = offset
 
 
 func queued_slots() -> int:
@@ -91,3 +95,16 @@ static func for_boarding(candidates: Array, fits: Callable, priority := Callable
 static func missed_arrival(id: int) -> float:
 	var car := instance_from_id(id) as Vehicle
 	return car.lot_arrival if car.missed_sailing else INF
+
+
+## A purchase adds its lane to the first group. Even with unchanged stops,
+## redistribute when a spare lane can give a shared destination its own queue.
+static func keep_groups(lanes: Dictionary, keys: Array[int]) -> bool:
+	if keys != lanes.keys():
+		return false
+	var empty := false
+	var spare := false
+	for group in lanes.values():
+		empty = empty or group.is_empty()
+		spare = spare or group.size() > 1
+	return not (empty and spare)

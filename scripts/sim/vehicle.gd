@@ -28,6 +28,7 @@ const MAX_HOLD := 4.0
 const SAME_WAY := 0.7
 
 var plaza: RefCounted
+var trial_merge := false
 var road_site := ""
 var fare_paid := 0.0
 
@@ -41,6 +42,7 @@ var road_traffic: RoadTraffic:
 var path := PackedVector3Array()
 var speed := 24.0
 var delay := 0.0
+var pending_entry := false
 var is_truck := false
 var is_tall := false  # wants a ferry lane with headroom: trucks and high-roof vans
 var model := ""  # VehicleData key ("" for the code-built car and truck)
@@ -196,9 +198,10 @@ func _ready() -> void:
 
 
 ## The road owner differs from the ticket destination for turned-away traffic.
-func approach(site: MapData.Town) -> void:
+func approach(site: MapData.Town, inbound := false) -> void:
+	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	plaza = site.plaza
-	road_site = site.key if plaza else ""
+	road_site = site.key if plaza or trial_merge else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -206,6 +209,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
+	trial_merge = false
 	plaza = null
 	road_site = ""
 	path = _round_corners(points)
@@ -426,6 +430,13 @@ func _room_ahead() -> float:
 			and ((o.entering_lot and o.plaza == plaza) or not is_nan(o._parking_yaw))
 		):
 			room = minf(room, Crossing.swing_room(self, o))
+			# The cab can still be approaching its reader while its trailer
+			# spans the final leg from a neighbouring compact booth.
+			if plaza.compact and path.size() == 1 and not trailer and o.entering_lot:
+				var hitch := o.global_transform * o._hitch
+				var size: Vector3 = VehicleData.VARIANTS[o.trailer_model].size
+				var width := FOLLOW_WIDTH + o.scale.x * size.x * .5
+				room = minf(room, _crossing_room(o._g_tail, hitch, width))
 		if (
 			plaza
 			and plaza.compact
@@ -439,7 +450,21 @@ func _room_ahead() -> float:
 				or not is_nan(o._parking_yaw)
 			):
 				room = minf(room, _parking_room(o))
+		# A long rigid can still sweep the exit even when it isn't the assigned leader.
+		if (
+			trial_merge
+			and o.trial_merge
+			and is_leaving_terminal()
+			and o.is_leaving_terminal()
+			and not trailer
+			and not o.trailer
+			and o.length > TURN_RADIUS * 2.
+			and length < o.length
+		):
+			room = minf(room, _crossing_room(o._g_tail, o._g_front, FOLLOW_WIDTH + 1.))
 		if entering_lot and o.entering_lot:
+			if trial_merge and o.trial_merge:
+				room = minf(room, StreetPriority.inbound_room(self, o))
 			room = minf(room, _returning_nose_room(o))
 		if (
 			plaza
@@ -449,7 +474,10 @@ func _room_ahead() -> float:
 			and plaza.trial_approach
 		):
 			room = minf(
-				room, StreetPriority.tail_room(_g_front, _g_fwd, o, o._g_front, o._g_tail, o._g_fwd)
+				room,
+				StreetPriority.tail_room(
+					_g_front, _g_fwd, o, o._g_front, o._g_tail, o._g_fwd, length
+				)
 			)
 			if StreetPriority.yield_at_bend(true, _g_front, _g_fwd, o, o._g_fwd):
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
@@ -463,12 +491,12 @@ func _room_ahead() -> float:
 		elif is_nan(_parking_yaw):
 			if plaza and o.entering_lot and is_leaving_terminal():
 				room = minf(room, StreetPriority.room(self, o, _g_fwd, o._g_fwd))
-				if (
-					plaza.trial_approach
-					and o.plaza == plaza
-					and StreetPriority.yield_at_bend(false, _g_front, _g_fwd, o, o._g_fwd)
-				):
-					room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
+				if plaza.trial_approach and o.plaza == plaza:
+					room = minf(
+						room, StreetPriority.bend_room(_g_front, _g_fwd, o, o._g_front, o._g_fwd)
+					)
+					if StreetPriority.yield_at_bend(false, _g_front, _g_fwd, o, o._g_fwd):
+						room = minf(room, _crossing_room(o._g_tail, o._g_front, 3.6))
 			# The final leg of an inbound route crosses from the booths to the reserved lane.
 			var approaching := entering_lot and path.size() > 1 and o.entering_lot
 			var at_booths := approaching and o.path.size() == 1
@@ -643,6 +671,8 @@ func _approaching_shared_bend(other: Vehicle) -> bool:
 ## A long truck rounds a wider arc than a car. Its side can still block
 ## a departing follower after its tail leaves the follower's lane.
 func _following_wide_turn() -> bool:
+	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
+		return _g_fwd.dot(leader._g_fwd) < .95
 	return (
 		leader.length * 0.5 > TURN_RADIUS
 		and is_leaving_terminal()
@@ -691,7 +721,7 @@ func _booth_room(crossing: Vehicle) -> float:
 
 func _set_moving(on: bool) -> void:
 	set_physics_process(on)
-	_list(on and is_inside_tree())
+	_list(on and is_inside_tree() and not pending_entry)
 
 
 func _list(on: bool) -> void:
@@ -707,7 +737,7 @@ func _list(on: bool) -> void:
 
 # (Reparenting takes it out of the tree and back.)
 func _enter_tree() -> void:
-	_list(not path.is_empty())
+	_list(not path.is_empty() and not pending_entry)
 
 
 func _exit_tree() -> void:
@@ -759,7 +789,26 @@ func _physics_process(_delta: float) -> void:
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
-	if not entering_lot or path.is_empty() or trailer:
+	if not entering_lot or path.is_empty():
+		return step
+	if not plaza and path.size() == 1:
+		# A stream of departing vehicles can take longer than MAX_HOLD.
+		# Keep the crossing gate active during deadlock recovery, too.
+		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
+			if other.is_leaving_terminal():
+				step = minf(
+					step,
+					BoothAisleReservations.exit_room(
+						self,
+						_g_front,
+						_g_fwd,
+						other._g_front,
+						other._g_tail,
+						other._g_fwd,
+						other.speed
+					)
+				)
+	if trailer:
 		return step
 	var turn := path[-2] if path.size() > 1 else position
 	var to_gate := (
@@ -814,6 +863,34 @@ func _plaza_step(step: float) -> float:
 	return step
 
 
+## A reserved truck still travelling to the freight entrance is not on the road yet.
+func defer_entry(seconds: float) -> void:
+	delay = seconds
+	pending_entry = true
+	visible = false
+	_list(false)
+
+
+## A reservation can outlast the crossing it protected. In that case
+## the normal recovery must still be able to clear the booth queue.
+func _waiting_at_exit() -> bool:
+	if not entering_lot or plaza:
+		return false
+	if path.size() == 1:
+		return true
+	if not road_traffic.booth_aisle.has_request(get_instance_id()):
+		return false
+	const QUEUE_RANGE_SQUARED := 30.0 * 30.0
+	for other in road_traffic.nearby(_g_front, QUEUE_RANGE_SQUARED):
+		if (
+			other.entering_lot
+			and other.path.size() == 1
+			and _g_front.distance_squared_to(other._g_tail) < QUEUE_RANGE_SQUARED
+		):
+			return true
+	return false
+
+
 func advance_service(delta: float) -> void:
 	# Even a stationary step can claim an aisle or reset the queue timer.
 	if delta <= 0.0:
@@ -825,6 +902,12 @@ func advance_service(delta: float) -> void:
 	if delay > 0.0:
 		delay -= delta
 		return
+	if pending_entry:
+		if not road_traffic.entry_clear(self, position, path[0]):
+			return
+		pending_entry = false
+		visible = true
+		_list(true)
 	var step := speed * delta
 	if _creep > 0.0:
 		_creep -= delta
@@ -835,6 +918,7 @@ func advance_service(delta: float) -> void:
 		# Never apply deadlock recovery through the car stopped ahead.
 		if (
 			_held > MAX_HOLD
+			and not _waiting_at_exit()
 			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
 		):
 			_held = 0.0

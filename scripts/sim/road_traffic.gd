@@ -63,3 +63,20 @@ func nearby(bumper: Vector3, squared_range: float) -> Array[Vehicle]:
 			if members != null:
 				result.append_array(members)
 	return result
+
+
+## A turn becoming available does not imply that the feeder street is clear.
+func entry_clear(car: Vehicle, start: Vector3, next: Vector3) -> bool:
+	var axis := (next - start).normalized()
+	var nose := start + axis * (car.length * .5 + car.center_offset)
+	var tail := nose - axis * car.length
+	for other in nearby(nose, 80.0 * 80.0):
+		var back := other.tail_position()
+		var front := (
+			other.global_position
+			+ other.global_basis.z.normalized() * (other.length * .5 + other.center_offset)
+		)
+		var points := Geometry3D.get_closest_points_between_segments(tail, nose, back, front)
+		if points[0].distance_to(points[1]) < Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP:
+			return false
+	return true

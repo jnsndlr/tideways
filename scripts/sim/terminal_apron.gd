@@ -5,14 +5,91 @@ extends RefCounted
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const SWING := 4.0
 const ENTRY := -3.0
+## Run clear of the rail before steering across the lane heads.
+const EXIT_RUN := 3.0
+const EXIT_SWING := 3.4
+const QUEUE_MARGIN := 3.1
+const AISLE_SHIFT := 1.9
+
+
+## Existing vehicles retain their original targets until boarding makes
+## room. Wait in the crane's clearing phase so only the new berth is closed.
+static func ready_for_expansion(term: Terminal, slip: int) -> bool:
+	var town := term.town
+	var offset := town.slip_offset(slip)
+	if not town.plaza or town.slips[slip].tie_up or absf(offset) < Layout.SLIP_SPACING:
+		return true
+	for group in term.lanes.values():
+		for lane: TerminalLane in group:
+			if lane.queue.is_empty():
+				continue
+			if (
+				lane.stop_line < head_margin(term, lane)
+				or not is_equal_approx(lane.parking_v, queue_lateral(term, lane.v))
+			):
+				return false
+	return true
 
 
 ## Leave the trailer a turning margin at a paired slip even with all slots sold.
 static func head_margin(term: Terminal, lane: TerminalLane) -> float:
-	if term.town and term.town.plaza and term.town.slips.size() == 2:
-		if absf(absf(lane.v) - Layout.SLIP_SPACING * .5) < Layout.LANE_WIDTH * .5:
-			return Layout.SLOT * 0.5
+	if term.town and term.town.plaza:
+		for i in term.town.slips.size():
+			var sv := term.town.slip_offset(i)
+			if term.town.slips[i].tie_up or not Layout.flared_approach(sv, term.town.plaza != null):
+				continue
+			if absf(lane.v) <= absf(sv) + Layout.LANE_WIDTH * .5:
+				return QUEUE_MARGIN
 	return 0.0
+
+
+## Recover 1.2 m at the back of a seven-space queue while leaving more
+## than deck spacing between vehicles. Keep the approach to the reader clear.
+static func queue_pitch(term: Terminal, stop: float) -> float:
+	return (
+		Layout.SLOT - .2
+		if term.town and term.town.plaza and is_equal_approx(stop, QUEUE_MARGIN)
+		else Layout.SLOT
+	)
+
+
+## Allow the rear axle to follow the cab into the central aisle. Retain
+## the lane ID, reader alignment and all seven spaces.
+static func queue_lateral(term: Terminal, v: float) -> float:
+	if term.town and term.town.plaza and is_equal_approx(absf(v), Layout.EXIT_CLEAR):
+		for i in term.town.slips.size():
+			if (
+				not term.town.slips[i].tie_up
+				and absf(term.town.slip_offset(i)) >= Layout.SLIP_SPACING
+			):
+				return v + signf(v) * AISLE_SHIFT
+	return v
+
+
+## The lead vehicle leaves room for the turn. The back half stays
+## aligned with the reader so a rig never steers into its neighbour.
+static func parking_center(v: float, ahead: int) -> float:
+	if is_equal_approx(absf(v), Layout.EXIT_CLEAR + AISLE_SHIFT):
+		return v - signf(v) * AISLE_SHIFT * clampf(float(ahead) / 3.0, 0., 1.)
+	return v
+
+
+static func queue_center(term: Terminal, ahead: int, slots: int, stop: float) -> float:
+	return Layout.LANE_HEAD - (ahead + (slots - 1) * 0.5) * queue_pitch(term, stop)
+
+
+static func start_line(term: Terminal, lane: TerminalLane, prefill := false) -> void:
+	lane.stop_line = head_margin(term, lane) if prefill else stop_line(term, lane)
+	lane.parking_v = queue_lateral(term, lane.v)
+
+
+static func advance_line(term: Terminal, lane: TerminalLane, departed: Vehicle) -> void:
+	if departed:
+		lane.parking_v = queue_lateral(term, lane.v)
+	var room := lane.stop_line
+	if departed:
+		room += departed.slots * queue_pitch(term, lane.stop_line)
+	lane.stop_line = minf(stop_line(term, lane), room)
 
 
 static func stop_line(term: Terminal, lane: TerminalLane) -> float:
@@ -105,10 +182,18 @@ static func append_exit(
 ## The offloading lane already starts to the right of the slip centre.
 static func exit_turn(term: Terminal, sv: float, trailer: bool) -> PackedVector3Array:
 	var path := PackedVector3Array()
-	if trailer and Layout.paired_approach(sv):
-		var bend := -signf(sv) * SWING
-		path.append(term.lot_point(sv + 3.0, Layout.LOT_FRONT - 1.0))
-		path.append(term.lot_point(bend, Layout.LOT_FRONT - (2.5 if sv > 0.0 else 3.0)))
+	if trailer and Layout.flared_approach(sv, term.town.plaza != null):
+		var bend := -signf(sv) * (EXIT_SWING if term.town.plaza else SWING)
+		var run := EXIT_RUN if term.town.plaza else 1.0
+		var turn := EXIT_RUN if term.town.plaza else (2.5 if sv > 0.0 else 3.0)
+		if absf(sv) >= Layout.SLIP_SPACING:
+			bend = -signf(sv) * 5.0
+			if absf(sv) > term.town.lot_half_width:
+				run = 4.0
+			else:
+				turn = 3.5
+		path.append(term.lot_point(sv + 3.0, Layout.LOT_FRONT - run))
+		path.append(term.lot_point(bend, Layout.LOT_FRONT - turn))
 		path.append(term.lot_point(bend, Layout.LANE_HEAD - 17.0))
 	else:
 		path.append(term.lot_point(sv + 3.0, Layout.LOT_FRONT + 1.5))

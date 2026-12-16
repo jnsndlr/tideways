@@ -20,6 +20,12 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	if frame == 5:
 		Engine.time_scale = 4.0
+	# Capture a freight reservation before the rig moves out of the shed.
+	# It joins the moving index only after advancing on its first visible tick.
+	for child in main.sim.traffic.get_children():
+		if child is Vehicle and child.pending_entry and not seen.has(child.get_instance_id()):
+			seen[child.get_instance_id()] = true
+			_observe(child)
 	for car: Vehicle in main.sim.moving_vehicles:
 		if not car.entering_lot or car.path.is_empty() or seen.has(car.get_instance_id()):
 			continue
@@ -76,6 +82,8 @@ static func matches(car: Vehicle, term: Terminal, lane: TerminalLane) -> Array[i
 	for i in paths.size():
 		var line := term.admissions.arrival_path(i, car)
 		if plan:
+			if car.trailer and term.town.freight_entry:
+				line = term.town.freight_entry.route(line)
 			var choice := Choice.new(plan.gates)
 			choice.gate = i % plan.gates.size()
 			choice.lane = lane

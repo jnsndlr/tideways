@@ -22,7 +22,9 @@ def contact(line):
         if not remaining.startswith("remaining=") or not remaining[10:].isdigit():
             raise ValueError(f"Invalid waypoint count: {remaining}")
         pair.append((model, phase, offset))
-    return int(frame), site, tuple(sorted(pair))
+    # Share the same metre grid for moving mesh and swept box observations.
+    position_key = tuple(round(v) for v in (x, y, z))
+    return int(frame), site, tuple(sorted(pair)), position_key
 
 
 def check(lines, baseline):

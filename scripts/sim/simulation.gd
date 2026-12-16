@@ -25,6 +25,7 @@ signal ferry_delivered(ferry: Ferry)
 ## A boat was sold (sell_ferry); she leaves `ferries` and the scene after this.
 signal ferry_removed(ferry: Ferry)
 
+const TimetableLanes := preload("res://scripts/sim/timetable_lanes.gd")
 const WIND_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const SEASON_DAYS := 30
 const FERRY_NAMES := [
@@ -340,10 +341,21 @@ func stops_problem(f: Ferry, ids: Array[int]) -> String:
 	if f.next_dock().town.id not in ids and f.assigned:
 		# She sets down there and her crew take her across empty to the new stops.
 		var from := f.next_dock().town.id
-		for id in ids:
-			if leg_problem(f, from, id).is_empty():
-				return ""
-		return "No route from %s to any of her new stops" % f.next_dock().town.name
+		if not ids.any(func(id: int) -> bool: return leg_problem(f, from, id).is_empty()):
+			return "No route from %s to any of her new stops" % f.next_dock().town.name
+	var previous := f.itinerary.service_stops() if f.manual else f.itinerary.planned_stops()
+	if f.assigned and ids == previous:
+		return ""
+	for term: Terminal in terminals.values():
+		if term.town.id not in ids and term.town.id not in previous:
+			continue
+		var plan := TimetableLanes.new(map, term.town, ferries, f, ids)
+		var dest := plan.stranded(term)
+		if dest != MapData.NO_ROUTE:
+			return (
+				"%s has no lane for %s. Open another lane or combine stops on one trip."
+				% [term.town.name, map.towns[dest].name]
+			)
 	return ""
 
 
@@ -534,25 +546,7 @@ func _build_lanes() -> void:
 
 
 func _lane_destinations(term: Terminal) -> Array[int]:
-	var served: Array[int] = []
-	for f in ferries:
-		if not f.assigned or f.manual:
-			continue
-		for i in f.stops.size():
-			if f.stops[i] == term.town.id:
-				for d in f.itinerary.served_from(i):
-					if d not in served:
-						served.append(d)
-	var dests: Array[int] = []
-	for rid in term.town.route_ids():
-		var r := map.routes[rid]
-		var other := r.b if r.a == term.town.id else r.a
-		if other in served and other not in dests:
-			dests.append(other)
-	for d in served:
-		if d not in dests:
-			dests.append(d)
-	return dests
+	return TimetableLanes.new(map, term.town, ferries).destinations
 
 
 ## Boats whose schedule starts laid up lie at a tie-up slip at its first stop.

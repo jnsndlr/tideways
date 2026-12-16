@@ -31,6 +31,7 @@ func align(term: Terminal) -> void:
 	for truck: Vehicle in waiting.keys():
 		var index := waiting[truck]
 		waiting[truck] = (index / width) * gates.size() + mini(index % width, gates.size() - 1)
+	plan.apron.extensions = term.town.plaza.apron.extensions
 	term.town.plaza = plan
 	term.refresh_road_paths()
 
@@ -158,10 +159,18 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 	if not choice.lane:
 		return false
 	var path := arrival_path(selected - selected % gate_count + choice.gate, car)
+	var original := path
+	var approach_time := 0.
+	if long_vehicle and term.town.freight_entry:
+		path = term.town.freight_entry.route(original)
+		approach_time = (
+			(RoadGeometry.length_of(original) - RoadGeometry.length_of(path)) / car.speed
+		)
 	choice.finish_path(path, term, long_vehicle)
 	path = term.town.plaza.place_square_arrival(path, car.length, car.center_offset)
 	# Fresh demand can share the street origin with a truck released this tick.
-	if not _clear(car, path):
+	var origin := original if approach_time > 0. else path
+	if not car.road_traffic.entry_clear(car, origin[0], origin[1]):
 		return false
 	if waiting.has(car):
 		blocked.append(choice.lane)
@@ -169,23 +178,8 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 		term.sim.traffic.add_child(car)
 	choice.lane.reserve_arrival(car.get_instance_id(), car.slots, false)
 	term.depart_for_lot(car, choice.lane, path)
-	return true
-
-
-## A turn becoming available does not imply that the feeder street is clear.
-static func _clear(car: Vehicle, path: PackedVector3Array) -> bool:
-	var axis := (path[1] - path[0]).normalized()
-	var nose := path[0] + axis * (car.length * .5 + car.center_offset)
-	var tail := nose - axis * car.length
-	for other in car.road_traffic.nearby(nose, 80.0 * 80.0):
-		var back := other.tail_position()
-		var front := (
-			other.global_position
-			+ other.global_basis.z.normalized() * (other.length * .5 + other.center_offset)
-		)
-		var points := Geometry3D.get_closest_points_between_segments(tail, nose, back, front)
-		if points[0].distance_to(points[1]) < Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP:
-			return false
+	if approach_time > 0.:
+		car.defer_entry(approach_time)
 	return true
 
 

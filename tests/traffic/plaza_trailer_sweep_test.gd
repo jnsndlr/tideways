@@ -12,8 +12,6 @@ var context := ""
 var runs := 0
 var failed := 0
 var rear := INF
-## Back edge of the last reserved vehicle slot in a full queue.
-var queue_start := Layout.LANE_HEAD - Layout.LOT_BACK - (Layout.slots_per_lane() - .5) * Layout.SLOT
 var shifted := 0
 var frame := Node3D.new()
 
@@ -139,6 +137,8 @@ func audit(term: Terminal, key: String) -> void:
 		push_error("Missing or misplaced overhead signs at " + key + "/" + term.town.name)
 		failed += 1
 		return
+	var original := term.town.plaza
+	term.town.plaza = plan
 	var start := runs
 	var misses := failed
 	for m in plan.movements:
@@ -184,10 +184,24 @@ func audit(term: Terminal, key: String) -> void:
 				car.drive(path)
 				car.entering_lot = true
 				canopy.measure(car, context)
-				var danger := drive(car, plan, lane.v)
-				var target := term.queue_position(lane.v, Layout.slots_per_lane() - car.slots, car)
+				var setback := Apron.head_margin(term, lane)
+				var mouth := (
+					plan.depth
+					+ Layout.LANE_HEAD
+					- Layout.LOT_BACK
+					- setback
+					- (Layout.slots_per_lane() - 1) * Apron.queue_pitch(term, setback)
+					- Layout.SLOT * .5
+				)
+				var danger := drive(car, plan, lane.v, mouth)
+				var target := term.queue_position(
+					Apron.queue_lateral(term, lane.v),
+					Layout.slots_per_lane() - car.slots,
+					car,
+					setback
+				)
 				car.park_in_lane(target, atan2(term.town.dock_dir.x, term.town.dock_dir.z))
-				danger = maxf(danger, drive(car, plan, lane.v))
+				danger = maxf(danger, drive(car, plan, lane.v, mouth))
 				var seen := canopy.samples - before
 				if seen.x == 0 or seen.y == 0:
 					push_error(
@@ -215,6 +229,7 @@ func audit(term: Terminal, key: String) -> void:
 					failed += 1
 				car.free()
 				runs += 1
+	term.town.plaza = original
 	print(
 		"SITE ",
 		key,
@@ -231,7 +246,7 @@ func audit(term: Terminal, key: String) -> void:
 	)
 
 
-func drive(car: Vehicle, plan: RefCounted, lane: float) -> float:
+func drive(car: Vehicle, plan: RefCounted, lane: float, mouth: float) -> float:
 	var worst := 0.0
 	while not car.path.is_empty():
 		car.advance_service(.016666667)
@@ -243,7 +258,7 @@ func drive(car: Vehicle, plan: RefCounted, lane: float) -> float:
 			var size: Vector3 = (
 				VehicleData.VARIANTS[car.model if i == 0 else car.trailer_model].size
 			)
-			worst = maxf(worst, overlap(pose, size, plan.depth + queue_start, lane))
+			worst = maxf(worst, overlap(pose, size, mouth, lane))
 	return worst
 
 

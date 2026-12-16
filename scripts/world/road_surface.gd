@@ -1,6 +1,7 @@
 extends RefCounted
 ## A local height query over upward road triangles. Store heights relative
 ## to a corner to avoid subtracting large world-space plane constants.
+const CLEARANCE := .16
 const CELL := 6.0
 var cells: Dictionary[Vector2i,Array] = {}
 
@@ -41,3 +42,40 @@ func height(p: Vector3) -> float:
 		if s >= -.0001 and t >= -.0001 and s + t <= 1.0001:
 			result = maxf(result, a.y + s * u.z + t * v.z)
 	return result
+
+
+## A terrain vertex just outside a kerb can lift a whole triangle through the walk.
+## Sample adjacent half cells but keep pads and the simulation grid intact.
+func cut_ground(
+	terrain: Terrain, caps: Dictionary[int,float], centre: Vector3, reach: float
+) -> Rect2i:
+	var changed := Rect2i()
+	var mid := Vector2i(
+		((Vector2(centre.x, centre.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
+	)
+	var radius := ceili(reach / Terrain.CELL) + 2
+	for j in range(maxi(0, mid.y - radius), mini(terrain.n, mid.y + radius) + 1):
+		for i in range(maxi(0, mid.x - radius), mini(terrain.n, mid.x + radius) + 1):
+			var index := j * (terrain.n + 1) + i
+			if not terrain.pinned.is_empty() and terrain.pinned[index]:
+				continue
+			var p := Vector3(
+				i * Terrain.CELL - terrain.half_size, 0, j * Terrain.CELL - terrain.half_size
+			)
+			var level := _kerb_height(p)
+			var ceiling := level - CLEARANCE
+			if is_finite(level) and ceiling < caps.get(index, terrain.h_grid[index]):
+				caps[index] = ceiling
+				var cell := Rect2i(i, j, 1, 1)
+				changed = changed.merge(cell) if changed.has_area() else cell
+	return changed
+
+
+func _kerb_height(p: Vector3) -> float:
+	var lowest := INF
+	for x in [-1, 0, 1]:
+		for z in [-1, 0, 1]:
+			var h := height(p + Vector3(x, 0, z) * Terrain.CELL * .5)
+			if is_finite(h):
+				lowest = minf(lowest, h)
+	return lowest
