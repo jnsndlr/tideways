@@ -76,11 +76,11 @@ func run() -> void:
 		await process_frame
 	frame.free()
 	print("SWEEPS ", runs, " failures ", failed, " rear ", rear)
-	var covered := sites == 173 if full else runs == 2080
+	var covered := sites == 173 and runs == 15800 if full else sites == 11 and runs == 2080
 	print("Overhead samples ", canopy.samples, " minimum ", canopy.minimum, " ", canopy.closest)
 	print("Outbound sweeps ", exits)
 	var passed := (
-		exits == (14560 if full else 2080)
+		exits == (14720 if full else 2080)
 		and is_finite(canopy.minimum)
 		and canopy.minimum > 0
 		and failed == 0
