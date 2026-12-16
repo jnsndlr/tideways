@@ -19,6 +19,7 @@ var count := 0
 var worst := 0.0
 var label := ""
 var uphill := false
+var check_grade := false
 var square: Transform3D
 var observations := 0
 var contacts := 0
@@ -78,16 +79,7 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	if frame == 5:
 		Engine.time_scale = 4.0
-		var key := (
-			"opening" if "--opening" in OS.get_cmdline_user_args() else str(main.map.map_seed)
-		)
-		if not _select(key):
-			push_error("Expected one matching default road site for " + key)
-			quit(1)
-			return true
-		uphill = "--uphill-roads" in OS.get_cmdline_user_args()
-		if uphill and not _index_terminal():
-			push_error("Missing uphill terminal pavement for " + label)
+		if not _select_site():
 			quit(1)
 			return true
 		_index_roads()
@@ -143,12 +135,36 @@ func _process(_delta: float) -> bool:
 				(
 					count == 0
 					or missing_ground > 0
-					or (uphill and (contacts > 0 or observations == 0 or not _supported()))
+					or (uphill and (contacts > 0 or observations == 0))
+					or ((uphill or check_grade) and not _supported())
 				)
 			)
 		)
 		return true
 	return false
+
+
+func _select_site() -> bool:
+	var key := "opening" if "--opening" in OS.get_cmdline_user_args() else str(main.map.map_seed)
+	if not _select(key):
+		push_error("Expected one matching default road site for " + key)
+		return false
+	uphill = "--uphill-roads" in OS.get_cmdline_user_args()
+	check_grade = "--street-grades" in OS.get_cmdline_user_args()
+	if check_grade:
+		var trial = main.builder.grade_trial
+		if (
+			not trial
+			or not trial.matched
+			or buried_site.is_empty()
+			or trial.centre.distance_to(focus) > trial.BLEND_END
+		):
+			push_error("Expected the selected grade pilot at " + label)
+			return false
+	if uphill and not _index_terminal():
+		push_error("Missing uphill terminal pavement for " + label)
+		return false
+	return true
 
 
 func _check_contacts() -> void:

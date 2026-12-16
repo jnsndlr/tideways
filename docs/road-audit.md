@@ -430,6 +430,24 @@ Neither sample had missing pavement or overlapping layers. At Bramble Bay
 the maximum terrain cover was 0.127 m. Compare the rendered terrain and
 vehicle pose before deciding which surface to change.
 
+## Verify the street grade pilot with other roads present
+
+Run the two live inbound checks on an imported project. Keep the terminal
+pair pilot off because it disables the street grade pilot. The first run
+also enables the Lumber Bay gravel turn so a second town already has
+a tyre surface when Northpoint registers its crossing.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- --seed=123 --street-grades --lumber-gravel --buried-in=-1713,15,37
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- --seed=42 --street-grades --buried-in=-1754,16,1529
+```
+
+With `--street-grades`, the probe requires a matched junction within its
+grade transition, sampled tyres, complete ground and road coverage, no
+buried or overlapping samples and a peak absolute tyre error at most 20 cm.
+The seven-metre sampling radius around the flagged point stays the same.
+Without this flag, the default inbound probe still reports existing defects.
+
 ## Storefront clearance trial
 
 Use `--store-access` after the argument separator to fit the starting point
