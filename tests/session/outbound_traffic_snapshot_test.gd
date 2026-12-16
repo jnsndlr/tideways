@@ -1,4 +1,5 @@
 extends "res://tests/support/company_snapshot_case.gd"
+const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
 
 
 func _initialize() -> void:
@@ -54,6 +55,8 @@ func _run() -> void:
 	for fps in [30, 60]:
 		_exit_bend(fps)
 		_exit_bend(fps, true)
+		_madrona_exit(fps)
+		_madrona_camper(fps)
 	finish()
 
 
@@ -312,9 +315,7 @@ func _exit_bend(fps: int, articulated := false) -> void:
 					original.position.is_equal_approx(copy[i].position),
 					"Same clearance after Continue"
 				)
-			if preload("res://tests/traffic/vehicle_contact_samples.gd").surfaces_intersect(
-				copy[0], copy[1]
-			):
+			if Samples.surfaces_intersect(copy[0], copy[1]):
 				hits += 1
 		check(hits == 0, "Keep %s clear of %s" % [car.model, truck.model])
 		check(
@@ -362,3 +363,148 @@ func _lumber_bend(truck: Vehicle, car: Vehicle) -> void:
 		)
 		+ truck.path
 	)
+
+
+## Seed 777, frame 2753. The sedan's destination is beside another convoy's turn.
+func _madrona_exit(fps: int) -> void:
+	var live := _world()
+	var fresh := _world()
+	var town := live.ferries[0].here().town
+	for sim in [live, fresh]:
+		_empty_queues(sim)
+		var site: MapData.Town = sim.map.town_by_key(town.key)
+		site.trial_merge = true
+		site.trial_bend_following = true
+	var van := VehicleFactory.from_parts(false, "van_hightop", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_modern", 0)
+	van.position = Vector3(-1514.387, 9.878613, -140.9103)
+	van.rotation.y = atan2(-1.216263, .329097)
+	van.path = PackedVector3Array(
+		[
+			Vector3(-1514.865, 9.908037, -140.7809),
+			Vector3(-1515.904, 9.994888, -140.3281),
+			Vector3(-1519.997, 10.38604, -138.1772),
+			Vector3(-1537.008, 11.47033, -129.2372),
+			Vector3(-1547.214, 11.93858, -123.8732)
+		]
+	)
+	sedan.position = Vector3(-1516.236, 9.189221, -148.0316)
+	sedan.rotation.y = atan2(.496558, 1.158029)
+	sedan.path = PackedVector3Array(
+		[
+			Vector3(-1514.923, 9.48627, -144.9687),
+			Vector3(-1514.146, 9.632584, -143.1665),
+			Vector3(-1513.362, 9.721998, -141.364),
+			Vector3(-1512.574, 9.782963, -139.5612)
+		]
+	)
+	for driver: Vehicle in [van, sedan]:
+		driver.road_traffic = live.road_traffic
+		driver.dest = town.id
+		driver.approach(town)
+		driver.resume_drive(driver.finish_road_exit)
+		live.traffic.add_child(driver)
+	var saved: Array = OutboundTrafficSnapshot.capture(live)
+	var ok := OutboundTrafficSnapshot.restore(saved, fresh, VehicleFactory.from_parts)
+	check(ok, "Continue before the van turns")
+	if ok:
+		var copy := _active_cars(fresh)
+		check(copy[1].bend_site == fresh.map.town_by_key(town.key), "Restore Madrona street rules")
+		var sweep := preload("res://tests/traffic/junction_sweep.gd").new()
+		sweep.check_meshes = true
+		for tick in range(1 + int(fps * .2)):
+			if tick > 0:
+				for i in 2:
+					var original: Vehicle = [van, sedan][i]
+					original.advance_service(4. / fps)
+					copy[i].advance_service(4. / fps)
+					check(
+						original.position.is_equal_approx(copy[i].position),
+						"Same turn after Continue"
+					)
+			sweep.inspect(tick, copy, func(_p): return "Madrona", func(v): return v.model)
+			check(not Samples.surfaces_intersect(copy[0], copy[1]), "Sedan clears van")
+			if sedan.path.is_empty():
+				break
+		check(sweep.pairs > 0 and sweep.contacts == 0, "Clear between frames")
+		check(sedan.path.is_empty(), "Sedan finishes after the van clears")
+	live.free()
+	fresh.free()
+
+
+## With the Lumber Bay spacing pilot the camper meets a departing van
+## trailer on the inside of the Madrona bend, seed 777 at frame 2660.
+func _madrona_camper(fps: int) -> void:
+	var live := _world()
+	var fresh := _world()
+	var town := live.ferries[0].here().town
+	var truck := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_van", 0)
+	truck.position = Vector3(-1549.129, 4.029, -320.678)
+	truck.rotation.y = atan2(-.546154, -1.135481)
+	truck.path = PackedVector3Array(
+		[
+			Vector3(-1549.237, 4.031, -320.903),
+			Vector3(-1549.714, 4.042, -321.571),
+			Vector3(-1550.276, 4.054, -322.093),
+			Vector3(-1550.923, 4.068, -322.469),
+			Vector3(-1551.655, 4.084, -322.699),
+			Vector3(-1552.471, 4.103, -322.782),
+			Vector3(-1553.373, 4.123, -322.719),
+			Vector3(-1556.587, 4.257, -321.976),
+			Vector3(-1559.621, 4.511, -320.697),
+			Vector3(-1595.869, 8.374, -301.647)
+		]
+	)
+	truck.road_traffic = live.road_traffic
+	truck.dest = town.id
+	for sim in [live, fresh]:
+		_empty_queues(sim)
+		var site: MapData.Town = sim.map.town_by_key(town.key)
+		site.trial_merge = true
+		site.trial_bend_following = true
+		site.trial_opposing_gap = true
+	truck.approach(town)
+	truck.resume_drive(truck.finish_road_exit)
+	live.traffic.add_child(truck)
+	truck.straighten()
+	var camper := _approaching_camper(live, town)
+	var start := truck.position
+	truck.advance_service(4. / fps)
+	check(truck.position.is_equal_approx(start), "Wait before sweeping across the camper")
+	var rows: Array = OutboundTrafficSnapshot.capture(live)
+	var ok := OutboundTrafficSnapshot.restore(rows, fresh, VehicleFactory.from_parts)
+	check(ok, "Continue while yielding at the Madrona bend")
+	if ok:
+		var resumed: Vehicle = _active_cars(fresh)[0]
+		var approaching := _approaching_camper(fresh, fresh.map.town_by_key(town.key))
+		for tick in int(fps * .95):
+			for car: Vehicle in [truck, camper, resumed, approaching]:
+				if not car.path.is_empty():
+					car.advance_service(4. / fps)
+			check(
+				truck.position.is_equal_approx(resumed.position),
+				"Continue preserves trailer clearance"
+			)
+			check(not Samples.surfaces_intersect(truck, camper), "Camper clears the trailer")
+		check(truck.position.x < -1560., "Truck completes turn after camper passes")
+	live.free()
+	fresh.free()
+
+
+func _approaching_camper(sim: Simulation, town: MapData.Town) -> Vehicle:
+	var car := VehicleFactory.from_parts(false, "van_camper", 0)
+	car.road_traffic = sim.road_traffic
+	car.position = Vector3(-1588.552, 7.832, -300.07)
+	car.rotation.y = atan2(1.115351, -.586167)
+	car.path = PackedVector3Array(
+		[
+			Vector3(-1554.445, 4.198, -317.995),
+			Vector3(-1553.5, 4.05, -318.36),
+			Vector3(-1551.496, 3.986, -313.784),
+			Vector3(-1530.658, 4.369, -260.567)
+		]
+	)
+	car.approach(town, true)
+	car.entering_lot = true
+	sim.traffic.add_child(car)
+	return car

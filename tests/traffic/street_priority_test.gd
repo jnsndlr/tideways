@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	seed(123)
+	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
@@ -132,6 +133,45 @@ func exercise(
 	)
 	check(outgoing.position.x > -370 and incoming.position.x < -380, label + " both clear")
 	frame.free()
+
+
+func _check_shared_approach() -> void:
+	var car := Vehicle.new()
+	var leader := Vehicle.new()
+	car.length = 5.
+	leader.length = 7.
+	var turn := Vector3.RIGHT * Vehicle.TURN_RADIUS
+	car.path = PackedVector3Array([Vector3.ZERO, turn, turn + Vector3.BACK])
+	leader.path = PackedVector3Array([turn])
+	car.position = -turn
+	leader.position = turn
+	check(
+		Vehicle.StreetPriority.approaching_turn(car, leader, Vector3.RIGHT, Vector3.LEFT),
+		"Yield at the approach boundary"
+	)
+	check(
+		not Vehicle.StreetPriority.approaching_turn(car, leader, Vector3.LEFT, Vector3.LEFT),
+		"Ignore a bend behind the driver"
+	)
+	check(
+		Vehicle.StreetPriority.approaching_shared_bend(car, leader, Vector3.RIGHT, Vector3.LEFT),
+		"Recognize a returning leader"
+	)
+	check(
+		not Vehicle.StreetPriority.approaching_shared_bend(
+			car, leader, Vector3.RIGHT, Vector3.RIGHT
+		),
+		"Same direction uses following distance"
+	)
+	leader.path = PackedVector3Array([turn + Vector3.UP])
+	check(
+		not Vehicle.StreetPriority.approaching_shared_bend(
+			car, leader, Vector3.RIGHT, Vector3.LEFT
+		),
+		"Nearby but separate waypoints"
+	)
+	car.free()
+	leader.free()
 
 
 ## Start at frames 805 and 1141. The main street pickup leads in the first
