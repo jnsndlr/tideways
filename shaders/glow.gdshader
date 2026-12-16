@@ -117,9 +117,12 @@ void vertex() {
 		vc += normalize(-vc) * min(size * 2.0, 3.6);
 		pos = vc + vec3(UV * r / ppu, 0.0);
 	} else if (mode == POOL || mode == CONE) {
-		vec3 axis = CUSTOM1.xyz;
+		vec3 axis = mode == POOL ? vec3(0.0, 0.0, CUSTOM1.z) : CUSTOM1.xyz;
 		vec3 side = normalize(cross(axis, vec3(0.0, 1.0, 0.0))) * size;
-		pos = (MODELVIEW_MATRIX * vec4(VERTEX + side * UV.x + axis * UV.y, 1.0)).xyz;
+		vec3 offset = side * UV.x + axis * UV.y;
+		// POOL stores road rise per metre along local X and Z.
+		if (mode == POOL) { offset.y = dot(offset.xz, CUSTOM1.xy); }
+		pos = (MODELVIEW_MATRIX * vec4(VERTEX + offset, 1.0)).xyz;
 		pos += normalize(-pos) * 0.12;
 		v_up = normalize(MODEL_MATRIX[1].xyz);
 	} else if (mode == BEAM) {

@@ -38,7 +38,8 @@ static func street_lamp_spots(line: PackedVector3Array, crossing: Vector3) -> Ar
 			if Vector2(p.x - crossing.x, p.z - crossing.z).length() < 14.0:
 				next += LAMP_GAP * 0.25
 				continue
-			spots.append([p, -lat * side])
+			var grade := Vector2(b.x - a.x, b.z - a.z) * ((b.y - a.y) / (seg * seg))
+			spots.append([p, -lat * side, grade])
 			side = -side
 			next += LAMP_GAP
 		walked += seg

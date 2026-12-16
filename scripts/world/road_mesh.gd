@@ -24,6 +24,13 @@ const BANK_U := ASPHALT_HALF + 0.1
 const BANK_DETAIL := Vector2(1.0, Style.NONE)
 
 
+static func material(soft_wear := false) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SHADER_PATH)
+	mat.set_shader_parameter("soft_wear", soft_wear)
+	return mat
+
+
 ## Adds a strip along `points` (its centreline, at the road's surface) to `mb`,
 ## starting `start` metres along (a side street starts at the edge of the road it
 ## leaves). `show` maps metres along to how strongly the markings show (0..1).
@@ -93,7 +100,14 @@ static func strip(
 		for k in 3:
 			var start_detail := d0
 			var end_detail := d1
-			if plaza and k != 1:
+			if plaza and k == 1:
+				# A negative show value fades the street's gutters and wheel tracks
+				# into the continuous apron even where the far sidewalk remains.
+				if plaza.apron.contains(plaza.square_frame * centres[i]):
+					start_detail.x = -1
+				if plaza.apron.contains(plaza.square_frame * centres[i + 1]):
+					end_detail.x = -1
+			elif plaza:
 				var edge := 0 if k == 0 else 3
 				if plaza.apron.contains(plaza.square_frame * row0[edge]):
 					start_detail.x = 0

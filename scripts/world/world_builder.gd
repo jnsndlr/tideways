@@ -909,7 +909,8 @@ func _terminal_for(isl: MapData.Town) -> void:
 	if isl.plaza:
 		if grounding == null:
 			grounding = Grounding.new()
-		PlazaView.build(mb, glows, isl.plaza, isl, grounding.surface)
+		var apron := PlazaView.build_terminal(mb, glows, isl, grounding.surface)
+		_add_mesh(apron, isl.name + " Apron", false)
 	else:
 		var tu := Layout.TICKET_U
 		var plaza_y := ly
@@ -1508,8 +1509,7 @@ func _build_initial_roads() -> void:
 
 
 func _build_roads() -> void:
-	var road_mat := ShaderMaterial.new()
-	road_mat.shader = load(ROAD_SHADER)
+	var road_mat := RoadMesh.material(map.towns.any(func(t): return t.plaza != null))
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
 	if (
