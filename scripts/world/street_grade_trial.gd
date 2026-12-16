@@ -113,7 +113,8 @@ func open_crossings(
 	streets: Dictionary,
 	joins: Dictionary,
 	terrain: Terrain,
-	caps: Dictionary[int, float]
+	caps: Dictionary[int, float],
+	support: Surface = null
 ) -> Rect2i:
 	var area := Rect2i()
 	for key: Vector2i in joins:
@@ -132,6 +133,8 @@ func open_crossings(
 		_opened[key] = arms.size()
 		var surface := Surface.new()
 		for road in arms:
+			if support:
+				_register(road, support)
 			if road.mesh and road.mesh.get_surface_count():
 				surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 		var cut := surface.cut_ground(terrain, caps, town.street_plan.nodes[key.y], 12.)

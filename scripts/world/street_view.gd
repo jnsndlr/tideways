@@ -375,7 +375,7 @@ static func junction_arms(
 
 
 static func junction_reach(
-	arms: Array[Vector3], at: Array, plaza: RefCounted
+	arms: Array[Vector3], at: Array, plaza: RefCounted, gravel := false
 ) -> PackedFloat32Array:
 	var reach := RoadGeometry.junction_reach(arms)
 	if plaza and plaza.truck_corner:
@@ -384,13 +384,17 @@ static func junction_reach(
 			if key != "lot":
 				var edge_index := int(key.get_slice("_", 0))
 				reach[i] = maxf(reach[i], plaza.truck_corner.reach_at(edge_index, at[0]))
-	if plaza and arms.size() == 2 and not at[2].has("lot"):
+	# The Lumber Bay flatbed cuts inside the turn from edge 44 onto 56.
+	var freight: bool = gravel and at[2].has("44_1") and at[2].has("56_1")
+	if freight or (plaza and arms.size() == 2 and not at[2].has("lot")):
 		# Ease the outer kerb before the front axle reaches the turn.
 		# Leave room for a second bend at the other end of a short link.
 		for i in arms.size():
+			if freight and at[2][i] not in ["44_1", "56_1"]:
+				continue
 			var length := RoadGeometry.length_of(at[3][i][0])
 			# Stop before a second turn changes the mouth tangent by over 18 degrees.
-			var extended := minf(12.0, length * .4)
+			var extended := minf(14.5 if freight else 12.0, length * .4)
 			var line: PackedVector3Array = at[3][i][0]
 			var reverse: bool = at[3][i][1]
 			var end := RoadGeometry.point_along(line, reverse, extended)

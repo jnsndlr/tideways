@@ -14,6 +14,7 @@ class Fixture:
 
 
 func _initialize() -> void:
+	_check_freight_turn()
 	_check_future_road()
 	_check_crossing()
 	_check_lamps()
@@ -153,17 +154,27 @@ func _check_crossing() -> void:
 	var streets := {Vector2i.ZERO: road}
 	var trial := Trial.new()
 	var caps: Dictionary[int, float] = {}
+	var support := Trial.Surface.new()
 	join.visible = false
-	trial.open_crossings(town, streets, joins, terrain, caps)
+	trial.open_crossings(town, streets, joins, terrain, caps, support)
 	check(caps.is_empty(), "Do not cut grass over a hidden crossing")
 	join.visible = true
 	var mid := terrain.n / 2 * (terrain.n + 2)
-	trial.open_crossings(town, streets, joins, terrain, caps)
+	trial.open_crossings(town, streets, joins, terrain, caps, support)
 	check(caps.get(mid, INF) < 0. and not caps.has(mid + 3), "Lower the crossing only")
+	var probe := Vector3.RIGHT * 12
+	check(not is_finite(support.height(probe)), "No wheel support on the future arm")
 	road.visible = true
-	check(trial.open_crossings(town, streets, joins, terrain, caps).has_area(), "New street joins")
+	check(
+		trial.open_crossings(town, streets, joins, terrain, caps, support).has_area(),
+		"New street joins"
+	)
 	check(caps.get(mid + 3, INF) < 0. and terrain.h_grid[mid] == 1., "Visual terrain only")
-	check(not trial.open_crossings(town, streets, joins, terrain, caps).has_area(), "No recut")
+	check(
+		not trial.open_crossings(town, streets, joins, terrain, caps, support).has_area(),
+		"No recut"
+	)
+	check(is_finite(support.height(probe)), "Opening registers the new wheel surface")
 	join.free()
 	road.free()
 
@@ -195,3 +206,32 @@ func _check_future_road() -> void:
 	Street.refresh_junctions(0, joins, stages, true, plan)
 	check(crossing.get_instance_shader_parameter("closed_edge") == Vector3.ZERO, "Two hidden")
 	crossing.free()
+
+
+func _check_freight_turn() -> void:
+	# Seed 123, Lumber Bay. Preserve the street angle and the other two trims.
+	var centre := Vector3(-397.985, 13.049, 1586.136)
+	var arms: Array[Vector3] = [
+		Vector3(-.936, 0, -.351),
+		Vector3(-.248, 0, .969),
+		Vector3(.282, 0, -.959),
+		Vector3(.976, 0, .218)
+	]
+	var keys := ["44_1", "54_0", "56_1", "68_0"]
+	var lines := []
+	for arm in arms:
+		lines.append([PackedVector3Array([centre, centre + arm * 45]), false, 1])
+	var entry := [centre, arms, keys, lines]
+	var ordinary := Street.junction_reach(arms, entry, null)
+	var pilot := Street.junction_reach(arms, entry, null, true)
+	check(pilot[1] == ordinary[1] and pilot[3] == ordinary[3], "Unrelated legs stay put")
+	var mouths := Street.Mouths.new(entry, pilot)
+	var mesh := MeshBuilder.new()
+	mouths.build(mesh, RoadMesh.ASPHALT_COLOR, -1, null, RoadMesh.SKIRT, false, false, true)
+	var road := Trial.Surface.new()
+	for i in range(0, mesh.verts.size(), 3):
+		if mesh.uv2s[i].x > 1.5:
+			road.add(mesh.verts.slice(i, i + 3))
+	# Inside tandem tyre edges at frames 3928 and 3930, excluding shoulder skirts.
+	for wheel: Vector3 in [Vector3(-403.28, 0, 1577.97), Vector3(-398.97, 0, 1573.57)]:
+		check(is_finite(road.height(wheel)), "Gravel under the flatbed at %s" % wheel)
