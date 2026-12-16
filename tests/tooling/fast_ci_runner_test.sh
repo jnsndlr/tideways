@@ -13,11 +13,23 @@ case " $* " in
     if [[ "$OUTCOME" == import-error ]]; then echo 'ERROR: Import failed.'; fi
     exit 0 ;;
 esac
+pilot_roads=(
+  seed=123 terminal-pair uphill-roads northpoint-merge exit-bends northpoint-turns
+  bramble-turns sunset-merge driftwood-merge lumber-merge tern-merge tern-exit freight-approach
+)
 for arg in "$@"; do
   case "$arg" in
     tests/*_test.gd) echo "$arg" >> "$TEST_INVENTORY" ;;
     --records=*)
       echo "booking 1" > "${arg#--records=}"
+      if [[ $arg == */combined-roads-8x-*.jsonl ]]; then
+        for option in busy-harbor speed=8 "${pilot_roads[@]}"; do
+          [[ " $* " == *" --$option "* ]] || exit 1
+        done
+        if [[ $OUTCOME == pilot-fare && " $* " == *" --fixed-fps 60 "* ]]; then
+          echo "different pilot fare" >> "${arg#--records=}"
+        fi
+      fi
       if [[ "$OUTCOME" == different-booking && " $* " == *" --fixed-fps 60 "* ]]; then
         echo "extra fare" >> "${arg#--records=}"
       fi
@@ -57,7 +69,7 @@ case "$OUTCOME" in
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
 if [[ " $* " == *" --road-scan "* ]]; then
-  for option in seed=123 frames=6000 junction-all boarding-contacts booth-contacts terminal-pair uphill-roads northpoint-merge exit-bends northpoint-turns bramble-turns sunset-merge driftwood-merge lumber-merge tern-merge tern-exit freight-approach; do
+  for option in frames=6000 junction-all boarding-contacts booth-contacts "${pilot_roads[@]}"; do
     [[ " $* " == *" --$option "* ]] || exit 1
   done
   echo 'Rigid booth contact frames 0'
@@ -90,6 +102,11 @@ chmod +x "$fixture/engine"
 export GITHUB_OUTPUT="$fixture/step-output"
 touch "$GITHUB_OUTPUT"
 export TEST_INVENTORY="$fixture/invoked"
+if OUTCOME=pilot-fare GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traffic > "$fixture/result" 2>&1; then
+  echo "Scheduled runner accepted different pilot bookings" >&2
+  exit 1
+fi
+grep -Fq '+different pilot fare' "$fixture/result"
 if OUTCOME=paired-contact GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traffic > "$fixture/result" 2>&1; then
   echo "Scheduled runner accepted a paired junction contact" >&2
   exit 1
@@ -116,9 +133,10 @@ for suite in fast traffic; do
   for fps in 30 60; do
     grep -Fxq "Running service-cadence-midnight-8x-$fps" "$fixture/control"
     if [[ $suite == traffic ]]; then
+      grep -Fxq "Running service-cadence-combined-roads-8x-$fps" "$fixture/control"
       grep -Fxq "Running service-cadence-midnight-1x-$fps" "$fixture/control"
       grep -Fxq "Running service-cadence-busy-harbor-8x-$fps" "$fixture/control"
-    elif grep -Exq "Running service-cadence-(midnight-1x|busy-harbor-8x)-$fps" "$fixture/control"; then
+    elif grep -Exq "Running service-cadence-(midnight-1x|busy-harbor-8x|combined-roads-8x)-$fps" "$fixture/control"; then
       echo "Unexpected scheduled replay in fast checks" >&2
       exit 1
     fi
