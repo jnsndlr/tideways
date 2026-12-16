@@ -335,6 +335,8 @@ static func junction(
 		var outer := _corner(
 			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], round_kerb
 		)
+		if flush and n == 3:
+			_freight_shoulder(inner, outer, tangents[i], tangents[j])
 		if (
 			plaza
 			and plaza.truck_corner
@@ -428,6 +430,21 @@ static func junction(
 			col,
 			Vector3.UP
 		)
+
+
+## A trailer tracks inside an obtuse fork. Keep both mouths fixed and
+## move the kerb with the asphalt so the shoulder retains its width.
+static func _freight_shoulder(
+	inner: PackedVector3Array, outer: PackedVector3Array, a: Vector3, b: Vector3
+) -> void:
+	const SWEEP := 3.7
+	if a.dot(b) >= -.5 or a.cross(b).y >= -.05:
+		return
+	var sweep := (a + b).normalized() * SWEEP
+	for k in range(1, inner.size() - 1):
+		var offset := sweep * sin(PI * k / (inner.size() - 1))
+		inner[k] += offset
+		outer[k] += offset
 
 
 static func _walked(style: int) -> bool:

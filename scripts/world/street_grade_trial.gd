@@ -1,5 +1,5 @@
 extends RefCounted
-## Presentation-only trial at a four-way crossing and a long five-arm junction.
+## Presentation-only trial at selected street junctions.
 const Surface = preload("res://scripts/world/road_surface.gd")
 const LEVEL := 8.0
 const BLEND_END := 24.0
@@ -18,6 +18,8 @@ static func select(seed_value: int, flags: Dictionary) -> RefCounted:
 		return null
 	# Pair graph IDs with a location so a changed layout cannot select an unrelated street.
 	match seed_value:
+		7:
+			return new(Vector2i(6, 17), Vector3(1955.498, 19.01112, 286.7427))
 		123:
 			return new(Vector2i(7, 30), Vector3(-1710.124, 14.934, 31.539))
 		42:

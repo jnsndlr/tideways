@@ -14,6 +14,7 @@ class Fixture:
 
 
 func _initialize() -> void:
+	_check_fork()
 	_check_freight_turn()
 	_check_future_road()
 	_check_crossing()
@@ -235,3 +236,51 @@ func _check_freight_turn() -> void:
 	# Inside tandem tyre edges at frames 3928 and 3930, excluding shoulder skirts.
 	for wheel: Vector3 in [Vector3(-403.28, 0, 1577.97), Vector3(-398.97, 0, 1573.57)]:
 		check(is_finite(road.height(wheel)), "Gravel under the flatbed at %s" % wheel)
+
+
+func _check_fork() -> void:
+	var trial = Trial.select(7, {"street-grades": true})
+	check(trial.junction == Vector2i(6, 17) and Trial.select(7, {}) == null, "Opt-in Fox Island")
+	var mouths := PackedVector3Array(
+		[Vector3(-5.11, 0, -3.33), Vector3(13.90, 0, -6.04), Vector3(14.67, 0, 2.85)]
+	)
+	var directions := PackedVector3Array(
+		[Vector3(-.838, 0, -.546), Vector3(.932, 0, -.363), Vector3(.999, 0, .054)]
+	)
+	var walk := RoadMesh.Style.CORE_WALK
+	var styles: Array[int] = [walk, walk, walk]
+	for pilot in [false, true]:
+		var mesh := MeshBuilder.new()
+		RoadMesh.junction(
+			mesh,
+			Vector3.ZERO,
+			mouths,
+			directions,
+			styles,
+			RoadMesh.ASPHALT_COLOR,
+			-1,
+			null,
+			RoadMesh.SKIRT,
+			pilot
+		)
+		var surface := Trial.Surface.new()
+		surface.add(mesh.verts)
+		for mouth in mouths:
+			check(is_finite(surface.height(mouth)), "Preserve each fork mouth")
+		for tyre in [Vector3(1.86, 0, -9.92), Vector3(5.04, 0, -9.53)]:
+			check(is_finite(surface.height(tyre)) == pilot, "Flatbed support on widened fork")
+
+		if pilot:
+			var audit := preload("res://tools/road_audit_surface.gd").new()
+			var arrays := mesh.commit().surface_get_arrays(0)
+			audit.add(
+				arrays[Mesh.ARRAY_VERTEX],
+				arrays[Mesh.ARRAY_TEX_UV],
+				arrays[Mesh.ARRAY_TEX_UV2],
+				true
+			)
+			# Outboard tyre samples at frame 5563, relative to the fork centre.
+			for patch in [
+				Vector3(2.023, 0, -9.883), Vector3(2.079, 0, -10.142), Vector3(1.997, 0, -9.76)
+			]:
+				check(audit.classify(patch) == "road", "Flatbed stays inside the kerb")

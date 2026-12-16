@@ -200,7 +200,7 @@ func _check_street_growth() -> void:
 func _check_grade_trial() -> void:
 	const Trial = preload("res://scripts/world/street_grade_trial.gd")
 	check(Trial.select(123, {}) == null, "Default streets unchanged")
-	check(Trial.select(7, {"street-grades": ""}) == null, "Other seeds unchanged")
+	check(Trial.select(777, {"street-grades": ""}) == null, "Other seeds unchanged")
 	check(
 		Trial.select(123, {"street-grades": "", "terminal-pair": ""}) == null, "Do not mix pilots"
 	)
