@@ -23,6 +23,7 @@ func _run() -> void:
 	_check_pickup_turn()
 	_check_reader_departure()
 	_check_lumber_reader()
+	_check_reader_swing()
 	_check_short_turn_order()
 	_check_lumber_exit()
 	_check_long_exit()
@@ -607,3 +608,52 @@ func _check_straightening_exit() -> void:
 	_expect(clear and pickup.path.is_empty(), "Cross behind the trailer")
 	pickup.free()
 	truck.free()
+
+
+## Lumber Bay, seed 777. The cab swings toward the stopped step van
+## as it turns out of the adjacent reader, even after its nose clears.
+func _check_reader_swing() -> void:
+	var town := MapData.Town.new()
+	town.trial_queue_following = true
+	var traffic := RoadTraffic.new()
+	var van := VehicleFactory.from_parts(true, "truck_step", 0)
+	var rig := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_reefer", 0)
+	for car: Vehicle in [van, rig]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	van.position = Vector3(6.150, 0, -6.656)
+	van.rotation.y = 2.356614
+	van.drive(PackedVector3Array([Vector3(57.654, 0, -58.204)]))
+	rig.position = Vector3(-6.617, 0, -7.835)
+	rig.rotation.y = .817929
+	rig.straighten()
+	rig.drive(PackedVector3Array([Vector3(-13.317, 0, 17.542)]))
+	rig.path = PackedVector3Array(
+		[
+			Vector3(-1.025, 0, -2.596),
+			Vector3(-0.150, 0, -1.776),
+			Vector3(0.044, 0, -1.569),
+			Vector3(0.188, 0, -1.357),
+			Vector3(0.282, 0, -1.142),
+			Vector3(0.326, 0, -0.922),
+			Vector3(0.319, 0, -0.697),
+			Vector3(0.263, 0, -0.469),
+			Vector3(0.157, 0, -0.236),
+			Vector3(0.000, 0, 0.000),
+			Vector3(-13.317, 0, 17.542)
+		]
+	)
+	for car: Vehicle in [van, rig]:
+		car.approach(town, true)
+		car.entering_lot = true
+	var clear := true
+	for tick in 60:
+		if tick >= 12 and not van.path.is_empty():
+			van.advance_service(STEP)
+		if not rig.path.is_empty():
+			rig.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(rig, van)
+	_expect(clear, "The turning cab clears the waiting step van")
+	_expect(rig.path.is_empty() and van.path.is_empty(), "Both trucks reach their lanes")
+	rig.free()
+	van.free()

@@ -732,12 +732,15 @@ func _booth_room(crossing: Vehicle) -> float:
 	var opposing := (path[-1] - path[-2]).dot(remaining) < 0.0
 	if opposing and not _at_turn():
 		end += crossing._g_fwd * minf(crossing.length, remaining.length())
-	# Only the component of the rear bumper across the approach
-	# can still block the opposing turn after its centre clears.
 	var width := FOLLOW_WIDTH
-	if plaza and crossing.plaza == plaza and opposing and not crossing.model.is_empty():
+	if opposing and not crossing.model.is_empty():
 		var size: Vector3 = VehicleData.VARIANTS[crossing.model].size
-		width += size.x * crossing.scale.x * .5 * absf(_g_fwd.dot(crossing._g_fwd))
+		var half_width := size.x * crossing.scale.x * .5
+		if plaza and crossing.plaza == plaza:
+			width += half_width * absf(_g_fwd.dot(crossing._g_fwd))
+		# A cab swings back toward the whole bumper while turning out.
+		if _queue_following and trailer and not _at_turn():
+			width += half_width
 	return _crossing_room(crossing._g_tail, end, width)
 
 
