@@ -367,6 +367,13 @@ func _room_to(o: Vehicle) -> float:
 	return maxf(0.0, rel.dot(_g_fwd) - FOLLOW_GAP)
 
 
+## A turning tractor can face away while the trailer still spans our lane.
+func _trailer_clearance(rig: Vehicle) -> float:
+	var hitch := rig.global_transform * rig._hitch
+	var size: Vector3 = VehicleData.VARIANTS[rig.trailer_model].size
+	return _crossing_room(rig._g_tail, hitch, FOLLOW_WIDTH + rig.scale.x * size.x * .5)
+
+
 ## Clip a crossing vehicle or trailer segment to the strip ahead of our bumper.
 func _crossing_room(tail_world: Vector3, nose_world: Vector3, half_width := FOLLOW_WIDTH) -> float:
 	var tail := tail_world - _g_front
@@ -406,10 +413,7 @@ func _room_ahead() -> float:
 				var gap := (tail - position).dot(axis)
 				room = minf(room, maxf(0.0, gap - length * 0.5 - center_offset - FOLLOW_GAP))
 			if leader.trailer and lane_v != leader.lane_v:
-				var hitch := leader.global_transform * leader._hitch
-				var size: Vector3 = VehicleData.VARIANTS[leader.trailer_model].size
-				var width := FOLLOW_WIDTH + leader.scale.x * size.x * 0.5
-				room = minf(room, _crossing_room(leader._g_tail, hitch, width))
+				room = minf(room, _trailer_clearance(leader))
 			elif (
 				leader.model != ""
 				and not leader.trailer
@@ -457,6 +461,8 @@ func _room_ahead() -> float:
 			):
 				room = minf(room, _parking_room(o))
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
+			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
+				room = minf(room, _trailer_clearance(o))
 			var width := StreetPriority.exit_width(self, o)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
