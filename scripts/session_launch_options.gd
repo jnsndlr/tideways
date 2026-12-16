@@ -76,7 +76,15 @@ func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) 
 func prepare_terminal_pilot(map: MapData) -> void:
 	if map.map_seed == 123:
 		for town in map.dock_towns():
+			town.trial_exit_bends = (
+				values.has("exit-bends")
+				and town.name in ["Northpoint", "Lumber Bay", "Driftwood", "Bramble Bay"]
+			)
 			match town.name:
+				"Northpoint":
+					town.trial_trim_approach = (
+						values.has("northpoint-turns") and values.has("terminal-pair")
+					)
 				"Lumber Bay":
 					town.trial_inbound_merge = values.has("lumber-merge")
 				"Driftwood":

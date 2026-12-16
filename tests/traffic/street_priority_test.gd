@@ -354,6 +354,7 @@ func _northpoint(region: MapData) -> void:
 	for town in region.dock_towns():
 		if town.name != "Northpoint":
 			continue
+		_check_northpoint_turns(region, town)
 		check(not town.plaza.trial_bend_following, "Bend following requires opt-in")
 		SessionLaunchOptions.new(["--terminal-pair", "--northpoint-merge"]).prepare_terminal_pilot(
 			region
@@ -487,3 +488,39 @@ func _sunset_turn(
 	check(hits == 0, "Sunset Point %s merge at %d FPS, reverse %s" % [left.model, fps, reverse])
 	check(minf(left.position.z, right.position.z) > -1340, "Both drivers clear the merge")
 	frame.free()
+
+
+## The inbound offset doubled back through the oncoming lane at frame 1260.
+func _check_northpoint_turns(region: MapData, town: MapData.Town) -> void:
+	check(not town.trial_trim_approach, "Paired terminals alone keep original roads")
+	var original := Admissions.new()
+	var old_exits: Array[PackedVector3Array] = []
+	original.refresh(town, old_exits)
+	SessionLaunchOptions.new(["--terminal-pair", "--northpoint-turns"]).prepare_terminal_pilot(
+		region
+	)
+	var revised := Admissions.new()
+	var exits: Array[PackedVector3Array] = []
+	revised.refresh(town, exits)
+	check(
+		old_exits == exits and revised.paths.size() == original.paths.size(),
+		"Same exits and booth choices"
+	)
+	var affected := 0
+	var corner := Vector3(-1805., 26.5, 59.)
+	for i in revised.paths.size():
+		var old := original.paths[i]
+		var path := revised.paths[i]
+		check(old[0] == path[0] and old[-1] == path[-1], "Preserve approach and reader")
+		if old == path:
+			continue
+		for j in range(1, path.size() - 1):
+			if path[j].distance_to(corner) > 6.:
+				continue
+			affected += 1
+			var incoming := path[j] - path[j - 1]
+			var outgoing := path[j + 1] - path[j]
+			check(
+				incoming.normalized().dot(outgoing.normalized()) > -.5, "No hairpin at Northpoint"
+			)
+	check(affected > 0, "Exercise the minivan's turn")

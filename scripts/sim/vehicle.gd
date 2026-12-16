@@ -29,6 +29,7 @@ const SAME_WAY := 0.7
 
 var plaza: RefCounted
 var trial_merge := false
+var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
 
@@ -69,6 +70,7 @@ var trailer_model := ""
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
+var _timed_turn := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
@@ -199,9 +201,11 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
+	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
+	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
-	road_site = site.key if plaza or trial_merge else ""
+	road_site = site.key if plaza or trial_merge or exit_site else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -210,6 +214,8 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	entering_lot = false
 	_parking_yaw = NAN
 	trial_merge = false
+	_timed_turn = false
+	exit_site = null
 	plaza = null
 	road_site = ""
 	path = _round_corners(points)
@@ -450,18 +456,10 @@ func _room_ahead() -> float:
 				or not is_nan(o._parking_yaw)
 			):
 				room = minf(room, _parking_room(o))
-		# A long rigid can still sweep the exit even when it isn't the assigned leader.
-		if (
-			trial_merge
-			and o.trial_merge
-			and is_leaving_terminal()
-			and o.is_leaving_terminal()
-			and not trailer
-			and not o.trailer
-			and o.length > TURN_RADIUS * 2.
-			and length < o.length
-		):
-			room = minf(room, _crossing_room(o._g_tail, o._g_front, FOLLOW_WIDTH + 1.))
+		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
+			var width := StreetPriority.exit_width(self, o)
+			if width > 0.:
+				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
 				if not trailer and o.trailer:
@@ -906,7 +904,10 @@ func advance_service(delta: float) -> void:
 		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
 	if delay > 0.0:
 		delay -= delta
-		return
+		if delay >= 0. or not (pending_entry and _timed_turn):
+			return
+		delta = -delay
+		delay = 0.
 	if pending_entry:
 		if not road_traffic.entry_clear(self, position, path[0]):
 			return

@@ -4,6 +4,7 @@ const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 ## Give a truck two loading windows on a slow route.
 const WAIT_MINUTES := 480
+var turn_distance: Dictionary[int, float] = {}
 var rigid: Dictionary = {}
 var street_count := -1
 var left_today := 0
@@ -159,19 +160,22 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 				)
 	if not choice.lane:
 		return false
-	var path := arrival_path(selected - selected % gate_count + choice.gate, car)
+	var index := selected - selected % gate_count + choice.gate
+	var path := arrival_path(index, car)
 	var original := path
-	var approach_time := 0.
+	# Allow the time saved by the shorter turn for slowing before entry.
+	var approach_time := float(turn_distance.get(index, 0.)) / car.speed
 	if long_vehicle and term.town.freight_entry:
 		path = term.town.freight_entry.route(original)
-		approach_time = (
+		approach_time += (
 			(RoadGeometry.length_of(original) - RoadGeometry.length_of(path)) / car.speed
 		)
 	choice.finish_path(path, term, long_vehicle)
 	path = term.town.plaza.place_square_arrival(path, car.length, car.center_offset)
 	# Fresh demand can share the street origin with a truck released this tick.
 	var origin := original if approach_time > 0. else path
-	if not car.road_traffic.entry_clear(car, origin[0], origin[1]):
+	var occupied := not car.road_traffic.entry_clear(car, origin[0], origin[1])
+	if occupied and (approach_time <= 0. or not turn_distance.has(index) or car.is_truck):
 		return false
 	if waiting.has(car):
 		blocked.append(choice.lane)
@@ -278,6 +282,7 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 	var drives := Terminal.Drives.new()
 	street_count = drives.rebuild(town, paths, outbound)
 	rigid = drives.rigid
+	turn_distance = drives.turn_distance
 	_truck_turns.clear()
 	if town.trial_inbound_merge:
 		for i in paths.size():

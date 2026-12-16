@@ -41,6 +41,7 @@ func _run() -> void:
 	var car := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_van", 0)
 	car.road_traffic = sim.road_traffic
 	sim.traffic.add_child(car)
+	var patches := _patches(car)
 	var drives := _routes(port)
 	_check_routes(port, drives)
 	var route: PackedVector3Array = drives[0]
@@ -57,12 +58,14 @@ func _run() -> void:
 			break
 		car.advance_service(1. / 30.)
 	check(car.position.x > 425. and car.tail_position().x < 425., "Save during turn")
+	var first := _tyres(car, patches)
 	var saved := _save(sim)
 	check(not saved.is_empty(), "Save company")
 	var tail := car.tail_position()
 	var cab := car.position
 	for tick in 30:
 		car.advance_service(1. / 30.)
+	var later := _tyres(car, patches)
 	var expected := car.position
 	var expected_tail := car.tail_position()
 	game.free()
@@ -78,17 +81,50 @@ func _run() -> void:
 		check(traffic.size() == 1, "One active truck")
 		if traffic.size() == 1:
 			var truck: Vehicle = traffic[0]
+			_check_pose(truck, patches, first, "before the first tick")
 			check(truck.trial_merge == port_merge, "Restore the same terminal driving rules")
 			check(truck.position.distance_to(cab) < .001, "Cab restored")
 			check(truck.tail_position().distance_to(tail) < .001, "Trailer restored")
 			for tick in 30:
 				truck.advance_service(1. / 30.)
+			_check_pose(truck, patches, later, "after one second")
 			check(truck.position.distance_to(expected) < .001, "Cab follows same turn")
 			check(
 				truck.tail_position().distance_to(expected_tail) < .001, "Trailer follows same turn"
 			)
 	reopened.free()
 	finish()
+
+
+## Read the full mesh before grounding separates the tandem from the trailer.
+func _patches(car: Vehicle) -> Array[PackedVector3Array]:
+	var result: Array[PackedVector3Array] = []
+	for body: MeshInstance3D in [car.get_child(0), car.trailer.get_child(0)]:
+		var points := preload("res://tools/tyre_samples.gd").patches(body.mesh)
+		check(not points.is_empty(), "Exercise actual tyre vertices")
+		result.append(points)
+	return result
+
+
+func _tyres(car: Vehicle, patches: Array[PackedVector3Array]) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	var bodies: Array[Node3D] = [car.get_child(0), car.trailer.get_child(0)]
+	for i in bodies.size():
+		var bogie := bodies[i].get_node_or_null("Bogie") as Node3D
+		var pose := bogie.global_transform if bogie else bodies[i].global_transform
+		result.append_array(pose * patches[i])
+	return result
+
+
+func _check_pose(
+	car: Vehicle, patches: Array[PackedVector3Array], expected: PackedVector3Array, phase: String
+) -> void:
+	var actual := _tyres(car, patches)
+	var worst := 0.
+	for i in actual.size():
+		worst = maxf(worst, actual[i].distance_to(expected[i]))
+	print("Tyres ", phase, " ", actual.size(), " max change ", worst)
+	check(worst < .001, "Continue keeps cab and tandem wheel positions " + phase)
 
 
 func _check_routes(port: Terminal, drives: Array[PackedVector3Array]) -> void:
@@ -125,28 +161,22 @@ func _check_wheels(ground: RefCounted, route: PackedVector3Array) -> void:
 			car.rotation.y = atan2(ahead.x, ahead.z)
 			car.straighten()
 			car.drive(route.slice(0, 33))
-			var tyres := {}
-			for body: MeshInstance3D in [car.get_child(0), car.trailer.get_child(0)]:
-				tyres[body] = preload("res://tools/tyre_samples.gd").patches(body.mesh)
+			var patches := _patches(car)
 			var before := samples
 			for tick in 900:
 				if car.path.is_empty() or car.position.x > 500.:
 					break
 				car.advance_service(1. / 30.)
 				ground.fit(car, car.get_child(0))
-				for body: MeshInstance3D in tyres:
-					var bogie := body.get_node_or_null("Bogie") as Node3D
-					var pose := bogie.global_transform if bogie else body.global_transform
-					for point: Vector3 in tyres[body]:
-						var p := pose * point
-						if p.x < 396. or p.x > 472.:
-							continue
-						samples += 1
-						var height: float = ground.surface.height(p)
-						if not is_finite(height):
-							misses += 1
-						else:
-							worst = maxf(worst, absf(p.y - height))
+				for p in _tyres(car, patches):
+					if p.x < 396. or p.x > 472.:
+						continue
+					samples += 1
+					var height: float = ground.surface.height(p)
+					if not is_finite(height):
+						misses += 1
+					else:
+						worst = maxf(worst, absf(p.y - height))
 			check(
 				samples > before and car.position.x > 490.,
 				"Cross merge with " + cab + " and " + tow

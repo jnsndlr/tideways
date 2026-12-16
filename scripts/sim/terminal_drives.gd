@@ -6,6 +6,7 @@ const StreetTurn = preload("res://scripts/sim/street_turn.gd")
 ## cars keep to the road's rise and fall.
 const ROAD_TOLERANCE := 0.06
 
+var turn_distance: Dictionary[int, float] = {}
 var rigid: Dictionary = {}
 var town: MapData.Town
 var _inbound: Array[PackedVector3Array]
@@ -17,6 +18,7 @@ func rebuild(
 ) -> int:
 	town = site
 	rigid = {}
+	turn_distance.clear()
 	_inbound = arrivals
 	_outbound = exits
 	_inbound.clear()
@@ -173,6 +175,13 @@ func _plaza_drive(branch: PackedVector3Array) -> bool:
 			var path := PackedVector3Array()
 			if approach.size() > 1:
 				path = _simplify(StreetTurn.keep_right(approach), ROAD_TOLERANCE)
+				if town.trial_trim_approach:
+					var trimmed := StreetTurn.trim(path)
+					if trimmed != path:
+						turn_distance[_inbound.size()] = (
+							RoadGeometry.length_of(path) - RoadGeometry.length_of(trimmed)
+						)
+						path = trimmed
 			var key := Vector2i(m.street, m.booth)
 			if town.plaza.rigid.has(key):
 				var alt := path.duplicate()

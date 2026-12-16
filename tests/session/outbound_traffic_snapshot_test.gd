@@ -51,6 +51,8 @@ func _run() -> void:
 	live.free()
 	_overflow()
 	_two_sites()
+	for fps in [30, 60]:
+		_exit_bend(fps)
 	finish()
 
 
@@ -232,3 +234,72 @@ func _check_shifted_exit(hull: Ferry) -> void:
 	car.global_position = start
 	town.approach_bays = bays
 	town.plaza = plan
+
+
+## A discharged sedan catches an unrelated reefer rounding the next bend.
+## Restore before the sedan would cross the swinging tail (seed 123, frame 2628).
+func _exit_bend(fps: int) -> void:
+	var live := _world()
+	var fresh := _world()
+	var town := live.ferries[0].here().town
+	for sim in [live, fresh]:
+		_empty_queues(sim)
+		sim.map.town_by_key(town.key).trial_exit_bends = true
+	var truck := VehicleFactory.from_parts(true, "truck_reefer", 0)
+	var car := VehicleFactory.from_parts(false, "sedan_boxy", 0)
+	truck.position = Vector3(-442.1172, 15.81912, 1957.452)
+	truck.rotation.y = -.82434
+	car.position = Vector3(-440.4828, 16.54866, 1948.793)
+	car.rotation.y = .11444
+	var road := PackedVector3Array(
+		[
+			Vector3(-442.6788, 15.75331, 1957.972),
+			Vector3(-449.1355, 14.89367, 1964.708),
+			Vector3(-464., 14., 1980.)
+		]
+	)
+	truck.path = road
+	car.path = (
+		PackedVector3Array(
+			[Vector3(-439.8303, 16.12739, 1954.47), Vector3(-440.7487, 15.95182, 1956.392)]
+		)
+		+ road
+	)
+	for driver: Vehicle in [truck, car]:
+		driver.road_traffic = live.road_traffic
+		driver.dest = town.id
+		driver.approach(town)
+		driver.resume_drive(driver.finish_road_exit)
+		live.traffic.add_child(driver)
+	var rows: Array = OutboundTrafficSnapshot.capture(live)
+	check(
+		car.exit_site == town and truck.exit_site == town, "Apply exit clearance to both vehicles"
+	)
+	check(
+		Vehicle.StreetPriority.exit_width(car, truck) > Vehicle.FOLLOW_WIDTH,
+		"Keep room for truck width"
+	)
+	check(Vehicle.StreetPriority.exit_width(truck, car) == 0., "Do not make both drivers wait")
+	var ok := OutboundTrafficSnapshot.restore(rows, fresh, VehicleFactory.from_parts)
+	check(ok, "Continue at exit bend")
+	if ok:
+		var copy := _active_cars(fresh)
+		check(copy[1].exit_site == fresh.map.town_by_key(town.key), "Rebuild the exit owner")
+		var hits := 0
+		for tick in int(fps * .25):
+			for i in 2:
+				var original: Vehicle = [truck, car][i]
+				original.advance_service(4. / fps)
+				copy[i].advance_service(4. / fps)
+				check(
+					original.position.is_equal_approx(copy[i].position),
+					"Same clearance after Continue"
+				)
+			if preload("res://tests/traffic/vehicle_contact_samples.gd").surfaces_intersect(
+				copy[0], copy[1]
+			):
+				hits += 1
+		check(hits == 0, "Keep the reefer's tail clear")
+		check(copy[1].position.z > 1956., "Release the sedan after the turn")
+	live.free()
+	fresh.free()
