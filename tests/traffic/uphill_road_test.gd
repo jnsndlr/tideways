@@ -22,6 +22,7 @@ func _run() -> void:
 	check(generator.approach_site.is_empty(), "unrelated seed untouched")
 	trial.prepare_roads(generator, 123)
 	var region := generator.generate(123)
+	await TownOpening.prepare_without_scenery(region, generator.terrain)
 	trial.prepare_terminal_pilot(region)
 	trial.prepare_roads(generator, 777)
 	check(generator.approach_site.is_empty(), "pilot cannot carry into another seed")
@@ -56,6 +57,7 @@ func _run() -> void:
 			check(row.y < row.z and row.x > last, "ordered positive width pavement")
 			last = row.x
 	check(count == 1, "pilot remains isolated")
+	_check_bramble_turn(region)
 	var pair := SessionLaunchOptions.new(["--terminal-pair", "--uphill-roads"])
 	pair.prepare_terminal_pilot(region)
 	var checked := 0
@@ -455,3 +457,46 @@ func _truck_merge(town: MapData.Town, fps: int, tanker_first: bool, committed: b
 	check(hits == 0 and yielded, label + " follower yields without contact")
 	check(leader.position.z < follower.position.z and follower.position.z < -195., label)
 	frame.free()
+
+
+## The offset lane once crossed itself on the way to the reader at frame 1131.
+func _check_bramble_turn(region: MapData) -> void:
+	const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
+	var turn := Vector3(-271.52, 19.49, -305.61)
+	for town in region.dock_towns():
+		if town.name != "Bramble Bay":
+			continue
+		check(not town.trial_trim_approach, "The uphill road alone keeps the original turn")
+		var before := Admissions.new()
+		var old_exits: Array[PackedVector3Array] = []
+		before.refresh(town, old_exits)
+		SessionLaunchOptions.new(["--uphill-roads", "--bramble-turns"]).prepare_terminal_pilot(
+			region
+		)
+		var after := Admissions.new()
+		var exits: Array[PackedVector3Array] = []
+		after.refresh(town, exits)
+		check(
+			exits == old_exits and after.paths.size() == before.paths.size(),
+			"Same exits and readers"
+		)
+		var found := false
+		for i in before.paths.size():
+			var original := before.paths[i]
+			for p in original:
+				if p.distance_to(turn) > .2:
+					continue
+				found = true
+				var path := after.paths[i]
+				var join := Vector3(-272.28, 19.56, -307.13)
+				var inside := false
+				for point in path:
+					if point.distance_to(join) < 1.:
+						inside = point.x < join.x - .5 and point.z < join.z - .25
+				check(inside, "Give the box truck tail clearance toward the van")
+				check(original[0] == path[0] and original[-1] == path[-1], "Keep route endpoints")
+				check(
+					not path.has(p) and after.turn_distance.get(i, 0.) > 0.,
+					"Remove the fold and retain its travel time"
+				)
+		check(found, "Exercise the Bramble box truck turn")

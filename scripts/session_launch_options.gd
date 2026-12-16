@@ -81,6 +81,10 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				and town.name in ["Northpoint", "Lumber Bay", "Driftwood", "Bramble Bay"]
 			)
 			match town.name:
+				"Bramble Bay":
+					town.trial_trim_approach = (
+						values.has("bramble-turns") and values.has("uphill-roads")
+					)
 				"Northpoint":
 					town.trial_trim_approach = (
 						values.has("northpoint-turns") and values.has("terminal-pair")

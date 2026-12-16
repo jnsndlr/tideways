@@ -61,3 +61,17 @@ static func _xz(p: Vector3) -> Vector2:
 static func _at_height(a: Vector3, b: Vector3, hit: Vector2) -> Vector3:
 	var fraction := _xz(a).distance_to(hit) / _xz(a).distance_to(_xz(b))
 	return a.lerp(b, fraction)
+
+
+## Leave room for the rear overhang on the outside of an acute turn.
+## Move only newly spliced corners a little toward the inside of the lane.
+static func ease_join(original: PackedVector3Array, line: PackedVector3Array) -> void:
+	for i in range(1, line.size() - 1):
+		if original.has(line[i]):
+			continue
+		var a := line[i - 1] - line[i]
+		var b := line[i + 1] - line[i]
+		if a.normalized().dot(b.normalized()) <= 0.:
+			continue
+		var inside := (a.normalized() + b.normalized()).normalized()
+		line[i] += inside * minf(.8, minf(a.length(), b.length()) * .25)
