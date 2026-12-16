@@ -4,6 +4,7 @@ const View = preload("res://scripts/world/northpoint_plaza.gd")
 
 
 func _initialize() -> void:
+	_check_gravel()
 	_check_street_corners()
 	var count := 0
 	for depth in [12., 18., 26., 40.]:
@@ -81,3 +82,70 @@ func _check_street_corners() -> void:
 			if mesh.verts[i].z < 0 and mesh.uv2s[i].x > 0 and plan.apron.contains(mesh.verts[i]):
 				sidewalk = true
 		check(sidewalk != pilot, "Only the pilot paves the opposite kerbs inside its footprint")
+		for coord in mesh.uv2s:
+			check(coord.x >= 0. and coord.x <= 1., "Keep the terminal apron paved")
+		var street := MeshBuilder.new()
+		RoadMesh.junction(
+			street,
+			Vector3.ZERO,
+			mouths,
+			directions,
+			styles,
+			Color.WHITE,
+			-1,
+			plan if pilot else null
+		)
+		var mouths_found := 0
+		for i in range(0, street.verts.size(), 3):
+			var a := street.uv2s[i]
+			if a.x <= 1.:
+				continue
+			check(pilot and a == Vector2(2., 0.), "Only pilot streets clear the grassy hub")
+			var b := street.uv2s[i + 1]
+			var c := street.uv2s[i + 2]
+			check(b.x == 3. and c.x == 3., "Tracks reach the rim")
+			if b.y * c.y < 0.:
+				mouths_found += 1
+				var arm := int(street.uvs[i].y) - 1
+				var middle := (street.verts[i + 1] + street.verts[i + 2]) * .5
+				check(
+					arm >= 0 and arm < mouths.size() and middle.distance_to(mouths[arm]) < .04,
+					"Mouth retains original street after angular sorting"
+				)
+				check(
+					is_equal_approx(b.y, -c.y) and is_equal_approx(absf(b.y), RoadMesh.PILOT_HALF),
+					"Tracks meet road centre and match width"
+				)
+		check(mouths_found == (mouths.size() if pilot else 0), "Connect every street exactly once")
+
+
+func _check_gravel() -> void:
+	const Street = preload("res://scripts/world/street_view.gd")
+	const STAGE = TownStreetSurface.Stage
+	var lane := Street.create(0, 0, BoxMesh.new())
+	var lamps := Node3D.new()
+	lamps.name = "Lamps"
+	lane.add_child(lamps)
+	var road: MeshInstance3D = lane.get_node("Road")
+	var crossing := MeshInstance3D.new()
+	var joins := {Vector2i.ZERO: [crossing, [0, 1]]}
+	for pilot in [true, false]:
+		for stage in [STAGE.DIRT, STAGE.GRAVEL, STAGE.PAVED, STAGE.HIDDEN]:
+			var wide: bool = pilot and stage == STAGE.GRAVEL
+			Street.set_stage(lane, stage, pilot)
+			Street.refresh_junctions(0, joins, PackedInt32Array([stage, STAGE.HIDDEN]), pilot)
+			check(
+				road.get_instance_shader_parameter("two_way_gravel") == wide,
+				"Only pilot gravel expands"
+			)
+			check(
+				crossing.get_instance_shader_parameter("two_way_gravel") == wide,
+				"Same gravel at the junction"
+			)
+			check(lamps.visible == (stage == STAGE.PAVED), "Gravel remains unpaved")
+			check(
+				lane.visible == (stage >= 0) and crossing.visible == lane.visible,
+				"Respect closed roads"
+			)
+	lane.free()
+	crossing.free()
