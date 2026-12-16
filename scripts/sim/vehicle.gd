@@ -490,6 +490,8 @@ func _room_ahead() -> float:
 			and o.plaza == plaza
 			and plaza.trial_approach
 		):
+			if _timed_turn and StreetPriority.wait_for_passing_car(self, o, _g_fwd, o._g_fwd):
+				room = 0.
 			room = minf(
 				room,
 				StreetPriority.tail_room(
