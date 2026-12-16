@@ -440,6 +440,16 @@ func _room_ahead() -> float:
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
+		if (
+			plaza
+			and plaza.trial_bend_following
+			and entering_lot
+			and path.size() == 1
+			and not is_nan(o._parking_yaw)
+			and not trailer
+			and not o.trailer
+		):
+			room = minf(room, _crossing_room(o._g_tail, o._g_front))
 		# Parking clears the rig's approach state before its trailer is clear.
 		if (
 			plaza
@@ -738,6 +748,13 @@ func _booth_room(crossing: Vehicle) -> float:
 	# Only the component of the rear bumper across the approach
 	# can still block the opposing turn after its centre clears.
 	var width := FOLLOW_WIDTH
+	if (
+		not plaza
+		and trial_merge
+		and crossing.trial_merge
+		and crossing.length > StreetPriority.LONG_RIGID
+	):
+		width += 1.
 	if plaza and crossing.plaza == plaza and opposing and not crossing.model.is_empty():
 		var size: Vector3 = VehicleData.VARIANTS[crossing.model].size
 		width += size.x * crossing.scale.x * .5 * absf(_g_fwd.dot(crossing._g_fwd))

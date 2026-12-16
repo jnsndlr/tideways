@@ -371,6 +371,8 @@ func _northpoint(region: MapData) -> void:
 			for swap in [true, false]:
 				for van in [true, false]:
 					_northpoint_merge(town, admissions, rate, swap, van)
+		for reverse in [false, true]:
+			_parking_clearance(town, reverse)
 		var probe := VehicleFactory.from_parts(false, "sedan_ev", 0)
 		root.add_child(probe)
 		for index in admissions.paths.size():
@@ -681,3 +683,39 @@ func _folded_bend(town: MapData.Town) -> void:
 			check(a.normalized().dot(b.normalized()) > -.2, "No reversal on the uphill approach")
 	check(seen, "Exercise the frame 5432 bend")
 	car.free()
+
+
+## Northpoint, tick 594. A step truck has just begun parking across the SUV's lane.
+func _parking_clearance(town: MapData.Town, reverse: bool) -> void:
+	const Sweep = preload("res://tests/traffic/junction_sweep.gd")
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var truck := VehicleFactory.from_parts(true, "truck_step", 0)
+	var suv := VehicleFactory.from_parts(false, "suv_luxury", 0)
+	var cars: Array[Vehicle] = [truck, suv]
+	if reverse:
+		cars.reverse()
+	truck.position = Vector3(-1988.275, 3.6, 309.9521)
+	truck.rotation.y = atan2(-.06706, .997749)
+	truck.park_in_lane(Vector3(-1990.168, 3.6, 338.1219), truck.rotation.y)
+	suv.position = Vector3(-1994.695, 3.6, 305.8406)
+	suv.rotation.y = atan2(.990302, .138931)
+	suv.drive(PackedVector3Array([Vector3(-1980.912, 3.6, 307.7743)]))
+	suv.approach(town, true)
+	suv.entering_lot = true
+	for car in cars:
+		car.road_traffic = traffic
+		frame.add_child(car)
+	var sweep := Sweep.new()
+	sweep.check_meshes = true
+	for tick in 8:
+		sweep.inspect(tick, cars, func(_p): return "Northpoint", func(v): return v.model)
+		check(not Samples.surfaces_intersect(suv, truck), "SUV clears parking truck")
+		for car in cars:
+			car.advance_service(4. / 30.)
+	check(
+		sweep.contacts == 0 and suv.path.is_empty(),
+		"SUV clears the rear between ticks and proceeds"
+	)
+	frame.free()
