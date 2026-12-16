@@ -301,3 +301,30 @@ static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
 		if delta.length_squared() >= truck.length * truck.length * .25:
 			return delta.normalized().dot(forward) < Vehicle.SAME_WAY
 	return false
+
+
+## A turn can hide the leading vehicle from straight-line following.
+## Locate it on the same approach before the paths split at the booths.
+static func follow_room(car: Vehicle, other: Vehicle) -> float:
+	if car.trailer or other.trailer or car.path.size() < 3 or other.path.size() < 3:
+		return INF
+	if car.position.distance_squared_to(other.position) > 24. * 24.:
+		return INF
+	if not car.plaza.street_center(other.global_position).is_finite():
+		return INF
+	if car.basis.z.normalized().dot(other.basis.z.normalized()) > .95:
+		return INF
+	var from := car.position
+	var distance := 0.
+	for point in car.path:
+		var nearest := Geometry3D.get_closest_point_to_segment(other.position, from, point)
+		if point == other.path[0] and nearest.distance_squared_to(other.position) < .01:
+			var ahead := distance + from.distance_to(nearest)
+			if ahead <= 0.:
+				return INF
+			return maxf(0., ahead - (car.length + other.length) * .5 - Vehicle.FOLLOW_GAP)
+		distance += from.distance_to(point)
+		if distance > 24.:
+			break
+		from = point
+	return INF

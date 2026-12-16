@@ -16,6 +16,7 @@ const STOP := 18.0
 const Apron = preload("res://scripts/map/terminal_apron.gd")
 var apron: Apron
 var trial_approach := false
+var trial_bend_following := false
 var truck_corner: StreetPlan.TruckCorner
 var square_frame: Transform3D
 var depth: float
@@ -87,6 +88,7 @@ static func service_gates(groups: Array, closed: Array) -> PackedFloat32Array:
 ## Where generation couldn't fit a grid, use the same graded roads as
 ## Terminal.refresh_road_paths. A square-only origin has no street turn.
 func build_for_town(town: MapData.Town, readers: PackedFloat32Array = standard_gates()) -> void:
+	trial_bend_following = town.trial_bend_following
 	var square := town.road_main_a[-1]
 	var entrance := town.road_main_a[0]
 	var joined := StreetJunctionPlan.for_town(town)

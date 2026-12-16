@@ -47,6 +47,7 @@ func run() -> void:
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
 	_driftwood(region)
+	_northpoint(region)
 	check(found and lumber, "Bramble Bay and Lumber Bay exist")
 	finish()
 
@@ -302,3 +303,69 @@ func _driftwood(region: MapData) -> void:
 			changed += 1
 			check(after.size() < before.size(), "Remove folded lane sections")
 	check(changed > 0, "Exercise a folded approach")
+
+
+func _northpoint(region: MapData) -> void:
+	SessionLaunchOptions.new(["--terminal-pair"]).prepare_terminal_pilot(region)
+	for town in region.dock_towns():
+		if town.name != "Northpoint":
+			continue
+		check(not town.plaza.trial_bend_following, "Bend following requires opt-in")
+		SessionLaunchOptions.new(["--terminal-pair", "--northpoint-merge"]).prepare_terminal_pilot(
+			region
+		)
+		var admissions := Admissions.new()
+		var exits: Array[PackedVector3Array] = []
+		admissions.refresh(town, exits)
+		var probe := VehicleFactory.from_parts(false, "sedan_ev", 0)
+		root.add_child(probe)
+		for index in admissions.paths.size():
+			var arm: PackedVector3Array = admissions.arrival_path(index, probe)
+			probe.position = arm[0]
+			probe.drive(arm.slice(1))
+			var route := probe.path
+			for i in route.size():
+				if (
+					i + 7 < route.size()
+					and route[i + 7].distance_to(Vector3(-2087.334, 16.43834, 151.3811)) < .01
+					and route[i].distance_to(Vector3(-2082.308, 16.31952, 149.968)) < .01
+				):
+					for fps in [30, 60]:
+						for reverse in [false, true]:
+							_bend(town, route.slice(i), fps, reverse)
+					probe.free()
+					return
+		probe.free()
+	check(false, "Missing Northpoint shared street")
+
+
+## Seed 123, frame 1352. The step van has turned away from the sedan's line of sight.
+func _bend(town: MapData.Town, route: PackedVector3Array, fps: int, reverse: bool) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var van := VehicleFactory.from_parts(true, "truck_step", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	van.speed = 20.
+	van.position = Vector3(-2087.167, 16.4396, 151.2441)
+	sedan.position = Vector3(-2078.441, 15.97021, 149.5316)
+	for car: Vehicle in [van, sedan]:
+		car.road_traffic = traffic
+		car.path = route.slice(7) if car == van else route
+		car.rotation.y = -.884115 if car == van else -1.458394
+		car.approach(town, true)
+		car.entering_lot = true
+		frame.add_child(car)
+		car.resume_drive(Callable())
+	check(van.plaza.trial_bend_following, "Northpoint follows through turns")
+	check(Vehicle.StreetPriority.follow_room(sedan, van) < 1., "Wait for van around turn")
+	check(is_inf(Vehicle.StreetPriority.follow_room(van, sedan)), "Van free to continue")
+	var hits := 0
+	for tick in fps / 2:
+		for car: Vehicle in [van, sedan] if reverse else [sedan, van]:
+			car.advance_service(4. / fps)
+		if Samples.surfaces_intersect(van, sedan):
+			hits += 1
+	check(hits == 0, "Northpoint bend clear at %d FPS, reverse %s" % [fps, reverse])
+	check(van.position.z > sedan.position.z and sedan.position.z > 160, "Both clear bend in order")
+	frame.free()
