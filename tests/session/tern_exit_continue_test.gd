@@ -1,12 +1,14 @@
 extends "res://tests/support/company_snapshot_case.gd"
 
+var bypass := "--tern-bypass" in OS.get_cmdline_user_args()
+
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _open_company() -> WorldSession:
-	RegionEntryState.prepare_sandbox(123)
+	RegionEntryState.prepare_sandbox(777 if bypass else 123)
 	var game: WorldSession = load(Scenes.SANDBOX).instantiate()
 	root.add_child(game)
 	game.process_mode = Node.PROCESS_MODE_DISABLED
@@ -44,7 +46,7 @@ func _run() -> void:
 	var patches := _patches(car)
 	var drives := _routes(port)
 	_check_routes(port, drives)
-	var route: PackedVector3Array = drives[0]
+	var route: PackedVector3Array = drives[1 if bypass else 0]
 	_check_wheels(game.builder.grounding, route)
 	car.position = route[0]
 	var ahead := route[1] - route[0]
@@ -53,11 +55,12 @@ func _run() -> void:
 	car.drive(route, car.finish_road_exit)
 	car.approach(port.town)
 	var port_merge: bool = port.town.trial_merge
+	var save_x := 1807. if bypass else 425.
 	for tick in 400:
-		if car.position.x > 425.:
+		if car.position.x > save_x:
 			break
 		car.advance_service(1. / 30.)
-	check(car.position.x > 425. and car.tail_position().x < 425., "Save during turn")
+	check(car.position.x > save_x and car.tail_position().x < save_x, "Save during turn")
 	var first := _tyres(car, patches)
 	var saved := _save(sim)
 	check(not saved.is_empty(), "Save company")
@@ -139,7 +142,7 @@ func _check_routes(port: Terminal, drives: Array[PackedVector3Array]) -> void:
 		if drives[i] != previous[i]:
 			changed.append(i)
 			check(drives[i].slice(1, connector.line.size() + 1) == connector.line, "Shared turn")
-	check(changed == [0, 1, 2, 3, 10], "Only the hairpin exits move")
+	check(changed == ([1, 4, 5, 9] if bypass else [0, 1, 2, 3, 10]), "Only the hairpin exits move")
 	for i in range(1, connector.line.size()):
 		var step: Vector3 = connector.line[i] - connector.line[i - 1]
 		check(
@@ -164,12 +167,17 @@ func _check_wheels(ground: RefCounted, route: PackedVector3Array) -> void:
 			var patches := _patches(car)
 			var before := samples
 			for tick in 900:
-				if car.path.is_empty() or car.position.x > 500.:
+				if (
+					car.path.is_empty()
+					or (car.position.z > -600. if bypass else car.position.x > 500.)
+				):
 					break
 				car.advance_service(1. / 30.)
 				ground.fit(car, car.get_child(0))
 				for p in _tyres(car, patches):
-					if p.x < 396. or p.x > 472.:
+					if bypass and (p.x < 1784. or p.z > -612.):
+						continue
+					if not bypass and (p.x < 396. or p.x > 472.):
 						continue
 					samples += 1
 					var height: float = ground.surface.height(p)
@@ -178,7 +186,7 @@ func _check_wheels(ground: RefCounted, route: PackedVector3Array) -> void:
 					else:
 						worst = maxf(worst, absf(p.y - height))
 			check(
-				samples > before and car.position.x > 490.,
+				samples > before and (car.position.z > -610. if bypass else car.position.x > 490.),
 				"Cross merge with " + cab + " and " + tow
 			)
 			car.free()
@@ -191,7 +199,7 @@ func _check_pavement(builder: WorldBuilder, town: MapData.Town) -> void:
 	const Surface = preload("res://scripts/world/road_surface.gd")
 	var ground := Surface.new()
 	var road := Surface.new()
-	var centre := town.street_plan.nodes[16]
+	var centre: Vector3 = town.exit_connector.line[10] if bypass else town.street_plan.nodes[16]
 	for child in builder.root.get_children():
 		if (
 			child is MeshInstance3D
@@ -200,6 +208,20 @@ func _check_pavement(builder: WorldBuilder, town: MapData.Town) -> void:
 			and (child.global_transform * child.get_aabb()).grow(80.).has_point(centre)
 		):
 			ground.add(child.global_transform * child.mesh.get_faces())
+	if bypass:
+		for child in builder.root.get_children():
+			if child is MeshInstance3D and child.name.begins_with("ExitConnector"):
+				road.add(child.global_transform * child.mesh.get_faces())
+		for p: Vector3 in town.exit_connector.line:
+			for offset in range(-8, 9):
+				var sample := p + Vector3.RIGHT * (.25 * offset)
+				var pavement := road.height(sample)
+				var terrain := ground.height(sample)
+				check(
+					is_finite(pavement) and is_finite(terrain) and terrain < pavement,
+					"Clear exit at %s" % sample
+				)
+		return
 	for index in [8, 16]:
 		var entry: Array = builder.junction_nodes[Vector2i(town.id, index)]
 		var junction: MeshInstance3D = entry[0]
