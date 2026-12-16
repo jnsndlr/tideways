@@ -7,21 +7,23 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _network() -> Simulation:
+func _network(inbound_only: bool) -> Simulation:
 	var region := TinyRegion.build()
-	region.map.towns[0].trial_merge = true
+	region.map.towns[0].trial_merge = not inbound_only
+	region.map.towns[0].trial_inbound_merge = inbound_only
 	return region.start(root)
 
 
 func _run() -> void:
 	for fps in [30, 60]:
 		for reverse in [false, true]:
-			_compare(fps, reverse)
+			for inbound_only in [false, true]:
+				_compare(fps, reverse, inbound_only)
 	finish()
 
 
-func _compare(fps: int, reverse: bool) -> void:
-	var live := _network()
+func _compare(fps: int, reverse: bool, inbound_only: bool) -> void:
+	var live := _network(inbound_only)
 	_empty_queues(live)
 	var port: Terminal = live.terminals[0]
 	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
@@ -45,7 +47,9 @@ func _compare(fps: int, reverse: bool) -> void:
 		_step_pair(pair, reverse, dt)
 	check(pair[1].position.x < -5., "Side street holds before the merge")
 	var saved := _save(live)
-	var copy := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
+	var copy := CompanySnapshot.restore(
+		saved, _network.bind(inbound_only), VehicleFactory.from_parts
+	)
 	check(copy != null, "Restore inbound pair")
 	if copy:
 		var restored := copy.traffic.get_children()

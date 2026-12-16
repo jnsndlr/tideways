@@ -237,16 +237,23 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	var fwd := car.transform.basis.z.normalized()
 	var other_fwd := other.transform.basis.z.normalized()
 	if fwd.dot(other_fwd) >= Vehicle.SAME_WAY:
-		return INF
+		# A short bend can point a turning truck down the follower's
+		# lane for one step, before it clears the merge sideways.
+		if other.length < LONG_RIGID or not _turns_across(other, fwd):
+			return INF
 	var mine := _remaining(car)
 	var theirs := _remaining(other)
 	if mine < theirs or (mine == theirs and car.position < other.position):
 		return INF
-	return _path_room(car, other)
+	var margin := Vehicle.FOLLOW_WIDTH * .5
+	if other.length >= LONG_RIGID and fwd.dot(other_fwd) < 0.:
+		# Leave space for the opposing cab to swing across the lane before the truck turns.
+		margin += other.length * .5
+	return _path_room(car, other, margin)
 
 
-static func _path_room(car: Vehicle, other: Vehicle) -> float:
-	var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_WIDTH * .5
+static func _path_room(car: Vehicle, other: Vehicle, margin := Vehicle.FOLLOW_WIDTH * .5) -> float:
+	var gap := (car.length + other.length) * .5 + margin
 	var from := car.position
 	var distance := 0.
 	for to in car.path:
@@ -268,3 +275,12 @@ static func _remaining(car: Vehicle) -> float:
 		remaining += prev.distance_to(car.path[i])
 		prev = car.path[i]
 	return remaining
+
+
+static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
+	for point in truck.path:
+		var delta := point - truck.position
+		delta.y = 0
+		if delta.length_squared() >= truck.length * truck.length * .25:
+			return delta.normalized().dot(forward) < Vehicle.SAME_WAY
+	return false

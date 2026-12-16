@@ -16,7 +16,14 @@ func run() -> void:
 	var region := gen.generate(123)
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
 	var found := false
+	var lumber := false
+	SessionLaunchOptions.new(["--lumber-merge"]).prepare_terminal_pilot(region)
 	for t in region.dock_towns():
+		if t.name == "Lumber Bay":
+			lumber = true
+			_lumber(t)
+		else:
+			check(not t.trial_inbound_merge, "Lumber pilot confined to one terminal")
 		if t.name != "Bramble Bay":
 			continue
 		found = true
@@ -38,7 +45,7 @@ func run() -> void:
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
-	check(found, "Bramble Bay exists")
+	check(found and lumber, "Bramble Bay and Lumber Bay exist")
 	finish()
 
 
@@ -200,3 +207,43 @@ func _check_merge_boundaries(town: MapData.Town, junction: Vector3) -> void:
 		"Steep crossing stays separate"
 	)
 	frame.free()
+
+
+## Seed 123, frame 1064. Opposing approaches share the street to the booths.
+func _lumber(town: MapData.Town) -> void:
+	var arrivals: Array[PackedVector3Array] = []
+	var exits: Array[PackedVector3Array] = []
+	Drives.new().rebuild(town, arrivals, exits)
+	for fps in [30, 60]:
+		for reverse in [false, true]:
+			var frame := Node3D.new()
+			root.add_child(frame)
+			var traffic := RoadTraffic.new()
+			var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+			var suv := VehicleFactory.from_parts(false, "suv_ev", 0)
+			for car: Vehicle in [truck, suv]:
+				frame.add_child(car)
+				car.road_traffic = traffic
+				var arm := arrivals[27] if car == truck else arrivals[3]
+				var start := 6 if car == truck else 24
+				car.position = arm[start]
+				var direction := arm[start + 1] - car.position
+				car.rotation.y = atan2(direction.x, direction.z)
+				car.drive(arm.slice(start + 1))
+				car.approach(town, true)
+				car.entering_lot = true
+				car.position = (
+					Vector3(-559.7063, 9.08347, 1508.582)
+					if car == truck
+					else Vector3(-558.8963, 9.183416, 1541.606)
+				)
+			var hits := 0
+			for tick in int(fps * .65):
+				for car: Vehicle in [truck, suv] if reverse else [suv, truck]:
+					car.advance_service(4. / fps)
+				if Samples.surfaces_intersect(truck, suv):
+					hits += 1
+			var label := "Lumber %d FPS truck first %s" % [fps, reverse]
+			check(hits == 0, label + " clear")
+			check(maxf(truck.position.x, suv.position.x) < -570., label + " both released")
+			frame.free()

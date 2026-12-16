@@ -758,7 +758,7 @@ func depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
 		car.straighten()
 	car.reset_physics_interpolation()
 	car.drive(path, arrive_at_lot.bind(lane))
-	car.approach(town)
+	car.approach(town, true)
 	car.entering_lot = true
 
 
