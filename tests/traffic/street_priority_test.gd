@@ -13,6 +13,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	seed(123)
+	_uphill_connector()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
@@ -653,3 +654,42 @@ func _lumber_crossings(
 			outgoing.position.distance_to(sample[4]) > 14., "Release %s after crossing" % sample[3]
 		)
 		frame.free()
+
+
+## The two opposing bends on seed 777, translated to the origin.
+func _uphill_connector() -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var tanker := VehicleFactory.from_parts(true, "truck_tank", 0)
+	var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_flatbed", 0)
+	frame.add_child(tanker)
+	frame.add_child(rig)
+	tanker.position = Vector3(-3, 0, -11)
+	tanker.rotation.y = -PI * .5
+	tanker.path = PackedVector3Array(
+		[
+			Vector3(-17, 0, -10),
+			Vector3(4, 0, 16),
+			Vector3(-8, 0, 17),
+			Vector3(-24, 0, 18),
+			Vector3(-38, 0, 19)
+		]
+	)
+	rig.position = Vector3(-4, 0, 22)
+	rig.rotation.y = PI * .5
+	rig.straighten()
+	rig.path = PackedVector3Array(
+		[Vector3(12, 0, 18), Vector3(-13, 0, -8), Vector3(-14, 0, -6), Vector3(35, 0, -8)]
+	)
+	check(
+		Vehicle.StreetPriority.connector_room(tanker, rig) == 0.,
+		"Hold tanker outside the first bend"
+	)
+	tanker.position = tanker.path[0]
+	tanker.path.remove_at(0)
+	tanker.rotation.y = atan2(21., 26.)
+	check(
+		is_inf(Vehicle.StreetPriority.connector_room(tanker, rig)),
+		"Let a committed driver clear the connector"
+	)
+	frame.free()

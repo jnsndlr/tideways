@@ -292,7 +292,11 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 ## After the trailer clears the current heading its tail can still
 ## occupy the street the following truck is about to turn onto.
 static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
-	if car.length < LONG_RIGID or car.path.size() < 3 or rig.path.size() < 3:
+	if (
+		(not car.uphill_queue and car.length < LONG_RIGID)
+		or car.path.size() < 3
+		or rig.path.size() < 3
+	):
 		return INF
 	var tail := car.get_parent_node_3d().to_local(rig.tail_position())
 	if (
@@ -426,5 +430,115 @@ static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 static func _near_crossing(plan: StreetPlan, pos: Vector3) -> bool:
 	for center in plan.nodes:
 		if center.distance_squared_to(pos) <= LOOK_AHEAD * LOOK_AHEAD:
+			return true
+	return false
+
+
+## At a compact reader the next driver can reach the swinging rear bumper
+## before the parking callback. Reserve the turn on both sides of that callback.
+static func parking_room(
+	plaza: RefCounted, other: Vehicle, front: Vector3, heading: Vector3, tail: Vector3
+) -> float:
+	var pivot := (
+		other.get_parent_node_3d().to_global(other.path[0])
+		if other.entering_lot
+		else other.global_position
+	)
+	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
+	var room := BoothAisleReservations.crossing_room(
+		front, heading, back, pivot, Vehicle.FOLLOW_WIDTH + 1.5
+	)
+	if (
+		other.global_position.distance_squared_to(pivot)
+		<= Vehicle.FOLLOW_WIDTH * Vehicle.FOLLOW_WIDTH
+	):
+		room = minf(
+			room,
+			BoothAisleReservations.crossing_room(
+				front, heading, tail, back, Vehicle.FOLLOW_WIDTH + 1.5
+			)
+		)
+	return room
+
+
+## Extend the rear edge along the reader aisle as the trailer straightens.
+static func parking_sweep(
+	car: Vehicle, rig: Vehicle, front: Vector3, heading: Vector3, tail: Vector3, parking: bool
+) -> float:
+	if not parking and not (rig.entering_lot and rig.path.size() == 1):
+		return INF
+	var axis := heading
+	if car.path.size() > 1:
+		axis = (car.get_parent_node_3d().global_basis * (car.path[-1] - car.path[-2])).normalized()
+	var pivot := (
+		rig.get_parent_node_3d().to_global(rig.path[0]) if rig.entering_lot else rig.global_position
+	)
+	var sweep := tail + axis * (pivot - tail).dot(axis)
+	return maxf(
+		0., BoothAisleReservations.crossing_room(front, heading, tail, sweep) - Vehicle.FOLLOW_WIDTH
+	)
+
+
+## Only hold before the first of two reversing bends. A driver inside
+## the narrow connector must be free to finish the second turn.
+static func connector_room(car: Vehicle, rig: Vehicle) -> float:
+	if (
+		car.path.size() < 4
+		or rig.path.size() < 4
+		or car.position.distance_squared_to(rig.position) > 60. * 60.
+	):
+		return INF
+	var forward := car.basis.z.normalized()
+	var previous := car.position
+	var travel := 0.
+	for i in car.path.size():
+		var point := car.path[i]
+		var span := previous.distance_to(point)
+		if travel > 2. * LOOK_AHEAD:
+			break
+		var direction := previous.direction_to(point)
+		if (
+			span > .1
+			and direction.dot(forward) < -.45
+			and _returns_after_bend(car.path, i, forward)
+		):
+			if _shares_connector(rig, previous, direction):
+				return maxf(
+					0., travel - car.length * .5 - 2. * Vehicle.TURN_RADIUS - Vehicle.FOLLOW_GAP
+				)
+		travel += span
+		previous = point
+	return INF
+
+
+static func _shares_connector(rig: Vehicle, start: Vector3, direction: Vector3) -> bool:
+	var end := start + direction * (LOOK_AHEAD + Vehicle.TURN_RADIUS)
+	var tail := rig.get_parent_node_3d().to_local(rig.tail_position())
+	var overlap := Geometry3D.get_closest_points_between_segments(start, end, tail, rig.position)
+	if overlap[0].distance_to(overlap[1]) < 7.:
+		return true
+	var from := rig.position
+	var distance := 0.
+	for to in rig.path:
+		if distance > 60.:
+			break
+		if from.distance_to(to) > 2. and from.direction_to(to).dot(direction) < -.94:
+			var pair := Geometry3D.get_closest_points_between_segments(start, end, from, to)
+			if pair[0].distance_to(pair[1]) < Vehicle.TURN_RADIUS:
+				return true
+		distance += from.distance_to(to)
+		from = to
+	return false
+
+
+static func _returns_after_bend(path: PackedVector3Array, i: int, forward: Vector3) -> bool:
+	if i == 0:
+		return false
+	var start := path[i - 1]
+	for j in range(i, path.size()):
+		var previous := path[j - 1]
+		if previous.distance_squared_to(start) > 40. * 40.:
+			break
+		if previous.distance_to(path[j]) > 2. and previous.direction_to(path[j]).dot(forward) > .95:
 			return true
 	return false

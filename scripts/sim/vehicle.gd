@@ -30,6 +30,7 @@ const SAME_WAY := 0.7
 
 var plaza: RefCounted
 var trial_merge := false
+var uphill_queue := false
 var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
@@ -217,6 +218,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
 	_queue_following = inbound and site.trial_queue_following
+	uphill_queue = site.trial_queue_following and site.trial_inbound_merge
 	road_site = site.key if plaza or trial_merge or exit_site or _exit_guard else ""
 
 
@@ -227,6 +229,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	_parking_yaw = NAN
 	trial_merge = false
 	_queue_following = false
+	uphill_queue = false
 	_exit_guard = false
 	_timed_turn = false
 	exit_site = null
@@ -423,6 +426,13 @@ func _room_ahead() -> float:
 	var reach := room if room < INF else 60.0
 	var squared_range := reach * reach + 900.0
 	for o in road_traffic.nearby(_g_front, squared_range):
+		if uphill_queue and entering_lot and not trailer and o.trailer and not o.path.is_empty():
+			room = minf(
+				room,
+				StreetPriority.parking_sweep(
+					self, o, _g_front, _g_fwd, o._g_tail, not is_nan(o._parking_yaw)
+				)
+			)
 		if o == self or o == leader:
 			continue
 		var d := o._g_tail - _g_front
@@ -452,13 +462,17 @@ func _room_ahead() -> float:
 				(o.entering_lot and o.plaza == plaza and o.path.size() == 1)
 				or not is_nan(o._parking_yaw)
 			):
-				room = minf(room, _parking_room(o))
+				room = minf(
+					room, StreetPriority.parking_room(plaza, o, _g_front, _g_fwd, o._g_tail)
+				)
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
 			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
 				room = minf(room, _trailer_clearance(o))
 			var width := StreetPriority.exit_width(self, o)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
+		if uphill_queue and _exit_guard and o.trailer and o.uphill_queue and o.entering_lot:
+			room = minf(room, StreetPriority.connector_room(self, o))
 		if exit_site and o.entering_lot and is_leaving_terminal():
 			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:
@@ -529,21 +543,6 @@ func _room_ahead() -> float:
 				room = minf(room, _crossing_room(pin, o._g_front))
 			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
 				room = minf(room, _street_turn_room(o))
-	return room
-
-
-## At a compact reader the next driver can reach the swinging rear bumper
-## before the parking callback. Reserve the turn on both sides of that callback.
-func _parking_room(other: Vehicle) -> float:
-	var pivot := (
-		other.get_parent_node_3d().to_global(other.path[0])
-		if other.entering_lot
-		else other.global_position
-	)
-	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
-	var room := _crossing_room(back, pivot, FOLLOW_WIDTH + 1.5)
-	if other.global_position.distance_squared_to(pivot) <= FOLLOW_WIDTH * FOLLOW_WIDTH:
-		room = minf(room, _crossing_room(other._g_tail, back, FOLLOW_WIDTH + 1.5))
 	return room
 
 
@@ -940,7 +939,11 @@ func advance_service(delta: float) -> void:
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		if _held > MAX_HOLD and not _waiting_in_queue():
+		if (
+			_held > MAX_HOLD
+			and not _waiting_in_queue()
+			and not (uphill_queue and _exit_guard and path.size() > 3)
+		):
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)

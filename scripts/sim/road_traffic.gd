@@ -71,6 +71,15 @@ func entry_clear(car: Vehicle, start: Vector3, next: Vector3) -> bool:
 	var nose := start + axis * (car.length * .5 + car.center_offset)
 	var tail := nose - axis * car.length
 	for other in nearby(nose, 80.0 * 80.0):
+		# A tractor's cab can turn back through the spawn point while
+		# the trailer is still on the previous street.
+		if other.uphill_queue and other.entering_lot and other.trailer:
+			var radius := other.length * .5 + Vehicle.FOLLOW_GAP
+			var nearest := Geometry3D.get_closest_point_to_segment(
+				other.global_position, tail, nose
+			)
+			if nearest.distance_to(other.global_position) < radius:
+				return false
 		var back := other.tail_position()
 		var front := (
 			other.global_position
