@@ -241,7 +241,7 @@ func build_bought_slip(town: MapData.Town, i: int) -> void:
 	else:
 		_build_slip(mb, town, v)
 		mb.xform = town.lot_xform()
-		_forecourt(mb, town.lot_half_width, v)
+		SlipModel.append_forecourt(mb, town, v)
 	if not mb.is_empty():
 		_add_mesh(mb.commit(), "%s Slip %d" % [town.name, i])
 	if not glows.is_empty() and night_lights:
@@ -283,27 +283,6 @@ func _rebuild_tie_up_pier(town: MapData.Town, mb: MeshBuilder) -> void:
 		var mark := ModelLights.slip_mark(v in pier.port_rows)
 		ModelLights.add_cage_lantern(mb, cap, mark, ModelLights.DOLPHIN_LANTERN)
 		_add_dolphin_glow(glows, cap, mark)
-
-
-## Paving along the front of the lot out to a slip at `v` beyond its edge (`hw`),
-## where cars cross from the lanes to the pier and back.
-func _forecourt(mb: MeshBuilder, hw: float, v: float) -> void:
-	var reach := absf(v) + 7.5 - hw
-	if reach <= 0.0:
-		return
-	var mid := signf(v) * (hw + reach * 0.5)
-	var u0 := Layout.LANE_HEAD + 1.5
-	var u1 := Layout.LOT_FRONT + 1.2
-	mb.box(
-		Vector3(mid, Layout.LOT_Y - 0.9, (u0 + u1) * 0.5),
-		Vector3(reach + 0.6, 1.8, u1 - u0),
-		ASPHALT
-	)
-	mb.box(
-		Vector3(mid, Layout.LOT_Y - 1.35, (u0 + u1) * 0.5),
-		Vector3(reach + 2.4, 2.4, u1 - u0 + 1.8),
-		CONCRETE
-	)
 
 
 func cancel_build() -> void:
@@ -491,7 +470,7 @@ func _build_terrain() -> void:
 		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
 	for town in map.terminal_towns():
 		if town.exit_connector:
-			ExitView.cut(town.exit_connector.line, terrain, _apron_caps)
+			ExitView.prepare(town, terrain, _apron_caps, junction_nodes, street_nodes)
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
 	if not _apron_caps.is_empty():
@@ -552,6 +531,12 @@ func _build_terrain() -> void:
 ## Builds the terrain tiles again over `rect` (grid vertex indices), after the
 ## editor re-stamps an island, and the water's seabed with them.
 func rebuild_terrain(rect: Rect2i) -> void:
+	refresh_tiles(rect)
+	(water_material.get_shader_parameter("seabed_height") as ImageTexture).update(_seabed_image())
+
+
+## Presentation-only road cuts leave the water and simulation height grid unchanged.
+func refresh_tiles(rect: Rect2i) -> void:
 	var g := rect.grow(1)
 	for tj in range(
 		maxi(g.position.y, 0) / TERRAIN_TILE, mini(g.end.y, terrain.n - 1) / TERRAIN_TILE + 1
@@ -564,7 +549,6 @@ func rebuild_terrain(rect: Rect2i) -> void:
 				root.remove_child(old)
 				old.queue_free()
 			_terrain_tile_node(ti, tj)
-	(water_material.get_shader_parameter("seabed_height") as ImageTexture).update(_seabed_image())
 
 
 func _terrain_tile_node(ti: int, tj: int) -> void:
@@ -1258,7 +1242,7 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 	for i in n:
 		var u := u0 + i * Layout.TRESTLE_BAY
 		var part := SlipModel.trestle_part("landing" if i == n - 1 else "bay")
-		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road, u0)
+		SlipModel.append_on_profile(mb, part, mb.xform, v, u, road, u0, isl.plaza != null)
 		if i > 0:
 			Models._append_part(
 				mb,
@@ -1273,7 +1257,7 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		if i % 2 == 1 or n == 1:
 			var lu := u + Layout.TRESTLE_BAY * 0.5
 			var foot := Vector3(
-				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0),
+				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0, isl.plaza != null),
 				isl.road_y(lu) + Layout.TRESTLE_LAMP_Y,
 				lu
 			)
@@ -1303,7 +1287,7 @@ func _lot_edge(mb: MeshBuilder, isl: MapData.Town) -> void:
 		if isl.slips[i].tie_up:
 			gaps.append(Vector2(sv - 1.5, sv + 1.5))
 		else:
-			gaps.append(SlipModel.mouth(sv))
+			gaps.append(SlipModel.mouth(sv, isl.plaza != null))
 	gaps.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	var runs: Array[Vector2] = []
 	var from := -hw - 1.8
@@ -1509,6 +1493,12 @@ func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
 	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
+	if grade_trial and terrain_material and grade_trial.junction.x == isl.id and grounding:
+		var changed := grade_trial.prepare(
+			street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface
+		)
+		if changed.has_area():
+			refresh_tiles(changed)
 
 
 ## The driveway pilot needs the occupied lots before choosing the visual grade.
@@ -1566,6 +1556,8 @@ func _build_roads() -> void:
 		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(mb.verts, first)
 		# Build lamps after indexing all streets, including future approaches.
+		if grade_trial:
+			lights.exclusion = grade_trial.lamp_exclusion(isl.id, street_nodes, junction_nodes)
 		for li in isl.road_lanes.size():
 			var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 			if node:
@@ -1599,27 +1591,7 @@ func _junctions(
 				trims[k] = 0.0  # a dead end or a street running straight on
 			continue
 		var plaza = map.towns[tid].plaza if tid >= 0 else null
-		var reach := RoadGeometry.junction_reach(arms)
-		if plaza and plaza.truck_corner:
-			for i in arms.size():
-				var key: String = at[n][2][i]
-				if key != "lot":
-					var edge_index := int(key.get_slice("_", 0))
-					reach[i] = maxf(reach[i], plaza.truck_corner.reach_at(edge_index, at[n][0]))
-		if plaza and arms.size() == 2 and not at[n][2].has("lot"):
-			# Ease the outer kerb before the front axle reaches the turn.
-			# Leave room for a second bend at the other end of a short link.
-			for i in arms.size():
-				var length := RoadGeometry.length_of(at[n][3][i][0])
-				# Stop before a second turn changes the mouth tangent by over 18 degrees.
-				var extended := minf(12.0, length * .4)
-				var line: PackedVector3Array = at[n][3][i][0]
-				var reverse: bool = at[n][3][i][1]
-				var end := RoadGeometry.point_along(line, reverse, extended)
-				var direction := RoadGeometry.point_along(line, reverse, extended + 1.0) - end
-				direction.y = 0.0
-				if direction.normalized().dot(arms[i]) > .95:
-					reach[i] = maxf(reach[i], extended)
+		var reach := StreetView.junction_reach(arms, at[n], plaza)
 		var mouths := PackedVector3Array()
 		var tangents := PackedVector3Array()
 		var styles: Array[int] = []
@@ -1634,11 +1606,8 @@ func _junctions(
 			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			# The uphill apron already spans the square. Keep the trims below.
-			if not (plaza and plaza.trial_approach):
-				RoadMesh.junction(
-					mb, at[n][0], mouths, tangents, styles, ROAD, keys.find("lot"), plaza
-				)
+			var town := map.towns[tid] if tid >= 0 else null
+			StreetView.build_square(mb, at[n][0], mouths, tangents, styles, keys.find("lot"), town)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
@@ -1647,20 +1616,24 @@ func _junctions(
 				for key: String in keys:
 					rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
 			RoadMesh.junction(
-				jmb, at[n][0], mouths, tangents, styles, ROAD, -1, plaza, RoadMesh.SKIRT + rise
+				jmb,
+				at[n][0],
+				mouths,
+				tangents,
+				styles,
+				ROAD,
+				-1,
+				plaza,
+				RoadMesh.SKIRT + rise,
+				(
+					grade_trial != null
+					and grade_trial.matched
+					and grade_trial.junction == Vector2i(tid, n)
+				)
 			)
 			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
-			var jmi := MeshInstance3D.new()
-			jmi.name = "Junction_%d_%d" % [tid, n]
-			jmi.mesh = jmb.commit(mat)
-			jmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			jmi.visible = false
-			root.add_child(jmi)
-			var lanes: Array[int] = []
-			for k: String in keys:
-				lanes.append(int(k.get_slice("_", 0)))
-			junction_nodes[Vector2i(tid, n)] = [jmi, lanes]
+			StreetView.add_junction(root, junction_nodes, Vector2i(tid, n), jmb.commit(mat), keys)
 		for i in arms.size():
 			trims[at[n][2][i]] = reach[i]
 	return trims

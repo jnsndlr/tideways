@@ -39,23 +39,29 @@ func _check_paved_corners(authored: bool) -> void:
 	town.approach_bays = 2
 	town.lot_y += Layout.approach_rise(2)
 	var u := town.lot_front_u()
-	for sv in [-30.0, 30.0]:
+	for sv in [-30.0, 30.0, -60.0, 60.0, -90.0, 90.0]:
+		var outer := absf(sv) >= Layout.SLIP_SPACING
+		town.plaza = preload("res://scripts/map/terminal_junction.gd").new() if outer else null
 		var side := -signf(sv)
 		var deck := MeshBuilder.new()
 		var edge := 7.5
 		if authored:
 			edge = Layout.TRESTLE_ROAD_HALF
 			var bay := SlipModel.trestle_part("bay")
-			SlipModel.append_on_profile(deck, bay, Transform3D.IDENTITY, sv, u, town.road_y, u)
+			SlipModel.append_on_profile(
+				deck, bay, Transform3D.IDENTITY, sv, u, town.road_y, u, outer
+			)
 		else:
 			SlipModel.append_plain_trestle(deck, town, sv, Layout.PIER_END, false)
-		var mouth := Vector3(sv + side * (edge + Layout.TRESTLE_FLARE), town.lot_y, u)
+		var mouth := Vector3(
+			sv + side * (edge + (35.0 if outer else Layout.TRESTLE_FLARE)), town.lot_y, u
+		)
 		var joint := Vector3(
 			sv + side * edge, town.road_y(u + Layout.TRESTLE_BAY), u + Layout.TRESTLE_BAY
 		)
 		check(_has_vertex(deck, mouth), "Paving reaches the inside corner")
 		check(_has_vertex(deck, joint), "The next bay still fits")
-		var gap := SlipModel.mouth(sv)
+		var gap := SlipModel.mouth(sv, outer)
 		check(gap.x < mouth.x and gap.y > mouth.x, "The lot rail leaves the corner open")
 	for sv in [0.0, -60.0, 60.0]:
 		var gap := Vector2(sv + Layout.TRESTLE_V_WALK, sv + Layout.TRESTLE_V_OUT)

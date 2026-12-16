@@ -20,7 +20,6 @@ def read(rows):
         if tag != "SWEEP" or end != start + 1 or not camera.startswith("--cam="):
             raise ValueError(f"Malformed sweep: {row}")
         key = contact(f"CONTACT|{seed}|{end}|{site}|{pos}|{a}|{b}")
-        key += (tuple(round(float(v)) for v in pos.strip('()').split(',')),)
         depth = -float(gap)
         if not math.isfinite(depth) or depth < 0:
             raise ValueError(f"Invalid overlap: {gap}")

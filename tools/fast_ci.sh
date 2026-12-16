@@ -85,11 +85,11 @@ if [[ $suite == traffic ]]; then
   check house-build-continue test --fixed-fps 30 --script tests/ui/house_build_continue_test.gd
   check legacy-shop-continue test --fixed-fps 30 --script tests/ui/legacy_shop_continue_test.gd
   check captain-crossings test --fixed-fps 30 --script tests/traffic/captain_crossing_test.gd -- --seed=123 --ferry=1 --rounds=1
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --junction-windows --junction-sweep |
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --deck-contacts --junction-windows --junction-sweep |
     tee "$logs/road-traffic.log"
   python3 tools/check_junction_sweeps.py default < "$logs/road-traffic.log"
   python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --terminal-pair \
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --deck-contacts --terminal-pair \
     --junction-windows --junction-sweep --boarding-contacts --booth-contacts | tee "$logs/paired-traffic.log"
   python3 tools/check_junction_sweeps.py paired < "$logs/paired-traffic.log"
   grep -Fxq 'Junction frames 530, contacts 0' "$logs/paired-traffic.log"
@@ -118,9 +118,10 @@ if [[ $suite == traffic ]]; then
   check uphill-road test --script tests/traffic/uphill_road_test.gd
   check uphill-continue test --fixed-fps 30 --script tests/session/uphill_continue_test.gd -- --uphill-roads
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
+  check inbound-merge-continue test --script tests/session/inbound_merge_continue_test.gd
   check plaza-exit-pavement test --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
   check tern-lots test --script tests/traffic/tern_lots_test.gd
-  check tern-exit-continue test --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --seed=123 --tern-exit
+  check tern-exit-continue test --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --seed=123 --tern-exit --tern-merge
   check street-bend test --fixed-fps 30 --script tests/traffic/street_bend_test.gd
   check tanker-pavement test --fixed-fps 30 --script tests/traffic/tanker_pavement_test.gd -- --seed=123 --terminal-pair
   check plaza-purchase test --fixed-fps 30 --script tests/traffic/plaza_purchase_test.gd
@@ -175,6 +176,7 @@ check company-ledger-snapshot test --script tests/rules/company_ledger_snapshot_
 check terminal-arrival-clock test --script tests/simulation/terminal_arrival_clock_test.gd
 compare_service opening --opening
 compare_service triangle --triangle
+check deck-clearance test --script tests/traffic/deck_clearance_test.gd
 check vehicle-spawn test --script tests/simulation/vehicle_spawn_test.gd
 check terminal-apron test --script tests/simulation/terminal_apron_test.gd
 check northpoint-attendant test --fixed-fps 30 --script tests/traffic/northpoint_attendant_test.gd
@@ -217,7 +219,9 @@ check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
+check street-grade-growth test --fixed-fps 30 --script tests/world/street_grade_growth_test.gd
 check road-turn-audit test --script tests/tooling/road_turn_audit_test.gd
+check road-connectivity test --script tests/tooling/road_connectivity_test.gd
 check road-audit-surface test --script tests/tooling/road_audit_surface_test.gd
 check live-road-audit test --script tests/tooling/live_road_audit_test.gd
 check world-terminal-apron test --fixed-fps 30 --script tests/world/terminal_apron_test.gd
@@ -227,6 +231,7 @@ check road-grade test --script tests/world/road_grade_test.gd
 check harbor-terrain-survey test --script tests/world/harbor_terrain_survey_test.gd
 check plaza-site-growth test --script tests/session/plaza_site_growth_test.gd
 check plaza-wait test --script tests/session/plaza_wait_test.gd
+check freight-entry test --script tests/session/freight_entry_test.gd
 check plaza-drain test --script tests/session/plaza_drain_test.gd
 check plaza-continue test --script tests/session/plaza_continue_test.gd
 check plaza-landmark test --script tests/session/plaza_landmark_test.gd
@@ -288,6 +293,7 @@ check tie-up-pier test --script tests/world/tie_up_pier_test.gd
 check trestle-profile test --script tests/world/trestle_profile_test.gd
 check slip-guide-mesh test --script tests/world/slip_guide_mesh_test.gd
 check lane-redistribution test --script tests/simulation/lane_redistribution_test.gd -- --scenario=lane_sharing
+check timetable-lanes test --script tests/simulation/timetable_lanes_test.gd -- --scenario=lane_sharing
 check terminal-inspector test --script tests/ui/terminal_inspector_test.gd
 check opening-scenario test --script tests/session/opening_scenario_test.gd
 check full-network-opening test --script tests/session/opening_scenario_test.gd -- --full-network

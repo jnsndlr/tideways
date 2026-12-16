@@ -3,9 +3,12 @@ extends SceneTree
 ## Only probe visible roads. A missing sample can also mean a different surface.
 const Patches = preload("res://tools/tyre_samples.gd")
 const Surface = preload("res://scripts/world/road_surface.gd")
+const RADIUS := 7.0
 var main: Node
 var frame := 0
 var layers := Layers.new()
+var visible_ground := Surface.new()
+var missing_ground := 0
 
 var buried_site := ""
 var focus: Vector3
@@ -17,8 +20,6 @@ var worst := 0.0
 var label := ""
 var uphill := false
 var square: Transform3D
-var soil := Surface.new()
-var absent := 0
 var observations := 0
 var contacts := 0
 
@@ -134,12 +135,17 @@ func _process(_delta: float) -> bool:
 				ledger.revenue_total
 			)
 			print("CONTACTS|", observations, "|", contacts)
-			print("MISSING_TERRAIN|", absent)
 		_report("live-both" if uphill else "live-out" if buried_site.is_empty() else "live-in")
 		var tag := "GRADE_EXIT|" if buried_site.is_empty() else "BURIED_IN|"
 		print(tag, label, "|", seen.size(), "|", count, "|", missing, "|", worst)
 		quit(
-			int(count == 0 or (uphill and (contacts > 0 or observations == 0 or not _supported())))
+			int(
+				(
+					count == 0
+					or missing_ground > 0
+					or (uphill and (contacts > 0 or observations == 0 or not _supported()))
+				)
+			)
 		)
 		return true
 	return false
@@ -165,7 +171,7 @@ func _supported() -> bool:
 		missing == 0
 		and layers.buried == 0
 		and layers.layered == 0
-		and absent == 0
+		and missing_ground == 0
 		and absf(worst) <= .20
 	)
 
@@ -230,14 +236,43 @@ static func _matches(a: Color, b: Color) -> bool:
 	return maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) < .005
 
 
+## The road trial cuts the rendered ground without changing the simulation height grid.
+## Read the actual indexed triangles near the sample, including tile boundaries.
+static func index_ground(surface: Surface, tile: MeshInstance3D, at: Vector3) -> void:
+	var box := tile.global_transform * tile.mesh.get_aabb()
+	if (
+		absf(at.x - box.get_center().x) > box.size.x * .5 + RADIUS
+		or absf(at.z - box.get_center().z) > box.size.z * .5 + RADIUS
+	):
+		return
+	var points := PackedVector3Array()
+	var faces := tile.global_transform * tile.mesh.get_faces()
+	for i in range(0, faces.size(), 3):
+		var lo := faces[i].min(faces[i + 1]).min(faces[i + 2])
+		var hi := faces[i].max(faces[i + 1]).max(faces[i + 2])
+		if (
+			at.x + RADIUS < lo.x
+			or at.x - RADIUS > hi.x
+			or at.z + RADIUS < lo.z
+			or at.z - RADIUS > hi.z
+		):
+			continue
+		points.append_array(faces.slice(i, i + 3))
+	surface.add(points)
+
+
 func _index_roads() -> void:
 	for node in main.builder.root.get_children():
 		if not node is Node3D or not node.visible:
 			continue
-		if uphill and node is MeshInstance3D and node.name.begins_with("Terrain_"):
-			var box: AABB = node.global_transform * node.get_aabb()
-			if box.grow(150).has_point(focus):
-				soil.add(node.global_transform * node.mesh.get_faces())
+		if node is MeshInstance3D and node.name.begins_with("Terrain_") and node.mesh:
+			if uphill:
+				var box: AABB = node.global_transform * node.get_aabb()
+				if box.grow(150).has_point(focus):
+					visible_ground.add(node.global_transform * node.mesh.get_faces())
+			else:
+				index_ground(visible_ground, node, focus)
+			continue
 		var road: MeshInstance3D
 		if (
 			node.name == "Roads"
@@ -266,12 +301,12 @@ func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
 			)
 			if not feeder and world.distance_squared_to(focus) > 1225. and q.length() > 35.:
 				continue
-		elif world.distance_squared_to(focus) > 49.0:
+		elif world.distance_squared_to(focus) > RADIUS * RADIUS:
 			continue
 		seen[car.get_instance_id()] = true
-		var ground: float = soil.height(world) if uphill else main.terrain.height_v(world)
+		var ground := visible_ground.height(world)
 		if not is_finite(ground):
-			absent += 1
+			missing_ground += 1
 		var height := layers.sample(world, ground)
 		if not is_finite(height):
 			missing += 1
@@ -299,6 +334,7 @@ func _controlled() -> void:
 
 
 func _report(direction: String) -> void:
+	print("MISSING_TERRAIN|", label, "|", direction, "|", missing_ground)
 	print(
 		"LAYERS|",
 		label,
@@ -320,6 +356,7 @@ func _drive(paths: Array[PackedVector3Array], direction: String) -> bool:
 	count = 0
 	missing = 0
 	worst = 0.0
+	missing_ground = 0
 	layers.reset_counts()
 	var completed := 0
 	for path in paths:
@@ -370,7 +407,12 @@ func _drive(paths: Array[PackedVector3Array], direction: String) -> bool:
 		worst
 	)
 	if uphill:
-		print("GROUND|", direction, "|", absent, "|", completed)
+		print("GROUND|", direction, "|", missing_ground, "|", completed)
 		if not _supported():
 			return false
-	return count > 0 and seen.size() == paths.size() and completed == paths.size()
+	return (
+		count > 0
+		and missing_ground == 0
+		and seen.size() == paths.size()
+		and completed == paths.size()
+	)

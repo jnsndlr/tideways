@@ -51,7 +51,20 @@ godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaz
 A disconnected movement reports the layout, town, branch and booth (−1 for
 the exit). Compare the street route with the entire planned turn. A matching
 endpoint alone can hide a skipped bend. This checks connections to the standard
-gates. Use the trailer sweep for wheel and canopy clearance.
+gates. The inventory checks the dock count and unique keys per layout, the
+72, 90 and 150 m lots, and the opening's turn paths and growth lots before
+and after loading a newly written town cache. If a layout changes, account
+for the affected dock sites before updating the expected counts.
+
+For canopy clearance on every layout, including docks opened during the
+test, run the full tractor and trailer sweep. Without `--all-sites` the
+scheduled check runs a smaller sample. The separate pavement check follows
+the tyres around the oblique Northpoint exit on seed 32395.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaza_trailer_sweep_test.gd -- --all-sites
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
+```
 
 ## First investigation
 
@@ -67,6 +80,13 @@ godot --headless --audio-driver Dummy --fixed-fps 30 \
   --script tests/traffic/vehicle_overlap_test.gd -- \
   --verify --seed=123 --frames=6000 --junction-windows
 ```
+
+The paired replay also checks Lumber Bay separately on frames 5240–5500.
+It requires arriving and unloading vehicles near one another, complete
+frame coverage and no moving mesh contacts. Inspect the pickup approaching
+the straightening tractor at frame 5312 with the camera at
+`--cam=-644.205,1501.938,57,0,71`. Repeat with `--freight-approach` for
+the step truck. This extra window does not change the three-site sweep.
 
 Inspect the Bramble Bay uphill CONTACT rows around frame 5200.
 The windows only cover selected frames. A passing traffic check can
@@ -87,6 +107,32 @@ versus outbound) and 2832–2834 (two inbound trucks). Northpoint has an
 inbound box truck and tractor at 4332. A site label identifies proximity,
 not the object struck.
 
+## Find contacts away from the known junctions
+
+Run the wider diagnostic before accepting a relocated entrance. Compare the
+same seed and flags with the proposed fix. For example, repeat this run
+with `--tern-exit --tern-merge --freight-approach` appended.
+
+```sh
+python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 \
+  --terminal-pair --uphill-roads --road-scan --junction-all \
+  --boarding-contacts --booth-contacts
+```
+
+`--road-scan` checks every frame for visible vehicles under Traffic. At least
+one vehicle in each pair must be entering or leaving a terminal. The other
+can be parked. Each vehicle occupies every 32 m grid cell touched by its
+world-space mesh bounds, including its trailer. Only overlapping bounds
+reach the triangle test. Use `--deck-contacts` separately for ferry decks.
+
+Each `ROAD_HIT` gives the frame, two model and phase pairs, the centre of
+the overlapping bounds and consecutive frames for those two vehicles.
+Use that centre to place a camera. It approximates the location of the hit.
+A run must cover both directions and test actual candidates. The diagnostic
+reports contacts even when the existing checks pass. Inspect the reported
+turns in motion before deciding whether to change priority or geometry.
+This check cannot establish clearance between frames.
+
 ## Compare the readers assigned by the opening schedules
 
 Append `-- --service` to the Godot command above. Run the same Python
@@ -102,6 +148,26 @@ The service and generic pilot modes each reported 896 first crossings at
 136 positions. That count alone cannot tell whether the routes match.
 The audit checks the opening configuration. It does not measure which
 routes are used later or establish that streets or sidewalks are clear.
+
+## Check truck access while buying lanes
+
+Run `tests/traffic/plaza_assignment_test.gd` with the pinned Godot at fixed
+30 FPS. It exercises the terminal's actual grouping and reader selection
+on 72, 90 and 150 metre lots. Destinations are distinct service IDs for
+this test, independent of the number of slips. It checks approach choices
+for a four-space rig, not the swept footprint of a particular model.
+
+* With individually paved lanes, check every count from two to capacity
+  and one through as many destinations as lanes. Reassignment distributes
+  leftover lanes. At capacity, 19 layouts can close lanes for a crew.
+* Initially full lots split evenly at startup. The first group must keep
+  a lane after staging. With 8, 10 and 18 lanes and crews occupying 1, 2
+  and 2 lanes, respectively, 4 + 3 + 6 group counts allow a purchase.
+  Check access during the closure, after opening and across service changes.
+* More destinations than lanes require checking which stops the same boat
+  serves before returning. They cannot be classified from lane counts
+  alone. See TID-523 and the shared service cases in
+  `tests/session/plaza_schedule_test.gd`.
 
 ## Scheduled layout comparison
 
@@ -120,6 +186,13 @@ A finding groups route indices by category, layout, town, mode, direction and
 first position rounded to metres. Topology findings retain the edge and the
 reported position, including both ends of a gap. The short segment on seed
 777 at Bramble Bay starts on edge 34 near (−387, 17, 1386).
+
+The scan walks from the ferry square through each town's source graph and
+again after nearby junctions are joined. A disconnected street fails the
+audit with the layout, town, graph, edge index and first point. Removed
+arms carry no traffic and cannot connect two streets. A cul-de-sac only
+needs its entrance connected. These checks do not establish that a
+particular vehicle fits or that a street has opened for service.
 
 The scheduled scan also checks the terrain height above the highest road
 triangle. A `buried` candidate means the ground is more than 5 cm above

@@ -28,6 +28,12 @@ class JunctionContactsTest(unittest.TestCase):
                 self.assertFalse(self.replay([self.row.replace(before, after)]))
         self.assertFalse(self.replay([self.row, self.row]))
 
+    def test_same_pair_elsewhere_in_the_junction_is_new(self):
+        self.assertTrue(self.replay([self.row.replace("-374", "-374.001")]))
+        for axis, other in [("-374", "-370"), ("19", "22"), ("-297", "-294")]:
+            with self.subTest(axis=axis):
+                self.assertFalse(self.replay([self.row.replace(axis, other)]))
+
     def test_incomplete_and_malformed_records_fail(self):
         with self.assertRaises(ValueError):
             self.replay([], count=1)

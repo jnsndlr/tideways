@@ -73,6 +73,7 @@ func _begin(
 	count += 1
 	spaces += car.slots
 	car.leader = leader
+	car.trial_merge = terminal.town.trial_merge
 	car.resume_drive(_finish.bind(ferry, terminal, park))
 
 

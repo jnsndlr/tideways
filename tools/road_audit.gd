@@ -58,6 +58,15 @@ func audit(data: MapData, key: String, service: bool, baseline: SurfaceAudit) ->
 			var trims := builder._junctions(
 				mesh, plan, town.road_main_a, RoadMesh.Style.DASHED_EDGES, ZONES
 			)
+			for mode: String in ["source", "joined"]:
+				var streets := town.street_plan if mode == "source" else plan
+				for i in disconnected(streets, town.road_main_a[-1]):
+					push_error(
+						(
+							"Disconnected %s %s edge %d at %s"
+							% [name, mode, i, streets.edges[i].pts[0]]
+						)
+					)
 			topology(name, town, plan, trims)
 			if town in docks:
 				_store_access(town, plan, name)
@@ -269,3 +278,31 @@ func _blocks_aisle(post: Vector3, drive: PackedVector3Array) -> bool:
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < BigBoxes.LANE * 0.5:
 			return true
 	return false
+
+
+## Skip removed joins. The -1 ends of contour streets are separate cul-de-sacs.
+static func disconnected(plan: StreetPlan, square: Vector3) -> Array[int]:
+	var adjacent := {}
+	var pending: Array[int] = []
+	for i in plan.nodes.size():
+		if plan.nodes[i].is_equal_approx(square):
+			pending.append(i)
+			break
+	for edge in plan.edges:
+		if edge.pts.size() >= 2 and edge.b >= 0:
+			adjacent.get_or_add(edge.a, []).append(edge.b)
+			adjacent.get_or_add(edge.b, []).append(edge.a)
+	var seen := {}
+	while not pending.is_empty():
+		var node: int = pending.pop_back()
+		if seen.has(node):
+			continue
+		seen[node] = true
+		for neighbor: int in adjacent.get(node, []):
+			pending.append(neighbor)
+	var missing: Array[int] = []
+	for i in plan.edges.size():
+		var edge := plan.edges[i]
+		if edge.pts.size() >= 2 and not seen.has(edge.a):
+			missing.append(i)
+	return missing

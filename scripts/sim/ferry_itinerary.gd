@@ -96,10 +96,14 @@ func planned_times() -> Array[int]:
 
 ## Carry riders to each distinct destination before the circuit returns to their boarding stop.
 func served_from(index: int) -> Array[int]:
+	return before_return(stops, index)
+
+
+static func before_return(ids: Array[int], index: int) -> Array[int]:
 	var served: Array[int] = []
-	for step in range(1, stops.size()):
-		var destination := stops[(index + step) % stops.size()]
-		if destination == stops[index]:
+	for step in range(1, ids.size()):
+		var destination := ids[(index + step) % ids.size()]
+		if destination == ids[index]:
 			break
 		if destination not in served:
 			served.append(destination)

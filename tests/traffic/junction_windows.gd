@@ -10,15 +10,23 @@ const SITES := {
 	"Bramble Bay canopy": Vector3(-467, 9, -280),
 	"Bramble Bay uphill": Vector3(-374, 19, -296)
 }
+const LUMBER := {"Lumber Bay exit": Vector3(-644.205, 3.6, 1501.938)}
+const LUMBER_START := 5240
+const LUMBER_END := 5500
 const Sweep = preload("res://tests/traffic/junction_sweep.gd")
 var sweep: Sweep
+var crossing_active := false
 var frames := 0
 var observations := 0
 var seen := {}
 var _last_frame: int
+var _first_frame: int
+var _sites: Dictionary
 
 
-func _init(last_frame := 0) -> void:
+func _init(last_frame := 0, first_frame := 1, sites := SITES) -> void:
+	_first_frame = first_frame
+	_sites = sites
 	_last_frame = last_frame
 
 
@@ -31,7 +39,7 @@ static func active(frame: int) -> bool:
 
 func inspect(frame: int, moving: Array[Vehicle]) -> void:
 	if _last_frame > 0:
-		if frame != frames + 1 or frame > _last_frame:
+		if frame != frames + _first_frame or frame > _last_frame:
 			return
 	elif not active(frame):
 		return
@@ -51,6 +59,11 @@ func inspect(frame: int, moving: Array[Vehicle]) -> void:
 			var b := nearby[j]
 			if a.global_position.distance_squared_to(b.global_position) >= 36.0 * 36.0:
 				continue
+			if (
+				(a.entering_lot and b.is_leaving_terminal())
+				or (b.entering_lot and a.is_leaving_terminal())
+			):
+				crossing_active = true
 			if not Samples.surfaces_intersect(a, b):
 				continue
 			var center := (a.global_position + b.global_position) * 0.5
@@ -85,16 +98,16 @@ func sweep_covered() -> bool:
 
 func covered() -> bool:
 	if _last_frame > 0:
-		return frames == _last_frame and seen.size() == SITES.size()
+		return frames == _last_frame - _first_frame + 1 and seen.size() == _sites.size()
 	var count := 0
 	for window: Vector2i in WINDOWS:
 		count += window.y - window.x + 1
-	return frames == count and seen.size() == SITES.size()
+	return frames == count and seen.size() == _sites.size()
 
 
-static func _site(point: Vector3) -> String:
-	for site: String in SITES:
-		if point.distance_squared_to(SITES[site]) <= 35.0 * 35.0:
+func _site(point: Vector3) -> String:
+	for site: String in _sites:
+		if point.distance_squared_to(_sites[site]) <= 35.0 * 35.0:
 			return site
 	return ""
 

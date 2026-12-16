@@ -6,6 +6,7 @@ const CEDAR = Color("a36540")
 const FIR = Color("234942")
 const TRIM = Color("e4dbbf")
 
+const Freight = preload("res://scripts/world/freight_entry_view.gd")
 const Apron = preload("res://scripts/map/terminal_apron.gd")
 const FOOT = Apron.FOOT
 const SIGN_CENTER = Apron.SIGN_CENTER
@@ -203,6 +204,10 @@ static func ground_caps(town: MapData.Town, terrain: Terrain, caps: Dictionary[i
 	for i in range(1, apron.rows.size()):
 		var a := apron.rows[i - 1]
 		var b := apron.rows[i]
+		# Extend the local copies only. Keep the existing seam for paving.
+		if town.freight_entry and a.x >= Freight.Entry.RUN - Freight.Entry.JOIN - .01:
+			a.y = Freight.Entry.REAR
+			b.y = Freight.Entry.REAR
 		var bounds := Rect2(Vector2(origin.x, origin.z), Vector2.ZERO)
 		var first := true
 		for row in [a, b]:
@@ -255,6 +260,9 @@ static func _pave(
 			for index in plan.setbacks:
 				if index < streets.edges.size():
 					roads.append(streets.edges[index].pts)
+	var freight := town != null and town.freight_entry != null
+	if freight:
+		Freight.shed(mb, surface)
 	var prev := PackedVector3Array()
 	var origin: float = Layout.LOT_BACK - plan.depth
 	const STEPS = 48
@@ -291,7 +299,8 @@ static func _pave(
 					for j in STEPS:
 						retaining_face(mb, prev[j], prev[j + 1], Vector3.FORWARD)
 			if prev[0].z - origin >= 6.99:
-				_edge(mb, prev[0], points[0], Vector3.LEFT)
+				if not freight or not Freight.extend(mb, prev[0], points[0], surface):
+					_edge(mb, prev[0], points[0], Vector3.LEFT)
 				_edge(mb, prev[-1], points[-1], Vector3.RIGHT)
 		prev = points
 
