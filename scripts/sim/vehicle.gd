@@ -70,6 +70,7 @@ var trailer_model := ""
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
+var _timed_turn := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
@@ -200,6 +201,7 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
+	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
@@ -212,6 +214,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	entering_lot = false
 	_parking_yaw = NAN
 	trial_merge = false
+	_timed_turn = false
 	exit_site = null
 	plaza = null
 	road_site = ""
@@ -901,7 +904,10 @@ func advance_service(delta: float) -> void:
 		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
 	if delay > 0.0:
 		delay -= delta
-		return
+		if delay >= 0. or not (pending_entry and _timed_turn):
+			return
+		delta = -delay
+		delay = 0.
 	if pending_entry:
 		if not road_traffic.entry_clear(self, position, path[0]):
 			return

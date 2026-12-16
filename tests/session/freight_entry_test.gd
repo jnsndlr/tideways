@@ -16,7 +16,79 @@ func _network() -> Simulation:
 	return region.start(root)
 
 
+func _turn_network() -> Simulation:
+	var sim := _network()
+	sim.terminals[0].town.trial_trim_approach = true
+	return sim
+
+
+func _turn_wait() -> void:
+	var live := _turn_network()
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var car := VehicleFactory.from_parts(false, "sedan_boxy", 0)
+	car.road_traffic = live.road_traffic
+	live.traffic.add_child(car)
+	car.dest = port.lane_keys()[0]
+	for index in port.admissions.paths.size():
+		port.admissions.turn_distance[index] = car.speed * .15
+	check(port.admissions.request(port, car, 0), "Reserve the turn")
+	car.advance_service(.1)
+	check(car.pending_entry and is_equal_approx(car.delay, .05), "Wait before entering")
+	var saved := _save(live)
+	var fresh := CompanySnapshot.restore(saved, _turn_network, VehicleFactory.from_parts)
+	check(fresh != null, "Continue while waiting for the turn")
+	if fresh:
+		check(_save(fresh) == saved, "Same reserved turn")
+		for sim in [live, fresh]:
+			var driver: Vehicle = sim.traffic.get_child(0)
+			var start := driver.position
+			driver.advance_service(.1)
+			check(driver.visible and not driver.pending_entry, "Enter once")
+			check(
+				absf(start.distance_to(driver.position) - driver.speed * .05) < .001,
+				"Only drive for remaining time"
+			)
+		check(_save(live) == _save(fresh), "Identical position after release")
+		fresh.free()
+	live.free()
+
+
+func _occupied_entry() -> void:
+	var live := _turn_network()
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var blocker := VehicleFactory.from_parts(false, "sedan_boxy", 0)
+	blocker.road_traffic = live.road_traffic
+	live.traffic.add_child(blocker)
+	blocker.position = port.admissions.paths[0][0]
+	blocker.drive(PackedVector3Array([blocker.position + Vector3.BACK * 50.]))
+	var car := VehicleFactory.from_parts(false, "sedan_luxury", 0)
+	car.road_traffic = live.road_traffic
+	live.traffic.add_child(car)
+	car.dest = port.lane_keys()[0]
+	for i in port.admissions.paths.size():
+		port.admissions.turn_distance[i] = car.speed * .05
+	check(port.admissions.request(port, car, 0), "Keep demand at an occupied street entrance")
+	car.advance_service(.1)
+	check(car.pending_entry and not car.visible and car.delay == 0., "Wait off road until clear")
+	blocker.free()
+	var saved := _save(live)
+	var fresh := CompanySnapshot.restore(saved, _turn_network, VehicleFactory.from_parts)
+	check(fresh != null, "Continue with an occupied entry reservation")
+	if fresh:
+		for sim in [live, fresh]:
+			var driver: Vehicle = sim.traffic.get_child(0)
+			driver.advance_service(.1)
+			check(driver.visible and not driver.pending_entry, "Release the waiting sedan")
+		check(_save(live) == _save(fresh), "Same lane and position after Continue")
+		fresh.free()
+	live.free()
+
+
 func _run() -> void:
+	_occupied_entry()
+	_turn_wait()
 	var live := _network()
 	_empty_queues(live)
 	var port: Terminal = live.terminals[0]
