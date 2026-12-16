@@ -394,7 +394,11 @@ static func junction_reach(
 				continue
 			var length := RoadGeometry.length_of(at[3][i][0])
 			# Stop before a second turn changes the mouth tangent by over 18 degrees.
-			var extended := minf(14.5 if freight else 12.0, length * .4)
+			# Leave the frontage beside 44 clear. The trailer straightens later on 56.
+			var limit := 12.0
+			if freight:
+				limit = 12.5 if at[2][i] == "44_1" else 14.5
+			var extended := minf(limit, length * .4)
 			var line: PackedVector3Array = at[3][i][0]
 			var reverse: bool = at[3][i][1]
 			var end := RoadGeometry.point_along(line, reverse, extended)

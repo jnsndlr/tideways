@@ -318,15 +318,22 @@ static func junction(
 		# The corner from arm i's high side round to arm j's low side.
 		var walk := _walked(styles[i]) and _walked(styles[j])
 		var band_style: int = Style.CORE_WALK if walk else Style.DASHED
-		var inner := _corner(
-			mouths[i] + ri * asphalt,
-			tangents[i],
-			mouths[j] - rj * asphalt,
-			tangents[j],
+		# Long freight approaches need a swept inside corner. Round the
+		# other kerbs back to their streets, clear of the neighbouring plots.
+		var round_kerb := (
 			street_bend
+			or (
+				gravel
+				and n == 4
+				and minf(mouths[i].distance_to(centre), mouths[j].distance_to(centre)) < 10.
+				and maxf(mouths[i].distance_to(centre), mouths[j].distance_to(centre)) > 12.
+			)
+		)
+		var inner := _corner(
+			mouths[i] + ri * asphalt, tangents[i], mouths[j] - rj * asphalt, tangents[j], round_kerb
 		)
 		var outer := _corner(
-			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], street_bend
+			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], round_kerb
 		)
 		if (
 			plaza
