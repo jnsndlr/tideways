@@ -24,6 +24,7 @@ def vehicle(value):
 def read(layout, lines):
     observed = Counter()
     headers, summaries, stalls = [], [], []
+    entries = []
     longest = episodes = passes = 0
     for line in lines:
         line = line.strip()
@@ -31,6 +32,10 @@ def read(layout, lines):
             headers.append(line)
         elif line.startswith("Road frames"):
             summaries.append(line)
+        elif line.startswith("Entry frames"):
+            entries.append(line)
+        elif line.startswith("ENTRY_STALL|"):
+            raise ValueError(f"{layout}: {line}")
         elif line.startswith("stalls "):
             stalls.append(line)
         elif line == "TEST PASSED":
@@ -46,13 +51,15 @@ def read(layout, lines):
             pair = sorted((vehicle(a), vehicle(b)))
             cell = f"{round(x)},{round(y)},{round(z)}"
             # Keep repeated identical pairs. A change of direction, lane or trailer matters.
-            observed["|".join((layout, town, *(",".join(v) for v in pair), cell))] += 1
+            site = "|".join((layout, town, *(",".join(v) for v in pair), cell))
+            observed[site, frame] += 1
             longest = max(longest, length)
             episodes += length == 1
 
     expected = "6839|opening" if layout == "opening" else layout + "|sandbox"
     summary = SUMMARY.fullmatch(summaries[0]) if len(summaries) == 1 else None
     if (layout not in LAYOUTS or headers != ["ROAD_LAYOUT|" + expected]
+            or len(entries) != 1 or not re.fullmatch(r"Entry frames 6000, terminals [1-9]\d*, stalls 0", entries[0])
             or stalls != ["stalls 0"] or passes != 1 or not summary):
         raise ValueError(f"{layout}: wrong map, stalls or incomplete replay")
     candidates, count, peak = map(int, summary.groups())
@@ -72,18 +79,28 @@ def collect(directory):
 
 def compare(observed, known):
     added = observed - known
-    for site, count in added.most_common(20):
-        print(f"New contact x{count}: {site}", file=sys.stderr)
+    for (site, frame), count in added.most_common(20):
+        print(f"New contact x{count} at frame {frame}: {site}", file=sys.stderr)
     print(f"New pair-frames {sum(added.values())}, absent {sum((known - observed).values())}")
     return not added
 
 
+def reference(rows):
+    """One row per site, repeating frames for simultaneous identical pairs."""
+    baseline = Counter()
+    sites = set()
+    for row in rows:
+        key, numbers = row.rsplit("|", 1)
+        frames = [int(number) for number in numbers.split(",")]
+        if (key in sites or key.split("|")[0] not in LAYOUTS
+                or not all(1 <= frame <= 6000 for frame in frames)):
+            raise ValueError(f"Invalid reference row {row}")
+        sites.add(key)
+        baseline.update((key, frame) for frame in frames)
+    return baseline
+
+
 if __name__ == "__main__":
     current = collect(Path(sys.argv[1]))
-    baseline = Counter()
-    for row in FIXTURE.read_text().splitlines():
-        key, number = row.rsplit("|", 1)
-        if key in baseline or int(number) <= 0 or key.split("|")[0] not in LAYOUTS:
-            raise ValueError(f"Invalid reference row {row}")
-        baseline[key] = int(number)
+    baseline = reference(FIXTURE.read_text().splitlines())
     sys.exit(0 if compare(current, baseline) else 1)

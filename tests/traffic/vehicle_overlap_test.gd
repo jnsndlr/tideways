@@ -5,6 +5,7 @@ extends SceneTree
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
 ## With --seed=123 use --junction-windows for selected intervals or --junction-all for all frames.
 ## Add --junction-sweep --interpolated-contacts to sample moving meshes inside each interval.
+## Use --road-sweep for a strict check of additional contacts between clear endpoints.
 ## Add --road-scan to report every-frame contacts outside and inside terminal approaches.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --deck-contacts to check moving vehicles against parked bodies on every service tick.
@@ -17,6 +18,7 @@ const Windows = preload("res://tests/traffic/junction_windows.gd")
 const HALF_W := 0.9
 
 const RoadScan = preload("res://tests/traffic/road_contact_scan.gd")
+var entries := preload("res://tests/traffic/road_entry_scan.gd").new()
 var roads: RoadScan
 var windows: Windows
 var lumber: Windows
@@ -42,8 +44,10 @@ var stalls := 0
 
 
 func _initialize() -> void:
-	if "--road-scan" in OS.get_cmdline_user_args():
+	var sweep := "--road-sweep" in OS.get_cmdline_user_args()
+	if sweep or "--road-scan" in OS.get_cmdline_user_args():
 		roads = RoadScan.new()
+		roads.sweep = sweep
 	check_boarding = "--boarding-contacts" in OS.get_cmdline_user_args()
 	check_booths = "--booth-contacts" in OS.get_cmdline_user_args()
 	check_surfaces = "--mesh-contacts" in OS.get_cmdline_user_args()
@@ -104,7 +108,9 @@ func _process(_delta: float) -> bool:
 		quit(1)
 		return false
 	frames += 1
+	entries.inspect(main.sim)
 	if frames == 1 and roads:
+		roads.seed_id = main.map.map_seed
 		roads.towns = main.map.terminal_towns()
 		print(
 			"ROAD_LAYOUT|",
@@ -133,6 +139,7 @@ func _process(_delta: float) -> bool:
 		)
 		if check_booths:
 			print("Rigid booth contact frames ", booth_contacts)
+		entries.report()
 		if not _coverage_ok():
 			quit(1)
 			return false
@@ -153,7 +160,7 @@ func _process(_delta: float) -> bool:
 		if check_surfaces:
 			_report_episodes("mesh surface", surfaces)
 		if "--verify" in OS.get_cmdline_user_args():
-			if stalls > 0 or vehicles_seen == 0:
+			if stalls > 0 or entries.stalls > 0 or vehicles_seen == 0:
 				push_error("Expected traffic to run without stalled vehicles")
 				quit(1)
 				return false
@@ -278,7 +285,7 @@ func _report_episodes(label: String, samples: ContactSamples) -> void:
 
 func _coverage_ok() -> bool:
 	if roads and not roads.report(max_frames):
-		push_error("Incomplete road contact scan")
+		push_error("Incomplete road scan or unexpected between-frame contact")
 		return false
 	# The ordinary map is compared to its recorded contacts by the CI runner.
 	# All paired checks require zero contacts, including outside the scheduled windows.

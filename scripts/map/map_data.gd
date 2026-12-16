@@ -105,12 +105,16 @@ class Town:
 	var plaza: RefCounted
 	var freight_entry: RefCounted
 	var trial_merge := false
+	var trial_local_exits := false
 	var trial_slip_flare := false
 	var trial_exit_bends := false
 	var trial_inbound_merge := false
+	var trial_turn_clearance := false
+	var trial_opposing_gap := false
 	var trial_bend_following := false
 	var trial_street_entry := false
 	var trial_trim_approach := false
+	var trial_trim_fold := false
 	var trial_store_access := false
 	var exit_connector: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre

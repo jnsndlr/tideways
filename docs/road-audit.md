@@ -136,20 +136,48 @@ reports contacts even when the existing checks pass. Inspect the reported
 turns in motion before deciding whether to change priority or geometry.
 This check cannot establish clearance between frames.
 
+For a separate, strict diagnostic, substitute `--road-sweep` for `--road-scan`.
+For example, run
+`python3 tools/check_road_traffic.py -- --seed=777 --frames=6000 --road-sweep`.
+Expect a nonzero exit on known between-frame contacts. This also emits the
+ordinary frame observations, without adding interior hits to that baseline.
+
+For pairs clear at both ends, the sweep follows each continuously visible
+mesh part using linear translation and shortest rotation at constant scale.
+It checks up to 63 interior poses per candidate part pair. Each
+`ROAD_BETWEEN` row reports one witness per vehicle pair and interval, with
+the seed, frame range, fraction, nearest terminal, vehicles, lower bound
+on box clearance in metres, travel of each part origin and a camera flag.
+The bound is not penetration depth. Inspect large displacements for pose
+resets or placement jumps before treating them as driving conflicts.
+A sampled intersection does not prove a rendered crash, and even 63 samples
+can miss shorter contacts. Use the existing nightly baseline separately.
+
 After import, run `bash tools/check_live_contacts.sh /tmp/live-roads` or
 dispatch the roads suite. The nightly job scans the opening and six seeds
 at 30 FPS for 6,000 frames each, switching to 4× at frame 5. Allow about
 nine minutes on the development Mac. Inspect each layout log for the full
 frame history. Compare against `tests/fixtures/live_contacts.txt` by layout,
-nearest terminal, rounded metre cell and unordered vehicle details above.
-An increase in any group fails even if the total falls. Timing changes
-within a group can cancel out. Review the affected clips before manually
-updating the fixture. Keep default and opt-in observations separate.
+nearest terminal, rounded metre cell, unordered vehicle details and frame.
+The last field lists frame numbers in order. A repeated number represents
+multiple matching pairs in that frame. Any new pair at a given frame fails
+even if the total falls. Review the affected clips before manually updating
+the fixture. Keep default and opt-in observations separate.
+
+The overlap replay checks reserved arrivals every frame, including vehicles
+waiting offscreen. Each `ENTRY` row lists terminal key, pending episodes,
+peak pending drivers, longest blocked wait in frames, drivers still blocked,
+and drivers still on a timed approach. Scheduled travel does not count toward
+blocked time. A driver blocked for 750 consecutive frames triggers
+`ENTRY_STALL` and fails verification even if the queue later clears.
+This matches the moving traffic check's 150 samples every five frames.
 
 ### Combined pilot and service replay
 
 Run `python3 tools/check_road_traffic.py --combined-pilot` to fail on a road
-contact anywhere in the 6,000-frame seed 123 scan. At the monitored Northpoint
+contact anywhere in the 6,000-frame seed 123 scan. The pilot also checks moving road pairs between frames outside the
+junction windows. Missing pair coverage or a ROAD_BETWEEN hit fails the run.
+At the monitored Northpoint
 and Bramble Bay junctions the combined run also checks 5,999 consecutive
 intervals. If moving boxes could overlap, it samples mesh triangles at 63
 evenly spaced interior times using interpolated part transforms. A SWEEP

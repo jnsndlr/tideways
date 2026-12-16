@@ -12,12 +12,19 @@ func _network(inbound_only: bool, entry := false) -> Simulation:
 	region.map.towns[0].trial_merge = not inbound_only
 	region.map.towns[0].trial_inbound_merge = inbound_only
 	region.map.towns[0].trial_street_entry = entry
+	region.map.towns[0].trial_trim_fold = entry
+	region.map.towns[0].trial_turn_clearance = entry
+	region.map.towns[0].trial_opposing_gap = entry
 	return region.start(root)
 
 
 func _run() -> void:
+	_check_entry_scan()
+	_tern_turn_clearance()
+	_madrona_entry()
 	for fps in [30, 60]:
 		_occupied_entry(fps)
+		_folded_entry(fps)
 		for reverse in [false, true]:
 			for inbound_only in [false, true]:
 				_compare(fps, reverse, inbound_only)
@@ -103,6 +110,10 @@ func _occupied_entry(fps: int) -> void:
 		for sim in [live, copy]:
 			var pair: Array = sim.traffic.get_children()
 			var waiting: Vehicle = pair[1]
+			check(
+				waiting.trial_turn_clearance and waiting.trial_opposing_gap,
+				"Rebuild the turn rule on Continue"
+			)
 			waiting.advance_service(4. / fps)
 			check(
 				(
@@ -128,3 +139,152 @@ func _occupied_entry(fps: int) -> void:
 			)
 		copy.free()
 	live.free()
+
+
+## A lane reservation is live even when its driver has yet to appear on the road.
+func _check_entry_scan() -> void:
+	const Scan = preload("res://tests/traffic/road_entry_scan.gd")
+	var live := _network(true, true)
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	var car := VehicleFactory.from_parts(false, "sedan_luxury", 0)
+	car.road_traffic = live.road_traffic
+	live.traffic.add_child(car)
+	car.dest = port.lane_keys()[0]
+	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	port.depart_for_lot(car, lane, PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 60.]))
+	car.defer_entry(10.)
+	var scan := Scan.new()
+	for tick in Scan.LIMIT:
+		scan.inspect(live)
+	var site: Scan.Site = scan.sites[port.town.key]
+	check(site.timed == 1 and site.longest == 0, "Scheduled travel is not a blocked entry")
+	car.delay = 0.
+	for tick in Scan.LIMIT - 1:
+		scan.inspect(live)
+	check(scan.stalls == 0 and site.blocked == 1, "Wait up to the road stall limit")
+	car.advance_service(.1)
+	scan.inspect(live)
+	check(site.blocked == 0 and scan.stalls == 0, "Release clears the wait")
+	car.defer_entry(0.)
+	for tick in Scan.LIMIT + 1:
+		scan.inspect(live)
+	check(scan.stalls == 1 and site.entries == 2, "New sustained wait counted exactly once")
+	check(site.peak == 1 and site.longest == Scan.LIMIT + 1, "Keep peak and longest wait")
+	car.advance_service(.1)
+	scan.inspect(live)
+	check(scan.stalls == 1 and site.blocked == 0, "Late release cannot hide a stall")
+	live.free()
+
+
+## A driver can save during the short allowance for the removed bend.
+func _folded_entry(fps: int) -> void:
+	var live := _network(true, true)
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	car.road_traffic = live.road_traffic
+	live.traffic.add_child(car)
+	car.dest = port.lane_keys()[0]
+	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	var line := PackedVector3Array(
+		[
+			Vector3(0, 0, -40),
+			Vector3(0, 0, -4),
+			Vector3(0, 0, .6),
+			Vector3(.6, 0, .6),
+			Vector3(.6, 0, 0),
+			Vector3(-8, 0, 0),
+			Vector3(-40, 0, 0)
+		]
+	)
+	port.depart_for_lot(car, lane, line)
+	check(car.delay > 0. and car.visible, "Fold time retained on an open approach")
+	var copy := CompanySnapshot.restore(
+		_save(live), _network.bind(true, true), VehicleFactory.from_parts
+	)
+	check(copy != null, "Restore folded approach")
+	if copy:
+		var restored: Vehicle = copy.traffic.get_child(0)
+		check(is_equal_approx(car.delay, restored.delay), "Preserve time before movement")
+		for tick in fps:
+			car.advance_service(2. / fps)
+			restored.advance_service(2. / fps)
+			check(car.position.distance_to(restored.position) < .001, "Continue follows same turn")
+		check(car.position.x < -4., "Finish the turn once")
+		copy.free()
+	live.free()
+
+
+## At the Tern approach a departing rear corner still needs room while turning.
+## Keeping the swing margin on the straight changed the first sailing.
+func _tern_turn_clearance() -> void:
+	var map := MapData.new()
+	var town := MapData.Town.new()
+	town.has_dock = true
+	town.name = "Tern Island"
+	map.towns.append(town)
+	var launch := SessionLaunchOptions.new(["--tern-entry"])
+	map.map_seed = 123
+	launch.prepare_terminal_pilot(map)
+	check(not town.trial_turn_clearance, "Do not change seed 123")
+	map.map_seed = 777
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(map)
+	check(not town.trial_turn_clearance, "Default roads unchanged")
+	launch.prepare_terminal_pilot(map)
+	check(town.trial_street_entry and town.trial_inbound_merge, "Reserve entry and yield")
+	var sedan := VehicleFactory.from_parts(false, "sedan_exec", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	sedan.approach(town, true)
+	sedan.path = PackedVector3Array([Vector3.BACK * 25., Vector3.BACK * 30., Vector3.BACK * 35.])
+	truck.position = Vector3.BACK * 12.
+	truck.rotation.y = PI * .53
+	var east := truck.basis.z.normalized()
+	truck.path = PackedVector3Array(
+		[truck.position + Vector3.BACK * 9., Vector3.ZERO, Vector3.LEFT]
+	)
+	check(Vehicle.StreetPriority.inbound_room(sedan, truck) == 0., "Wait for the cab to swing")
+	truck.path[0] = truck.position + east * 9.
+	var free := Vehicle.StreetPriority.inbound_room(sedan, truck)
+	check(free > 0. and free < 5., "Release the extra margin but respect the truck body")
+	sedan.approach(town)
+	check(not sedan.trial_turn_clearance, "No change to departures")
+	sedan.free()
+	truck.free()
+
+
+## At Madrona a short EV used to stop with its nose in the other sedan's turn.
+func _madrona_entry() -> void:
+	var map := MapData.new()
+	var town := MapData.Town.new()
+	town.has_dock = true
+	town.name = "Madrona"
+	map.towns.append(town)
+	var launch := SessionLaunchOptions.new(["--madrona-turns"])
+	map.map_seed = 123
+	launch.prepare_terminal_pilot(map)
+	check(not town.trial_opposing_gap, "No change on seed 123")
+	map.map_seed = 777
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(map)
+	check(not town.trial_street_entry and not town.trial_merge, "Default streets unchanged")
+	launch.prepare_terminal_pilot(map)
+	check(town.trial_street_entry and town.trial_merge, "Reserve the street before entering")
+	var ev := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	ev.path = PackedVector3Array([Vector3.BACK * 12., Vector3.RIGHT * 20., Vector3.RIGHT * 25.])
+	sedan.position = Vector3.BACK * 11.
+	sedan.rotation.y = PI
+	sedan.path = PackedVector3Array([Vector3.BACK * 10., Vector3.RIGHT * 20., Vector3.RIGHT * 25.])
+	var ordinary := Vehicle.StreetPriority.inbound_room(ev, sedan)
+	ev.approach(town, true)
+	var gap := Vehicle.StreetPriority.inbound_room(ev, sedan)
+	check(
+		gap > 0. and is_equal_approx(ordinary - gap, Vehicle.FOLLOW_GAP),
+		"Keep the opposing corner clear"
+	)
+	ev.approach(town)
+	check(not ev.trial_opposing_gap, "No extra inbound gap on exit")
+	ev.free()
+	sedan.free()
