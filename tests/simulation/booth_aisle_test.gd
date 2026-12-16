@@ -29,6 +29,8 @@ func _run() -> void:
 	_check_lumber_trailer()
 	_check_committed_crossover()
 	_check_short_reader_curve()
+	_check_second_reader()
+	_check_hitch_swing()
 	_check_long_exit()
 	_check_straightening_exit()
 	_check_exit_followers()
@@ -772,3 +774,91 @@ func _check_short_reader_curve() -> void:
 			)
 			car_in.free()
 			van.free()
+
+
+## Frame 1347. The front of a long box truck reaches the exit from the second reader.
+func _check_second_reader() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var box := VehicleFactory.from_parts(true, "truck_box", 0)
+			var reefer := VehicleFactory.from_parts(true, "truck_reefer", 0)
+			var cars := [box, reefer] if reverse else [reefer, box]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			box.position = Vector3(-8.4, 0, -81.045)
+			box.rotation.y = 0.
+			box.drive(PackedVector3Array([Vector3(15.9, 0, -73.2)]))
+			box.path = PackedVector3Array(
+				[
+					Vector3(-8.4, 0, -78),
+					Vector3(-8.4, 0, -76.8),
+					Vector3(-8.0334, 0, -75.81),
+					Vector3(-7.20569, 0, -75.482),
+					Vector3(15.9, 0, -73.2)
+				]
+			)
+			box.approach(town, true)
+			box.entering_lot = true
+			reefer.position = Vector3(2.4, 0, -71.741)
+			reefer.rotation.y = PI
+			reefer.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), reefer.finish_road_exit)
+			reefer.approach(town)
+			var clear := true
+			for tick in int(rate * .6):
+				for car in cars:
+					car.advance_service(4. / rate)
+					clear = clear and not Contacts.surfaces_intersect(box, reefer)
+			_expect(clear, "Box truck waits for reefer at %s FPS, reverse %s" % [rate, reverse])
+			_expect(
+				reefer.position.z < -90 and box.position.x > 10,
+				"Both trucks clear the second reader"
+			)
+			box.free()
+			reefer.free()
+
+
+## Frame 995. The tractor turns away but its hitch swings toward a passing sedan.
+func _check_hitch_swing() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_flatbed", 0)
+			var sedan := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+			var cars := [rig, sedan] if reverse else [sedan, rig]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			rig.position = Vector3(-2.4, 0, -77.951)
+			rig.straighten()
+			rig.drive(PackedVector3Array([Vector3(-23.1, 0, -73.2)]))
+			rig.path = PackedVector3Array(
+				[
+					Vector3(-2.4, 0, -76.8),
+					Vector3(-3.119, 0, -75.58),
+					Vector3(-3.5918, 0, -75.462),
+					Vector3(-23.1, 0, -73.2)
+				]
+			)
+			rig.approach(town, true)
+			rig.entering_lot = true
+			sedan.position = Vector3(2.4, 0, -76.656)
+			sedan.rotation.y = PI
+			sedan.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), sedan.finish_road_exit)
+			sedan.approach(town)
+			var clear := true
+			for tick in int(rate * .6):
+				for car in cars:
+					car.advance_service(4. / rate)
+					clear = clear and not Contacts.surfaces_intersect(rig, sedan)
+			_expect(clear, "Hitch swings clear of sedan at %s FPS, reverse %s" % [rate, reverse])
+			_expect(sedan.position.z < -90 and rig.position.x < -20, "Both drivers leave the aisle")
+			rig.free()
+			sedan.free()

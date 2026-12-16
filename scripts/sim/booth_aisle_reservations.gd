@@ -164,7 +164,20 @@ static func before_turn(car: Vehicle, front: Vector3, tail: Vector3, axis: Vecto
 	if absf(direction.dot(axis)) > .4 or absf(car.global_basis.z.normalized().dot(axis)) <= .4:
 		return INF
 	var distance := (front - corner).dot(side) / direction.dot(side)
-	if distance < 0. or distance > 2. * Vehicle.FOLLOW_WIDTH:
+	# A long rigid body can reach the exit from the second reader
+	# as it straightens, even with the turn well outside the exit.
+	var bumper := car.length * .5 + car.center_offset
+	var reach := bumper + Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
+	if car.trailer:
+		# Turning away swings the hitch toward the neighbouring exit.
+		var hitch := absf(VehicleData.VARIANTS[car.model].hitch.z * car.scale.z)
+		var swing := hitch + Vehicle.FOLLOW_WIDTH
+		if distance >= 0. or -distance > swing + Vehicle.FOLLOW_GAP or remaining > hitch:
+			return INF
+		if absf(corner.y - front.y) > Vehicle.FOLLOW_WIDTH or (corner - front).dot(axis) > 0.:
+			return INF
+		return 0. if (tail - corner).dot(axis) <= swing else INF
+	if distance < 0. or distance > reach:
 		return INF
 	var point := corner + direction * distance
 	if (
@@ -174,10 +187,9 @@ static func before_turn(car: Vehicle, front: Vector3, tail: Vector3, axis: Vecto
 		return INF
 	if (point - front).dot(axis) >= Vehicle.FOLLOW_WIDTH:
 		return INF
-	return maxf(
-		0.,
-		remaining - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP - car.length * .5 - car.center_offset
-	)
+	if distance > 2. * Vehicle.FOLLOW_WIDTH:
+		return maxf(0., remaining - Vehicle.FOLLOW_WIDTH)
+	return maxf(0., remaining - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP - bumper)
 
 
 ## At the stop line let an already committed departure through and hold
