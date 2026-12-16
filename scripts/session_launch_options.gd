@@ -105,6 +105,12 @@ func prepare_terminal_pilot(map: MapData) -> void:
 					town.trial_inbound_merge = town.trial_street_entry
 				"Tern Island":
 					town.trial_merge = values.has("tern-merge")
+	if map.map_seed == 777 and values.has("madrona-turns"):
+		for town in map.dock_towns():
+			if town.name == "Madrona":
+				town.trial_merge = true
+				town.trial_opposing_gap = true
+				town.trial_street_entry = true
 	if map.map_seed == 777 and values.has("tern-entry"):
 		for town in map.dock_towns():
 			if town.name == "Tern Island":

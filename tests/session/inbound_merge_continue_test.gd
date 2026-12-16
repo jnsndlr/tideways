@@ -14,12 +14,14 @@ func _network(inbound_only: bool, entry := false) -> Simulation:
 	region.map.towns[0].trial_street_entry = entry
 	region.map.towns[0].trial_trim_fold = entry
 	region.map.towns[0].trial_turn_clearance = entry
+	region.map.towns[0].trial_opposing_gap = entry
 	return region.start(root)
 
 
 func _run() -> void:
 	_check_entry_scan()
 	_tern_turn_clearance()
+	_madrona_entry()
 	for fps in [30, 60]:
 		_occupied_entry(fps)
 		_folded_entry(fps)
@@ -108,7 +110,10 @@ func _occupied_entry(fps: int) -> void:
 		for sim in [live, copy]:
 			var pair: Array = sim.traffic.get_children()
 			var waiting: Vehicle = pair[1]
-			check(waiting.trial_turn_clearance, "Rebuild the turn rule on Continue")
+			check(
+				waiting.trial_turn_clearance and waiting.trial_opposing_gap,
+				"Rebuild the turn rule on Continue"
+			)
 			waiting.advance_service(4. / fps)
 			check(
 				(
@@ -248,3 +253,38 @@ func _tern_turn_clearance() -> void:
 	check(not sedan.trial_turn_clearance, "No change to departures")
 	sedan.free()
 	truck.free()
+
+
+## At Madrona a short EV used to stop with its nose in the other sedan's turn.
+func _madrona_entry() -> void:
+	var map := MapData.new()
+	var town := MapData.Town.new()
+	town.has_dock = true
+	town.name = "Madrona"
+	map.towns.append(town)
+	var launch := SessionLaunchOptions.new(["--madrona-turns"])
+	map.map_seed = 123
+	launch.prepare_terminal_pilot(map)
+	check(not town.trial_opposing_gap, "No change on seed 123")
+	map.map_seed = 777
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(map)
+	check(not town.trial_street_entry and not town.trial_merge, "Default streets unchanged")
+	launch.prepare_terminal_pilot(map)
+	check(town.trial_street_entry and town.trial_merge, "Reserve the street before entering")
+	var ev := VehicleFactory.from_parts(false, "sedan_ev", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	ev.path = PackedVector3Array([Vector3.BACK * 12., Vector3.RIGHT * 20., Vector3.RIGHT * 25.])
+	sedan.position = Vector3.BACK * 11.
+	sedan.rotation.y = PI
+	sedan.path = PackedVector3Array([Vector3.BACK * 10., Vector3.RIGHT * 20., Vector3.RIGHT * 25.])
+	var ordinary := Vehicle.StreetPriority.inbound_room(ev, sedan)
+	ev.approach(town, true)
+	var gap := Vehicle.StreetPriority.inbound_room(ev, sedan)
+	check(
+		gap > 0. and is_equal_approx(ordinary - gap, Vehicle.FOLLOW_GAP),
+		"Keep the opposing corner clear"
+	)
+	ev.approach(town)
+	check(not ev.trial_opposing_gap, "No extra inbound gap on exit")
+	ev.free()
+	sedan.free()

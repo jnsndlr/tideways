@@ -30,6 +30,7 @@ const SAME_WAY := 0.7
 var plaza: RefCounted
 var trial_merge := false
 var trial_turn_clearance := false
+var trial_opposing_gap := false
 var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
@@ -210,6 +211,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
 	)
 	trial_turn_clearance = inbound and site.trial_turn_clearance
+	trial_opposing_gap = inbound and site.trial_opposing_gap
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
@@ -222,6 +224,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	entering_lot = false
 	_parking_yaw = NAN
 	trial_turn_clearance = false
+	trial_opposing_gap = false
 	trial_merge = false
 	_timed_turn = false
 	exit_site = null
