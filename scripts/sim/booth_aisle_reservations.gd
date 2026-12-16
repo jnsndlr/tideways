@@ -15,8 +15,19 @@ class Request:
 		turn = start
 		destination = end
 
-	func conflicts(other: Request) -> bool:
+	func conflicts(other: Request, clearance: float) -> bool:
 		if (other.destination - other.turn).dot(destination - turn) >= 0.0:
+			# At a short reader turn, the waiting bumper can reach an earlier
+			# driver's aisle even when the two turn points are well apart.
+			if (
+				clearance > 0.
+				and turn.distance_to(destination) < clearance * 2. - Vehicle.FOLLOW_GAP
+			):
+				var point := Geometry3D.get_closest_point_to_segment(
+					destination, other.turn, other.destination
+				)
+				if point.distance_to(destination) < clearance + Vehicle.FOLLOW_WIDTH:
+					return true
 			# A prior car turning the same way can still cross our exit.
 			# Hold before entering, while there is room for its full width.
 			var nearest := Geometry3D.get_closest_point_to_segment(
@@ -36,7 +47,7 @@ var _requests: Dictionary[int, Request] = {}
 var _next := 0
 
 
-func allows(car: int, turn: Vector3, destination: Vector3) -> bool:
+func allows(car: int, turn: Vector3, destination: Vector3, clearance := 0.) -> bool:
 	if not _requests.has(car):
 		_requests[car] = Request.new(_next, turn, destination)
 		_next += 1
@@ -45,7 +56,7 @@ func allows(car: int, turn: Vector3, destination: Vector3) -> bool:
 	request.turn = turn
 	for id: int in _requests:
 		var prior := _requests[id]
-		if prior.order < request.order and request.conflicts(prior):
+		if prior.order < request.order and request.conflicts(prior, clearance):
 			return false
 	return true
 

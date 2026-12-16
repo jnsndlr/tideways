@@ -22,6 +22,8 @@ func _run() -> void:
 	_check_split_bend()
 	_check_pickup_turn()
 	_check_reader_departure()
+	_check_lumber_reader()
+	_check_short_turn_order()
 	_check_lumber_exit()
 	_check_long_exit()
 	_check_straightening_exit()
@@ -111,6 +113,67 @@ func _check_same_direction() -> void:
 	_expect(suv.path.is_empty() and pickup.path.is_empty(), "Both right turns finish")
 	suv.free()
 	pickup.free()
+
+
+## Seed 777, frame 1290. A van turns into the short space behind a waiting SUV.
+func _check_lumber_reader() -> void:
+	var traffic := RoadTraffic.new()
+	var town := MapData.Town.new()
+	town.trial_queue_following = true
+	var suv := VehicleFactory.from_parts(false, "suv_crossover", 0)
+	var van := VehicleFactory.from_parts(false, "van_overland", 0)
+	for car: Vehicle in [suv, van]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	suv.position = Vector3(6.660, 0, -6.030)
+	suv.rotation.y = atan2(.755479, -.655172)
+	suv.drive(PackedVector3Array([Vector3(16.84, 0, -14.858)]))
+	van.position = Vector3(-7.33, 0, -5.849)
+	van.rotation.y = atan2(.729732, .683734)
+	van.drive(PackedVector3Array([Vector3(4.944, 0, -2.161)]))
+	van.path = PackedVector3Array(
+		[
+			Vector3(-2.659, 0, -1.474),
+			Vector3.ZERO,
+			Vector3(.197, 0, -.051),
+			Vector3(.391, 0, -.131),
+			Vector3(4.944, 0, -2.161)
+		]
+	)
+	for car: Vehicle in [suv, van]:
+		car.approach(town, true)
+		car.entering_lot = true
+	traffic.booth_aisle.allows(suv.get_instance_id(), suv.position, suv.path[-1])
+	var clear := true
+	for tick in 60:
+		if tick >= 42 and not suv.path.is_empty():
+			suv.advance_service(STEP)
+		if not van.path.is_empty():
+			van.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(suv, van)
+	_expect(clear, "Van clears SUV when its last turn and exit share a step")
+	_expect(suv.path.is_empty() and van.path.is_empty(), "Both reach their lanes")
+	suv.free()
+	van.free()
+
+
+## The first turn ends beside the reader, outside the earlier path's
+## centreline but inside its clearance. Restoring in reverse keeps priority.
+func _check_short_turn_order() -> void:
+	var aisle := BoothAisleReservations.new()
+	var turn := Vector3.RIGHT * 10.
+	var end := Vector3.RIGHT * 30.
+	var start := Vector3.BACK * 6.
+	var short := Vector3(7., 0., 6.)
+	_expect(aisle.allows(1, turn, end), "First reader gets the crossing")
+	_expect(not aisle.allows(2, start, short, 5.), "Leave room for the earlier vehicle's side")
+	_expect(aisle.allows(3, start, short), "Default reader rules stay unchanged")
+	var copy := BoothAisleReservations.new()
+	for id in [2, 1]:
+		copy.restore(id, aisle.capture(id))
+	_expect(not copy.allows(2, start, short, 5.), "Continue keeps the short turn waiting")
+	_expect(copy.allows(1, end - Vector3.RIGHT, end), "Earlier vehicle proceeds")
+	_expect(copy.allows(2, start, short, 5.), "Release when the earlier vehicle clears")
 
 
 func _check_pause() -> void:

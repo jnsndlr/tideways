@@ -840,7 +840,10 @@ func _booth_aisle_step(step: float) -> float:
 		return step
 	var frame := get_parent_node_3d()
 	var allowed := road_traffic.booth_aisle.allows(
-		get_instance_id(), frame.to_global(turn), frame.to_global(path[-1])
+		get_instance_id(),
+		frame.to_global(turn),
+		frame.to_global(path[-1]),
+		length * .5 + center_offset + FOLLOW_GAP if _queue_following and path.size() > 1 else 0.
 	)
 	# A vehicle already inside must clear the aisle. Allow a centimetre of
 	# roundoff when a waiting car stops on the line at world coordinates.
