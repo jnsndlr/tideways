@@ -290,7 +290,13 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 		):
 			var adjacent: float = VehicleData.VARIANTS[other.model].size.x * other.scale.x
 			margin += adjacent * .5
-	if other.length >= LONG_RIGID and fwd.dot(other_fwd) < 0.:
+	# Once the truck straightens across the approach its normal body clearance
+	# is enough. Reserving another half-length can hold a follower past boarding.
+	if (
+		other.length >= LONG_RIGID
+		and fwd.dot(other_fwd) < 0.
+		and (not car.trial_turn_clearance or _turns_across(other, other_fwd))
+	):
 		# Leave space for the opposing cab to swing across the lane before the truck turns.
 		margin += other.length * .5
 	return _path_room(car, other.position, other.length * .5 + margin)
