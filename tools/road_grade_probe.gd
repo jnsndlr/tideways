@@ -64,15 +64,45 @@ func _initialize() -> void:
 	for arg in args:
 		if arg.begins_with("--buried-in="):
 			buried_site = arg.trim_prefix("--buried-in=")
-			if buried_site.is_empty() or "--controlled" in args or "--terminal-pair" in args:
-				push_error("Inbound terrain checks require a default live site")
+			if buried_site.is_empty() or "--controlled" in args:
+				push_error("Inbound terrain checks require a live site")
 				quit(1)
 				return
+	if "--probe-paired-grade" in args:
+		if not valid_pair_probe(args, buried_site):
+			push_error("Paired grade probe requires the live Northpoint crossing and both pilots")
+			quit(1)
+			return
+	elif not buried_site.is_empty() and "--terminal-pair" in args:
+		push_error("Use --probe-paired-grade for paired inbound terrain checks")
+		quit(1)
+		return
 	var scene := (
 		"res://scenes/main_map.tscn" if "--opening" in args else "res://scenes/sandbox.tscn"
 	)
 	main = load(scene).instantiate()
 	root.add_child(main)
+
+
+static func valid_pair_probe(args: PackedStringArray, site: String) -> bool:
+	return (
+		site == "-1713,15,37"
+		and "--seed=123" in args
+		and "--terminal-pair" in args
+		and "--street-grades" in args
+		and "--opening" not in args
+		and "--northpoint-plaza" not in args
+		and "--controlled" not in args
+	)
+
+
+func _paired_terminals_present() -> bool:
+	var sites: Array[String] = []
+	for town in main.map.terminal_towns():
+		if town.plaza:
+			sites.append(town.name)
+	sites.sort()
+	return main.map.map_seed == 123 and sites == ["Bramble Bay", "Northpoint"]
 
 
 func _process(_delta: float) -> bool:
@@ -149,8 +179,12 @@ func _select_site() -> bool:
 	if not _select(key):
 		push_error("Expected one matching default road site for " + key)
 		return false
-	uphill = "--uphill-roads" in OS.get_cmdline_user_args()
-	check_grade = "--street-grades" in OS.get_cmdline_user_args()
+	var args := OS.get_cmdline_user_args()
+	if "--probe-paired-grade" in args and not _paired_terminals_present():
+		push_error("Expected Bramble Bay and Northpoint terminal plans")
+		return false
+	uphill = "--uphill-roads" in args and "--probe-paired-grade" not in args
+	check_grade = "--street-grades" in args
 	if check_grade:
 		var trial = main.builder.grade_trial
 		if (

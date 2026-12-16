@@ -204,6 +204,14 @@ func _check_grade_trial() -> void:
 	check(
 		Trial.select(123, {"street-grades": "", "terminal-pair": ""}) == null, "Do not mix pilots"
 	)
+	var paired := {"street-grades": "", "terminal-pair": "", "probe-paired-grade": ""}
+	check(Trial.select(123, paired) != null, "Explicit Northpoint crossing probe")
+	check(Trial.select(42, paired) == null, "No paired crossing on other seeds")
+	paired["northpoint-plaza"] = ""
+	check(Trial.select(123, paired) == null, "Standalone plaza stays isolated")
+	paired.erase("northpoint-plaza")
+	paired.erase("street-grades")
+	check(Trial.select(123, paired) == null, "The probe cannot enable grading by itself")
 	var town := MapData.Town.new()
 	town.id = 7
 	var plan := StreetPlan.new()
