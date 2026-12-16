@@ -751,15 +751,7 @@ func _spawn_car(source := sim.rng, minute := sim.abs_minutes()) -> void:
 func depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
 	if lane == extra_lane:
 		_queue_changed()
-	car.position = path[0]
-	if path.size() > 1:
-		var d := path[1] - path[0]
-		car.rotation.y = atan2(d.x, d.z)
-		car.straighten()
-	car.reset_physics_interpolation()
-	car.drive(path, arrive_at_lot.bind(lane))
-	car.approach(town, true)
-	car.entering_lot = true
+	admissions.start_arrival(town, car, path, arrive_at_lot.bind(lane))
 
 
 func arrive_at_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> void:

@@ -7,15 +7,17 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _network(inbound_only: bool) -> Simulation:
+func _network(inbound_only: bool, entry := false) -> Simulation:
 	var region := TinyRegion.build()
 	region.map.towns[0].trial_merge = not inbound_only
 	region.map.towns[0].trial_inbound_merge = inbound_only
+	region.map.towns[0].trial_street_entry = entry
 	return region.start(root)
 
 
 func _run() -> void:
 	for fps in [30, 60]:
+		_occupied_entry(fps)
 		for reverse in [false, true]:
 			for inbound_only in [false, true]:
 				_compare(fps, reverse, inbound_only)
@@ -75,3 +77,54 @@ func _step_pair(cars: Array, reverse: bool, dt: float) -> void:
 	for i in [1, 0] if reverse else [0, 1]:
 		cars[i].advance_service(dt)
 	check(not Samples.surfaces_intersect(cars[0], cars[1]), "Sedans clear through merge")
+
+
+## A newly reserved driver must not appear inside a passing vehicle.
+func _occupied_entry(fps: int) -> void:
+	var live := _network(true, true)
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	var route := PackedVector3Array(
+		[Vector3.ZERO, Vector3.RIGHT * 60., Vector3.RIGHT * 65., Vector3.RIGHT * 70.]
+	)
+	for model in ["pickup_compact", "sedan_luxury"]:
+		var car := VehicleFactory.from_parts(false, model, 0)
+		car.road_traffic = live.road_traffic
+		live.traffic.add_child(car)
+		car.dest = port.lane_keys()[0]
+		lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+		port.depart_for_lot(car, lane, route)
+	var saved := _save(live)
+	var copy := CompanySnapshot.restore(saved, _network.bind(true, true), VehicleFactory.from_parts)
+	check(copy != null, "Restore occupied street entry")
+	if copy:
+		check(_save(copy) == saved, "Keep both reservations and the blocked entry")
+		for sim in [live, copy]:
+			var pair: Array = sim.traffic.get_children()
+			var waiting: Vehicle = pair[1]
+			waiting.advance_service(4. / fps)
+			check(
+				(
+					waiting.pending_entry
+					and not waiting.visible
+					and waiting not in sim.moving_vehicles
+				),
+				"Wait outside the occupied road"
+			)
+			for tick in int(fps * .4):
+				pair[0].advance_service(4. / fps)
+				waiting.advance_service(4. / fps)
+				if waiting.visible:
+					check(not Samples.surfaces_intersect(waiting, pair[0]), "Street entry is clear")
+			check(
+				(
+					waiting.visible
+					and not waiting.pending_entry
+					and waiting.position.x > 10.
+					and sim.moving_vehicles.count(waiting) == 1
+				),
+				"Enter exactly once when clear"
+			)
+		copy.free()
+	live.free()

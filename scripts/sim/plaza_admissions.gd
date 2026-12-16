@@ -285,3 +285,26 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 			var trimmed := preload("res://scripts/sim/street_turn.gd").trim(path)
 			if trimmed != path:
 				_truck_turns[i] = trimmed
+
+
+## Reserve the lane first. Delay only the visible entry if the street
+## origin is occupied, keeping this driver and the existing reservation.
+func start_arrival(
+	town: MapData.Town, car: Vehicle, path: PackedVector3Array, on_arrive: Callable
+) -> void:
+	car.position = path[0]
+	if path.size() > 1:
+		var d := path[1] - path[0]
+		car.rotation.y = atan2(d.x, d.z)
+		car.straighten()
+	car.reset_physics_interpolation()
+	var wait := (
+		town.trial_street_entry
+		and path.size() > 1
+		and not car.road_traffic.entry_clear(car, path[0], path[1])
+	)
+	car.drive(path, on_arrive)
+	if wait:
+		car.defer_entry(0.)
+	car.approach(town, true)
+	car.entering_lot = true
