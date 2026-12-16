@@ -25,6 +25,7 @@ func _run() -> void:
 	_check_lumber_reader()
 	_check_reader_swing()
 	_check_short_turn_order()
+	_check_adjacent_readers()
 	_check_lumber_exit()
 	_check_lumber_trailer()
 	_check_committed_crossover()
@@ -879,3 +880,17 @@ func _check_hitch_swing() -> void:
 			_expect(sedan.position.z < -90 and rig.position.x < -20, "Both drivers leave the aisle")
 			rig.free()
 			sedan.free()
+
+
+## Frame 1105. The earlier sedan must clear the adjacent pickup's turning path.
+func _check_adjacent_readers() -> void:
+	var aisle := BoothAisleReservations.new()
+	var first := Vector3(-1.2, 0, -75.558)
+	var second := Vector3(-7.2, 0, -75.558)
+	var lane := Vector3(59.1, 0, -73.2)
+	var next := Vector3(66.3, 0, -73.2)
+	_expect(aisle.allows(1, first, next, 5.05), "First sedan takes the aisle")
+	_expect(not aisle.allows(2, second, lane, 5.7), "Adjacent pickup holds")
+	_expect(aisle.allows(2, second, lane), "Default roads keep the prior rule")
+	_expect(aisle.allows(1, first + Vector3.RIGHT * 3., next), "The first sedan proceeds")
+	_expect(aisle.allows(2, second, lane, 5.7), "The pickup can follow once clear")

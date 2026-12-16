@@ -28,6 +28,19 @@ class Request:
 				)
 				if point.distance_to(destination) < clearance + Vehicle.FOLLOW_WIDTH:
 					return true
+			# Two adjacent readers can release into the same aisle in
+			# one step. Wait for the earlier car's rear to clear the bend.
+			if clearance > 0.:
+				var axis := turn.direction_to(destination)
+				var offset := other.turn - turn
+				var along := offset.dot(axis)
+				if (
+					along > Vehicle.FOLLOW_WIDTH
+					and along < clearance + Vehicle.FOLLOW_GAP
+					and along < turn.distance_to(destination)
+					and (offset - axis * along).length() < Vehicle.FOLLOW_WIDTH
+				):
+					return true
 			# A prior car turning the same way can still cross our exit.
 			# Hold before entering, while there is room for its full width.
 			var nearest := Geometry3D.get_closest_point_to_segment(

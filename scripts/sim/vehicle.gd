@@ -509,6 +509,8 @@ func _room_ahead() -> float:
 			var approaching := entering_lot and path.size() > 1 and o.entering_lot
 			var at_booths := approaching and o.path.size() == 1
 			if o.trailer and (at_booths or not is_nan(o._parking_yaw)):
+				if _queue_following and not trailer and at_booths:
+					room = minf(room, _trailer_clearance(o))
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
 			elif at_booths:
 				room = minf(room, _booth_room(o))
