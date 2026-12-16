@@ -82,6 +82,10 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				"Driftwood":
 					town.trial_inbound_merge = values.has("driftwood-merge")
 					town.trial_street_entry = town.trial_inbound_merge
+					town.trial_trim_approach = town.trial_street_entry
+				"Sunset Point":
+					town.trial_street_entry = values.has("sunset-merge")
+					town.trial_inbound_merge = town.trial_street_entry
 				"Tern Island":
 					town.trial_merge = values.has("tern-merge")
 	if values.has("tern-exit") and map.map_seed == 123:

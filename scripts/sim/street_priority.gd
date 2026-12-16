@@ -246,6 +246,10 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	if mine < theirs or (mine == theirs and car.position < other.position):
 		return INF
 	var margin := Vehicle.FOLLOW_WIDTH * .5
+	# Opposing front corners sweep a wider arc than the bumper centre.
+	if fwd.dot(other_fwd) < 0. and not car.model.is_empty():
+		var width: float = VehicleData.VARIANTS[car.model].size.x * car.scale.x
+		margin += (Vector2(car.length, width).length() - car.length) * .5
 	if other.length >= LONG_RIGID and fwd.dot(other_fwd) < 0.:
 		# Leave space for the opposing cab to swing across the lane before the truck turns.
 		margin += other.length * .5

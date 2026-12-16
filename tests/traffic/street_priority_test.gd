@@ -46,7 +46,9 @@ func run() -> void:
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
-	_driftwood(region)
+	_street_entry(region, "Driftwood", "--driftwood-merge")
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
+	_street_entry(region, "Sunset Point", "--sunset-merge")
 	_northpoint(region)
 	check(found and lumber, "Bramble Bay and Lumber Bay exist")
 	finish()
@@ -274,19 +276,21 @@ func _lumber_turn(
 	frame.free()
 
 
-func _driftwood(region: MapData) -> void:
+func _street_entry(region: MapData, site: String, option: String) -> void:
 	var town: MapData.Town
 	for t in region.dock_towns():
-		check(not t.trial_street_entry, "No street entry changes with Lumber alone")
-		if t.name == "Driftwood":
+		check(not t.trial_street_entry, "No street entry change before opting in")
+		if t.name == site:
 			town = t
-	check(town != null, "Driftwood fixture")
+	check(town != null, site + " fixture")
 	if not town:
 		return
 	var original := Admissions.new()
 	var old_exits: Array[PackedVector3Array] = []
 	original.refresh(town, old_exits)
-	SessionLaunchOptions.new(["--driftwood-merge"]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new([option]).prepare_terminal_pilot(region)
+	for t in region.dock_towns():
+		check(t.trial_street_entry == (t == town), site + " only changes this entrance")
 	var pilot := Admissions.new()
 	var exits: Array[PackedVector3Array] = []
 	pilot.refresh(town, exits)
@@ -302,7 +306,47 @@ func _driftwood(region: MapData) -> void:
 		if before != after:
 			changed += 1
 			check(after.size() < before.size(), "Remove folded lane sections")
-	check(changed > 0, "Exercise a folded approach")
+	check((changed > 0) == (site == "Driftwood"), "Only Driftwood trims all approaches")
+	if site == "Sunset Point":
+		_sunset_entry(town, pilot)
+		for fps in [30, 60]:
+			for reverse in [false, true]:
+				_sunset_turn(town, pilot, fps, reverse, false)
+				_sunset_turn(town, pilot, fps, reverse, true)
+
+
+## At frame 544 the new box truck used to appear inside the turning reefer.
+func _sunset_entry(town: MapData.Town, arrivals: Admissions) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var reefer := VehicleFactory.from_parts(true, "truck_reefer", 0)
+	var box := VehicleFactory.from_parts(true, "truck_box", 0)
+	for car: Vehicle in [reefer, box]:
+		car.road_traffic = traffic
+		frame.add_child(car)
+	reefer.position = Vector3(-1355.028, 14.07884, -1438.565)
+	reefer.rotation.y = -1.196732
+	var turn := arrivals.arrival_path(6, reefer)
+	var next := 0
+	while (
+		next < turn.size() and turn[next].distance_to(Vector3(-1366.893, 14.17638, -1433.907)) > .01
+	):
+		next += 1
+	check(next < turn.size(), "Reefer joins the same street")
+	reefer.drive(turn.slice(next))
+	reefer.approach(town, true)
+	reefer.entering_lot = true
+	var path := arrivals.arrival_path(21, box)
+	arrivals.start_arrival(town, box, path, Callable())
+	check(box.pending_entry and not box.visible, "Keep truck off occupied street")
+	for tick in 15:
+		reefer.advance_service(4. / 30.)
+		box.advance_service(4. / 30.)
+		if box.visible:
+			check(not Samples.surfaces_intersect(reefer, box), "Clear on release")
+	check(box.visible and box.position.distance_to(path[0]) > 5., "Waiting truck joins the street")
+	frame.free()
 
 
 func _northpoint(region: MapData) -> void:
@@ -368,4 +412,78 @@ func _bend(town: MapData.Town, route: PackedVector3Array, fps: int, reverse: boo
 			hits += 1
 	check(hits == 0, "Northpoint bend clear at %d FPS, reverse %s" % [fps, reverse])
 	check(van.position.z > sedan.position.z and sedan.position.z > 160, "Both clear bend in order")
+	frame.free()
+
+
+## Find the two approaches by their street positions, independent of booth numbering.
+func _resume_street(
+	car: Vehicle, town: MapData.Town, arrivals: Admissions, start: Vector3, next: Vector3
+) -> void:
+	for route in arrivals.paths:
+		car.position = route[0]
+		car.drive(route.slice(1))
+		for i in car.path.size():
+			if car.path[i].distance_to(next) > .01:
+				continue
+			car.position = start
+			car.path = car.path.slice(i)
+			var toward := car.path[0] - start
+			car.rotation.y = atan2(toward.x, toward.z)
+			car.approach(town, true)
+			car.entering_lot = true
+			return
+	check(false, "Missing approach at %s" % start)
+
+
+## Frames 430 and 4869. The wider pickup needs room for its outside corner.
+func _sunset_turn(
+	town: MapData.Town, arrivals: Admissions, fps: int, reverse: bool, pickups: bool
+) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var left := VehicleFactory.from_parts(
+		false, "pickup_squarebody" if pickups else "sedan_modern", 0
+	)
+	var right := VehicleFactory.from_parts(
+		false, "pickup_fullsize" if pickups else "sedan_nineties", 0
+	)
+	for car: Vehicle in [left, right]:
+		car.road_traffic = traffic
+	_resume_street(
+		left,
+		town,
+		arrivals,
+		(
+			Vector3(-1524.979, 8.574374, -1343.428)
+			if pickups
+			else Vector3(-1530.203, 8.531878, -1338.583)
+		),
+		(
+			Vector3(-1520.875, 8.603355, -1347.094)
+			if pickups
+			else Vector3(-1526.673, 8.562407, -1341.914)
+		)
+	)
+	_resume_street(
+		right,
+		town,
+		arrivals,
+		(
+			Vector3(-1512.927, 8.640163, -1359.643)
+			if pickups
+			else Vector3(-1507.255, 8.654808, -1363.877)
+		),
+		Vector3(-1513.248, 8.639334, -1359.403)
+	)
+	frame.add_child(left)
+	frame.add_child(right)
+	var hits := 0
+	for tick in int(fps * .7):
+		for car: Vehicle in [left, right] if reverse else [right, left]:
+			car.advance_service(4. / fps)
+		if Samples.surfaces_intersect(left, right):
+			hits += 1
+	check(hits == 0, "Sunset Point %s merge at %d FPS, reverse %s" % [left.model, fps, reverse])
+	check(minf(left.position.z, right.position.z) > -1340, "Both drivers clear the merge")
 	frame.free()
