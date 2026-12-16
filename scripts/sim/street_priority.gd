@@ -66,7 +66,10 @@ static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: 
 		and facing < .5
 	):
 		return _turning_room(car, other, forward, heading)
-	if facing < .5 or facing >= Vehicle.SAME_WAY:
+	# Northpoint also has sharper merges where the first driver turns
+	# across the nose of the second. Still require the same outgoing leg.
+	var minimum := .25 if car.plaza.trial_bend_following else .5
+	if facing < minimum or facing >= Vehicle.SAME_WAY:
 		return INF
 	var offset := other.global_position - car.global_position
 	if offset.length_squared() > 4 * LOOK_AHEAD * LOOK_AHEAD or absf(offset.y) > MAX_RISE:
@@ -89,7 +92,10 @@ static func merge_room(car: Vehicle, other: Vehicle, forward: Vector3, heading: 
 	var other_exit := _exit_axis(other, meeting, heading)
 	if exit.dot(other_exit) < .98 or maxf(exit.dot(forward), other_exit.dot(heading)) < .98:
 		return INF
-	return maxf(0, ahead - car.length * .5 - car.center_offset - HALF - Vehicle.FOLLOW_GAP)
+	if facing < .5 and exit.dot(forward) < .98:
+		return INF
+	var crossing := HALF if facing >= .5 else other.length * .5
+	return maxf(0, ahead - car.length * .5 - car.center_offset - crossing - Vehicle.FOLLOW_GAP)
 
 
 ## At a sharp uphill merge, a truck already entering clears first. The assigned
