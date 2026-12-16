@@ -9,6 +9,7 @@ var street_count := -1
 var left_today := 0
 var paths: Array[PackedVector3Array] = []
 var waiting: Dictionary[Vehicle, int] = {}
+var _truck_turns: Dictionary[int, PackedVector3Array] = {}
 var _held: Array[TerminalLane] = []
 
 
@@ -203,6 +204,8 @@ func arrival_path(selected: int, car: Vehicle) -> PackedVector3Array:
 		for i in range(3, line.size() - 1):
 			if _tail_fits(line, i, room):
 				return line.slice(i)
+	if not car.trailer and car.length >= Vehicle.StreetPriority.LONG_RIGID:
+		line = _truck_turns.get(selected, line)
 	var result := line.duplicate()
 	if not car.trailer and street_count >= 0 and selected >= street_count:
 		preload("res://scripts/sim/terminal_drives.gd").fit_aisle(result, car.length, true)
@@ -275,3 +278,10 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 	var drives := Terminal.Drives.new()
 	street_count = drives.rebuild(town, paths, outbound)
 	rigid = drives.rigid
+	_truck_turns.clear()
+	if town.trial_inbound_merge:
+		for i in paths.size():
+			var path: PackedVector3Array = rigid.get(i, paths[i])
+			var trimmed := preload("res://scripts/sim/street_turn.gd").trim(path)
+			if trimmed != path:
+				_truck_turns[i] = trimmed

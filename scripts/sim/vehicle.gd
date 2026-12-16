@@ -464,7 +464,10 @@ func _room_ahead() -> float:
 			room = minf(room, _crossing_room(o._g_tail, o._g_front, FOLLOW_WIDTH + 1.))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
-				room = minf(room, StreetPriority.inbound_room(self, o))
+				if not trailer and o.trailer:
+					room = minf(room, StreetPriority.trailer_room(self, o))
+				else:
+					room = minf(room, StreetPriority.inbound_room(self, o))
 			room = minf(room, _returning_nose_room(o))
 		if (
 			plaza
