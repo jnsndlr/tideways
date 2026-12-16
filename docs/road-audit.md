@@ -125,13 +125,26 @@ can be parked. Each vehicle occupies every 32 m grid cell touched by its
 world-space mesh bounds, including its trailer. Only overlapping bounds
 reach the triangle test. Use `--deck-contacts` separately for ferry decks.
 
-Each `ROAD_HIT` gives the frame, two model and phase pairs, the centre of
-the overlapping bounds and consecutive frames for those two vehicles.
+Each `ROAD_HIT` gives the frame, both models, trailers, travel phases and
+lane offsets, the centre of the overlapping bounds, the consecutive frame
+count for the pair and the nearest terminal. An offset of zero can also
+mean unassigned. A mesh intersection indicates zero clearance. The test
+does not measure penetration depth.
 Use that centre to place a camera. It approximates the location of the hit.
 A run must cover both directions and test actual candidates. The diagnostic
 reports contacts even when the existing checks pass. Inspect the reported
 turns in motion before deciding whether to change priority or geometry.
 This check cannot establish clearance between frames.
+
+After import, run `bash tools/check_live_contacts.sh /tmp/live-roads` or
+dispatch the roads suite. The nightly job scans the opening and six seeds
+at 30 FPS for 6,000 frames each, switching to 4× at frame 5. Allow about
+nine minutes on the development Mac. Inspect each layout log for the full
+frame history. Compare against `tests/fixtures/live_contacts.txt` by layout,
+nearest terminal, rounded metre cell and unordered vehicle details above.
+An increase in any group fails even if the total falls. Timing changes
+within a group can cancel out. Review the affected clips before manually
+updating the fixture. Keep default and opt-in observations separate.
 
 ### Combined pilot and service replay
 
