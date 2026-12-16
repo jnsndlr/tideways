@@ -5,6 +5,7 @@ const View = preload("res://scripts/world/northpoint_plaza.gd")
 
 func _initialize() -> void:
 	_check_ticket_canopy()
+	_check_lumber_pavement()
 	_check_gravel()
 	_check_street_corners()
 	var count := 0
@@ -189,4 +190,45 @@ func _check_ticket_canopy() -> void:
 		var pose := Transform3D(yaw, Vector3(turn.x, Layout.LOT_Y, turn.z))
 		check(
 			not Contacts.meshes_intersect(trailer, pose, canopy), "Trailer swing clears the canopy"
+		)
+
+
+func _check_lumber_pavement() -> void:
+	const Surface = preload("res://scripts/world/road_surface.gd")
+	var town := MapData.Town.new()
+	town.dock_dir = Vector3.RIGHT
+	for i in range(27):
+		town.road_main_a.append(Vector3.LEFT * i)
+	var feeder := PackedVector3Array()
+	for i in range(0, 42, 2):
+		feeder.append(town.road_main_a[-1] + Vector3.LEFT * i + Vector3.UP * i * .08)
+	town.road_lanes.append(feeder)
+	for pilot in [false, true]:
+		var road := MeshBuilder.new()
+		RoadMesh.ticket_approach(MeshBuilder.new(), road, town, Color.WHITE, pilot)
+		var surface := Surface.new()
+		surface.add(road.verts)
+		# Outermost tyre positions from seed 777 at lot, readers and square.
+		for track: Vector2 in [
+			Vector2(-46.24, 4),
+			Vector2(31.79, 4),
+			Vector2(-17.21, 11),
+			Vector2(3.98, 20),
+			Vector2(-9.45, 26)
+		]:
+			var point := town.lateral() * track.x - town.dock_dir * track.y
+			check(is_finite(surface.height(point)) == pilot, "Lumber tyre at %s" % track)
+		var uphill := surface.height(feeder[3] - town.lateral() * 6.4)
+		if pilot:
+			check(is_equal_approx(uphill, feeder[3].y + .015), "Pavement follows uphill grade")
+		else:
+			check(not is_finite(uphill), "Default feeder unchanged")
+		check(
+			not is_finite(surface.height(feeder[-1] - town.lateral() * 5.0)),
+			"Taper ends before next street"
+		)
+		check(not is_finite(surface.height(Vector3.LEFT * 10)), "Main street remains separate")
+		check(
+			not is_finite(surface.height(Vector3.LEFT * 10 + town.lateral() * 18)),
+			"Outside turn stays clear"
 		)

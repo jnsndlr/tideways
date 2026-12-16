@@ -915,11 +915,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 			grounding = Grounding.new()
 		var apron := PlazaView.build_terminal(mb, glows, isl, grounding.surface)
 		_add_mesh(apron, isl.name + " Apron", false)
-	elif (
-		map.map_seed == 777
-		and isl.name == "Lumber Bay"
-		and Scenes.launch_options.models.enabled("lumber-canopy")
-	):
+	elif _lumber_canopy(isl):
 		var canopy := _add_mesh(PlazaView.ticket_canopy(glows), isl.name + " Ticket Canopy")
 		canopy.transform = mb.xform
 	else:
@@ -1512,6 +1508,14 @@ func refresh_streets(isl: MapData.Town) -> void:
 			refresh_tiles(changed)
 
 
+func _lumber_canopy(isl: MapData.Town) -> bool:
+	return (
+		map.map_seed == 777
+		and isl.name == "Lumber Bay"
+		and Scenes.launch_options.models.enabled("lumber-canopy")
+	)
+
+
 ## The driveway pilot needs the occupied lots before choosing the visual grade.
 func _build_initial_roads() -> void:
 	if not store_grades:
@@ -1539,7 +1543,7 @@ func _build_roads() -> void:
 			_add_mesh(ramp.commit(), "ExitConnector", false)
 		var first := mb.verts.size()
 		lights.connector = isl.exit_connector
-		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
+		RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE, _lumber_canopy(isl))
 		var plan := StreetJunctionPlan.visible_plan(isl)
 		if grade_trial:
 			plan = grade_trial.street_plan(isl, plan)
