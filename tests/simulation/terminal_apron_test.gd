@@ -16,7 +16,9 @@ func _run() -> void:
 		for speed in [1.0, 4.0, 8.0]:
 			for offset in [8.7, 15.9]:
 				_paired(side, speed / 30.0, offset)
+	_check_slip_options()
 	_check_full_queues(2)
+	_check_full_queues(2, true)
 	_check_full_queues(3)
 	_check_full_queues(3, true)
 	_check_staging()
@@ -387,3 +389,27 @@ func _exit_conflict(term: Terminal, rig: Vehicle, sv: float, parked: Array[Vehic
 			if Contacts.surfaces_intersect(rig, car):
 				return "hit parked car in lane %s at tick %d" % [car.lane_v, tick]
 	return "exit stalled"
+
+
+func _check_slip_options() -> void:
+	for seed_value in [777, 42]:
+		for flags in [
+			[], ["--madrona-slip"], ["--lumber-slip"], ["--madrona-slip", "--lumber-slip"]
+		]:
+			var map := MapData.new()
+			map.map_seed = seed_value
+			for port in ["Madrona", "Lumber Bay", "Tern Island"]:
+				var town := MapData.Town.new()
+				town.name = port
+				town.has_dock = true
+				map.towns.append(town)
+			SessionLaunchOptions.new(PackedStringArray(flags)).prepare_terminal_pilot(map)
+			_expect(
+				map.towns[0].wide_exit() == (seed_value == 777 and "--madrona-slip" in flags),
+				"Madrona opt-in"
+			)
+			_expect(
+				map.towns[1].wide_exit() == (seed_value == 777 and "--lumber-slip" in flags),
+				"Lumber Bay opt-in"
+			)
+			_expect(not map.towns[2].wide_exit(), "Leave neighbouring exits alone")
