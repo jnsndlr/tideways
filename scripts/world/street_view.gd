@@ -25,8 +25,9 @@ static func create(town_id: int, edge: int, mesh: Mesh) -> Node3D:
 	return node
 
 
-static func set_stage(node: Node3D, stage: int) -> void:
+static func set_stage(node: Node3D, stage: int, pilot := false) -> void:
 	node.visible = stage >= 0
+	_set_gravel(node.get_node("Road"), stage, pilot)
 	(node.get_node("Road") as GeometryInstance3D).set_instance_shader_parameter(
 		"road_stage", float(maxi(stage, 0))
 	)
@@ -35,16 +36,29 @@ static func set_stage(node: Node3D, stage: int) -> void:
 		(node.get_meta("glow") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
 
 
+## Only two-way pilot roads need room for tyres at the 2.4 m lane offset.
+static func _set_gravel(road: GeometryInstance3D, stage: int, pilot: bool) -> void:
+	road.set_instance_shader_parameter(
+		"two_way_gravel", pilot and stage == TownStreetSurface.Stage.GRAVEL
+	)
+
+
 static func refresh_junctions(
-	town_id: int, junction_nodes: Dictionary, stages: PackedInt32Array
+	town_id: int, junction_nodes: Dictionary, stages: PackedInt32Array, pilot := false
 ) -> void:
 	for key: Vector2i in junction_nodes:
 		if key.x != town_id:
 			continue
 		var j: Array = junction_nodes[key]
 		var best := -1
-		for li: int in j[1]:
-			best = maxi(best, stages[li])
+		var hidden := 0
+		for arm in j[1].size():
+			var stage := stages[j[1][arm]]
+			best = maxi(best, stage)
+			if stage < 0 and arm < 31:
+				hidden |= 1 << arm
+		(j[0] as MeshInstance3D).set_instance_shader_parameter("hidden_arms", hidden)
+		_set_gravel(j[0], best, pilot)
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
 
@@ -67,8 +81,8 @@ func refresh(
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
 			continue
-		set_stage(node, stages[li])
-	refresh_junctions(isl.id, junction_nodes, stages)
+		set_stage(node, stages[li], isl.plaza != null)
+	refresh_junctions(isl.id, junction_nodes, stages, isl.plaza != null)
 
 
 ## Build the main street and crossing arms. Return their centrelines for lamps.
@@ -348,30 +362,36 @@ static func add_junction(
 	nodes[id] = [jmi, lanes]
 
 
-static func build_square(
-	mb: MeshBuilder,
-	centre: Vector3,
-	mouths: PackedVector3Array,
-	tangents: PackedVector3Array,
-	styles: Array[int],
-	lot: int,
-	town: MapData.Town
-) -> void:
-	var plaza := town.plaza if town else null
-	# The uphill apron already spans the square. Keep the street trims.
-	if plaza and plaza.trial_approach:
-		return
-	var connector := town != null and town.exit_connector != null
-	RoadMesh.junction(
-		mb,
-		centre,
-		mouths,
-		tangents,
-		styles,
-		RoadMesh.ASPHALT_COLOR,
-		lot,
-		plaza,
-		RoadMesh.SKIRT,
-		false,
-		connector
-	)
+## Sample each street where its strip ends. The tangent can differ from
+## the heading at the centre of a curved approach.
+class Mouths:
+	var centre: Vector3
+	var points := PackedVector3Array()
+	var tangents := PackedVector3Array()
+	var styles: Array[int] = []
+
+	func _init(entry: Array, reach: PackedFloat32Array) -> void:
+		centre = entry[0]
+		var arms: Array[Vector3] = entry[1]
+		for i in arms.size():
+			styles.append(entry[3][i][2])
+			var pts: PackedVector3Array = entry[3][i][0]
+			var from_end: bool = entry[3][i][1]
+			var m := RoadGeometry.point_along(pts, from_end, reach[i])
+			points.append(m)
+			var t := RoadGeometry.point_along(pts, from_end, reach[i] + 1.0) - m
+			t.y = 0.0
+			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
+
+	func build(
+		mesh: MeshBuilder,
+		color: Color,
+		lot: int,
+		plaza: RefCounted,
+		skirt := RoadMesh.SKIRT,
+		flush := false,
+		connector := false
+	) -> void:
+		RoadMesh.junction(
+			mesh, centre, points, tangents, styles, color, lot, plaza, skirt, flush, connector
+		)
