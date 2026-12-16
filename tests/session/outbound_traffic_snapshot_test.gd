@@ -53,6 +53,7 @@ func _run() -> void:
 	_two_sites()
 	for fps in [30, 60]:
 		_exit_bend(fps)
+		_exit_bend(fps, true)
 	finish()
 
 
@@ -238,33 +239,42 @@ func _check_shifted_exit(hull: Ferry) -> void:
 
 ## A discharged sedan catches an unrelated reefer rounding the next bend.
 ## Restore before the sedan would cross the swinging tail (seed 123, frame 2628).
-func _exit_bend(fps: int) -> void:
+func _exit_bend(fps: int, articulated := false) -> void:
 	var live := _world()
 	var fresh := _world()
 	var town := live.ferries[0].here().town
 	for sim in [live, fresh]:
 		_empty_queues(sim)
 		sim.map.town_by_key(town.key).trial_exit_bends = true
-	var truck := VehicleFactory.from_parts(true, "truck_reefer", 0)
-	var car := VehicleFactory.from_parts(false, "sedan_boxy", 0)
-	truck.position = Vector3(-442.1172, 15.81912, 1957.452)
-	truck.rotation.y = -.82434
-	car.position = Vector3(-440.4828, 16.54866, 1948.793)
-	car.rotation.y = .11444
-	var road := PackedVector3Array(
-		[
-			Vector3(-442.6788, 15.75331, 1957.972),
-			Vector3(-449.1355, 14.89367, 1964.708),
-			Vector3(-464., 14., 1980.)
-		]
+	var truck := (
+		VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_flatbed", 0)
+		if articulated
+		else VehicleFactory.from_parts(true, "truck_reefer", 0)
 	)
-	truck.path = road
-	car.path = (
-		PackedVector3Array(
-			[Vector3(-439.8303, 16.12739, 1954.47), Vector3(-440.7487, 15.95182, 1956.392)]
+	var car := VehicleFactory.from_parts(
+		false, "pickup_fullsize" if articulated else "sedan_boxy", 0
+	)
+	if articulated:
+		_lumber_bend(truck, car)
+	else:
+		truck.position = Vector3(-442.1172, 15.81912, 1957.452)
+		truck.rotation.y = -.82434
+		car.position = Vector3(-440.4828, 16.54866, 1948.793)
+		car.rotation.y = .11444
+		var road := PackedVector3Array(
+			[
+				Vector3(-442.6788, 15.75331, 1957.972),
+				Vector3(-449.1355, 14.89367, 1964.708),
+				Vector3(-464., 14., 1980.)
+			]
 		)
-		+ road
-	)
+		truck.path = road
+		car.path = (
+			PackedVector3Array(
+				[Vector3(-439.8303, 16.12739, 1954.47), Vector3(-440.7487, 15.95182, 1956.392)]
+			)
+			+ road
+		)
 	for driver: Vehicle in [truck, car]:
 		driver.road_traffic = live.road_traffic
 		driver.dest = town.id
@@ -275,18 +285,19 @@ func _exit_bend(fps: int) -> void:
 	check(
 		car.exit_site == town and truck.exit_site == town, "Apply exit clearance to both vehicles"
 	)
-	check(
-		Vehicle.StreetPriority.exit_width(car, truck) > Vehicle.FOLLOW_WIDTH,
-		"Keep room for truck width"
-	)
-	check(Vehicle.StreetPriority.exit_width(truck, car) == 0., "Do not make both drivers wait")
+	if not articulated:
+		check(
+			Vehicle.StreetPriority.exit_width(car, truck) > Vehicle.FOLLOW_WIDTH,
+			"Keep room for truck width"
+		)
+		check(Vehicle.StreetPriority.exit_width(truck, car) == 0., "Do not make both drivers wait")
 	var ok := OutboundTrafficSnapshot.restore(rows, fresh, VehicleFactory.from_parts)
 	check(ok, "Continue at exit bend")
 	if ok:
 		var copy := _active_cars(fresh)
 		check(copy[1].exit_site == fresh.map.town_by_key(town.key), "Rebuild the exit owner")
 		var hits := 0
-		for tick in int(fps * .25):
+		for tick in int(fps * (.35 if articulated else .25)):
 			for i in 2:
 				var original: Vehicle = [truck, car][i]
 				original.advance_service(4. / fps)
@@ -299,7 +310,49 @@ func _exit_bend(fps: int) -> void:
 				copy[0], copy[1]
 			):
 				hits += 1
-		check(hits == 0, "Keep the reefer's tail clear")
-		check(copy[1].position.z > 1956., "Release the sedan after the turn")
+		check(hits == 0, "Keep %s clear of %s" % [car.model, truck.model])
+		check(
+			copy[1].position.x > -410. if articulated else copy[1].position.z > 1956.,
+			"Release the follower after the turn"
+		)
 	live.free()
 	fresh.free()
+
+
+## Lumber Bay frame 3918. Both discharged drivers use the same bend, with
+## no direct leader link between the pickup and the flatbed ahead of it.
+func _lumber_bend(truck: Vehicle, car: Vehicle) -> void:
+	truck.position = Vector3(-401.5365, 13.06127, 1587.167)
+	truck.rotation.y = 1.29784
+	truck.straighten()
+	truck.speed = 20.
+	car.position = Vector3(-429.4485, 12.77463, 1576.891)
+	car.rotation.y = 1.21177
+	truck.path = PackedVector3Array(
+		[
+			Vector3(-400.644, 13.06241, 1587.417),
+			Vector3(-399.7721, 13.07192, 1587.522),
+			Vector3(-398.9649, 13.08976, 1587.469),
+			Vector3(-398.2224, 13.11591, 1587.258),
+			Vector3(-397.5447, 13.15038, 1586.889),
+			Vector3(-396.9317, 13.19317, 1586.363),
+			Vector3(-396.3834, 13.24428, 1585.678),
+			Vector3(-395.8998, 13.30371, 1584.837),
+			Vector3(-395.3792, 13.37706, 1583.775),
+			Vector3(-394.1965, 13.59531, 1581.117),
+			Vector3(-393.2171, 13.88809, 1578.384),
+			Vector3(-392.3393, 14.21813, 1575.615),
+			Vector3(-390.4147, 14.8782, 1570.124),
+			Vector3(-380.5848, 16.93348, 1546.822)
+		]
+	)
+	car.path = (
+		PackedVector3Array(
+			[
+				Vector3(-422.9268, 12.83057, 1579.339),
+				Vector3(-409.9506, 13.0868, 1584.209),
+				Vector3(-401.5807, 13.06121, 1587.155)
+			]
+		)
+		+ truck.path
+	)
