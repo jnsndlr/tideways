@@ -362,30 +362,36 @@ static func add_junction(
 	nodes[id] = [jmi, lanes]
 
 
-static func build_square(
-	mb: MeshBuilder,
-	centre: Vector3,
-	mouths: PackedVector3Array,
-	tangents: PackedVector3Array,
-	styles: Array[int],
-	lot: int,
-	town: MapData.Town
-) -> void:
-	var plaza := town.plaza if town else null
-	# The uphill apron already spans the square. Keep the street trims.
-	if plaza and plaza.trial_approach:
-		return
-	var connector := town != null and town.exit_connector != null
-	RoadMesh.junction(
-		mb,
-		centre,
-		mouths,
-		tangents,
-		styles,
-		RoadMesh.ASPHALT_COLOR,
-		lot,
-		plaza,
-		RoadMesh.SKIRT,
-		false,
-		connector
-	)
+## Sample each street where its strip ends. The tangent can differ from
+## the heading at the centre of a curved approach.
+class Mouths:
+	var centre: Vector3
+	var points := PackedVector3Array()
+	var tangents := PackedVector3Array()
+	var styles: Array[int] = []
+
+	func _init(entry: Array, reach: PackedFloat32Array) -> void:
+		centre = entry[0]
+		var arms: Array[Vector3] = entry[1]
+		for i in arms.size():
+			styles.append(entry[3][i][2])
+			var pts: PackedVector3Array = entry[3][i][0]
+			var from_end: bool = entry[3][i][1]
+			var m := RoadGeometry.point_along(pts, from_end, reach[i])
+			points.append(m)
+			var t := RoadGeometry.point_along(pts, from_end, reach[i] + 1.0) - m
+			t.y = 0.0
+			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
+
+	func build(
+		mesh: MeshBuilder,
+		color: Color,
+		lot: int,
+		plaza: RefCounted,
+		skirt := RoadMesh.SKIRT,
+		flush := false,
+		connector := false
+	) -> void:
+		RoadMesh.junction(
+			mesh, centre, points, tangents, styles, color, lot, plaza, skirt, flush, connector
+		)

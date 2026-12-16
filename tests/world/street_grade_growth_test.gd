@@ -14,6 +14,7 @@ class Fixture:
 
 
 func _initialize() -> void:
+	_check_crossing()
 	_check_lamps()
 	_check_join()
 	var terrain := Terrain.new(123, Terrain.CELL * 8)
@@ -135,3 +136,32 @@ func _check_lamps() -> void:
 	if glow:
 		glow.free()
 	node.free()
+
+
+func _check_crossing() -> void:
+	var terrain := Terrain.new(123, Terrain.CELL * 8)
+	terrain.h_grid.resize((terrain.n + 1) ** 2)
+	terrain.h_grid.fill(1.)
+	var town := MapData.Town.new()
+	town.street_plan = StreetPlan.new()
+	town.street_plan.nodes = PackedVector3Array([Vector3.ZERO])
+	var join := MeshInstance3D.new()
+	join.mesh = _patch(0)
+	var joins := {Vector2i.ZERO: [join, [0, 1, 2, 3]]}
+	var road := Street.create(0, 0, _patch(12))
+	var streets := {Vector2i.ZERO: road}
+	var trial := Trial.new()
+	var caps: Dictionary[int, float] = {}
+	join.visible = false
+	trial.open_crossings(town, streets, joins, terrain, caps)
+	check(caps.is_empty(), "Do not cut grass over a hidden crossing")
+	join.visible = true
+	var mid := terrain.n / 2 * (terrain.n + 2)
+	trial.open_crossings(town, streets, joins, terrain, caps)
+	check(caps.get(mid, INF) < 0. and not caps.has(mid + 3), "Lower the crossing only")
+	road.visible = true
+	check(trial.open_crossings(town, streets, joins, terrain, caps).has_area(), "New street joins")
+	check(caps.get(mid + 3, INF) < 0. and terrain.h_grid[mid] == 1., "Visual terrain only")
+	check(not trial.open_crossings(town, streets, joins, terrain, caps).has_area(), "No recut")
+	join.free()
+	road.free()

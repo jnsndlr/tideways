@@ -136,6 +136,7 @@ var _apron_caps: Dictionary[int, float] = {}
 var _lane_glows: Array[MeshInstance3D] = []
 
 var _streets := StreetView.new()
+var _crossings := GradeTrial.new()
 var _frames := BuildFrameBudget.new()
 var _tie_up_piers := {}  # town id -> TieUpPier node
 # Card picks by the edge, kept apart from `rng` so the rest of the woods don't reshuffle.
@@ -473,6 +474,7 @@ func _build_terrain() -> void:
 			ExitView.prepare(town, terrain, _apron_caps, junction_nodes, street_nodes)
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
+			_crossings.open_crossings(town, street_nodes, junction_nodes, terrain, _apron_caps)
 	if not _apron_caps.is_empty():
 		scenery = null
 	_setup_cover()
@@ -1494,6 +1496,12 @@ func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
 	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
+	if isl.plaza and terrain_material:
+		var area := _crossings.open_crossings(
+			isl, street_nodes, junction_nodes, terrain, _apron_caps
+		)
+		if area.has_area():
+			refresh_tiles(area)
 	if grade_trial and terrain_material and grade_trial.junction.x == isl.id and grounding:
 		var changed := grade_trial.prepare(
 			street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface
@@ -1592,22 +1600,13 @@ func _junctions(
 			continue
 		var plaza = map.towns[tid].plaza if tid >= 0 else null
 		var reach := StreetView.junction_reach(arms, at[n], plaza)
-		var mouths := PackedVector3Array()
-		var tangents := PackedVector3Array()
-		var styles: Array[int] = []
-		for i in arms.size():
-			styles.append(at[n][3][i][2])
-			var pts: PackedVector3Array = at[n][3][i][0]
-			var from_end: bool = at[n][3][i][1]
-			var m := RoadGeometry.point_along(pts, from_end, reach[i])
-			mouths.append(m)
-			var t := RoadGeometry.point_along(pts, from_end, reach[i] + 1.0) - m
-			t.y = 0.0
-			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
+		var mouths := StreetView.Mouths.new(at[n], reach)
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
-			var town := map.towns[tid] if tid >= 0 else null
-			StreetView.build_square(mb, at[n][0], mouths, tangents, styles, keys.find("lot"), town)
+			# The uphill apron already spans the square. Keep the trims below.
+			if not (plaza and plaza.trial_approach):
+				var connector := tid >= 0 and map.towns[tid].exit_connector != null
+				mouths.build(mb, ROAD, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
@@ -1615,12 +1614,8 @@ func _junctions(
 			if store_grades:
 				for key: String in keys:
 					rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
-			RoadMesh.junction(
+			mouths.build(
 				jmb,
-				at[n][0],
-				mouths,
-				tangents,
-				styles,
 				ROAD,
 				-1,
 				plaza,

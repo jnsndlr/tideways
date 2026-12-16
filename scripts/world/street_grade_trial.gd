@@ -7,6 +7,7 @@ var junction: Vector2i
 var centre: Vector3
 var matched := false
 var _registered := {}
+var _opened: Dictionary[Vector2i, int] = {}
 
 
 static func select(seed_value: int, flags: Dictionary) -> RefCounted:
@@ -25,7 +26,7 @@ static func select(seed_value: int, flags: Dictionary) -> RefCounted:
 	return null
 
 
-func _init(key: Vector2i, expected: Vector3) -> void:
+func _init(key := Vector2i.ZERO, expected := Vector3.ZERO) -> void:
 	junction = key
 	centre = expected
 
@@ -103,3 +104,37 @@ func lamp_exclusion(town: int, streets: Dictionary, joins: Dictionary) -> Surfac
 			if road.mesh and road.mesh.get_surface_count():
 				result.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	return result
+
+
+## A pilot junction can straddle two different grades. Use only its visible
+## mesh and open arms here. The tyre index also contains future streets.
+func open_crossings(
+	town: MapData.Town,
+	streets: Dictionary,
+	joins: Dictionary,
+	terrain: Terrain,
+	caps: Dictionary[int, float]
+) -> Rect2i:
+	var area := Rect2i()
+	for key: Vector2i in joins:
+		if key.x != town.id:
+			continue
+		var entry: Array = joins[key]
+		if entry[1].size() < 3 or not entry[0].visible:
+			continue
+		var arms: Array[MeshInstance3D] = [entry[0]]
+		for edge: int in entry[1]:
+			var node: Node3D = streets.get(Vector2i(town.id, edge))
+			if node and node.visible:
+				arms.append(node.get_node("Road"))
+		if arms.size() <= _opened.get(key, 0):
+			continue
+		_opened[key] = arms.size()
+		var surface := Surface.new()
+		for road in arms:
+			if road.mesh and road.mesh.get_surface_count():
+				surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		var cut := surface.cut_ground(terrain, caps, town.street_plan.nodes[key.y], 12.)
+		if cut.has_area():
+			area = area.merge(cut) if area.has_area() else cut
+	return area
