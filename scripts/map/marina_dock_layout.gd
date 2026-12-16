@@ -52,6 +52,8 @@ func _init(region: MapData, terrain: Terrain, m: MapData.Marina) -> void:
 	# until it (and the water either side of it) stays clear of the island.
 	for si in 2:
 		var sp := sides[si]
+		if m.visitors_only:
+			sp.count = 0
 		var side := -1.0 if si == 0 else 1.0
 		var at := 21.0
 		while true:

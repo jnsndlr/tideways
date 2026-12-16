@@ -316,6 +316,8 @@ class Marina:
 	## Regional expansion arm: lateral position and the resident sail/yacht counts.
 	var extra_arm := Vector3i.ZERO
 	var dock_plan: MarinaBerthPlan
+	## Moving a visitor pier must not add new fleets of resident boats.
+	var visitors_only := false
 	## Generated resident slips along the seaward branches, in berth order: each
 	## Each record stores at/out/mouth, yaw, sail, the hull model ID and hull_bounds. Boats kept
 	## there are berth numbers Layout.MARINA_BERTHS + i (see MarinaBoat).
@@ -326,8 +328,11 @@ class Marina:
 	var tall_ship_at := Vector3.ZERO
 	var tall_ship_yaw := 0.0
 
-	func berth_v(i: int) -> float:
+	static func visitor_offset(i: int) -> float:
 		return (i - (Layout.MARINA_BERTHS - 1) * 0.5) * Layout.MARINA_BERTH_SPACING
+
+	func berth_v(i: int) -> float:
+		return visitor_offset(i)
 
 	func berths() -> int:
 		return Layout.MARINA_BERTHS

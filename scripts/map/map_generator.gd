@@ -26,11 +26,6 @@ const NAMES := [
 	"Tern Island"
 ]
 
-## A small-boat marina for every town: the fitting stretch of its island's shore
-## nearest the town (land behind, deep water out past the T-head and its approach,
-## clear of the ferry terminals, their lanes and the other marinas). Its own RNG,
-## so the rest of the map stays the same for a given seed.
-const MARINA_TOWN_REACH := 520.0
 ## Runway half length and the graded ground round it: the strip's gravel bed, the
 ## taxiway exit and hangar apron on its -Z side (see the airport_runway model).
 const AIRSTRIP_HALF := 250.0
@@ -61,6 +56,7 @@ const FRONT_TURN := 4.0
 ## Lanes leave the front street about this far apart, and climb up to LANE_MAX.
 const LANE_EVERY := 64.0
 const LANE_MAX := 140.0
+const MarinaSites := preload("res://scripts/map/marina_sites.gd")
 const RouteSampleGrid := preload("res://scripts/map/route_sample_grid.gd")
 const DOCK_MIN_ANGLE := deg_to_rad(35.0)  # no two docks face within this of each other
 const ISLAND_GAP := 360.0
@@ -230,7 +226,8 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	terrain.finalize(is_cancelled)
 	if is_cancelled():
 		return
-	_place_marinas(map_seed)
+	var marinas := MarinaSites.new(map, terrain, _shore_routes)
+	marinas.reserve(is_cancelled)
 	_place_quays(map_seed)
 	_place_station(map_seed)
 	if is_cancelled():
@@ -240,6 +237,7 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	_name_islands()
 	_layout_towns()
 	_grade_coast_guard_road()
+	marinas.confirm()
 	_roll_wildlife_appeal(map_seed)
 	_place_haul_outs(map_seed)
 	_route_samples.clear()
@@ -1364,69 +1362,6 @@ func _place_islets() -> void:
 			var isl := _new_island(c, r, rng.randf_range(0.85, 1.0), false)
 			terrain.stamp_island(isl.center, isl.radius, isl.strength, isl.id)
 			placed += 1
-
-
-func _place_marinas(map_seed: int) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = map_seed * 17 + 3
-	for town in map.towns:
-		if is_cancelled():
-			return
-		var isl := map.islands[town.island]
-		if isl.is_mainland:
-			continue
-		var anchor: Vector3 = (
-			town.shore if town.has_dock else Vector3(town.center.x, 0.0, town.center.y)
-		)
-		var best: Variant = null
-		var best_d := MARINA_TOWN_REACH
-		var start := r.randf() * TAU
-		for k in 96:
-			var ang := start + TAU * k / 96.0
-			var site: Variant = _marina_site(isl, Vector3(cos(ang), 0.0, sin(ang)))
-			if site == null:
-				continue
-			var d := Vector2(site[0].x - anchor.x, site[0].z - anchor.z).length()
-			if d < best_d:
-				best_d = d
-				best = site
-		if best == null:
-			continue
-		var m := MapData.Marina.new()
-		m.id = map.marinas.size()
-		m.island = isl.id
-		m.shore = best[0]
-		m.dir = best[1]
-		map.marinas.append(m)
-
-
-## [shore, dir] if a marina fits where the ray from the island's centre along `dir`
-## meets the sea, else null.
-func _marina_site(isl: MapData.Island, n3: Vector3) -> Variant:
-	var s3 := HarborTerrainSurvey.marina_shore(terrain, isl, n3)
-	if s3 == Vector3.INF:
-		return null
-	var lat := Vector3.UP.cross(n3)
-	var reach := s3 + n3 * Layout.MARINA_APPROACH_U
-	for o in map.islands:
-		for sp in ShoreClearance.dock_spots(map, o):
-			if s3.distance_to(sp[0]) < 130.0 or reach.distance_to(sp[0] + sp[1] * 120.0) < 150.0:
-				return null
-	# The pier and T-head (branches are trimmed at build time) stay out of every
-	# terminal's full approach, bought slips included.
-	for u: float in [0.0, 25.0, 50.0, 75.0, 100.0]:
-		for v: float in [-42.0, 0.0, 42.0]:
-			if Layout.in_slip_approach(map, s3 + n3 * u + lat * v):
-				return null
-	for m in map.marinas:
-		if s3.distance_to(m.shore) < 200.0:
-			return null
-	for u: float in [0.0, 45.0, 90.0, 135.0]:
-		var q := s3 + n3 * u
-		# Baked about 3 m apart; every few is plenty at this distance.
-		if _shore_routes.near(Vector2(q.x, q.z), 102.0):
-			return null
-	return [s3, n3]
 
 
 ## A fish quay on a few islands, for the fishing boats to work from: a stretch of

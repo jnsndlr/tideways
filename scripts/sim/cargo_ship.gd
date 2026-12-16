@@ -30,6 +30,7 @@ var pilot_landed := false
 var land_here := true  # Fetch the pilot here or carry them to the next port.
 var _bob := 0.0
 var _stuck := 0.0
+var _crabbing := false
 var _slowed := 0.0  # how long it has been easing down for a pilot boat not yet alongside
 
 
@@ -61,24 +62,49 @@ func advance_marine(delta: float) -> void:
 	var want := minf(cruise, pilot)
 	speed = move_toward(speed, want, (spec.accel if want > speed else spec.decel) * delta)
 	speed = minf(speed, yielding.safe_speed())
+	var previous_s := s
+	var previous_dodge := dodge
 	s += speed * delta
+	# Thrusters move the hull sideways from a standstill. Swinging the bow
+	# toward that motion opens a false gap for the approaching ferry.
+	# Two rail vessels already coordinate their own sidesteps.
+	if speed < 0.3 and blocked_by_hull and not blocker is RailVessel and dodge_want != 0.0:
+		_crabbing = true
 	step_dodge(delta)
+	if dodge == 0.0:
+		_crabbing = false
 	if s >= path.length:
 		traffic.remove(self)
 		queue_free()
 		return
+	# Forward clearance alone cannot see the stern sliding into a neighbour.
+	if _crabbing and not _crab_clear():
+		s = previous_s
+		dodge = previous_dodge
+		speed = 0.0
 	_place()
 	var h := heading2()
 	wake.update(
 		delta, global_position, Vector3(h.x, 0.0, h.y), speed * delta, speed / cruise, speed > 0.3
 	)
-	_check_stuck(delta)
+	_check_stuck(delta, previous_dodge)
+
+
+func crabbing() -> bool:
+	return _crabbing
+
+
+func _crab_clear() -> bool:
+	var h := path.tangent(s, spec.half_length * 0.4)
+	var p := path.sample(s) + starboard(h) * dodge
+	var gap := traffic.hull_gap(self, p, h)
+	return gap >= 0.9 or gap >= traffic.hull_gap(self, pos2(), heading2())
 
 
 func _place() -> void:
 	var pose := rail_pose(path, s, spec.half_length * 0.4)
 	var p: Vector2 = pose[0]
-	var t: Vector2 = pose[1]
+	var t: Vector2 = path.tangent(s, spec.half_length * 0.4) if _crabbing else pose[1]
 	position = Vector3(p.x, sin(_bob * 0.6) * 0.24, p.y)
 	basis = Basis(Vector3.UP, atan2(t.x, t.y)) * Basis(Vector3.BACK, sin(_bob * 0.45) * 0.012)
 
@@ -89,9 +115,12 @@ func _place() -> void:
 ## The run out stays as it was.
 ## Each pose along the new way is checked like any other, so it only swings
 ## onto it if that is clear.
-func _check_stuck(delta: float) -> void:
+func _check_stuck(delta: float, previous_dodge: float) -> void:
 	# (One that wants to get going but can't work its way out from under the bow
 	# holds it as surely, only less obviously: it plans round that too, later.)
+	if _crabbing and absf(dodge) > absf(previous_dodge):
+		_stuck = 0.0
+		return
 	if speed < 0.15 and clear < 3.0 and blocked_by_hull and is_instance_valid(blocker):
 		var waiting := blocker.yielding.waits_for(self) or not blocker.wants_to_move()
 		_stuck += delta * (1.0 if waiting else STUCK_REPLAN / HELD_REPLAN)
@@ -114,6 +143,7 @@ func _check_stuck(delta: float) -> void:
 	s = 0.0
 	dodge = 0.0
 	dodge_want = 0.0
+	_crabbing = false
 	_find_grounds()
 	board_s = minf(board_s, 0.0)
 
