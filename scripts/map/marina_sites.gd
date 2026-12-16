@@ -42,7 +42,7 @@ func reserve(should_stop: Callable) -> void:
 
 func confirm() -> void:
 	for m in map.marinas.duplicate():
-		if HarborTerrainSurvey.marina_water_clear(terrain, m.shore, m.dir):
+		if HarborTerrainSurvey.visitor_tracks_clear(terrain, m.shore, m.dir):
 			continue
 		var previous := MarinaDockLayout.new(map, terrain, m)
 		m.visitors_only = previous.sides[0].count == 0 and previous.sides[1].count == 0

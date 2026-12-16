@@ -15,19 +15,20 @@ static func marina_shore(terrain: Terrain, island: MapData.Island, direction: Ve
 		or terrain.height_v(shore - direction * 24.0) < 1.5
 	):
 		return Vector3.INF
-	return shore if marina_water_clear(terrain, shore, direction) else Vector3.INF
-
-
-static func marina_water_clear(terrain: Terrain, shore: Vector3, direction: Vector3) -> bool:
 	var lateral := Vector3.UP.cross(direction)
 	if terrain.height_v(shore + direction * 18.0) > -0.9:
-		return false
+		return Vector3.INF
 	for u in range(36, 150, 12):
 		for v: float in [-33.0, -15.0, 0.0, 15.0, 33.0]:
 			if terrain.height_v(shore + direction * float(u) + lateral * v) > -6.0:
-				return false
-	# The broad shoreline samples can straddle a narrow wedge of fill.
-	# Check the four visitor tracks from the float out past the approach.
+				return Vector3.INF
+	return shore if visitor_tracks_clear(terrain, shore, direction) else Vector3.INF
+
+
+## Only the visitor tracks are fixed. On finished terrain, the dock planner
+## trims optional branches independently, so dry land beside them is fine.
+static func visitor_tracks_clear(terrain: Terrain, shore: Vector3, direction: Vector3) -> bool:
+	var lateral := Vector3.UP.cross(direction)
 	for i in Layout.MARINA_BERTHS:
 		var v := MapData.Marina.visitor_offset(i)
 		var u := Layout.MARINA_HEAD_U
