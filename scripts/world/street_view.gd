@@ -428,6 +428,40 @@ static func junction_reach(
 	return reach
 
 
+static func needs_surface(town: MapData.Town) -> bool:
+	return town.exit_connector != null or town.trial_ticket_curve
+
+
+static func mouths_for(plan: StreetPlan, entry: Array, town: MapData.Town, gravel: bool) -> Mouths:
+	var reach := junction_reach(entry[1], entry, town.plaza if town else null, gravel)
+	var turn := Vector2i(-1, -1)
+	if town and town.trial_ticket_curve and not entry[2].has("lot"):
+		turn = freight_turn(plan, entry, reach)
+	var mouths := Mouths.new(entry, reach)
+	mouths.freight_turn = turn
+	return mouths
+
+
+## Find the right turn into the feeder one block from the terminal.
+## Keep each trim short enough to leave the opposite junction intact.
+static func freight_turn(plan: StreetPlan, entry: Array, reach: PackedFloat32Array) -> Vector2i:
+	var arms: Array[Vector3] = entry[1]
+	for i in arms.size():
+		var line: PackedVector3Array = entry[3][i][0]
+		var far := line[0] if entry[3][i][1] else line[-1]
+		if not far.is_equal_approx(plan.square_position()):
+			continue
+		var side := arms[i].cross(Vector3.UP)
+		for j in arms.size():
+			if side.dot(arms[j]) < .9:
+				continue
+			for arm in [i, j]:
+				var length := RoadGeometry.length_of(entry[3][arm][0])
+				reach[arm] = maxf(reach[arm], minf(17. if arm == i else 20., length * .4))
+			return Vector2i(i, j)
+	return Vector2i(-1, -1)
+
+
 static func add_junction(
 	root: Node3D, nodes: Dictionary, id: Vector2i, mesh: Mesh, keys: Array
 ) -> void:
@@ -446,12 +480,15 @@ static func add_junction(
 ## Sample each street where its strip ends. The tangent can differ from
 ## the heading at the centre of a curved approach.
 class Mouths:
+	var reach: PackedFloat32Array
+	var freight_turn := Vector2i(-1, -1)
 	var centre: Vector3
 	var points := PackedVector3Array()
 	var tangents := PackedVector3Array()
 	var styles: Array[int] = []
 
-	func _init(entry: Array, reach: PackedFloat32Array) -> void:
+	func _init(entry: Array, distances: PackedFloat32Array) -> void:
+		reach = distances
 		centre = entry[0]
 		var arms: Array[Vector3] = entry[1]
 		for i in arms.size():
@@ -486,7 +523,8 @@ class Mouths:
 			skirt,
 			flush,
 			connector,
-			gravel
+			gravel,
+			freight_turn
 		)
 
 	func build_square(
