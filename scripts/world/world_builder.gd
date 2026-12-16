@@ -915,6 +915,13 @@ func _terminal_for(isl: MapData.Town) -> void:
 			grounding = Grounding.new()
 		var apron := PlazaView.build_terminal(mb, glows, isl, grounding.surface)
 		_add_mesh(apron, isl.name + " Apron", false)
+	elif (
+		map.map_seed == 777
+		and isl.name == "Lumber Bay"
+		and Scenes.launch_options.models.enabled("lumber-canopy")
+	):
+		var canopy := _add_mesh(PlazaView.ticket_canopy(glows), isl.name + " Ticket Canopy")
+		canopy.transform = mb.xform
 	else:
 		var tu := Layout.TICKET_U
 		var plaza_y := ly
@@ -930,23 +937,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 			preload("res://assets/models/ferry_ticket_plaza.glb"),
 			mb.xform.translated_local(Vector3(0, plaza_y, tu))
 		)
-		for v: float in Layout.TICKET_LANES:
-			mb.box(
-				Vector3(v, plaza_y + 6.12, tu),
-				Vector3(1.6, 0.12, 1.2),
-				ModelLights.lamp_glass(GlowBuilder.LED)
-			)
-			glows.glow(
-				Vector3(v, plaza_y + 6.0, tu),
-				GlowBuilder.LED,
-				0.48,
-				4.0,
-				false,
-				0.0,
-				Vector3.ZERO,
-				ModelLights.LAMP_ON_AT
-			)
-		glows.pool(Vector3(-6, plaza_y + 0.15, tu), GlowBuilder.SODIUM, 16.5, 0.3)
+		PlazaView.ticket_lights(mb, glows, plaza_y)
 
 	# Light poles
 	for v: float in [-hw + 1.2, hw - 1.2]:

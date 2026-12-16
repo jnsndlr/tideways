@@ -4,6 +4,7 @@ const View = preload("res://scripts/world/northpoint_plaza.gd")
 
 
 func _initialize() -> void:
+	_check_ticket_canopy()
 	_check_gravel()
 	_check_street_corners()
 	var count := 0
@@ -149,3 +150,43 @@ func _check_gravel() -> void:
 			)
 	lane.free()
 	crossing.free()
+
+
+## Reproduce the loaded truck crossing the original booth shelf, then
+## check all three readers and the exit against the pilot's actual mesh.
+func _check_ticket_canopy() -> void:
+	const Contacts = preload("res://tests/traffic/vehicle_contact_samples.gd")
+	var old := preload("res://assets/models/ferry_ticket_plaza.glb").instantiate()
+	var booth := old.find_child("ferry_ticket_plaza", true, false) as MeshInstance3D
+	var canopy := View.ticket_canopy(GlowBuilder.new())
+	var body := RoadVehicleModel.body_mesh("truck_box", 0)
+	var original := Transform3D(Basis.IDENTITY, Vector3(0, Layout.LOT_Y, Layout.TICKET_U))
+	var legacy_hit := false
+	var clear := true
+	var lanes := PackedFloat32Array(Layout.TICKET_LANES)
+	lanes.append(Layout.EXIT_V)
+	for x in lanes:
+		var heading := PI if x == Layout.EXIT_V else 0.
+		var basis := Basis(Vector3.UP, heading).scaled(Vector3.ONE * Units.VEHICLE_MODEL_SCALE)
+		for offset in range(-12, 12):
+			var pose := Transform3D(basis, Vector3(x, Layout.LOT_Y, Layout.TICKET_U + offset))
+			if (
+				booth
+				and Contacts.meshes_intersect(body, original.affine_inverse() * pose, booth.mesh)
+			):
+				legacy_hit = true
+			if Contacts.meshes_intersect(body, pose, canopy):
+				clear = false
+	old.free()
+	check(legacy_hit, "Truck probe reproduces the ticket booth obstruction")
+	check(clear, "Box trucks clear all readers and the return lane")
+
+	# Seed 777, frames 207 and 898. The cab is already clear when the rear
+	# swings into the first trial's left and right supports respectively.
+	var trailer := RoadVehicleModel.body_mesh("trailer_van", 0)
+	for turn in [Vector3(-22.449, -.891, -80.475), Vector3(9.033, .894, -80.320)]:
+		var yaw := Basis(Vector3.UP, turn.y).scaled(Vector3.ONE * Units.VEHICLE_MODEL_SCALE)
+		var pose := Transform3D(yaw, Vector3(turn.x, Layout.LOT_Y, turn.z))
+		check(
+			not Contacts.meshes_intersect(trailer, pose, canopy), "Trailer swing clears the canopy"
+		)
