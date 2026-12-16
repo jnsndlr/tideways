@@ -26,6 +26,8 @@ func run() -> void:
 	var flags := PackedStringArray(["--madrona-turns", "--madrona-exit"])
 	SessionLaunchOptions.new(flags).prepare_terminal_pilot(region)
 	check(not town.trial_ticket_curve, "Existing pilot keeps its original pavement")
+	var original: Array[PackedVector3Array] = []
+	Drives.new().rebuild(town, [], original)
 	flags.append("--madrona-apron")
 	SessionLaunchOptions.new(flags).prepare_terminal_pilot(region)
 	check(town.trial_ticket_curve, "Pavement pilot active")
@@ -43,6 +45,10 @@ func run() -> void:
 	var exits: Array[PackedVector3Array] = []
 	Drives.new().rebuild(town, arrivals, exits)
 	check(arrivals.size() == 30 and exits.size() == 10, "All ten branches and three gates")
+	for i in exits.size():
+		check(exits[i][-1] == original[i][-1], "Same destination")
+		for fps in [30, 60]:
+			check_exit(exits[i], original[i], fps)
 	for key: String in ["sedan_compact", "van_shuttle", "truck_step", "truck_tank"]:
 		var car := VehicleFactory.from_parts(key in VehicleSpec.TRUCKS, key, 0)
 		root.add_child(car)
@@ -85,3 +91,26 @@ func sweep(
 				misses += 1
 	check(car.path.is_empty() and samples > before, "Completed a sampled bend")
 	runs += 1
+
+
+## Measure the actual heading through the first corner, before the next junction.
+func check_exit(path: PackedVector3Array, original: PackedVector3Array, fps: int) -> void:
+	var van := VehicleFactory.from_parts(false, "van_compact", 0)
+	root.add_child(van)
+	var approach := original[1] - original[0]
+	var street := original[3] - original[2]
+	van.position = path[0]
+	van.rotation.y = atan2(approach.x, approach.z)
+	var target := atan2(street.x, street.z)
+	var expected := absf(angle_difference(van.rotation.y, target))
+	van.drive(path)
+	var turned := 0.
+	for tick in range(fps):
+		var before := van.rotation.y
+		van.advance_service(4. / fps)
+		turned += absf(angle_difference(before, van.rotation.y))
+		if (van.position - original[2]).dot(street.normalized()) >= 6.:
+			break
+	check(absf(angle_difference(van.rotation.y, target)) < deg_to_rad(1.), "Aligned with street")
+	check(turned < expected + deg_to_rad(1.), "No countersteer at %d FPS" % fps)
+	van.free()

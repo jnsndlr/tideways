@@ -149,7 +149,10 @@ func _add_drive(b: PackedVector3Array) -> void:
 static func _outbound_path(site: MapData.Town, branch: PackedVector3Array) -> PackedVector3Array:
 	var path := site.road_main_a.duplicate()
 	path.append_array(branch)
-	return StreetTurn.trim(StreetTurn.keep_right(_simplify(path, ROAD_TOLERANCE)))
+	var lane := StreetTurn.trim(StreetTurn.keep_right(_simplify(path, ROAD_TOLERANCE)))
+	if site.trial_ticket_curve:
+		StreetTurn.join_exit(lane)
+	return lane
 
 
 ## Before town placement no streets are marked built. Reserve space using
