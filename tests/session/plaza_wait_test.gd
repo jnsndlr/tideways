@@ -375,13 +375,16 @@ func _competing_arrivals() -> void:
 	_empty_queues(sim)
 	var port: Terminal = sim.terminals[0]
 	var lane: TerminalLane = port.lanes[1][0]
-	for i in port.slots_per_lane:
-		_enqueue(port, i % 2)
+	# Start with one free slot and a settled queue, as Continue restores parked cars.
+	for i in range(port.slots_per_lane - 1):
+		var parked := _enqueue(port, i % 2)
+		parked.position = port.queue_position(lane.parking_v, i, parked, lane.stop_line)
 	var rig := _truck(null, null)
-	check(_arrival(port, rig, 1), "Keep demand while the lane is full")
+	check(_arrival(port, rig, 1), "Keep demand while the rig cannot fit")
 	check(port.admissions.waiting.has(rig), "Wait for space in the correct destination")
+	var box := VehicleFactory.from_parts(true, "truck_box", 1)
+	check(_arrival(port, box, 1) and box.slots == 2, "Queue a shorter truck behind the rig")
 	check(rig.slots == 3, "Exercise two partial openings before the rig fits")
-	instance_from_id(lane.take_front()).free()
 	_protect_space(port)
 	var copy := CompanySnapshot.restore(_save(sim), _two_lanes, VehicleFactory.from_parts)
 	check(copy != null, "Continue while a truck is collecting space")
@@ -401,7 +404,7 @@ func _protect_space(port: Terminal) -> void:
 	check(not _arrival(port, car, 1), "Protect space for the older truck")
 	car.free()
 	var lane: TerminalLane = port.lanes[1][0]
-	check(lane.enroute == 0 and port.admissions.waiting.size() == 1, "No partial reservation")
+	check(lane.enroute == 0 and port.admissions.waiting.size() == 2, "No partial reservation")
 
 
 func _finish_wait(port: Terminal) -> void:
@@ -412,13 +415,32 @@ func _finish_wait(port: Terminal) -> void:
 	check(_arrival(port, other, 2) and other.entering_lot, "Keep the other destination open")
 	var independent: TerminalLane = port.lanes[2][0]
 	check(independent.approaching.has(other.get_instance_id()), "Reserve the independent lane")
-	if port.admissions.waiting.size() != 1:
+	if port.admissions.waiting.size() != 2:
 		return
 	var rig: Vehicle = port.admissions.waiting.keys()[0]
+	var box: Vehicle = port.admissions.waiting.keys()[1]
+	check(rig.trailer != null and box.model == "truck_box", "Keep dispatch order through Continue")
 	instance_from_id(lane.take_front()).free()
 	port.admissions.retry(port)
-	check(rig.entering_lot and port.admissions.waiting.is_empty(), "Use the first clear turn")
+	check(rig.entering_lot and port.admissions.waiting.has(box), "Use the first clear turn")
 	check(other.entering_lot and independent.enroute == other.slots, "Both readers stay active")
 	port.admissions.retry(port)
 	check(lane.approaching.has(rig.get_instance_id()) and lane.enroute == 3, "Reserve once")
 	check(lane.queued_slots() + lane.enroute == port.slots_per_lane, "Fill the lane exactly")
+
+	for step in 3000:
+		if rig.path.is_empty() and other.path.is_empty():
+			break
+		if not other.path.is_empty():
+			other.advance_service(1.0 / 30.0)
+		if not rig.path.is_empty():
+			rig.advance_service(1.0 / 30.0)
+	check(lane.enroute == 0 and lane.queued_slots() == port.slots_per_lane, "Park the rig first")
+	for i in box.slots:
+		instance_from_id(lane.take_front()).free()
+		port.admissions.retry(port)
+	check(box.entering_lot and port.admissions.waiting.is_empty(), "Release the second truck")
+	check(
+		lane.approaching.has(box.get_instance_id()) and lane.enroute == box.slots,
+		"Reserve the next opening once"
+	)
