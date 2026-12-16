@@ -331,6 +331,19 @@ static func _remaining(car: Vehicle) -> float:
 	return remaining
 
 
+## A long body swings its tail into the opposing lane as it turns.
+## Let a car already alongside clear the rear before steering across.
+static func wait_for_passing_car(
+	truck: Vehicle, car: Vehicle, forward: Vector3, heading: Vector3
+) -> bool:
+	if truck.trailer or car.trailer or truck.length <= LONG_RIGID or forward.dot(heading) >= -.85:
+		return false
+	var offset := car.global_position - truck.global_position
+	if offset.length_squared() >= truck.length * truck.length or absf(offset.y) > MAX_RISE:
+		return false
+	return offset.dot(forward) > -truck.length * .5 and _turns_across(truck, forward)
+
+
 static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
 	for point in truck.path:
 		var delta := point - truck.position
