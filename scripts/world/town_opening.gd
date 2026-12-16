@@ -128,6 +128,7 @@ func _place_town(
 		town_rng
 	)
 	var displaced: Array[int] = []
+	var reserves: Array[Dictionary] = []
 	for idx in candidates.size():
 		if used_idx.has(idx):
 			continue
@@ -150,15 +151,27 @@ func _place_town(
 				displaced.append(fit.variant)
 			continue
 		if not built and not displaced.is_empty():
-			var original := taken.pop_back() as PackedVector2Array
-			var replacement := _relocate_shop(displaced, candidate, catalog, streets, taken)
-			if replacement:
-				lot = replacement
-				plan = catalog.shop_plans[lot.variant]
-				built = true
-			else:
-				taken.append(original)
-		_commit(isl, candidate, lot, plan, built)
+			reserves.append(
+				{"index": taken.size() - 1, "candidate": candidate, "lot": lot, "plan": plan}
+			)
+		else:
+			_commit(isl, candidate, lot, plan, built)
+	# Replacing a footprint during selection changes later rejections and
+	# consumes different random draws in unrelated towns. Resolve it last.
+	for reserve in reserves:
+		var index: int = reserve.index
+		var original := taken[index]
+		taken.remove_at(index)
+		var replacement := _relocate_shop(displaced, reserve.candidate, catalog, streets, taken)
+		if replacement:
+			var accepted := taken.pop_back() as PackedVector2Array
+			taken.insert(index, accepted)
+			_commit(
+				isl, reserve.candidate, replacement, catalog.shop_plans[replacement.variant], true
+			)
+		else:
+			taken.insert(index, original)
+			_commit(isl, reserve.candidate, reserve.lot, reserve.plan, false)
 	isl.initial_commercial = commercial.initial_count - displaced.size()
 
 	var residential := TownHousePlacement.new(isl.population, catalog.house_plans, town_rng)

@@ -5,6 +5,7 @@ const STEPS := 20
 const LEAD := 9.6
 const MERGE_DISTANCE := 41.
 var line := PackedVector3Array()
+var approach := Vector3.ZERO
 var direction: Vector3
 var apex: Vector3
 var merge: Vector3
@@ -33,11 +34,14 @@ static func plan(town: MapData.Town, routes: Array[PackedVector3Array]) -> RefCo
 				var trial = new()
 				trial.apex = streets.nodes[link.b]
 				trial.merge = RoadGeometry.point_along(street.pts, false, MERGE_DISTANCE)
-				for route in routes:
+				for original in routes:
+					var route := original.duplicate()
 					var index: int = trial._join_index(route)
 					if index > 0:
 						var begin := route[1].move_toward(route[0], LEAD)
 						trial.direction = (route[index + 1] - route[index]).normalized()
+						if route.size() > original.size():
+							trial.approach = (begin - route[0]).normalized()
 						trial.line = _curve(begin, route[index], route[index + 1])
 						return trial
 	return null
@@ -48,19 +52,33 @@ func _join_index(route: PackedVector3Array) -> int:
 	for i in range(2, route.size() - 1):
 		if route[i].distance_to(apex) < 16.:
 			passed = true
-		if not passed or route[i].distance_to(merge) > 4.:
+		if not passed:
 			continue
-		return i
+		if route[i].distance_to(merge) <= 4.:
+			return i
+		# Simplification can remove the waypoint beside the merge. Split the
+		# segment at the lane centre, keeping the original destination.
+		if route[i + 1].distance_to(merge) <= 4.:
+			continue
+		var projected := Geometry3D.get_closest_point_to_segment(merge, route[i], route[i + 1])
+		if (
+			i + 1 < route.size() - 1
+			and projected.distance_to(merge) <= 4.
+			and projected.distance_to(route[i + 1]) > 4.
+		):
+			route.insert(i + 1, projected)
+			return i + 1
 	return -1
 
 
 func redirect(route: PackedVector3Array) -> PackedVector3Array:
-	var index := _join_index(route)
-	if index < 0 or not line[-1].is_equal_approx(route[index]):
+	var candidate := route.duplicate()
+	var index := _join_index(candidate)
+	if index < 0 or not line[-1].is_equal_approx(candidate[index]):
 		return route
 	var result := PackedVector3Array([route[0]])
 	result.append_array(line)
-	result.append_array(route.slice(index + 1))
+	result.append_array(candidate.slice(index + 1))
 	return result
 
 
