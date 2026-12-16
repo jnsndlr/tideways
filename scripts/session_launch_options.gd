@@ -74,6 +74,21 @@ func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) 
 
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
+	if (
+		map.map_seed == 777
+		and values.has("street-grades")
+		and not values.has("terminal-pair")
+		and not values.has("northpoint-plaza")
+	):
+		for town in map.dock_towns():
+			if (
+				town.id == 3
+				and town.name == "Bramble Bay"
+				and town.street_plan
+				and town.street_plan.nodes.size() > 24
+				and town.street_plan.nodes[24].distance_to(MapData.BRAMBLE_FORK) < .1
+			):
+				town.freight_origin = MapData.BRAMBLE_FORK
 	if map.map_seed == 123:
 		for town in map.dock_towns():
 			town.trial_exit_bends = (

@@ -87,6 +87,7 @@ func _occupied_entry() -> void:
 
 
 func _run() -> void:
+	_fork_wait()
 	_occupied_entry()
 	_turn_wait()
 	var live := _network()
@@ -148,3 +149,56 @@ func _run() -> void:
 		fresh.free()
 	live.free()
 	finish()
+
+
+func _fork_network() -> Simulation:
+	var region := TinyRegion.build()
+	region.map.towns[0].freight_origin = Vector3.ZERO
+	return region.start(root)
+
+
+func _fork_wait() -> void:
+	var live := _fork_network()
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_container", 0)
+	rig.road_traffic = live.road_traffic
+	live.traffic.add_child(rig)
+	rig.dest = port.lane_keys()[0]
+	var lane: TerminalLane = port.lanes[rig.dest][0]
+	var line := PackedVector3Array(
+		[
+			Vector3.ZERO,
+			Vector3.RIGHT * 12,
+			Vector3.RIGHT * 24,
+			Vector3.RIGHT * 60,
+			port.lot_point(lane.v, Layout.LOT_BACK)
+		]
+	)
+	lane.reserve_arrival(rig.get_instance_id(), rig.slots, false)
+	port.depart_for_lot(rig, lane, line)
+	check(rig.pending_entry and not rig.visible and rig.position == line[2], "Rig waits off road")
+	check(is_equal_approx(rig.delay, 24. / rig.speed), "Keep drive time")
+	rig.advance_service(rig.delay * .5)
+	var saved := _save(live)
+	var fresh := CompanySnapshot.restore(saved, _fork_network, VehicleFactory.from_parts)
+	check(fresh != null, "Continue at the fork")
+	if fresh:
+		check(_save(fresh) == saved, "Preserve the off-road wait and lane")
+		for sim in [live, fresh]:
+			var driver: Vehicle = sim.traffic.get_child(0)
+			driver.advance_service(driver.delay + .05)
+			check(
+				(
+					driver.visible
+					and not driver.pending_entry
+					and sim.moving_vehicles.count(driver) == 1
+				),
+				"Enter once"
+			)
+			check(
+				absf(driver.position.x - 24. - driver.speed * .05) < .001, "Use only leftover time"
+			)
+		check(_save(fresh) == _save(live), "Resume the same truck on the same route")
+		fresh.free()
+	live.free()

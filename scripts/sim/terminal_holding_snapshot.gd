@@ -433,6 +433,12 @@ static func _valid_entry(row: Dictionary, term: Terminal, car: Vehicle, approach
 				and car.delay >= 0.
 				and not car.path.is_empty()
 			)
+			or (
+				term.town.freight_origin.is_finite()
+				and car.trailer != null
+				and car.delay >= 0.
+				and not car.path.is_empty()
+			)
 			or (term.town.trial_street_entry and car.delay == 0. and not car.path.is_empty())
 		)
 	)

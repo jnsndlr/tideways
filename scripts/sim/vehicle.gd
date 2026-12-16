@@ -205,7 +205,10 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
-	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
+	_timed_turn = (
+		inbound
+		and ((site.trial_trim_approach and site.plaza != null) or site.freight_origin.is_finite())
+	)
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza

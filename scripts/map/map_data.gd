@@ -6,6 +6,8 @@ extends RefCounted
 
 ## Provisional construction price for seven additional holding spaces.
 const HOLDING_LANE_PRICE := 2500
+## Seed 777 freight pilot. Match the street graph and this position before activation.
+const BRAMBLE_FORK := Vector3(-502.3234, 17.97426, 1534.78)
 const TALL_SHIP_ISLAND := "Eagle Island"
 
 ## Lane groups are keyed by route id; an idle terminal's one group by this.
@@ -111,6 +113,7 @@ class Town:
 	var trial_street_entry := false
 	var trial_trim_approach := false
 	var trial_store_access := false
+	var freight_origin := Vector3.INF
 	var exit_connector: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre
 	var road_main_b := PackedVector3Array()  # town centre → inland end

@@ -218,13 +218,13 @@ func arrival_path(selected: int, car: Vehicle) -> PackedVector3Array:
 
 ## The first two points are in the parking aisle. Check the street behind
 ## the cab against its initial heading, allowing 60 cm of lateral drift.
-static func _tail_fits(line: PackedVector3Array, index: int, room: float) -> bool:
+static func _tail_fits(line: PackedVector3Array, index: int, room: float, first := 2) -> bool:
 	var forward := line[index + 1] - line[index]
 	forward.y = 0
 	forward = forward.normalized()
 	var side := forward.cross(Vector3.UP)
 	var progress := 0.0
-	for i in range(index - 1, 1, -1):
+	for i in range(index - 1, first - 1, -1):
 		var offset := line[index] - line[i]
 		var behind := offset.dot(forward)
 		if behind <= progress or absf(offset.dot(side)) > .6:
@@ -297,6 +297,18 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 func start_arrival(
 	town: MapData.Town, car: Vehicle, path: PackedVector3Array, on_arrive: Callable
 ) -> void:
+	var skipped := 0.
+	if (
+		car.trailer
+		and town.freight_origin.is_finite()
+		and path.size() >= 4
+		and path[0].distance_to(town.freight_origin) < 3.
+	):
+		# Preserve the time on the two straight segments before the whole rig fits.
+		var room := car.length * .5 - car.center_offset + 1.
+		if _tail_fits(path, 2, room, 0):
+			skipped = path[0].distance_to(path[1]) + path[1].distance_to(path[2])
+			path = path.slice(2)
 	car.position = path[0]
 	if path.size() > 1:
 		var d := path[1] - path[0]
@@ -309,7 +321,7 @@ func start_arrival(
 		and not car.road_traffic.entry_clear(car, path[0], path[1])
 	)
 	car.drive(path, on_arrive)
-	if wait:
-		car.defer_entry(0.)
+	if wait or skipped > 0.:
+		car.defer_entry(skipped / car.speed)
 	car.approach(town, true)
 	car.entering_lot = true
