@@ -133,6 +133,7 @@ var avg_wait := 6.0  # minutes, moving average
 var turned_recent := 0.0
 var served_today := 0
 var admissions := Admissions.new()
+var exit_rng: RandomNumberGenerator
 var _queue_summary: QueueSummary
 var _refit := TerminalRefit.new()
 ## Routes waiting to move to another working slip (route id -> slip index) once no
@@ -434,6 +435,10 @@ func extension_offset() -> float:
 func setup(s: Simulation, isl: MapData.Town) -> void:
 	sim = s
 	town = isl
+	exit_rng = sim.rng
+	if town.trial_local_exits:
+		exit_rng = RandomNumberGenerator.new()
+		exit_rng.seed = hash([sim.map.map_seed, town.key, "exit"])
 	original_slip_count = isl.slips.size()
 	name = isl.name + " Terminal"
 	transform = isl.terminal_xform()
@@ -591,6 +596,10 @@ func lane_keys() -> Array[int]:
 	if keys.is_empty():
 		keys.append(MapData.NO_ROUTE)
 	return keys
+
+
+func _next_exit() -> PackedVector3Array:
+	return _outbound[exit_rng.randi() % _outbound.size()]
 
 
 func refresh_road_paths() -> void:
@@ -1105,7 +1114,7 @@ func _redirect_guest(car: Vehicle) -> void:
 		car.drive(_lot_path(car.lane_v, own.v), arrive_at_lot.bind(own, true))
 	else:
 		admissions.record_loss(self, car)
-		car.drive(_leave_path(car.lane_v), car.finish_road_exit)
+		car.drive(Drives.leave_path(self, car.lane_v, _next_exit()), car.finish_road_exit)
 		car.approach(town)
 
 
@@ -1119,22 +1128,6 @@ func _lot_path(from_v: float, to_v: float) -> PackedVector3Array:
 			_local(to_v, Layout.LOT_BACK + 4.8),
 		]
 	)
-
-
-## Out of lane `from_v` and home along the exit lane.
-func _leave_path(from_v: float) -> PackedVector3Array:
-	var path := PackedVector3Array(
-		[
-			_local(from_v, Layout.LANE_HEAD + 6.0),
-			_local(Layout.EXIT_V, Layout.LANE_HEAD + 6.0),
-			_local(Layout.EXIT_V, Layout.LOT_BACK + 1.5),
-		]
-	)
-	var road := _outbound[sim.rng.randi() % _outbound.size()]
-	if town.plaza and not town.plaza.compact and not town.plaza.square_only and road.size() > 34:
-		path.remove_at(path.size() - 1)
-	path.append_array(road)
-	return path
 
 
 ## Give the closing lanes a chance to drain. When their front vehicle is too
@@ -1192,7 +1185,7 @@ func exit_path(i: int, trailer := false) -> PackedVector3Array:
 	else:
 		path.append(to_global(Vector3(sv + 3.0, Layout.LOT_Y, Layout.PIER_END)))
 	path.append_array(trestle_path(sv + 3.0, true))
-	var road := _outbound[sim.rng.randi() % _outbound.size()]
+	var road := _next_exit()
 	Apron.append_exit(self, path, sv, trailer, road, town.plaza)
 	return path
 
