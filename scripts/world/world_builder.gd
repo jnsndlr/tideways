@@ -133,7 +133,6 @@ var grass_lift := PackedByteArray()
 var lift_side := 0
 
 var ground: TownGround
-var _ticket_caps: Dictionary[int,float] = {}
 var _apron_caps: Dictionary[int, float] = {}
 var _lane_glows: Array[MeshInstance3D] = []
 
