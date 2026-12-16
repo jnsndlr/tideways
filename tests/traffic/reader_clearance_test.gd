@@ -13,6 +13,7 @@ func run() -> void:
 		for fps in [30, 60]:
 			for reverse in [false, true]:
 				pair(truck, fps, reverse)
+	flatbed_clearance()
 	finish()
 
 
@@ -102,3 +103,20 @@ func pair(truck: bool, fps: int, reverse: bool) -> void:
 	car.free()
 	ahead.free()
 	lot.free()
+
+
+## Tick 974 in the wider pilot. At the end of the flatbed's turn the
+## current pose is clear, but the trailer is still sweeping past the van.
+func flatbed_clearance() -> void:
+	var front := Vector3(-1785.271, 3.6, -1455.448)
+	var heading := Vector3(sin(-2.323656), 0, cos(-2.323656))
+	var forward := Vector3(sin(-.637434), 0, cos(-.637434))
+	var nose := Vector3(-1791.092, 3.6, -1449.712) + forward * 5.796
+	var pin := Vector3(-1789.067, 5.1372, -1452.446)
+	var next_pin := Vector3(-1790.654, 5.1372, -1450.303)
+	var hold := BoothAisleReservations.committed_turn(front, heading, nose, forward, pin, INF)
+	var release := BoothAisleReservations.committed_turn(
+		front, heading, nose + next_pin - pin, forward, next_pin, INF
+	)
+	check(is_zero_approx(hold), "Wait for the swinging trailer corner")
+	check(is_inf(release), "Release after the flatbed clears")

@@ -258,6 +258,14 @@ static func committed_turn(
 	if absf(heading.dot(forward)) > .55 or (nose - front).dot(side) * forward.dot(side) < 0.:
 		return INF
 	var ahead := (pin - front).dot(heading)
+	# As the hitch swings out, the trailer corner can still span our
+	# bumper between two clear poses. Wait until the hitch passes it.
+	if (
+		ahead > 0.
+		and ahead < Vehicle.FOLLOW_GAP
+		and absf((pin - front).dot(side)) < 2. * Vehicle.FOLLOW_WIDTH
+	):
+		return 0.
 	if ahead < 1. or minf(crossing_room(front, heading, pin, nose, 3.6), trailer_room) >= 30.:
 		return INF
 	return maxf(0., ahead - Vehicle.TURN_RADIUS)
