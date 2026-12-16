@@ -109,6 +109,7 @@ class Town:
 	var trial_inbound_merge := false
 	var trial_bend_following := false
 	var trial_street_entry := false
+	var trial_slip_flare := false
 	var trial_trim_approach := false
 	var trial_store_access := false
 	var exit_connector: RefCounted
@@ -123,6 +124,9 @@ class Town:
 	var street_built := {}  # plan edge → buildings standing along it (reveals and paves it)
 	var street_pinned := {}  # plan edge → true: shown paved from the start (the airport road joins it)
 	var label_pos := Vector3.ZERO
+
+	func wide_exit() -> bool:
+		return plaza != null or trial_slip_flare
 
 	func lateral() -> Vector3:
 		return Vector3.UP.cross(dock_dir)
