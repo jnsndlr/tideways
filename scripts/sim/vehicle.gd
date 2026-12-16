@@ -675,43 +675,15 @@ func _street_turn_room(other: Vehicle) -> float:
 			0.0, _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0) - FOLLOW_GAP * .5
 		)
 	var index := path.size() - other.path.size()
-	if (index > 0 and path[index].is_equal_approx(other.path[0])) or _approaching_turn(other):
+	if (
+		(index > 0 and path[index].is_equal_approx(other.path[0]))
+		or StreetPriority.approaching_turn(self, other, _g_fwd, other._g_fwd)
+	):
 		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
-	if index <= 0 or not _approaching_shared_bend(other):
+	if index <= 0 or not StreetPriority.approaching_shared_bend(self, other, _g_fwd, other._g_fwd):
 		return INF
 	var room := _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
 	return room if room < TURN_RADIUS else INF
-
-
-## Booth routes can round the same bend with different waypoints. Only
-## the car on the straight yields. A longer vehicle can swing back across
-## its approach even before the two centerlines meet.
-func _approaching_turn(other: Vehicle) -> bool:
-	var approach := path[1] - path[0]
-	if approach.length() < TURN_RADIUS or approach.normalized().dot(_g_fwd) < SAME_WAY:
-		return false
-	var remaining := position.distance_to(path[0])
-	if remaining > TURN_RADIUS:
-		return false
-	var distance := path[1].distance_to(other.position)
-	if distance < FOLLOW_WIDTH and other.path[0].distance_to(other.position) > TURN_RADIUS:
-		return true
-	if other.length > TURN_RADIUS * 2.0 and remaining < FOLLOW_GAP:
-		return distance <= other.length
-	return distance <= TURN_RADIUS and other.length > length and _g_fwd.dot(other._g_fwd) < 0.0
-
-
-## Different booth destinations change the remaining waypoint count.
-## Look for the leader doubling back over the end of our next straight,
-## while we still have space to yield before the rounded part of the turn.
-func _approaching_shared_bend(other: Vehicle) -> bool:
-	return (
-		_g_fwd.dot(other._g_fwd) < 0.0
-		and position.distance_to(path[0]) <= TURN_RADIUS
-		and path[0].distance_to(path[1]) >= TURN_RADIUS
-		and path[1].distance_to(other.path[0]) <= TURN_RADIUS
-		and path.find(other.path[0], 1) > 0
-	)
 
 
 ## Even a short leader can swing across its follower on a sharp exit bend.

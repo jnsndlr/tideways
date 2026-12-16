@@ -538,3 +538,46 @@ static func _wait_before_turn(rig: Vehicle, incoming: Vehicle) -> bool:
 			and _path_room(incoming, turn, CORNER * .5) < APPROACH
 		)
 	return false
+
+
+## Booth routes can round the same bend with different waypoints. Only
+## the car on the straight yields. A longer vehicle can swing back across
+## its approach even before the two centerlines meet.
+static func approaching_turn(
+	car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3
+) -> bool:
+	var approach := car.path[1] - car.path[0]
+	if (
+		approach.length() < Vehicle.TURN_RADIUS
+		or approach.normalized().dot(forward) < Vehicle.SAME_WAY
+	):
+		return false
+	var remaining := car.position.distance_to(car.path[0])
+	if remaining > Vehicle.TURN_RADIUS:
+		return false
+	var distance := car.path[1].distance_to(other.position)
+	if (
+		distance < Vehicle.FOLLOW_WIDTH
+		and other.path[0].distance_to(other.position) > Vehicle.TURN_RADIUS
+	):
+		return true
+	if other.length > Vehicle.TURN_RADIUS * 2.0 and remaining < Vehicle.FOLLOW_GAP:
+		return distance <= other.length
+	return (
+		distance <= Vehicle.TURN_RADIUS and other.length > car.length and forward.dot(heading) < 0.0
+	)
+
+
+## Different booth destinations change the remaining waypoint count.
+## Look for the leader doubling back over the end of our next straight,
+## while we still have space to yield before the rounded part of the turn.
+static func approaching_shared_bend(
+	car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3
+) -> bool:
+	return (
+		forward.dot(heading) < 0.0
+		and car.position.distance_to(car.path[0]) <= Vehicle.TURN_RADIUS
+		and car.path[0].distance_to(car.path[1]) >= Vehicle.TURN_RADIUS
+		and car.path[1].distance_to(other.path[0]) <= Vehicle.TURN_RADIUS
+		and car.path.find(other.path[0], 1) > 0
+	)
