@@ -87,7 +87,7 @@ func _occupied_entry() -> void:
 
 
 func _run() -> void:
-	_fork_wait()
+	await _fork_wait()
 	_occupied_entry()
 	_turn_wait()
 	var live := _network()
@@ -159,6 +159,7 @@ func _fork_network() -> Simulation:
 
 func _fork_wait() -> void:
 	var live := _fork_network()
+	live.process_mode = Node.PROCESS_MODE_DISABLED
 	_empty_queues(live)
 	var port: Terminal = live.terminals[0]
 	var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_container", 0)
@@ -179,6 +180,17 @@ func _fork_wait() -> void:
 	port.depart_for_lot(rig, lane, line)
 	check(rig.pending_entry and not rig.visible and rig.position == line[2], "Rig waits off road")
 	check(is_equal_approx(rig.delay, 24. / rig.speed), "Keep drive time")
+	var lights := NightLights.new()
+	root.add_child(lights)
+	var cycle := DayCycle.new()
+	var camera := CameraRig.new()
+	var fixed := MeshInstance3D.new()
+	lights.setup(live, camera, cycle, fixed, [])
+	cycle.night = 1.
+	await process_frame
+	await process_frame
+	check(fixed.visible, "Night lights are active")
+	check(lights.get_child_count() == 0, "No floating lights while the rig waits off road")
 	rig.advance_service(rig.delay * .5)
 	var saved := _save(live)
 	var fresh := CompanySnapshot.restore(saved, _fork_network, VehicleFactory.from_parts)
@@ -201,4 +213,16 @@ func _fork_wait() -> void:
 			)
 		check(_save(fresh) == _save(live), "Resume the same truck on the same route")
 		fresh.free()
+		await process_frame
+		var expected := [
+			RoadVehicleModel.lights(rig.model), RoadVehicleModel.lights(rig.trailer_model)
+		]
+		for lamp: MultiMeshInstance3D in lights.get_children():
+			check(lamp.visible and lamp.multimesh.visible_instance_count == 1, "One lit instance")
+			expected.erase(lamp.multimesh.mesh)
+		check(expected.is_empty(), "Both cab and trailer lights appear on release")
+	lights.free()
+	cycle.free()
+	camera.free()
+	fixed.free()
 	live.free()
