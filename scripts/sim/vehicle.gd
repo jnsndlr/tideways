@@ -78,6 +78,7 @@ var front_position: Vector3:
 		return global_transform * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
 var _timed_turn := false
 var _queue_following := false
+var _paired_readers := false
 var _exit_frame := Transform3D.IDENTITY
 var _exit_guard := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
@@ -226,6 +227,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = null if site.trial_paired_readers else site.plaza
 	_queue_following = inbound and site.trial_queue_following
+	_paired_readers = inbound and site.trial_paired_readers
 	var guarded := _exit_guard or site.trial_signal
 	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
 
@@ -239,6 +241,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	trial_opposing_gap = false
 	trial_merge = false
 	_queue_following = false
+	_paired_readers = false
 	_exit_guard = false
 	_timed_turn = false
 	exit_site = null
@@ -435,15 +438,15 @@ func _room_ahead() -> float:
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
 		if (
-			plaza
-			and plaza.trial_bend_following
+			((plaza and plaza.trial_bend_following) or _paired_readers)
 			and entering_lot
 			and path.size() == 1
 			and not is_nan(o._parking_yaw)
 			and not trailer
 			and not o.trailer
 		):
-			room = minf(room, _crossing_room(o._g_tail, o._g_front))
+			var width := FOLLOW_WIDTH + (Layout.SLOT * .5 if _paired_readers else 0.)
+			room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		# Parking clears the rig's approach state before its trailer is clear.
 		if (
 			plaza
