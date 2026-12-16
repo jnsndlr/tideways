@@ -105,6 +105,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				or (pair and town.name == "Bramble Bay" and not town.plaza)
 			):
 				var junction = preload("res://scripts/map/terminal_junction.gd").new()
+				town.trial_bend_following = (
+					town.name == "Northpoint" and values.has("northpoint-merge")
+				)
 				junction.build_for_town(town)
 				if not junction.movements.is_empty() and junction.short_arms.is_empty():
 					town.plaza = junction
