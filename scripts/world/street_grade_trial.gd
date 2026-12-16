@@ -11,11 +11,10 @@ var _opened: Dictionary[Vector2i, int] = {}
 
 
 static func select(seed_value: int, flags: Dictionary) -> RefCounted:
-	if (
-		not flags.has("street-grades")
-		or flags.has("terminal-pair")
-		or flags.has("northpoint-plaza")
-	):
+	if not flags.has("street-grades") or flags.has("northpoint-plaza"):
+		return null
+	var paired_probe := seed_value == 123 and flags.has("probe-paired-grade")
+	if flags.has("terminal-pair") and not paired_probe:
 		return null
 	# Pair graph IDs with a location so a changed layout cannot select an unrelated street.
 	match seed_value:

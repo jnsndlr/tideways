@@ -8,6 +8,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_pair_probe()
 	_check_layers()
 	_check_ground()
 	var port := Terminal.new()
@@ -38,6 +39,21 @@ func _run() -> void:
 	car.free()
 	port.free()
 	finish()
+
+
+func _check_pair_probe() -> void:
+	var site := "-1713,15,37"
+	var args := PackedStringArray(["--seed=123", "--terminal-pair", "--street-grades"])
+	check(Probe.valid_pair_probe(args, site), "Northpoint inbound crossing")
+	check(not Probe.valid_pair_probe(args, "-1754,16,1529"), "Reject another crossing")
+	for flag in args:
+		var missing := args.duplicate()
+		missing.remove_at(args.find(flag))
+		check(not Probe.valid_pair_probe(missing, site), "Require " + flag)
+	for flag in ["--opening", "--northpoint-plaza", "--controlled"]:
+		var conflict := args.duplicate()
+		conflict.append(flag)
+		check(not Probe.valid_pair_probe(conflict, site), "Reject " + flag)
 
 
 func _check_layers() -> void:

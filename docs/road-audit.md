@@ -432,8 +432,8 @@ vehicle pose before deciding which surface to change.
 
 ## Verify the street grade pilot with other roads present
 
-Run the two live inbound checks on an imported project. Keep the terminal
-pair pilot off because it disables the street grade pilot. The first run
+Run the two live inbound checks on an imported project. Use the default
+terminal layout for these independent checks. The first run
 also enables the Lumber Bay gravel turn so a second town already has
 a tyre surface when Northpoint registers its crossing.
 
@@ -447,6 +447,25 @@ grade transition, sampled tyres, complete ground and road coverage, no
 buried or overlapping samples and a peak absolute tyre error at most 20 cm.
 The seven-metre sampling radius around the flagged point stays the same.
 Without this flag, the default inbound probe still reports existing defects.
+
+### Check the Northpoint crossing with both terminal plans
+
+The ordinary paired launch still excludes street grading. For this probe
+only, request both together on seed 123. Run from the repository root in
+Bash. The uphill flag builds the Bramble Bay approach, while the probe
+measures inbound tyres at the Northpoint crossing.
+
+```bash
+pilot_flags=$(python3 -B -c 'from tools.check_road_traffic import PILOT_ROADS; print(*PILOT_ROADS)')
+read -r -a pilot_roads <<< "$pilot_flags"
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/road_grade_probe.gd -- \
+  "${pilot_roads[@]}" --lumber-gravel --street-grades --probe-paired-grade --buried-in=-1713,15,37
+```
+
+Require both active terminal plans, the matched street grade, and the same
+coverage and height limits as above. Expect a final `BURIED_IN|123|Northpoint`
+record and a successful exit. This local check covers one crossing. Run
+the separate uphill exit and traffic checks for the rest of the pilot.
 
 ## Storefront clearance trial
 
