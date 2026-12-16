@@ -512,6 +512,11 @@ func _room_ahead() -> float:
 				if _queue_following and not trailer and at_booths:
 					room = minf(room, _trailer_clearance(o))
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
+			elif (
+				_queue_following and entering_lot and path.size() > 1 and not is_nan(o._parking_yaw)
+			):
+				# The aisle request ends one step before the body straightens.
+				room = minf(room, _crossing_room(o._g_tail, o._g_front))
 			elif at_booths:
 				room = minf(room, _booth_room(o))
 			elif approaching and trailer and o.trailer and plaza and o.plaza == plaza:

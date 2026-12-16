@@ -26,6 +26,7 @@ func _run() -> void:
 	_check_reader_swing()
 	_check_short_turn_order()
 	_check_adjacent_readers()
+	_check_parking_handoff()
 	_check_lumber_exit()
 	_check_lumber_trailer()
 	_check_committed_crossover()
@@ -894,3 +895,40 @@ func _check_adjacent_readers() -> void:
 	_expect(aisle.allows(2, second, lane), "Default roads keep the prior rule")
 	_expect(aisle.allows(1, first + Vector3.RIGHT * 3., next), "The first sedan proceeds")
 	_expect(aisle.allows(2, second, lane, 5.7), "The pickup can follow once clear")
+
+
+## Combined slip pilot, frame 1285. The van has released its aisle request
+## but is still sideways across the approaching sedan's lane.
+func _check_parking_handoff() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			var van := VehicleFactory.from_parts(false, "van_overland", 0)
+			var sedan := VehicleFactory.from_parts(false, "sedan_compact", 0)
+			var cars := [van, sedan] if reverse else [sedan, van]
+			for car: Vehicle in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			van.position = Vector3(-8.7, 0, -73.2)
+			van.rotation.y = atan2(3.223, 1.357)
+			van.park_in_lane(Vector3(-8.7, 0, -59.9), 0.)
+			sedan.position = Vector3(-8.4, 0, -80.513)
+			sedan.drive(
+				PackedVector3Array(
+					[Vector3(-8.4, 0, -78), Vector3(-8.4, 0, -75.6), Vector3(37.5, 0, -73.2)]
+				)
+			)
+			sedan.approach(town, true)
+			sedan.entering_lot = true
+			var clear := true
+			for tick in int(rate * .4):
+				for car: Vehicle in cars:
+					if not car.path.is_empty():
+						car.advance_service(4. / rate)
+						clear = clear and not Contacts.surfaces_intersect(sedan, van)
+			_expect(clear, "Parking van clears sedan at %s FPS, reverse %s" % [rate, reverse])
+			_expect(van.path.is_empty() and sedan.position.x > 5, "Both clear the handoff")
+			sedan.free()
+			van.free()
