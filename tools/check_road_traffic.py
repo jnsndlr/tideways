@@ -12,11 +12,14 @@ import tempfile
 
 
 # Keep the combined pilot separate from default roads and the paired-only baseline.
-PILOT = (
-    "--seed=123", "--frames=6000", "--road-scan", "--junction-all", "--boarding-contacts",
-    "--booth-contacts", "--terminal-pair", "--uphill-roads", "--northpoint-merge",
+PILOT_ROADS = (
+    "--seed=123", "--terminal-pair", "--uphill-roads", "--northpoint-merge",
     "--exit-bends", "--northpoint-turns", "--bramble-turns", "--sunset-merge",
     "--driftwood-merge", "--lumber-merge", "--tern-merge", "--tern-exit", "--freight-approach",
+)
+PILOT = (
+    "--frames=6000", "--road-scan", "--junction-all", "--boarding-contacts", "--booth-contacts",
+    *PILOT_ROADS,
 )
 
 

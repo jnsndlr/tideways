@@ -79,6 +79,10 @@ compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
   compare_service busy-harbor-8x --busy-harbor --speed=8
   compare_service paired-terminals-8x --busy-harbor --terminal-pair --speed=8
+  # Use the same roads as the contact scan, without its probe-only switches.
+  pilot_flags=$(python3 -c 'from tools.check_road_traffic import PILOT_ROADS; print(*PILOT_ROADS)')
+  read -r -a pilot_roads <<< "$pilot_flags"
+  compare_service combined-roads-8x --busy-harbor --speed=8 "${pilot_roads[@]}"
   compare_service midnight-1x --day-end --speed=1
   check timetable-forecast-continue test --fixed-fps 30 --script tests/ui/timetable_forecast_continue_test.gd
   check town-build-continue test --fixed-fps 30 --script tests/ui/town_build_continue_test.gd

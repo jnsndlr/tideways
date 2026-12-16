@@ -133,6 +133,34 @@ reports contacts even when the existing checks pass. Inspect the reported
 turns in motion before deciding whether to change priority or geometry.
 This check cannot establish clearance between frames.
 
+### Combined pilot and service replay
+
+Run `python3 tools/check_road_traffic.py --combined-pilot` to fail on a road
+contact anywhere in the 6,000-frame seed 123 scan. The scheduled traffic
+suite also runs the same pilot roads at 8× through noon. It compares each
+booking, departure and fare at 30 and 60 FPS. To reproduce just that pair
+in Bash from the repository root, use the shared selection including Tern
+Island and the Northpoint freight entrance.
+
+```bash
+set -e
+logs=$(mktemp -d)
+pilot_flags=$(python3 -c 'from tools.check_road_traffic import PILOT_ROADS; print(*PILOT_ROADS)')
+read -r -a roads <<< "$pilot_flags"
+for fps in 30 60; do
+  "${GODOT_BIN:-godot}" --headless --audio-driver Dummy --fixed-fps "$fps" \
+    --script tests/traffic/service_cadence_test.gd -- --busy-harbor --speed=8 \
+    "${roads[@]}" --records="$logs/$fps.jsonl" >"$logs/$fps.log" 2>&1
+  awk -v phase=cadence -v expected=test -f tools/godot_result.awk "$logs/$fps.log"
+done
+cmp "$logs/30.jsonl" "$logs/60.jsonl"
+tail -1 "$logs/30.jsonl"
+```
+
+The last row reports completed trips by ferry, vehicles, walk-ons and fare
+cents. Compare with ordinary roads separately before considering rollout.
+The paired-only check covers fewer changes and remains a separate control.
+
 ## Compare the readers assigned by the opening schedules
 
 Append `-- --service` to the Godot command above. Run the same Python
