@@ -14,6 +14,7 @@ func _network() -> Simulation:
 		town.lane_extension_price = 2500
 		town.trial_queue_following = true
 		town.trial_signal = true
+		town.trial_inbound_merge = true
 		town.trial_street_entry = true
 	var sim := Simulation.new(VehicleFactory.create, true, false)
 	root.add_child(sim)
