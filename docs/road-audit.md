@@ -141,10 +141,11 @@ dispatch the roads suite. The nightly job scans the opening and six seeds
 at 30 FPS for 6,000 frames each, switching to 4× at frame 5. Allow about
 nine minutes on the development Mac. Inspect each layout log for the full
 frame history. Compare against `tests/fixtures/live_contacts.txt` by layout,
-nearest terminal, rounded metre cell and unordered vehicle details above.
-An increase in any group fails even if the total falls. Timing changes
-within a group can cancel out. Review the affected clips before manually
-updating the fixture. Keep default and opt-in observations separate.
+nearest terminal, rounded metre cell, unordered vehicle details and frame.
+The last field lists frame numbers in order. A repeated number represents
+multiple matching pairs in that frame. Any new pair at a given frame fails
+even if the total falls. Review the affected clips before manually updating
+the fixture. Keep default and opt-in observations separate.
 
 The overlap replay checks reserved arrivals every frame, including vehicles
 waiting offscreen. Each `ENTRY` row lists terminal key, pending episodes,
