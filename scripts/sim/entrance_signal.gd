@@ -27,9 +27,26 @@ func red() -> bool:
 func limit(front: Vector3, step: float) -> float:
 	var nose := frame * front
 	var remaining := STOP - nose.z
-	if remaining < -.01 or remaining > step or absf(nose.x) > Layout.TICKET_FAN_LENGTH or not red():
+	if remaining < -.01 or remaining > step or absf(nose.x) > Layout.TICKET_FAN_LENGTH:
 		return step
-	return maxf(0., remaining)
+	if red() or (terminal.town.trial_paired_readers and _turn_occupied()):
+		return maxf(0., remaining)
+	return step
+
+
+## Let one driver clear the shared throat before the next starts the turn.
+## The nose crossing the line commits the turn even if its tail is upstream.
+func _turn_occupied() -> bool:
+	for car in terminal.sim.moving_vehicles:
+		if car.road_site != terminal.town.key or not car.entering_lot or car.pending_entry:
+			continue
+		var front := frame * car.front_position
+		if front.z <= STOP + .01:
+			continue
+		var tail := frame * car.tail_position()
+		if tail.z < STOP + Vehicle.TURN_RADIUS * 2. and absf(tail.x) < Layout.EXIT_CLEAR:
+			return true
+	return false
 
 
 func can_enter(candidate: Vehicle) -> bool:

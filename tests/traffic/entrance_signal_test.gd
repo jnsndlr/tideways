@@ -4,6 +4,10 @@ const Gate = preload("res://scripts/sim/entrance_signal.gd")
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var sim := Simulation.new(Callable())
 	var port := Terminal.new()
 	port.sim = sim
@@ -41,6 +45,17 @@ func _initialize() -> void:
 	departing.approach(port.town)
 	departing.position = lot * Vector3(2, 0, Gate.CLEAR - 8)
 	check(not gate.red(), "Tail beyond the conflict area releases arrivals")
+	port.town.trial_paired_readers = true
+	arriving.entering_lot = true
+	arriving.road_site = port.town.key
+	arriving.length = 12.
+	arriving.transform = lot
+	arriving.position = lot * Vector3(-2, 0, Gate.STOP + 5)
+	root.add_child(arriving)
+	sim.moving_vehicles.append(arriving)
+	check(gate.limit(before, 3.) == 1., "Wait while the truck turns across the entrance")
+	arriving.position = lot * Vector3(20, 0, Gate.STOP + 9)
+	check(gate.limit(before, 3.) == 3., "The next car can enter once the tail clears")
 	for node in [departing, arriving, ferry, second, port, sim]:
 		node.free()
 	finish()

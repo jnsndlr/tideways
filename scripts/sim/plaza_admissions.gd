@@ -117,7 +117,7 @@ func retry(term: Terminal, minute := term.sim.abs_minutes()) -> void:
 				term.staging_lanes,
 				term.slots_per_lane,
 				0,
-				car.trailer != null,
+				car.trailer != null or (term.town.trial_paired_readers and car.is_truck),
 				_heading(term, selected),
 				selected % reader.gates.size()
 			)
@@ -129,8 +129,9 @@ func retry(term: Terminal, minute := term.sim.abs_minutes()) -> void:
 
 func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) -> bool:
 	var choice := Attendant.new(term.town.plaza.gates)
+	choice.fill_in_order = term.town.trial_paired_readers
 	var gate_count := choice.gates.size()
-	var long_vehicle := car.trailer != null
+	var long_vehicle := car.trailer != null or (choice.fill_in_order and car.is_truck)
 	var heading := _heading(term, selected)
 	var closed := blocked
 	if not waiting.has(car):
@@ -176,7 +177,10 @@ func _admit(term: Terminal, car: Vehicle, selected: int, blocked: Array = []) ->
 	# Fresh demand can share the street origin with a truck released this tick.
 	var origin := original if approach_time > 0. else path
 	var occupied := not car.road_traffic.entry_clear(car, origin[0], origin[1])
-	if occupied and (approach_time <= 0. or not turn_distance.has(index) or car.is_truck):
+	# The paired entrance reserves first. start_arrival holds it offscreen
+	# until both the street and the signal permit entry.
+	var blocked_origin := occupied and not term.town.trial_paired_readers
+	if blocked_origin and (approach_time <= 0. or not turn_distance.has(index) or car.is_truck):
 		return false
 	if waiting.has(car):
 		blocked.append(choice.lane)

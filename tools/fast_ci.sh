@@ -195,6 +195,7 @@ check plaza-assignment test --fixed-fps 30 --script tests/traffic/plaza_assignme
 check booth-aisle test --script tests/simulation/booth_aisle_test.gd
 check entrance-signal test --script tests/traffic/entrance_signal_test.gd
 check entrance-signal-continue test --script tests/session/entrance_signal_continue_test.gd
+check lumber-assignment test --script tests/traffic/lumber_assignment_test.gd
 check signal-merge test --script tests/traffic/signal_merge_test.gd
 check reader-clearance test --script tests/traffic/reader_clearance_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd

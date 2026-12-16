@@ -201,7 +201,7 @@ func _process(_delta: float) -> bool:
 		_last_pos[v] = p
 	var seg := []
 	for v: Vehicle in vs:
-		var f := v._front()
+		var f := v.front_position
 		var t := v.tail_position()
 		# (Pulled in by the half-width at each end: the capsule then ends at the bumpers.)
 		var a := Vector2(f.x, f.z)

@@ -73,6 +73,9 @@ var trailer_model := ""
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
+var front_position: Vector3:
+	get:
+		return global_transform * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
 var _timed_turn := false
 var _queue_following := false
 var _exit_frame := Transform3D.IDENTITY
@@ -221,7 +224,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	if _exit_guard:
 		_exit_frame = site.lot_xform().affine_inverse()
 	exit_site = site if not inbound and site.trial_exit_bends else null
-	plaza = site.plaza
+	plaza = null if site.trial_paired_readers else site.plaza
 	_queue_following = inbound and site.trial_queue_following
 	var guarded := _exit_guard or site.trial_signal
 	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
@@ -343,12 +346,6 @@ func _align_in_lane(weight: float) -> void:
 		_reset_trailer()
 
 
-## The global point at the front of the bumper.
-func _front() -> Vector3:
-	var g := global_transform
-	return g * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
-
-
 ## The global point at the tail (the trailer's, for a rig).
 func tail_position() -> Vector3:
 	var p := get_parent() as Node3D
@@ -361,7 +358,7 @@ func tail_position() -> Vector3:
 
 ## Caches where its bumper, tail and heading lie (globally) for others to follow.
 func _cache_ends() -> void:
-	_g_front = _front()
+	_g_front = front_position
 	_g_tail = tail_position()
 	if _listed:
 		road_traffic.relocate(self, _g_tail)
