@@ -196,6 +196,7 @@ check booth-aisle test --script tests/simulation/booth_aisle_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check airfield-access-road test --script tests/world/airfield_access_road_test.gd
 check navigation-aid-models test --script tests/world/navigation_aid_models_test.gd
+check marina-depth test --script tests/world/marina_depth_test.gd
 check marina-dock-layout test --script tests/world/marina_dock_layout_test.gd
 check marina-dock-construction test --script tests/world/marina_dock_construction_test.gd
 check marina-ferry-yield test --script tests/traffic/marina_ferry_yield_test.gd
@@ -226,6 +227,7 @@ check town-lot-cache test --script tests/world/town_lot_cache_test.gd
 check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
+check madrona-apron test --fixed-fps 30 --script tests/traffic/madrona_apron_test.gd
 check street-grade-growth test --fixed-fps 30 --script tests/world/street_grade_growth_test.gd
 check road-turn-audit test --script tests/tooling/road_turn_audit_test.gd
 check road-connectivity test --script tests/tooling/road_connectivity_test.gd
@@ -267,6 +269,7 @@ check convoy-clearance test --script tests/traffic/convoy_clearance_test.gd
 check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
 check vessel-presentation test --script tests/world/vessel_presentation_test.gd
+check ferry-cargo-clearance test --script tests/traffic/ferry_cargo_clearance_test.gd
 check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
 check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
