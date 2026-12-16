@@ -82,6 +82,51 @@ func _step_pair(cars: Array, reverse: bool, dt: float) -> void:
 
 
 ## A newly reserved driver must not appear inside a passing vehicle.
+## Lumber Bay 777. Save just before recovery would drive through the stopped pickup.
+func _reader_queue(fps: int) -> void:
+	var build := _network.bind(false, false, true)
+	var live: Simulation = build.call()
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	for front in [true, false]:
+		var car := VehicleFactory.from_parts(
+			false, "pickup_princess" if front else "sedan_modern", 0
+		)
+		car.road_traffic = live.road_traffic
+		live.traffic.add_child(car)
+		car.dest = port.lane_keys()[0]
+		lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+		var start := Vector3.BACK * 12. if front else Vector3.ZERO
+		port.depart_for_lot(
+			car,
+			lane,
+			PackedVector3Array([start, Vector3.BACK * 60., Vector3.BACK * 65., Vector3.BACK * 70.])
+		)
+	var dt := 4. / fps
+	var follower: Vehicle = live.traffic.get_child(1)
+	for tick in fps - 2:
+		follower.advance_service(dt)
+	check(follower.drive_motion().held > 3., "Follower held before timeout")
+	var saved := _save(live)
+	var copy := CompanySnapshot.restore(saved, build, VehicleFactory.from_parts)
+	check(copy != null, "Restore stopped booth queue")
+	if copy:
+		check(_save(copy) == saved, "Keep the wait and both lane reservations")
+		var stop := follower.position
+		for sim in [live, copy]:
+			var pair: Array = sim.traffic.get_children()
+			for tick in fps:
+				pair[1].advance_service(dt)
+			check(pair[1].position.is_equal_approx(stop), "No recovery through the queue")
+			for tick in int(fps * .3):
+				_step_pair(pair, false, dt)
+			check(pair[1].position.z > stop.z + 5., "Follower releases behind moving pickup")
+		check(follower.position.is_equal_approx(copy.traffic.get_child(1).position), "Same release")
+		copy.free()
+	live.free()
+
+
 func _occupied_entry(fps: int) -> void:
 	var live := _network(true, true)
 	_empty_queues(live)
@@ -128,50 +173,5 @@ func _occupied_entry(fps: int) -> void:
 				),
 				"Enter exactly once when clear"
 			)
-		copy.free()
-	live.free()
-
-
-## Lumber Bay 777. Save just before recovery would drive through the stopped pickup.
-func _reader_queue(fps: int) -> void:
-	var build := _network.bind(false, false, true)
-	var live: Simulation = build.call()
-	_empty_queues(live)
-	var port: Terminal = live.terminals[0]
-	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
-	for front in [true, false]:
-		var car := VehicleFactory.from_parts(
-			false, "pickup_princess" if front else "sedan_modern", 0
-		)
-		car.road_traffic = live.road_traffic
-		live.traffic.add_child(car)
-		car.dest = port.lane_keys()[0]
-		lane.reserve_arrival(car.get_instance_id(), car.slots, false)
-		var start := Vector3.BACK * 12. if front else Vector3.ZERO
-		port.depart_for_lot(
-			car,
-			lane,
-			PackedVector3Array([start, Vector3.BACK * 60., Vector3.BACK * 65., Vector3.BACK * 70.])
-		)
-	var dt := 4. / fps
-	var follower: Vehicle = live.traffic.get_child(1)
-	for tick in fps - 2:
-		follower.advance_service(dt)
-	check(follower.drive_motion().held > 3., "Follower held before timeout")
-	var saved := _save(live)
-	var copy := CompanySnapshot.restore(saved, build, VehicleFactory.from_parts)
-	check(copy != null, "Restore stopped booth queue")
-	if copy:
-		check(_save(copy) == saved, "Keep the wait and both lane reservations")
-		var stop := follower.position
-		for sim in [live, copy]:
-			var pair: Array = sim.traffic.get_children()
-			for tick in fps:
-				pair[1].advance_service(dt)
-			check(pair[1].position.is_equal_approx(stop), "No recovery through the queue")
-			for tick in int(fps * .3):
-				_step_pair(pair, false, dt)
-			check(pair[1].position.z > stop.z + 5., "Follower releases behind moving pickup")
-		check(follower.position.is_equal_approx(copy.traffic.get_child(1).position), "Same release")
 		copy.free()
 	live.free()
