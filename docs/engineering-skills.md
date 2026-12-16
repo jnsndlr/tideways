@@ -10,7 +10,7 @@ Use a disposable clone with a clean working tree. Record the source revision wit
 name=game-replay-check
 dest=.agents/skills
 mkdir -p "$dest" && mkdir "$dest/$name" &&
-  cp "tools/agent-skills/$name/SKILL.md" "$dest/$name/"
+  cp -R "tools/agent-skills/$name/." "$dest/$name/"
 ```
 
 Stop if the directory exists. Keep copies out of commits. In a fresh session check the skill selector, invoke the name explicitly, then try the example unprompted in another session. Check which skill actually loaded. Do not send project data to external tools for evaluation.
@@ -52,4 +52,27 @@ done
 
 On 49f1b730, copied the five directories into a disposable Git root under `.agents/skills`. Started `codex app-server` there and called `initialize` followed by `skills/list` with that directory in `cwds` and `forceReload` true. All five were enabled. Moved the directory outside discovery and repeated the query. None remained. No model request or persistent install was needed.
 
-An independent reviewer using only names and descriptions selected the intended workflow on five prompts (parent PR readiness, frame intervals, trailer swing, quit during generation and saved bookings) and none on five unrelated prompts (spelling, colors, pricing, launch copy and island sketch). This checks description clarity. Actual automatic model selection in both clients, Claude Code discovery and full motion, lifecycle and device exercises remain unverified. Claude Code was unavailable on PATH.
+An independent reviewer using only names and descriptions selected the intended workflow on five prompts (parent PR readiness, frame intervals, trailer swing, quit during generation and saved bookings) and none on five unrelated prompts (spelling, colors, pricing, launch copy and island sketch). This checks description clarity.
+
+On 426b75e3, Claude Code 2.1.345 bundled with Claude Desktop listed all five project skills and zero after rollback. Set `client` to the absolute executable path and run from the repository root. Inspect the returned commands for the five names above. This sends only a local initialization request.
+
+```sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  mkdir -p "$tmp/game/.claude/skills" "$tmp/config"
+  cp -R tools/agent-skills/* "$tmp/game/.claude/skills/"
+  export HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/config" CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+  cd "$tmp/game"
+  list_project_skills() {
+    printf '%s\n' '{"type":"control_request","request_id":"discover","request":{"subtype":"initialize"}}' |
+      "$client" -p --verbose --setting-sources project --strict-mcp-config --no-session-persistence \
+        --input-format stream-json --output-format stream-json
+  }
+  list_project_skills
+  mv .claude/skills "$tmp/removed"
+  list_project_skills
+)
+```
+
+Discovery does not establish automatic model selection. That remains unverified in both clients, as do full motion, lifecycle and device exercises.
