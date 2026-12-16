@@ -49,13 +49,22 @@ func _run() -> void:
 		for fps in [30, 60]:
 			for truck_first in [true, false]:
 				_tanker_turn(town, fps, truck_first)
-				_truck_merge(town, fps, truck_first)
+				_truck_merge(town, fps, truck_first, false)
+				_truck_merge(town, fps, truck_first, true)
 		var last := -INF
 		for row: Vector3 in town.plaza.apron.rows:
 			check(row.y < row.z and row.x > last, "ordered positive width pavement")
 			last = row.x
 	check(count == 1, "pilot remains isolated")
 	_check_bramble_turn(region)
+	var pair := SessionLaunchOptions.new(["--terminal-pair", "--uphill-roads"])
+	pair.prepare_terminal_pilot(region)
+	var checked := 0
+	for town in region.terminal_towns():
+		if town.plaza:
+			_guides(town)
+			checked += 1
+	check(checked == 2, "Both entrances inspected")
 	finish()
 
 
@@ -298,8 +307,27 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 	)
 
 
+func _guides(town: MapData.Town) -> void:
+	const View = preload("res://scripts/world/northpoint_plaza.gd")
+	var road := preload("res://scripts/world/road_surface.gd").new()
+	var paint := MeshBuilder.new()
+	paint.xform = town.lot_xform()
+	View.build_guides(paint, town.plaza, road)
+	check(paint.verts.is_empty(), "No paint outside pavement")
+	var pavement := MeshBuilder.new()
+	pavement.xform = paint.xform
+	View.build(pavement, GlowBuilder.new(), town.plaza, town, road)
+	View.build_guides(paint, town.plaza, road)
+	check(
+		paint.verts.size() >= 6 and paint.verts.size() % 6 == 0,
+		"Short guide dashes at " + town.name
+	)
+	for point in paint.verts:
+		check(absf(point.y - road.height(point) - .035) < .001, "Guide follows road grade")
+
+
 ## Seed 123 frame 2452, before the tanker turns into the box truck's lane.
-func _truck_merge(town: MapData.Town, fps: int, tanker_first: bool) -> void:
+func _truck_merge(town: MapData.Town, fps: int, tanker_first: bool, committed: bool) -> void:
 	var traffic := RoadTraffic.new()
 	var frame := Node3D.new()
 	root.add_child(frame)
@@ -348,6 +376,11 @@ func _truck_merge(town: MapData.Town, fps: int, tanker_first: bool) -> void:
 		]
 	)
 
+	if committed:
+		tank.position = Vector3(-295.6145, 16.28493, -177.0644)
+		box.position = Vector3(-278.2297, 18.01096, -169.2255)
+	var leader := tank if committed else box
+	var follower := box if committed else tank
 	for car: Vehicle in [tank, box]:
 		car.road_traffic = traffic
 		car.approach(town)
@@ -355,25 +388,25 @@ func _truck_merge(town: MapData.Town, fps: int, tanker_first: bool) -> void:
 		frame.add_child(car)
 		car.resume_drive(Callable())
 	var through := box.path
-	var heading := box.basis.z
-	var forward := tank.basis.z
-	check(is_finite(Vehicle.StreetPriority.merge_room(tank, box, forward, heading)), "shared exit")
+	var dir := follower.basis.z
+	var axis := leader.basis.z
+	check(is_finite(Vehicle.StreetPriority.merge_room(follower, leader, dir, axis)), "shared exit")
 	box.path = PackedVector3Array([through[1], through[1] + Vector3.RIGHT * 30.])
-	check(is_inf(Vehicle.StreetPriority.merge_room(tank, box, forward, heading)), "separate exits")
+	check(is_inf(Vehicle.StreetPriority.merge_room(follower, leader, dir, axis)), "separate exits")
 	box.path = through
 	var hits := 0
 	var yielded := false
 	for tick in fps * 2 / 3:
-		var before := tank.position
+		var before := follower.position
 		for car: Vehicle in [tank, box] if tanker_first else [box, tank]:
 			car.advance_service(4. / fps)
-		if tank.position.distance_to(before) < .8 * 4. * tank.speed / fps:
+		if follower.position.distance_to(before) < .8 * 4. * follower.speed / fps:
 			yielded = true
 		if Samples.surfaces_intersect(tank, box):
 			hits += 1
-	var label := "Bramble merge %d FPS tanker first %s" % [fps, tanker_first]
-	check(hits == 0 and yielded, label + " tanker yields without contact")
-	check(box.position.z < tank.position.z and tank.position.z < -195., label + " both released")
+	var label := "Bramble merge %d FPS first %s lead %s" % [fps, tanker_first, committed]
+	check(hits == 0 and yielded, label + " follower yields without contact")
+	check(leader.position.z < follower.position.z and follower.position.z < -195., label)
 	frame.free()
 
 

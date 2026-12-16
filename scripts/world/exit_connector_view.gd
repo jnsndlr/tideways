@@ -54,7 +54,7 @@ func build(connector: RefCounted, surface: RefCounted) -> MeshBuilder:
 			var a: Vector3 = edge[i - 1]
 			var b: Vector3 = edge[i]
 			mb.quad(a, b, b + Vector3.DOWN * 4, a + Vector3.DOWN * 4, WALL, normal)
-			if i > 3 and i < line.size() - 4 and (edge == right or i < merge - 6):
+			if i > 2 and i < line.size() - 4 and (edge == right or i < merge - 6):
 				a += Vector3.UP * .018 - normal * .25
 				b += Vector3.UP * .018 - normal * .25
 				mb.quad(a, b, b - normal * .14, a - normal * .14, EDGE, Vector3.UP)
@@ -79,3 +79,31 @@ static func cut(line: PackedVector3Array, terrain: Terrain, caps: Dictionary[int
 				if delta.length() > 8. + Terrain.CELL:
 					continue
 				caps[index] = minf(caps.get(index, terrain.h_grid[index]), point.y - .24)
+
+
+## Use the built pavement at hillside junctions. Keep the connector's own
+## deeper cut and leave the traffic heights and pinned building pads alone.
+static func prepare(
+	town: MapData.Town,
+	terrain: Terrain,
+	caps: Dictionary[int,float],
+	joins: Dictionary,
+	streets: Dictionary
+) -> void:
+	cut(town.exit_connector.line, terrain, caps)
+	for key: Vector2i in joins:
+		if key.x != town.id:
+			continue
+		var entry: Array = joins[key]
+		var crossing: MeshInstance3D = entry[0]
+		if not crossing.visible:
+			continue
+		var surface := preload("res://scripts/world/road_surface.gd").new()
+		surface.add(crossing.mesh.get_faces())
+		for index: int in entry[1]:
+			var street: Node3D = streets.get(Vector2i(town.id, index))
+			if street and street.visible:
+				var road: MeshInstance3D = street.get_node("Road")
+				if road.mesh:
+					surface.add(road.mesh.get_faces())
+		surface.cut_ground(terrain, caps, town.street_plan.nodes[key.y], 12.)

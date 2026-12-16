@@ -3,7 +3,6 @@ extends RefCounted
 const Surface = preload("res://scripts/world/road_surface.gd")
 const LEVEL := 8.0
 const BLEND_END := 24.0
-const CLEARANCE := .16
 var junction: Vector2i
 var centre: Vector3
 var matched := false
@@ -76,7 +75,7 @@ func prepare(
 		var node: Node3D = streets.get(Vector2i(junction.x, index))
 		if node and node.visible:
 			added = _register(node.get_node("Road"), surface) or added
-	return _cut(terrain, caps, surface) if added else Rect2i()
+	return surface.cut_ground(terrain, caps, centre, BLEND_END) if added else Rect2i()
 
 
 ## Streets only open. Gravel and paving change the shader on the same mesh.
@@ -87,41 +86,6 @@ func _register(road: MeshInstance3D, surface: Surface) -> bool:
 	surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	_registered[id] = true
 	return true
-
-
-## A terrain vertex just outside a kerb can lift a whole triangle through the walk.
-## Sample adjacent half cells but keep pads and the simulation grid intact.
-func _cut(terrain: Terrain, caps: Dictionary[int,float], surface: Surface) -> Rect2i:
-	var changed := Rect2i()
-	var mid := Vector2i(
-		((Vector2(centre.x, centre.z) + Vector2.ONE * terrain.half_size) / Terrain.CELL).round()
-	)
-	var radius := ceili(BLEND_END / Terrain.CELL) + 2
-	for j in range(maxi(0, mid.y - radius), mini(terrain.n, mid.y + radius) + 1):
-		for i in range(maxi(0, mid.x - radius), mini(terrain.n, mid.x + radius) + 1):
-			var index := j * (terrain.n + 1) + i
-			if not terrain.pinned.is_empty() and terrain.pinned[index]:
-				continue
-			var p := Vector3(
-				i * Terrain.CELL - terrain.half_size, 0, j * Terrain.CELL - terrain.half_size
-			)
-			var height := _kerb_height(surface, p)
-			var ceiling := height - CLEARANCE
-			if is_finite(height) and ceiling < caps.get(index, terrain.h_grid[index]):
-				caps[index] = ceiling
-				var cell := Rect2i(i, j, 1, 1)
-				changed = changed.merge(cell) if changed.has_area() else cell
-	return changed
-
-
-func _kerb_height(surface: Surface, p: Vector3) -> float:
-	var lowest := INF
-	for x in [-1, 0, 1]:
-		for z in [-1, 0, 1]:
-			var h := surface.height(p + Vector3(x, 0, z) * Terrain.CELL * .5)
-			if is_finite(h):
-				lowest = minf(lowest, h)
-	return lowest
 
 
 ## Lamp placement needs future roads too. Never give that surface to moving cars.

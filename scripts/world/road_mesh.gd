@@ -247,7 +247,8 @@ static func junction(
 	apron_arm := -1,
 	plaza: RefCounted = null,
 	skirt := SKIRT,
-	flush := false
+	flush := false,
+	pave_both_sides := false
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -325,7 +326,7 @@ static func junction(
 		var s := 0.0
 		# A pilot apron can also reach the opposite kerb. Do not leave
 		# isolated triangles of sidewalk in the turning area.
-		var paved := i == apron_arm or (plaza != null and j == apron_arm)
+		var paved := i == apron_arm or ((plaza != null or pave_both_sides) and j == apron_arm)
 		if plaza and not paved:
 			for point: Vector3 in outer:
 				if plaza.apron.contains(plaza.square_frame * point):
