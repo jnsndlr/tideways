@@ -67,9 +67,10 @@ func advance_marine(delta: float) -> void:
 	s += speed * delta
 	# Thrusters move the hull sideways from a standstill. Swinging the bow
 	# toward that motion opens a false gap for the approaching ferry.
-	# Two rail vessels already coordinate their own sidesteps.
-	if speed < 0.3 and blocked_by_hull and not blocker is RailVessel and dodge_want != 0.0:
-		_crabbing = true
+	# Choose the maneuver once. Changing modes mid-pass swings the hull
+	# across water already cleared for the ferry.
+	if dodge == 0.0 and dodge_want != 0.0:
+		_crabbing = speed < 0.3 and blocked_by_hull and not blocker is RailVessel
 	step_dodge(delta)
 	if dodge == 0.0:
 		_crabbing = false
