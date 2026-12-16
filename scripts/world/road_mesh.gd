@@ -267,7 +267,8 @@ static func junction(
 	skirt := SKIRT,
 	flush := false,
 	pave_both_sides := false,
-	gravel := false
+	gravel := false,
+	freight_turn := Vector2i(-1, -1)
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -325,7 +326,8 @@ static func junction(
 		# Long freight approaches need a swept inside corner. Round the
 		# other kerbs back to their streets, clear of the neighbouring plots.
 		var round_kerb := (
-			street_bend
+			freight_turn.x >= 0
+			or street_bend
 			or (
 				gravel
 				and n == 4
@@ -352,6 +354,17 @@ static func junction(
 				inner[k] += delta
 				outer[k] += delta
 			rim[-1] = inner[0]
+		if freight_turn == Vector2i(i, j):
+			for edge: PackedVector3Array in [inner, outer]:
+				var start := edge[0]
+				var end := edge[-1]
+				for k in range(1, edge.size() - 1):
+					var f := float(k) / (edge.size() - 1)
+					edge[k] = start.bezier_interpolate(
+						start - tangents[i] * 3., end - tangents[j] * 3., end, f
+					)
+					edge[k] += (tangents[i] + tangents[j]).normalized() * 2. * pow(sin(PI * f), 2.)
+					edge[k].y += .6 * sin(PI * f)
 		var s := 0.0
 		# A pilot apron can also reach the opposite kerb. Do not leave
 		# isolated triangles of sidewalk in the turning area.
