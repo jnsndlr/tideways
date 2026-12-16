@@ -526,3 +526,21 @@ static func ramp_room(site: MapData.Town, front: Vector3, tail: Vector3) -> floa
 	if absf(gap.dot(site.lateral())) >= Layout.SLIP_SPACING * .5:
 		return INF
 	return maxf(0., gap.dot(site.dock_dir) - Vehicle.FOLLOW_GAP)
+
+
+## Check the next turn radius along the road in the same frame as the bumpers.
+static func straight_ahead(car: Vehicle, forward: Vector3) -> bool:
+	var last := car.global_position
+	var distance := 0.0
+	var parent := car.get_parent_node_3d()
+	var frame := parent.global_transform if parent else Transform3D.IDENTITY
+	for point in car.path:
+		var target := frame * point
+		var d := target - last
+		if d.normalized().dot(forward) < 0.95:
+			return false
+		distance += d.length()
+		if distance >= Vehicle.TURN_RADIUS:
+			return true
+		last = target
+	return false

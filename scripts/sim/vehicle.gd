@@ -609,9 +609,12 @@ func _returning_nose_room(other: Vehicle) -> float:
 		> FOLLOW_WIDTH * 2.0
 	):
 		return INF
-	if _g_fwd.dot(other._g_tail - _g_front) < 0.0 or not _on_straight():
+	if (
+		_g_fwd.dot(other._g_tail - _g_front) < 0.0
+		or not StreetPriority.straight_ahead(self, _g_fwd)
+	):
 		return INF
-	if other._g_fwd.dot(_g_fwd) < -0.95 and other._on_straight():
+	if other._g_fwd.dot(_g_fwd) < -0.95 and StreetPriority.straight_ahead(other, other._g_fwd):
 		return INF
 	return _swing_room(other, REACH)
 
@@ -639,23 +642,6 @@ func _swing_room(other: Vehicle, left: float) -> float:
 			break
 		previous = point
 	return maxf(0.0, room - TURN_RADIUS)
-
-
-func _on_straight() -> bool:
-	var last := global_position
-	var distance := 0.0
-	var parent := get_parent_node_3d()
-	var frame := parent.global_transform if parent else Transform3D.IDENTITY
-	for point in path:
-		var target := frame * point
-		var d := target - last
-		if d.normalized().dot(_g_fwd) < 0.95:
-			return false
-		distance += d.length()
-		if distance >= TURN_RADIUS:
-			return true
-		last = target
-	return false
 
 
 ## On a tight bend the car ahead can face back across the approach.
