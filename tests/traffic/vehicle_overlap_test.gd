@@ -17,6 +17,7 @@ const Windows = preload("res://tests/traffic/junction_windows.gd")
 const HALF_W := 0.9
 
 const RoadScan = preload("res://tests/traffic/road_contact_scan.gd")
+var entries := preload("res://tests/traffic/road_entry_scan.gd").new()
 var roads: RoadScan
 var windows: Windows
 var lumber: Windows
@@ -67,7 +68,9 @@ func _initialize() -> void:
 			return
 		windows.sweep = Windows.Sweep.new()
 		windows.sweep.check_meshes = interpolate
-	var scene := load("res://scenes/sandbox.tscn") as PackedScene
+	var opening := "--opening" in OS.get_cmdline_user_args()
+	var scene_path := "res://scenes/main_map.tscn" if opening else "res://scenes/sandbox.tscn"
+	var scene := load(scene_path) as PackedScene
 	if scene == null:
 		push_error("Could not load the traffic sandbox.")
 		quit(1)
@@ -102,6 +105,15 @@ func _process(_delta: float) -> bool:
 		quit(1)
 		return false
 	frames += 1
+	entries.inspect(main.sim)
+	if frames == 1 and roads:
+		roads.towns = main.map.terminal_towns()
+		print(
+			"ROAD_LAYOUT|",
+			main.map.map_seed,
+			"|",
+			"opening" if "--opening" in OS.get_cmdline_user_args() else "sandbox"
+		)
 	if frames == 5:
 		Engine.time_scale = 4.0
 	if roads:
@@ -123,6 +135,7 @@ func _process(_delta: float) -> bool:
 		)
 		if check_booths:
 			print("Rigid booth contact frames ", booth_contacts)
+		entries.report()
 		if not _coverage_ok():
 			quit(1)
 			return false
@@ -143,7 +156,7 @@ func _process(_delta: float) -> bool:
 		if check_surfaces:
 			_report_episodes("mesh surface", surfaces)
 		if "--verify" in OS.get_cmdline_user_args():
-			if stalls > 0 or vehicles_seen == 0:
+			if stalls > 0 or entries.stalls > 0 or vehicles_seen == 0:
 				push_error("Expected traffic to run without stalled vehicles")
 				quit(1)
 				return false
@@ -168,7 +181,16 @@ func _process(_delta: float) -> bool:
 				var why := ""
 				for o: Vehicle in main.sim.moving_vehicles:
 					if o != v and v._room_to(o) < 0.5:
-						why += " %s(%s leader=%s d=%.1f fwd·=%.2f)" % [o.model, o.global_position, o == v.leader, o.global_position.distance_to(p), o._g_fwd.dot(v._g_fwd)]
+						why += (
+							" %s(%s leader=%s d=%.1f fwd·=%.2f)"
+							% [
+								o.model,
+								o.global_position,
+								o == v.leader,
+								o.global_position.distance_to(p),
+								o._g_fwd.dot(v._g_fwd)
+							]
+						)
 				print("STALL %s at %s path %d blocked by:%s" % [v.model, p, v.path.size(), why])
 		else:
 			_still[v] = 0
@@ -188,7 +210,9 @@ func _process(_delta: float) -> bool:
 				continue
 			if seg[i][0].distance_to(seg[j][0]) > 60.0:
 				continue
-			var cp := Geometry2D.get_closest_points_between_segments(seg[i][0], seg[i][1], seg[j][0], seg[j][1])
+			var cp := Geometry2D.get_closest_points_between_segments(
+				seg[i][0], seg[i][1], seg[j][0], seg[j][1]
+			)
 			var d: float = cp[0].distance_to(cp[1])
 			if d < 2.0 * HALF_W:
 				var a: Vehicle = vs[i]
@@ -197,10 +221,33 @@ func _process(_delta: float) -> bool:
 				var b_motion := "m" if b.is_physics_processing() else "p"
 				var key := "%s(%s)/%s(%s)" % [a.model, a_motion, b.model, b_motion]
 				if not pairs.has(key):
-					var rel := Vector2(b.global_position.x - a.global_position.x, b.global_position.z - a.global_position.z)
-					var fa := Vector2(a.global_transform.basis.z.x, a.global_transform.basis.z.z).normalized()
-					print("NEW %s  in %s/%s  along %.1f lat %.1f  len %.1f/%.1f  slots %d/%d  leader %s  path %d/%d" % [key, a.get_parent().name, b.get_parent().name,
-						rel.dot(fa), rel.cross(fa), a.length, b.length, a.slots, b.slots, a.leader == b or b.leader == a, a.path.size(), b.path.size()])
+					var rel := Vector2(
+						b.global_position.x - a.global_position.x,
+						b.global_position.z - a.global_position.z
+					)
+					var fa := (
+						Vector2(a.global_transform.basis.z.x, a.global_transform.basis.z.z)
+						. normalized()
+					)
+					print(
+						(
+							"NEW %s  in %s/%s  along %.1f lat %.1f  len %.1f/%.1f  slots %d/%d  leader %s  path %d/%d"
+							% [
+								key,
+								a.get_parent().name,
+								b.get_parent().name,
+								rel.dot(fa),
+								rel.cross(fa),
+								a.length,
+								b.length,
+								a.slots,
+								b.slots,
+								a.leader == b or b.leader == a,
+								a.path.size(),
+								b.path.size()
+							]
+						)
+					)
 				pairs[key] = pairs.get(key, 0) + 1
 				var a_id := a.get_instance_id()
 				var b_id := b.get_instance_id()

@@ -6,6 +6,7 @@ const CELL := 32.
 var samples := Samples.new()
 var frames := 0
 var candidates := 0
+var towns: Array = []
 var arrivals := 0
 var departures := 0
 
@@ -70,22 +71,33 @@ func _compare(a: Body, b: Body) -> void:
 	if not Samples.surfaces_intersect(a.car, b.car):
 		return
 	var length := samples.record(a.car.get_instance_id(), b.car.get_instance_id())
+	var centre := a.bounds.intersection(b.bounds).get_center()
+	var nearest := ""
+	var distance := INF
+	for town: MapData.Town in towns:
+		var squared := town.town_center.distance_squared_to(centre)
+		if squared < distance:
+			nearest = town.name
+			distance = squared
 	print(
 		"ROAD_HIT|",
 		frames,
 		"|",
-		a.car.model,
+		_identity(a),
 		"|",
-		a.phase,
+		_identity(b),
 		"|",
-		b.car.model,
+		centre,
 		"|",
-		b.phase,
+		length,
 		"|",
-		a.bounds.intersection(b.bounds).get_center(),
-		"|",
-		length
+		nearest
 	)
+
+
+static func _identity(body: Body) -> String:
+	var car := body.car
+	return "%s,%s,%s,%.2f" % [car.model, car.trailer_model, body.phase, car.lane_v]
 
 
 func report(expected: int) -> bool:

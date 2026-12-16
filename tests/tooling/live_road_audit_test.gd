@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_pair_probe()
+	_check_approaches()
 	_check_layers()
 	_check_ground()
 	var port := Terminal.new()
@@ -95,3 +96,13 @@ func _check_ground() -> void:
 	check(ground.height(Vector3(63, 0, 23)) == 5.5, "Use second indexed face")
 	check(not is_finite(ground.height(Vector3(65, 0, 23))), "Missing terrain is unknown")
 	tile.free()
+
+
+func _check_approaches() -> void:
+	const Opening = preload("res://tools/opening_grade_probe.gd")
+	var a := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT])
+	var b := PackedVector3Array([Vector3.ONE, Vector3.UP])
+	var arrivals: Array[PackedVector3Array] = [a, b, a]
+	check(Opening.flagged_paths(arrivals, "2,0,1") == [a, a, b], "Preserve distinct IDs and order")
+	for bad in ["", "1,", "-1", "3", "0,0", "1,2x", "0,3"]:
+		check(Opening.flagged_paths(arrivals, bad).is_empty(), "Reject invalid route set " + bad)
