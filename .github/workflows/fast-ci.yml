@@ -11,6 +11,7 @@ on:
           - traffic
           - fast
           - parity
+          - roads
   schedule:
     # Nightly traffic diagnostics, 2:17 AM Pacific standard time.
     - cron: '17 10 * * *'
@@ -31,8 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && '["all"]' || '["session-ui","simulation-world"]') }}
-    name: ${{ matrix.shard == 'all' && 'Seeded traffic diagnostics' || format('Fast CI · {0}', matrix.shard) }}
+        shard: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && (inputs.suite == 'roads' && '["roads"]' || '["all","roads"]') || '["session-ui","simulation-world"]') }}
+    name: ${{ matrix.shard == 'roads' && 'Live road contacts' || matrix.shard == 'all' && 'Seeded traffic diagnostics' || format('Fast CI · {0}', matrix.shard) }}
     if: ${{ inputs.suite != 'parity' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     # The PR checks reached backdrop shutdown at minute 40 on a slower runner.
@@ -47,7 +48,7 @@ jobs:
       - name: Verify packaged fleet libraries before rebuilding Linux
         run: python3 -B tools/fleet_provenance.py check
       - name: Check changed GDScript and verify failure detection
-        if: matrix.shard != 'session-ui'
+        if: matrix.shard != 'session-ui' && matrix.shard != 'roads'
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -58,14 +59,14 @@ jobs:
           uv run --locked --script tools/check_gdscript.py --base "$BASE"
           bash tests/tooling/test_gdscript_style.sh
       - name: Check region and simulation dependencies
-        if: matrix.shard != 'session-ui'
+        if: matrix.shard != 'session-ui' && matrix.shard != 'roads'
         run: |
           python3 -B tools/layer_dependencies.py
       - name: Verify the test runner
-        if: matrix.shard != 'session-ui'
+        if: matrix.shard != 'session-ui' && matrix.shard != 'roads'
         run: bash tests/tooling/fast_ci_runner_test.sh
       - name: Test the Python tools
-        if: matrix.shard != 'session-ui'
+        if: matrix.shard != 'session-ui' && matrix.shard != 'roads'
         run: python3 -B -m unittest discover -s tests/tooling
       - name: Install Godot 4.7.2
         working-directory: ${{ runner.temp }}
@@ -80,14 +81,28 @@ jobs:
       - name: Build the Linux fleet library
         run: bash tools/build_fleet.sh linux
       - name: Generate a region and step a voyage without imported art
-        if: matrix.shard != 'session-ui'
+        if: matrix.shard != 'session-ui' && matrix.shard != 'roads'
         run: bash tests/tooling/art_free_region_test.sh
       - name: Run game checks
+        if: matrix.shard != 'roads'
         id: game
         env:
           SHARD: ${{ matrix.shard }}
           SUITE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'fast')) && 'traffic' || 'fast' }}
         run: bash tools/fast_ci.sh "$SUITE" "$SHARD"
+      - name: Scan every frame on seven default layouts
+        if: matrix.shard == 'roads'
+        run: |
+          python3 tools/run_ci_phase.py road-import godot --headless --audio-driver Dummy --editor --import > "$RUNNER_TEMP/road-import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/road-import.log"; exit 1; }
+          awk -v phase=road-import -v expected=smoke -f tools/godot_result.awk "$RUNNER_TEMP/road-import.log"
+          bash tools/check_live_contacts.sh "$RUNNER_TEMP/road-contacts"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled() && matrix.shard == 'roads'"
+        with:
+          name: road-contacts
+          path: ${{ runner.temp }}/road-contacts/
+          if-no-files-found: error
+          retention-days: 7
       - name: Compare seven road layouts
         if: "!cancelled() && matrix.shard == 'all'"
         run: bash tools/check_road_layouts.sh "$RUNNER_TEMP/road-layouts.log"
