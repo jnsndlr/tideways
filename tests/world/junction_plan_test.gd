@@ -1,10 +1,12 @@
 extends "res://tests/rule_test_case.gd"
+const Trial = preload("res://scripts/world/street_grade_trial.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 
 
 func _initialize() -> void:
 	_check_grade_trial()
+	_check_pad_diagonals()
 	_check_street_growth()
 	var raw := StreetPlan.new()
 	raw.nodes = PackedVector3Array(
@@ -121,6 +123,7 @@ func _initialize() -> void:
 		check(junction.movements[1].conflicts(junction.movements[2]), "Shared entry conflicts")
 	check(found and compact, "Both reference towns generated")
 	_check_street_mouths()
+	_freight_corner()
 	finish()
 
 
@@ -198,12 +201,19 @@ func _check_street_growth() -> void:
 
 
 func _check_grade_trial() -> void:
-	const Trial = preload("res://scripts/world/street_grade_trial.gd")
 	check(Trial.select(123, {}) == null, "Default streets unchanged")
 	check(Trial.select(7, {"street-grades": ""}) == null, "Other seeds unchanged")
 	check(
 		Trial.select(123, {"street-grades": "", "terminal-pair": ""}) == null, "Do not mix pilots"
 	)
+	var paired := {"street-grades": "", "terminal-pair": "", "probe-paired-grade": ""}
+	check(Trial.select(123, paired) != null, "Explicit Northpoint crossing probe")
+	check(Trial.select(42, paired) == null, "No paired crossing on other seeds")
+	paired["northpoint-plaza"] = ""
+	check(Trial.select(123, paired) == null, "Standalone plaza stays isolated")
+	paired.erase("northpoint-plaza")
+	paired.erase("street-grades")
+	check(Trial.select(123, paired) == null, "The probe cannot enable grading by itself")
 	var town := MapData.Town.new()
 	town.id = 7
 	var plan := StreetPlan.new()
@@ -247,3 +257,49 @@ func _check_grade_trial() -> void:
 	check(caps.has(12) and caps[12] < 0 and not caps.has(13), "Clear pavement but preserve pads")
 	check(terrain.h_grid[12] == 1.0, "No change to terrain used by simulation")
 	crossing.free()
+
+
+func _freight_corner() -> void:
+	const View = preload("res://scripts/world/street_view.gd")
+	for angle in [0., 1.2, PI]:
+		var plan := StreetPlan.new()
+		var feeder := Vector3.RIGHT.rotated(Vector3.UP, angle)
+		var branch := feeder.cross(Vector3.UP)
+		var centre := -feeder * 60.
+		var arms: Array[Vector3] = [feeder, branch, -feeder]
+		var entry := [centre, arms, [], []]
+		for arm in arms:
+			entry[3].append([PackedVector3Array([centre, centre + arm * 60.]), false, 0])
+		var reach := PackedFloat32Array([7., 7., 7.])
+		check(
+			View.freight_turn(plan, entry, reach) == Vector2i(0, 1),
+			"Find the feeder turn after rotation"
+		)
+		check(reach == PackedFloat32Array([17., 20., 7.]), "Extend only the freight corner")
+		entry[3][0][0] = PackedVector3Array([centre, centre + feeder * 40.])
+		check(
+			View.freight_turn(plan, entry, reach) == Vector2i(-1, -1),
+			"Leave unrelated streets alone"
+		)
+
+
+func _check_pad_diagonals() -> void:
+	var trial := Trial.new()
+	var terrain := Terrain.new(123, Terrain.CELL * 2)
+	terrain.h_grid.resize(25)
+	terrain.h_grid.fill(1.0)
+	terrain.pinned.resize(25)
+	terrain.pinned[6] = 1
+	terrain.pinned[8] = 1
+	terrain.h_grid[6] = 3.
+	terrain.h_grid[8] = 3.
+	var caps: Dictionary[int,float] = {12: 0.8}
+	trial.clear_pads(terrain, caps, Rect2i(2, 2, 1, 1))
+	check(
+		trial.pad_diagonals.has(6) and trial.pad_diagonals.has(7),
+		"Protect both diagonal orientations beside a high pad"
+	)
+	check(trial.pad_diagonals.size() == 2, "Leave the other cells alone")
+	check(
+		terrain.h_grid[6] == 3. and terrain.h_grid[12] == 1., "Leave the simulation heights intact"
+	)

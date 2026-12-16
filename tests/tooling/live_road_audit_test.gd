@@ -8,6 +8,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_pair_probe()
+	_check_approaches()
 	_check_layers()
 	_check_ground()
 	var port := Terminal.new()
@@ -38,6 +40,21 @@ func _run() -> void:
 	car.free()
 	port.free()
 	finish()
+
+
+func _check_pair_probe() -> void:
+	var site := "-1713,15,37"
+	var args := PackedStringArray(["--seed=123", "--terminal-pair", "--street-grades"])
+	check(Probe.valid_pair_probe(args, site), "Northpoint inbound crossing")
+	check(not Probe.valid_pair_probe(args, "-1754,16,1529"), "Reject another crossing")
+	for flag in args:
+		var missing := args.duplicate()
+		missing.remove_at(args.find(flag))
+		check(not Probe.valid_pair_probe(missing, site), "Require " + flag)
+	for flag in ["--opening", "--northpoint-plaza", "--controlled"]:
+		var conflict := args.duplicate()
+		conflict.append(flag)
+		check(not Probe.valid_pair_probe(conflict, site), "Reject " + flag)
 
 
 func _check_layers() -> void:
@@ -79,3 +96,13 @@ func _check_ground() -> void:
 	check(ground.height(Vector3(63, 0, 23)) == 5.5, "Use second indexed face")
 	check(not is_finite(ground.height(Vector3(65, 0, 23))), "Missing terrain is unknown")
 	tile.free()
+
+
+func _check_approaches() -> void:
+	const Opening = preload("res://tools/opening_grade_probe.gd")
+	var a := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT])
+	var b := PackedVector3Array([Vector3.ONE, Vector3.UP])
+	var arrivals: Array[PackedVector3Array] = [a, b, a]
+	check(Opening.flagged_paths(arrivals, "2,0,1") == [a, a, b], "Preserve distinct IDs and order")
+	for bad in ["", "1,", "-1", "3", "0,0", "1,2x", "0,3"]:
+		check(Opening.flagged_paths(arrivals, bad).is_empty(), "Reject invalid route set " + bad)

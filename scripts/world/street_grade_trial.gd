@@ -6,16 +6,16 @@ const BLEND_END := 24.0
 var junction: Vector2i
 var centre: Vector3
 var matched := false
+var pad_diagonals: Dictionary[int,bool] = {}
 var _registered := {}
 var _opened: Dictionary[Vector2i, int] = {}
 
 
 static func select(seed_value: int, flags: Dictionary) -> RefCounted:
-	if (
-		not flags.has("street-grades")
-		or flags.has("terminal-pair")
-		or flags.has("northpoint-plaza")
-	):
+	if not flags.has("street-grades") or flags.has("northpoint-plaza"):
+		return null
+	var paired_probe := seed_value == 123 and flags.has("probe-paired-grade")
+	if flags.has("terminal-pair") and not paired_probe:
 		return null
 	# Pair graph IDs with a location so a changed layout cannot select an unrelated street.
 	match seed_value:
@@ -139,5 +139,27 @@ func open_crossings(
 				surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 		var cut := surface.cut_ground(terrain, caps, town.street_plan.nodes[key.y], 12.)
 		if cut.has_area():
+			if town.trial_ticket_curve:
+				clear_pads(terrain, caps, cut)
 			area = area.merge(cut) if area.has_area() else cut
 	return area
+
+
+## A pinned yard can lift the middle of a terrain cell through the kerb.
+## Use the lower diagonal only beside a graded street. Leave all vertices intact.
+func clear_pads(terrain: Terrain, caps: Dictionary[int,float], cut: Rect2i) -> void:
+	if terrain.pinned.is_empty():
+		return
+	var stride := terrain.n + 1
+	for j in range(maxi(0, cut.position.y - 1), mini(terrain.n, cut.end.y)):
+		for i in range(maxi(0, cut.position.x - 1), mini(terrain.n, cut.end.x)):
+			var k := j * stride + i
+			var a := k + (i + j) % 2
+			var b := 2 * k + stride + 1 - a
+			if not ((terrain.pinned[a] and caps.has(b)) or (terrain.pinned[b] and caps.has(a))):
+				continue
+			var c := 2 * k + 1 - a
+			var d := 2 * k + stride + 1 - c
+			var h := terrain.h_grid
+			if caps.get(a, h[a]) + caps.get(b, h[b]) > caps.get(c, h[c]) + caps.get(d, h[d]):
+				pad_diagonals[k] = true

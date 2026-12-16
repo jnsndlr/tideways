@@ -75,3 +75,84 @@ static func ease_join(original: PackedVector3Array, line: PackedVector3Array) ->
 			continue
 		var inside := (a.normalized() + b.normalized()).normalized()
 		line[i] += inside * minf(.8, minf(a.length(), b.length()) * .25)
+
+
+## A right-lane offset can fold across itself inside a single car width.
+## Check the two short links at the splice, leaving other turns alone.
+static func trim_fold(line: PackedVector3Array) -> PackedVector3Array:
+	for i in range(1, line.size() - 3):
+		if line[i].distance_to(line[i + 1]) >= 1. or line[i + 1].distance_to(line[i + 2]) >= 1.:
+			continue
+		var bend := trim(line.slice(i - 1, i + 4))
+		if bend.size() == 3 and bend[0] == line[i - 1] and bend[-1] == line[i + 3]:
+			return line.slice(0, i - 1) + bend + line.slice(i + 4)
+	return line
+
+
+## The waypoints with each corner (the start included) eased into a curve, so the
+## vehicle steers round it instead of pivoting on the spot. The end point is kept.
+static func rounded(
+	position: Vector3, points: PackedVector3Array, radius: float
+) -> PackedVector3Array:
+	var pts := PackedVector3Array([position])
+	for p in points:
+		if p.distance_squared_to(pts[pts.size() - 1]) > 1e-6:
+			pts.append(p)
+	var out := PackedVector3Array()
+	for i in range(1, pts.size()):
+		var p := pts[i]
+		if i == pts.size() - 1:
+			out.append(p)
+			break
+		var a := pts[i - 1] - p
+		var b := pts[i + 1] - p
+		var la := a.length()
+		var lb := b.length()
+		a /= la
+		b /= lb
+		var turn := PI - a.angle_to(b)
+		var r := minf(radius, minf(la, lb) * 0.5)
+		if turn < 0.05 or r < 0.1:
+			out.append(p)
+			continue
+		# A quadratic Bezier from one leg to the other with the corner as its control.
+		var p0 := p + a * r
+		var p2 := p + b * r
+		var n := maxi(2, ceili(turn / (PI / 16.0)))
+		for k in range(n + 1):
+			var t := float(k) / n
+			out.append(p0.lerp(p, t).lerp(p.lerp(p2, t), t))
+	if out.is_empty() and not points.is_empty():
+		out.append(points[points.size() - 1])  # (already there: still arrive)
+	return out
+
+
+## Preserve the driving time of a removed loop using the actual rounded paths.
+static func allowance(
+	original: PackedVector3Array, corrected: PackedVector3Array, car: Vehicle
+) -> float:
+	var radius := maxf(Vehicle.TURN_RADIUS, car.length * .5)
+	var before := rounded(car.position, original, radius)
+	var after := rounded(car.position, corrected, radius)
+	return maxf(0., RoadGeometry.length_of(before) - RoadGeometry.length_of(after)) / car.speed
+
+
+## The lane offset can leave a short backwards link at the end of the apron.
+## Meet the two straight runs once so the usual turn radius spans the corner.
+static func join_exit(lane: PackedVector3Array) -> void:
+	if lane.size() < 4 or lane[1].distance_to(lane[2]) > RoadGeometry.HALF_WIDTH:
+		return
+	var incoming := _xz(lane[1]) - _xz(lane[0])
+	var outgoing := _xz(lane[3]) - _xz(lane[2])
+	if incoming.dot(_xz(lane[2]) - _xz(lane[1])) >= 0.:
+		return
+	var join = Geometry2D.segment_intersects_segment(
+		_xz(lane[0]),
+		_xz(lane[1]),
+		_xz(lane[2]) - outgoing.normalized() * RoadGeometry.HALF_WIDTH,
+		_xz(lane[2])
+	)
+	if join == null or join.distance_to(_xz(lane[1])) > RoadGeometry.HALF_WIDTH:
+		return
+	lane[1] = _at_height(lane[0], lane[1], join)
+	lane.remove_at(2)

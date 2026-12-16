@@ -19,6 +19,7 @@ var count := 0
 var worst := 0.0
 var label := ""
 var uphill := false
+var check_grade := false
 var square: Transform3D
 var observations := 0
 var contacts := 0
@@ -63,10 +64,19 @@ func _initialize() -> void:
 	for arg in args:
 		if arg.begins_with("--buried-in="):
 			buried_site = arg.trim_prefix("--buried-in=")
-			if buried_site.is_empty() or "--controlled" in args or "--terminal-pair" in args:
-				push_error("Inbound terrain checks require a default live site")
+			if buried_site.is_empty() or "--controlled" in args:
+				push_error("Inbound terrain checks require a live site")
 				quit(1)
 				return
+	if "--probe-paired-grade" in args:
+		if not valid_pair_probe(args, buried_site):
+			push_error("Paired grade probe requires the live Northpoint crossing and both pilots")
+			quit(1)
+			return
+	elif not buried_site.is_empty() and "--terminal-pair" in args:
+		push_error("Use --probe-paired-grade for paired inbound terrain checks")
+		quit(1)
+		return
 	var scene := (
 		"res://scenes/main_map.tscn" if "--opening" in args else "res://scenes/sandbox.tscn"
 	)
@@ -74,20 +84,32 @@ func _initialize() -> void:
 	root.add_child(main)
 
 
+static func valid_pair_probe(args: PackedStringArray, site: String) -> bool:
+	return (
+		site == "-1713,15,37"
+		and "--seed=123" in args
+		and "--terminal-pair" in args
+		and "--street-grades" in args
+		and "--opening" not in args
+		and "--northpoint-plaza" not in args
+		and "--controlled" not in args
+	)
+
+
+func _paired_terminals_present() -> bool:
+	var sites: Array[String] = []
+	for town in main.map.terminal_towns():
+		if town.plaza:
+			sites.append(town.name)
+	sites.sort()
+	return main.map.map_seed == 123 and sites == ["Bramble Bay", "Northpoint"]
+
+
 func _process(_delta: float) -> bool:
 	frame += 1
 	if frame == 5:
 		Engine.time_scale = 4.0
-		var key := (
-			"opening" if "--opening" in OS.get_cmdline_user_args() else str(main.map.map_seed)
-		)
-		if not _select(key):
-			push_error("Expected one matching default road site for " + key)
-			quit(1)
-			return true
-		uphill = "--uphill-roads" in OS.get_cmdline_user_args()
-		if uphill and not _index_terminal():
-			push_error("Missing uphill terminal pavement for " + label)
+		if not _select_site():
 			quit(1)
 			return true
 		_index_roads()
@@ -143,12 +165,40 @@ func _process(_delta: float) -> bool:
 				(
 					count == 0
 					or missing_ground > 0
-					or (uphill and (contacts > 0 or observations == 0 or not _supported()))
+					or (uphill and (contacts > 0 or observations == 0))
+					or ((uphill or check_grade) and not _supported())
 				)
 			)
 		)
 		return true
 	return false
+
+
+func _select_site() -> bool:
+	var key := "opening" if "--opening" in OS.get_cmdline_user_args() else str(main.map.map_seed)
+	if not _select(key):
+		push_error("Expected one matching default road site for " + key)
+		return false
+	var args := OS.get_cmdline_user_args()
+	if "--probe-paired-grade" in args and not _paired_terminals_present():
+		push_error("Expected Bramble Bay and Northpoint terminal plans")
+		return false
+	uphill = "--uphill-roads" in args and "--probe-paired-grade" not in args
+	check_grade = "--street-grades" in args
+	if check_grade:
+		var trial = main.builder.grade_trial
+		if (
+			not trial
+			or not trial.matched
+			or buried_site.is_empty()
+			or trial.centre.distance_to(focus) > trial.BLEND_END
+		):
+			push_error("Expected the selected grade pilot at " + label)
+			return false
+	if uphill and not _index_terminal():
+		push_error("Missing uphill terminal pavement for " + label)
+		return false
+	return true
 
 
 func _check_contacts() -> void:

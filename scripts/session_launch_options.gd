@@ -74,11 +74,17 @@ func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) 
 
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
+	if values.has("local-exits"):
+		for town in map.dock_towns():
+			town.trial_local_exits = true
 	if map.map_seed == 123:
 		for town in map.dock_towns():
 			town.trial_exit_bends = (
 				values.has("exit-bends")
-				and town.name in ["Northpoint", "Lumber Bay", "Driftwood", "Bramble Bay"]
+				and (
+					town.name
+					in ["Northpoint", "Lumber Bay", "Driftwood", "Bramble Bay", "Sunset Point"]
+				)
 			)
 			match town.name:
 				"Bramble Bay":
@@ -90,6 +96,7 @@ func prepare_terminal_pilot(map: MapData) -> void:
 						values.has("northpoint-turns") and values.has("terminal-pair")
 					)
 				"Lumber Bay":
+					town.trial_trim_fold = values.has("lumber-merge")
 					town.trial_inbound_merge = values.has("lumber-merge")
 					town.trial_street_entry = town.trial_inbound_merge
 				"Driftwood":
@@ -101,6 +108,21 @@ func prepare_terminal_pilot(map: MapData) -> void:
 					town.trial_inbound_merge = town.trial_street_entry
 				"Tern Island":
 					town.trial_merge = values.has("tern-merge")
+	if map.map_seed == 777 and values.has("madrona-turns"):
+		for town in map.dock_towns():
+			if town.name == "Madrona":
+				town.trial_merge = true
+				town.trial_opposing_gap = true
+				town.trial_bend_following = values.has("madrona-exit")
+				town.trial_trim_fold = town.trial_bend_following
+				town.trial_ticket_curve = values.has("madrona-apron")
+				town.trial_street_entry = true
+	if map.map_seed == 777 and values.has("tern-entry"):
+		for town in map.dock_towns():
+			if town.name == "Tern Island":
+				town.trial_inbound_merge = true
+				town.trial_turn_clearance = true
+				town.trial_street_entry = true
 	if values.has("tern-exit") and map.map_seed == 123:
 		for town in map.dock_towns():
 			if town.name == "Tern Island" and not town.plaza:

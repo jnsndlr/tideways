@@ -21,6 +21,13 @@ def cell(value):
     return ",".join(str(round(v)) for v in position)
 
 
+def sample_counts(pairs):
+    counts = dict(pairs)
+    if len(counts) != len(pairs) or any(type(n) is not int or n < 0 for n in counts.values()):
+        raise ValueError(f"Invalid surface sample counts {pairs}")
+    return counts
+
+
 def read(lines):
     towns, readers, paths, samples, flags = set(), set(), set(), set(), set()
     driveways = set()
@@ -29,6 +36,8 @@ def read(lines):
     for line in lines:
         tag, *fields = line.strip().split("|")
         if tag == "AUDIT COMPLETE":
+            if complete:
+                raise ValueError("Duplicate audit completion")
             complete = True
         elif tag == "DRIVEWAY":
             seed, town, model, edge = fields
@@ -47,7 +56,21 @@ def read(lines):
                     raise ValueError(f"Unexpected topology detail {line}")
                 flags.add((tag, seed, town, edge, cell(location), cell(other[0]) if other else "-"))
         elif tag in {"SQUARE", "READERS"}:
-            (towns if tag == "SQUARE" else readers).add(tuple(fields[:2]))
+            seen = towns if tag == "SQUARE" else readers
+            site = tuple(fields[:2])
+            if site in seen:
+                raise ValueError(f"Duplicate {tag} {site}")
+            seen.add(site)
+            if tag == "READERS":
+                _, _, mode, raw = fields
+                gates = json.loads(raw)
+                if (mode != "service" or not isinstance(gates, list) or not gates
+                        or any(type(v) not in (int, float) or not math.isfinite(v) for v in gates)
+                        or len(set(gates)) != len(gates)):
+                    raise ValueError(f"Invalid READERS {site}")
+            else:
+                _, _, position = fields
+                cell(position)
         elif tag in {"PATH", "REVERSE", "SAMPLES", "SURFACE"}:
             seed, town, mode, direction, index, *detail = fields
             route = (seed, town, mode, direction, int(index))
@@ -57,8 +80,9 @@ def read(lines):
                     raise ValueError(f"Duplicate {tag} {route}")
                 seen.add(route)
             if tag == "SAMPLES":
-                totals = json.loads(detail[1])
-                if int(detail[0]) <= 0 or sum(totals.values()) != int(detail[0]):
+                totals = json.loads(detail[1], object_pairs_hook=sample_counts)
+                if (not isinstance(totals, dict) or int(detail[0]) <= 0
+                        or sum(totals.values()) != int(detail[0])):
                     raise ValueError(f"Empty surface sample {route}")
                 sampled.update((*route, k) for k, n in totals.items() if k != "road" and n)
                 continue
