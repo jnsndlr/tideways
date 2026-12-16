@@ -29,6 +29,7 @@ const SAME_WAY := 0.7
 
 var plaza: RefCounted
 var trial_merge := false
+var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
 
@@ -200,8 +201,9 @@ func _ready() -> void:
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
+	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
-	road_site = site.key if plaza or trial_merge else ""
+	road_site = site.key if plaza or trial_merge or exit_site else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -210,6 +212,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	entering_lot = false
 	_parking_yaw = NAN
 	trial_merge = false
+	exit_site = null
 	plaza = null
 	road_site = ""
 	path = _round_corners(points)
@@ -450,18 +453,10 @@ func _room_ahead() -> float:
 				or not is_nan(o._parking_yaw)
 			):
 				room = minf(room, _parking_room(o))
-		# A long rigid can still sweep the exit even when it isn't the assigned leader.
-		if (
-			trial_merge
-			and o.trial_merge
-			and is_leaving_terminal()
-			and o.is_leaving_terminal()
-			and not trailer
-			and not o.trailer
-			and o.length > TURN_RADIUS * 2.
-			and length < o.length
-		):
-			room = minf(room, _crossing_room(o._g_tail, o._g_front, FOLLOW_WIDTH + 1.))
+		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
+			var width := StreetPriority.exit_width(self, o)
+			if width > 0.:
+				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
 				if not trailer and o.trailer:
