@@ -13,11 +13,13 @@ func _network(inbound_only: bool, entry := false) -> Simulation:
 	region.map.towns[0].trial_inbound_merge = inbound_only
 	region.map.towns[0].trial_street_entry = entry
 	region.map.towns[0].trial_trim_fold = entry
+	region.map.towns[0].trial_turn_clearance = entry
 	return region.start(root)
 
 
 func _run() -> void:
 	_check_entry_scan()
+	_tern_turn_clearance()
 	for fps in [30, 60]:
 		_occupied_entry(fps)
 		_folded_entry(fps)
@@ -106,6 +108,7 @@ func _occupied_entry(fps: int) -> void:
 		for sim in [live, copy]:
 			var pair: Array = sim.traffic.get_children()
 			var waiting: Vehicle = pair[1]
+			check(waiting.trial_turn_clearance, "Rebuild the turn rule on Continue")
 			waiting.advance_service(4. / fps)
 			check(
 				(
@@ -208,3 +211,40 @@ func _folded_entry(fps: int) -> void:
 		check(car.position.x < -4., "Finish the turn once")
 		copy.free()
 	live.free()
+
+
+## At the Tern approach a departing rear corner still needs room while turning.
+## Keeping the swing margin on the straight changed the first sailing.
+func _tern_turn_clearance() -> void:
+	var map := MapData.new()
+	var town := MapData.Town.new()
+	town.has_dock = true
+	town.name = "Tern Island"
+	map.towns.append(town)
+	var launch := SessionLaunchOptions.new(["--tern-entry"])
+	map.map_seed = 123
+	launch.prepare_terminal_pilot(map)
+	check(not town.trial_turn_clearance, "Do not change seed 123")
+	map.map_seed = 777
+	SessionLaunchOptions.new([]).prepare_terminal_pilot(map)
+	check(not town.trial_turn_clearance, "Default roads unchanged")
+	launch.prepare_terminal_pilot(map)
+	check(town.trial_street_entry and town.trial_inbound_merge, "Reserve entry and yield")
+	var sedan := VehicleFactory.from_parts(false, "sedan_exec", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	sedan.approach(town, true)
+	sedan.path = PackedVector3Array([Vector3.BACK * 25., Vector3.BACK * 30., Vector3.BACK * 35.])
+	truck.position = Vector3.BACK * 12.
+	truck.rotation.y = PI * .53
+	var east := truck.basis.z.normalized()
+	truck.path = PackedVector3Array(
+		[truck.position + Vector3.BACK * 9., Vector3.ZERO, Vector3.LEFT]
+	)
+	check(Vehicle.StreetPriority.inbound_room(sedan, truck) == 0., "Wait for the cab to swing")
+	truck.path[0] = truck.position + east * 9.
+	var free := Vehicle.StreetPriority.inbound_room(sedan, truck)
+	check(free > 0. and free < 5., "Release the extra margin but respect the truck body")
+	sedan.approach(town)
+	check(not sedan.trial_turn_clearance, "No change to departures")
+	sedan.free()
+	truck.free()
