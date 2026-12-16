@@ -3,6 +3,7 @@ extends SceneTree
 ## layout and seed with actual schedules, including newly opened docks.
 const Layouts = preload("res://tests/support/plaza_layouts.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
+const Drives = preload("res://scripts/sim/terminal_drives.gd")
 const Choice = preload("res://scripts/sim/plaza_attendant.gd")
 const Canopy = preload("res://tests/support/plaza_headroom.gd")
 const Apron = preload("res://scripts/sim/terminal_apron.gd")
@@ -22,6 +23,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	root.add_child(frame)
+	_check_coverage_control()
 	# The far end rises above the obstruction, but only the low end passes below it.
 	var tilt := Transform3D(Basis(Vector3.RIGHT, -PI / 6), Vector3.ZERO)
 	var tilted := AABB(Vector3.ZERO, Vector3(2, 2, 8))
@@ -74,11 +76,11 @@ func run() -> void:
 		await process_frame
 	frame.free()
 	print("SWEEPS ", runs, " failures ", failed, " rear ", rear)
-	var covered := sites == 173 if full else runs == 2080
+	var covered := sites == 173 and runs == 15800 if full else sites == 11 and runs == 2080
 	print("Overhead samples ", canopy.samples, " minimum ", canopy.minimum, " ", canopy.closest)
 	print("Outbound sweeps ", exits)
 	var passed := (
-		exits == (14560 if full else 2080)
+		exits == (14720 if full else 2080)
 		and is_finite(canopy.minimum)
 		and canopy.minimum > 0
 		and failed == 0
@@ -121,6 +123,38 @@ func _sweep_site(town: MapData.Town, label: String, dests: Array[int]) -> void:
 	term.free()
 
 
+## Counting sweeps alone misses a duplicated reader replacing another turn.
+func _coverage_error(plan: Plan, turns: Array[Plan.Movement], square: bool) -> String:
+	var arms := plan.setbacks.keys()
+	if square:
+		arms.append(-1)
+	var expected := {}
+	for arm in arms:
+		for booth in range(Plan.EXIT, plan.gates.size()):
+			expected[Vector2i(arm, booth)] = true
+	for turn in turns:
+		var pair := Vector2i(turn.street, turn.booth)
+		if turn.line.size() < 2 or not expected.erase(pair):
+			return "Invalid or duplicate arm/booth %s" % pair
+	if not expected.is_empty():
+		return "Missing arm/booth %s" % [expected.keys()]
+	return ""
+
+
+func _check_coverage_control() -> void:
+	var plan := Plan.new()
+	plan.setbacks[4] = Plan.SETBACK
+	var line := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT])
+	for booth in range(Plan.EXIT, plan.gates.size()):
+		plan.movements.append(Plan.Movement.new(4, booth, line))
+	if not _coverage_error(plan, plan.movements, false).is_empty():
+		failed += 1
+	plan.movements[0] = plan.movements[1]
+	if _coverage_error(plan, plan.movements, false).is_empty():
+		push_error("A duplicate arrival replaced an exit")
+		failed += 1
+
+
 func audit(term: Terminal, key: String) -> void:
 	var groups := term.lanes.values()
 	var plan := Plan.new()
@@ -133,6 +167,20 @@ func audit(term: Terminal, key: String) -> void:
 		print("MISSING ", key, " ", term.town.name, " ", plan.gates, " ", groups.size())
 		failed += 1
 		return
+	var turns: Array[Plan.Movement] = plan.movements.duplicate()
+	var square := plan.square_only
+	# A planned street may exist before the first frontage opens.
+	if not square:
+		for source in Drives.branches_for(term.town):
+			if source.size() == 1:
+				square = true
+				turns.append_array(plan.turns(source))
+				break
+	var problem := _coverage_error(plan, turns, square)
+	if not problem.is_empty():
+		push_error("%s/%s: %s" % [key, term.town.name, problem])
+		failed += 1
+		return
 	if not canopy.prepare(term.town, plan):
 		push_error("Missing or misplaced overhead signs at " + key + "/" + term.town.name)
 		failed += 1
@@ -141,7 +189,7 @@ func audit(term: Terminal, key: String) -> void:
 	term.town.plaza = plan
 	var start := runs
 	var misses := failed
-	for m in plan.movements:
+	for m in turns:
 		if m.booth == Plan.EXIT:
 			_sweep_exit(term, plan, m, key)
 			continue
@@ -178,7 +226,7 @@ func audit(term: Terminal, key: String) -> void:
 				path = plan.place_square_arrival(path, car.length, car.center_offset)
 				car.position = path[0]
 				car.straighten()
-				if plan.square_only:
+				if m.street == -1:
 					rear = minf(rear, (plan.square_frame * car.tail_position()).z)
 				var before := canopy.samples
 				car.drive(path)
