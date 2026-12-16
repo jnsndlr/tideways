@@ -34,6 +34,7 @@ func run() -> void:
 		check_grade_break(crossfall)
 	check_single_contact()
 	check_surface_exit()
+	check_deck_parking()
 	print("Grounding cases ", cases, " worst wheel error ", worst)
 	check(worst < .04, "Wheel contacts stay within four centimetres on constant grades")
 	finish()
@@ -291,3 +292,28 @@ func check_parts(tow: MeshInstance3D, original: Mesh) -> void:
 		indices == PackedInt32Array(range(source[Mesh.ARRAY_VERTEX].size())),
 		"Split once per vertex"
 	)
+
+
+## A slot near the ramp leaves little distance to settle before the car stops.
+func check_deck_parking() -> void:
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 1)
+	var restored := VehicleFactory.from_parts(false, "sedan_compact", 1)
+	root.add_child(car)
+	root.add_child(restored)
+	var slot := Transform3D(Basis.IDENTITY, Vector3(0, 2, 15))
+	car.drive(PackedVector3Array([Vector3(0, 2, 10), slot.origin]))
+	var body := car.get_child(0) as Node3D
+	var tipped := false
+	for tick in 300:
+		car.advance_service(1.0 / 30)
+		tipped = tipped or absf(body.rotation.x) > .1
+		if car.path.is_empty():
+			break
+	check(tipped and car.path.is_empty(), "Drive up the ramp and reach the slot")
+	car.park_on_deck(slot)
+	restored.park_on_deck(slot)
+	var fresh := restored.get_child(0) as Node3D
+	check(body.transform.is_equal_approx(fresh.transform), "Park level before and after Continue")
+	check(is_zero_approx(car.drive_motion().body_pitch), "Leave no ramp pitch for unloading")
+	car.free()
+	restored.free()
