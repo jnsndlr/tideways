@@ -609,3 +609,37 @@ echo "$logs"
 For a changed passenger count, compare the queues and track unmatched
 walk-ons by origin, destination, appearance and arrival time into the next
 boarding cycle. A noon snapshot alone cannot distinguish delays from losses.
+
+## Check quiet authored approaches
+
+When no live vehicles reach a flagged site, run a controlled pass on the
+imported project. This drives one compact sedan per flagged inbound route
+without opening a terminal or creating company demand.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/opening_grade_probe.gd -- --opening
+```
+
+The probe selects only default inbound terrain rows from the opening
+fixture. Nearby rows can have distinct route IDs. Each CONTROL_ENTRY reports
+layout, town, coordinates, paths requested, vehicles sampled, patches over
+road, missing road samples and the largest signed tyre error in metres.
+The run requires every selected drive to finish, visit the seven-metre
+sample area and have terrain coverage. Success describes coverage only.
+Check LAYERS for overlapping pavement and soil above the top road.
+
+Baseline on a78c7242, Godot 4.7.2, 48 drives. Counts are tyre samples,
+so repeated observations of the same turn are included.
+
+| Site (X, Z) | Drives | Over road | Missing road | Soil over 5 cm | Peak soil (cm) | Peak tyre error (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Driftwood (−1053, 979) | 9 | 336 | 0 | 180 | 86 | −8 |
+| Port Two Tree (1331, −1322) | 3 | 120 | 0 | 30 | 22 | −44 |
+| Port Two Tree (1332, −1322) | 9 | 288 | 0 | 66 | 25 | −66 |
+| Squak Harbor (−1580, −938) | 18 | 576 | 0 | 108 | 8 | +58 |
+| Squak Harbor (−1738, −1010) | 6 | 102 | 90 | 36 | 9 | +41 |
+| Wingtip Point (−2387, −184) | 3 | 120 | 0 | 12 | 30 | −42 |
+
+Only the second Squak Harbor site had layered samples (60, up to 25 cm
+apart). Check the turn against the street edges before cutting terrain.
+Removing soil alone cannot support tyres beyond the pavement.
