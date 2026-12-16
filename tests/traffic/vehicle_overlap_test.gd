@@ -4,6 +4,7 @@ extends SceneTree
 ## line for each model pair, consecutive contacts for actual vehicles, and any vehicle
 ## held still for 150 checks. Add --mesh-contacts to probe rendered surfaces.
 ## With --seed=123 use --junction-windows for selected intervals or --junction-all for all frames.
+## Add --junction-sweep --interpolated-contacts to sample moving meshes inside each interval.
 ## Add --road-scan to report every-frame contacts outside and inside terminal approaches.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --deck-contacts to check moving vehicles against parked bodies on every service tick.
@@ -58,12 +59,14 @@ func _initialize() -> void:
 		windows = Windows.new(max_frames if continuous else 0)
 		if "--terminal-pair" in OS.get_cmdline_user_args():
 			lumber = Windows.new(Windows.LUMBER_END, Windows.LUMBER_START, Windows.LUMBER)
-	if "--junction-sweep" in OS.get_cmdline_user_args():
+	var interpolate := "--interpolated-contacts" in OS.get_cmdline_user_args()
+	if interpolate or "--junction-sweep" in OS.get_cmdline_user_args():
 		if not windows:
 			push_error("Choose junction windows or all frames for sweeps")
 			quit(1)
 			return
 		windows.sweep = Windows.Sweep.new()
+		windows.sweep.check_meshes = interpolate
 	var scene := load("res://scenes/sandbox.tscn") as PackedScene
 	if scene == null:
 		push_error("Could not load the traffic sandbox.")
@@ -258,6 +261,10 @@ func _junctions_clear(paired: bool) -> bool:
 		if not windows.sweep_covered():
 			push_error("Incomplete swept coverage")
 			return false
+		if windows.sweep and windows.sweep.check_meshes:
+			print("Interpolated part contacts ", windows.sweep.contacts)
+			if windows.sweep.contacts > 0:
+				return false
 		if paired and windows.observations > 0:
 			push_error("Expected clear paired terminal junctions")
 			return false

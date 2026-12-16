@@ -122,6 +122,7 @@ func _check_full_run(first: Vehicle, second: Vehicle) -> void:
 func _check_sweep(first: Vehicle, second: Vehicle) -> void:
 	var scan := Windows.new()
 	scan.sweep = Windows.Sweep.new()
+	scan.sweep.check_meshes = true
 	var cars: Array[Vehicle] = [first, second]
 	var a := first.get_child(0) as MeshInstance3D
 	var b := second.get_child(0) as MeshInstance3D
@@ -137,6 +138,7 @@ func _check_sweep(first: Vehicle, second: Vehicle) -> void:
 	scan.inspect(391, cars)
 	check(scan.observations == 0, "Both frame endpoints are clear")
 	check(scan.sweep.candidates == 1, "Catch a between-frame crossing away from the midpoint")
+	check(scan.sweep.contacts == 1, "Confirm the crossing on the moving meshes")
 	a.position.x = -4
 	scan.inspect(1480, cars)
 	check(scan.sweep.intervals == 1, "Never sweep across unrelated windows")
@@ -144,12 +146,15 @@ func _check_sweep(first: Vehicle, second: Vehicle) -> void:
 	b.position.y = 4
 	scan.inspect(1481, cars)
 	check(scan.sweep.candidates == 1, "Clear the crossing when one car climbs above the other")
-	var bar := AABB(Vector3(-.2, -.2, -5), Vector3(.4, .4, 10))
+	check(scan.sweep.contacts == 1, "No extra contact above the road")
+	var bar := BoxMesh.new()
+	bar.size = Vector3(.4, .4, 10)
 	var left := Transform3D(Basis(Vector3.UP, -1.0), Vector3.ZERO)
 	var right := Transform3D(Basis(Vector3.UP, 1.0), Vector3.ZERO)
 	var pivot := Windows.Sweep.Motion.new(left, right, bar)
 	var post := Transform3D(Basis.IDENTITY, Vector3(0, 0, 4))
-	var bounds := AABB(-Vector3.ONE * .25, Vector3.ONE * .5)
+	var bounds := BoxMesh.new()
+	bounds.size = Vector3.ONE * .5
 	var fixed := Windows.Sweep.Motion.new(post, post, bounds)
 	check(Windows.Sweep.gap(pivot, fixed) < 0, "Rotating trailer sweeps across a stationary post")
 	var parallel := Windows.Sweep.Motion.new(left, left, bar)

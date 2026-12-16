@@ -254,7 +254,10 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 	var room := Street.tail_room(
 		nose, Vector3.FORWARD, box, front, front - heading * box.length, heading
 	)
-	check(is_equal_approx(room, 12. - RoadGeometry.HALF_WIDTH), "hold before truck tail")
+	check(
+		is_equal_approx(room, 12. - RoadGeometry.HALF_WIDTH - Vehicle.FOLLOW_GAP),
+		"Leave room for the rotating box truck"
+	)
 	check(
 		is_inf(
 			Street.tail_room(
@@ -279,7 +282,23 @@ func _check_priority(town: MapData.Town, center: Vector3) -> void:
 	var back := front_edge - Vector3.RIGHT * pickup.length
 	var allowed := Street.tail_room(entry, direction, pickup, front_edge, back, Vector3.RIGHT, 6.)
 	check(allowed < 1., "Short arrival waits before an oblique crossing")
-	var clear := center + Vector3(9, 0, 2)
+	var just_past := center + Vector3(8, 0, 2)
+	check(
+		is_equal_approx(
+			Street.tail_room(
+				entry,
+				direction,
+				pickup,
+				just_past + Vector3.RIGHT * pickup.length,
+				just_past,
+				Vector3.RIGHT,
+				6.
+			),
+			allowed
+		),
+		"Keep the near edge clear while the pickup rear is still within the gap"
+	)
+	var clear := center + Vector3(10, 0, 2)
 	check(
 		is_inf(
 			Street.tail_room(

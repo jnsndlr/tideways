@@ -133,3 +133,11 @@ static func opposing_turn(
 ## vehicle has cleared the turn or committed to its holding lane.
 static func turning_in(front: Vector3, tail: Vector3, remaining: int) -> bool:
 	return remaining > 1 and tail.z < 2. and Vector2(front.x, front.z).length() < RADIUS - EPSILON
+
+
+## A long rigid truck may traverse the whole reader bend in a single tick.
+## Its average heading keeps the rear from snapping across the adjacent lane.
+static func reader_heading(car: Vehicle, start: Vector3, tangent: Vector3) -> Vector3:
+	if not car.plaza.trial_bend_following or car.trailer or car.length <= Vehicle.TURN_RADIUS * 2:
+		return tangent
+	return tangent if car.position.is_equal_approx(start) else car.position - start

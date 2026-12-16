@@ -10,6 +10,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	_check_reader_trailer()
+	_check_reader_swing()
 	_check_queue(false)
 	_check_queue(true)
 	for reverse in [false, true]:
@@ -441,4 +442,65 @@ func _check_reader_trailer() -> void:
 		rig.advance_service(4.0 / 30)
 		suv.advance_service(4.0 / 30)
 	check(suv.position.x > 12, "Release after the trailer clears")
+	frame.free()
+
+
+## Northpoint 4340. The long truck turns away, sweeping its tail across
+## the next reader before the compact sedan starts its opposite turn.
+func _check_reader_swing() -> void:
+	var site := MapData.Town.new()
+	site.plaza = Plan.new()
+	site.plaza.trial_bend_following = true
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	for v: Vehicle in [truck, car]:
+		frame.add_child(v)
+		v.road_traffic = traffic
+		v.position = (
+			Vector3(-2013.75, 3.6, 302.11) if v == truck else Vector3(-2019.39, 3.6, 296.47)
+		)
+		v.rotation.y = -.00086 if v == truck else -.06711
+		var path := PackedVector3Array(
+			(
+				[
+					Vector3(-2013.746, 3.6, 302.243),
+					Vector3(-2013.707, 3.6, 302.4951),
+					Vector3(-2013.628, 3.6, 302.7157),
+					Vector3(-2013.51, 3.6, 302.9049),
+					Vector3(-2013.352, 3.6, 303.0627),
+					Vector3(-2013.155, 3.6, 303.1889),
+					Vector3(-2012.918, 3.6, 303.2837),
+					Vector3(-2012.641, 3.6, 303.347),
+					Vector3(-1988.096, 3.6, 307.2914)
+				]
+				if v == truck
+				else [
+					Vector3(-2019.652, 3.6, 300.3597),
+					Vector3(-2021.007, 3.6, 302.8738),
+					Vector3(-2034.192, 3.6, 304.1933)
+				]
+			)
+		)
+		v.drive(path.duplicate())
+		v.path = path
+		v.approach(site)
+		v.entering_lot = true
+	var scan := preload("res://tests/traffic/junction_windows.gd").new(30)
+	scan.sweep = scan.Sweep.new()
+	scan.sweep.check_meshes = true
+	var cars: Array[Vehicle] = [car, truck]
+	scan.inspect(1, cars)
+	for tick in range(2, 30):
+		for v in cars:
+			if not v.path.is_empty():
+				v.advance_service(4. / 30.)
+		scan.inspect(tick, cars)
+	check(
+		scan.sweep.pairs > 0 and scan.sweep.contacts == 0 and scan.observations == 0,
+		"Leave space for the swinging rear"
+	)
+	check(truck.path.is_empty() and car.path.is_empty(), "Both reader turns finish")
 	frame.free()

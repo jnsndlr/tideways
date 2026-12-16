@@ -2,7 +2,11 @@ extends RefCounted
 ## Conservative clearance between moving mesh boxes. Interpolate each part's
 ## translation and shortest rotation independently, at constant scale. A separating
 ## projection at the midpoint must outlast both parts' possible travel.
+const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+const SUBDIVISIONS := 64
 const TOLERANCE := .02
+var contacts := 0
+var check_meshes := false
 var intervals := 0
 var pairs := 0
 var candidates := 0
@@ -13,23 +17,37 @@ var _previous := {}
 class Motion:
 	var start: Transform3D
 	var end: Transform3D
+	var mesh: Mesh
 	var box: AABB
 	var travel: float
 
-	func _init(from: Transform3D, to: Transform3D, bounds: AABB) -> void:
+	func _init(from: Transform3D, to: Transform3D, shape: Mesh) -> void:
 		start = from
 		end = to
-		box = bounds
+		mesh = shape
+		box = mesh.get_aabb()
 		var rotation := (
 			from.basis.get_rotation_quaternion().inverse() * to.basis.get_rotation_quaternion()
 		)
 		var angle := (
 			2.0 * atan2(Vector3(rotation.x, rotation.y, rotation.z).length(), absf(rotation.w))
 		)
-		var radius := (bounds.get_center().abs() + bounds.size * .5).length()
+		var radius := (box.get_center().abs() + box.size * .5).length()
 		travel = (
 			from.origin.distance_to(to.origin) + angle * radius * from.basis.get_scale().length()
 		)
+
+
+## Frame boundaries are checked by JunctionWindows. Only sample the interior
+## when the moving boxes could not be separated for the whole interval.
+static func first_contact(a: Motion, b: Motion) -> int:
+	for i in range(1, SUBDIVISIONS):
+		var fraction := float(i) / SUBDIVISIONS
+		var left := a.start.interpolate_with(a.end, fraction)
+		var right := b.start.interpolate_with(b.end, fraction)
+		if Samples.meshes_intersect(a.mesh, right.affine_inverse() * left, b.mesh):
+			return i
+	return 0
 
 
 static func gap(a: Motion, b: Motion, time := .5, span := .5) -> float:
@@ -65,7 +83,7 @@ func inspect(frame: int, cars: Array[Vehicle], site: Callable, state: Callable) 
 			var id := part.get_instance_id()
 			next[id] = part.global_transform
 			if consecutive and _previous.has(id):
-				parts.append(Motion.new(_previous[id], next[id], part.get_aabb()))
+				parts.append(Motion.new(_previous[id], next[id], part.mesh))
 		if not parts.is_empty():
 			motions[car] = parts
 	_previous = next
@@ -79,7 +97,24 @@ func inspect(frame: int, cars: Array[Vehicle], site: Callable, state: Callable) 
 			for left: Motion in motions[a]:
 				for right: Motion in motions[b]:
 					pairs += 1
-					minimum = minf(minimum, gap(left, right))
+					var clearance := gap(left, right)
+					minimum = minf(minimum, clearance)
+					if check_meshes and clearance <= 0:
+						var hit := first_contact(left, right)
+						if hit:
+							contacts += 1
+							print(
+								"INTERPOLATED|",
+								frame,
+								"|",
+								hit,
+								"/",
+								SUBDIVISIONS,
+								"|",
+								a.model,
+								"|",
+								b.model
+							)
 			if minimum <= 0:
 				candidates += 1
 				var center := (a.global_position + b.global_position) * .5
