@@ -290,12 +290,7 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 			var path: PackedVector3Array = rigid.get(i, paths[i])
 			var trimmed := StreetTurn.trim(path)
 			if town.trial_exit_fold and not town.road_main_a.is_empty():
-				# Shift long bodies up to 84 cm right, tapering back to
-				# the original lane at the square. Keep both endpoints.
-				var offset := StreetTurn.keep_right(trimmed)
-				for j in range(1, trimmed.size() - 1):
-					var reach := trimmed[j].distance_to(town.road_main_a[-1])
-					trimmed[j] += (offset[j] - trimmed[j]) * .35 * smoothstep(16., 32., reach)
+				StreetTurn.allow_truck_swing(trimmed, town.road_main_a[-1])
 			if trimmed != path:
 				_truck_turns[i] = trimmed
 

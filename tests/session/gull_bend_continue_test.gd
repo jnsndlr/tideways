@@ -18,6 +18,8 @@ func network() -> Simulation:
 
 
 func run() -> void:
+	_check_swing()
+	_check_yield()
 	for reverse in [false, true]:
 		for fps in [30, 60]:
 			replay(reverse, fps)
@@ -95,3 +97,54 @@ func advance(pair: Array, reverse: bool, dt: float) -> void:
 	for i in [1, 0] if reverse else [0, 1]:
 		pair[i].advance_service(dt)
 		check(not Contacts.surfaces_intersect(pair[0], pair[1]), "Both drivers remain clear")
+
+
+func _check_swing() -> void:
+	const Turn = preload("res://scripts/sim/street_turn.gd")
+	var path := PackedVector3Array(
+		[
+			Vector3(90, 0, -50),
+			Vector3(40, 0, -50),
+			Vector3(8, 0, -50),
+			Vector3(0, 0, -50),
+			Vector3(0, 0, -49),
+			Vector3(0, 0, -48),
+			Vector3(0, 0, -20),
+			Vector3.ZERO
+		]
+	)
+	var original := path.duplicate()
+	var right := Turn.keep_right(original)
+	Turn.allow_truck_swing(path, Vector3.ZERO)
+	check(path[0] == original[0] and path[-1] == original[-1], "Keep both ends of the truck route")
+	check(path[1].is_equal_approx(original[1].lerp(right[1], .35)), "Leave the uphill block alone")
+	check(path[3].distance_to(original[3].lerp(right[3], .35)) > .2, "Ease the sharp inside turn")
+	check(
+		path[6].is_equal_approx(original[6].lerp(right[6], .35 * smoothstep(16., 32., 20.))),
+		"Preserve the taper to the square"
+	)
+
+
+func _check_yield() -> void:
+	const Priority = preload("res://scripts/sim/street_priority.gd")
+	var car := VehicleFactory.from_parts(false, "suv_nineties", 0)
+	var sedan := VehicleFactory.from_parts(false, "sedan_luxury", 0)
+	var site := MapData.Town.new()
+	site.street_plan = StreetPlan.new()
+	site.street_plan.nodes = PackedVector3Array([Vector3.ZERO])
+	site.trial_inbound_merge = true
+	car.exit_site = site
+	car.position = Vector3(-8, 0, 0)
+	car.path = PackedVector3Array([Vector3(8, 0, 0)])
+	sedan.position = Vector3(0, 0, -17)
+	sedan.path = PackedVector3Array([Vector3(0, 0, 8)])
+	check(is_inf(Priority.crossing_room(car, sedan)), "Ordinary crossing keeps existing order")
+	site.trial_exit_fold = true
+	check(
+		is_zero_approx(Priority.crossing_room(car, sedan)),
+		"Wait outside the opposing sedan's sweep"
+	)
+	sedan.position = Vector3(0, 0, 6)
+	check(is_inf(Priority.crossing_room(car, sedan)), "Release after the sedan clears")
+	car.free()
+	sedan.free()

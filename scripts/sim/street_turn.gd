@@ -19,6 +19,35 @@ static func keep_right(pts: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
+## On the folded approach shift long bodies up to 84 cm right, tapering
+## back to the reader alignment at the square. Ease the first bend only.
+static func allow_truck_swing(line: PackedVector3Array, square: Vector3) -> void:
+	const TAPER_END := 32.
+	var offset := keep_right(line)
+	for i in range(1, line.size() - 1):
+		var reach := line[i].distance_to(square)
+		line[i] += (offset[i] - line[i]) * .35 * smoothstep(16., TAPER_END, reach)
+	var source := line.duplicate()
+	for i in range(1, source.size() - 1):
+		var reach := source[i].distance_to(square)
+		if reach <= TAPER_END or reach >= StreetPlan.BLOCK_DEEP:
+			continue
+		var before := _turn_sample(source, i, -1)
+		var after := _turn_sample(source, i, 1)
+		var middle := before.lerp(after, .5)
+		# Ease the pivot without pushing the inside rear wheel off the gravel.
+		var curve := smoothstep(0., 2., source[i].distance_to(middle))
+		line[i] = source[i].lerp(middle, .23) - (offset[i] - source[i]) * .22 * curve
+
+
+## Dense waypoints around a splice need the same steering distance as a long street.
+static func _turn_sample(line: PackedVector3Array, i: int, direction: int) -> Vector3:
+	var j := i + direction
+	while j > 0 and j < line.size() - 1 and line[i].distance_to(line[j]) < Vehicle.TURN_RADIUS:
+		j += direction
+	return line[i].move_toward(line[j], Vehicle.TURN_RADIUS)
+
+
 static func trim(path: PackedVector3Array) -> PackedVector3Array:
 	var result := PackedVector3Array()
 	for point in path:

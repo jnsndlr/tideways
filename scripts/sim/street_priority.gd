@@ -447,8 +447,14 @@ static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 				var here := travelled + start.distance_to(near[0])
 				var there := distance + from.distance_to(near[1])
 				var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_GAP
+				# Leave the width of the opposing car free while our rear swings across.
+				var folded := car.exit_site.trial_exit_fold
+				if folded:
+					gap += Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
 				if here > car.length * .5 and there <= here + gap:
 					var stop := car.length * .5 + Vehicle.FOLLOW_GAP + Vehicle.FOLLOW_WIDTH
+					if folded:
+						stop += Vehicle.FOLLOW_GAP
 					return maxf(0., here - stop)
 				return INF
 			distance += from.distance_to(to)
