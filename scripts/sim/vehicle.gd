@@ -450,10 +450,7 @@ func _room_ahead() -> float:
 			# The cab can still be approaching its reader while its trailer
 			# spans the final leg from a neighbouring compact booth.
 			if plaza.compact and path.size() == 1 and not trailer and o.entering_lot:
-				var hitch := o.global_transform * o._hitch
-				var size: Vector3 = VehicleData.VARIANTS[o.trailer_model].size
-				var width := FOLLOW_WIDTH + o.scale.x * size.x * .5
-				room = minf(room, _crossing_room(o._g_tail, hitch, width))
+				room = minf(room, _trailer_clearance(o))
 		if (
 			plaza
 			and plaza.compact
@@ -563,9 +560,7 @@ func _turning_trailer_room(other: Vehicle) -> float:
 		return INF
 	if absf(nose.x) > plaza.SETBACK + FOLLOW_GAP or nose.z < -plaza.SETBACK:
 		return INF
-	var size: Vector3 = VehicleData.VARIANTS[other.trailer_model].size
-	var width := FOLLOW_WIDTH + size.x * other.scale.x * .5
-	return _crossing_room(other._g_tail, other.global_transform * other._hitch, width)
+	return _trailer_clearance(other)
 
 
 ## Only a rigid follower on the straight reserves room for a returning nose.
