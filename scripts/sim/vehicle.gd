@@ -223,7 +223,8 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
 	_queue_following = inbound and site.trial_queue_following
-	road_site = site.key if plaza or trial_merge or exit_site or _exit_guard else ""
+	var guarded := _exit_guard or site.trial_signal
+	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -903,7 +904,7 @@ func defer_entry(seconds: float) -> void:
 func _waiting_in_queue() -> bool:
 	if plaza:
 		return plaza.compact and (is_leaving_terminal() or entering_lot)
-	if not entering_lot or path.size() == 1:
+	if not entering_lot or path.size() == 1 or road_traffic.held_at_signal(road_site):
 		return entering_lot
 	var queued := road_traffic.booth_aisle.has_request(get_instance_id())
 	if not queued and not _queue_following:
@@ -923,10 +924,7 @@ func advance_service(delta: float) -> void:
 	# Even a stationary step can claim an aisle or reset the queue timer.
 	if delta <= 0.0:
 		return
-	# At Real time, drive in metres per wall second without the map speed-up.
-	# Apply the same interval to steering, following and the start of a drive.
-	if is_equal_approx(Engine.time_scale, Units.REAL_TIME_SCALE):
-		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
+	delta = RoadTraffic.driving_interval(delta)
 	if delay > 0.0:
 		delay -= delta
 		if delay >= 0. or not _timed_turn:
@@ -949,6 +947,8 @@ func advance_service(delta: float) -> void:
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
+	if _queue_following:
+		step = road_traffic.approach_step(road_site, _g_front, step)
 	step = _booth_aisle_step(step)
 	if plaza and (is_leaving_terminal() or (entering_lot and (trailer or plaza.compact))):
 		step = _plaza_step(step)

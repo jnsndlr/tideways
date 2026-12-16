@@ -307,7 +307,7 @@ func start_arrival(
 	var wait := (
 		town.trial_street_entry
 		and path.size() > 1
-		and not car.road_traffic.entry_clear(car, path[0], path[1])
+		and not car.road_traffic.entry_clear(car, path[0], path[1], town.key)
 	)
 	var route := path
 	var delay := 0.
