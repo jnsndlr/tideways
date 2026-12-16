@@ -60,6 +60,36 @@ var _requests: Dictionary[int, Request] = {}
 var _next := 0
 
 
+## Limit a rigid vehicle's last approach to the aisle it is reserving.
+func entry_step(car: Vehicle, step: float, queued: bool) -> float:
+	var turn := car.path[-2] if car.path.size() > 1 else car.position
+	var to_gate := (
+		car.position.distance_to(turn)
+		- car.length * 0.5
+		- car.center_offset
+		- Vehicle.FOLLOW_WIDTH
+		- Vehicle.FOLLOW_GAP
+	)
+	if to_gate > step:
+		return step
+	var frame := car.get_parent_node_3d()
+	var allowed := allows(
+		car.get_instance_id(),
+		frame.to_global(turn),
+		frame.to_global(car.path[-1]),
+		(
+			car.length * .5 + car.center_offset + Vehicle.FOLLOW_GAP
+			if queued and car.path.size() > 1
+			else 0.
+		)
+	)
+	# A vehicle already inside must clear the aisle. Allow a centimetre of
+	# roundoff when a waiting car stops on the line at world coordinates.
+	if allowed or to_gate < -0.01:
+		return step
+	return minf(step, maxf(0.0, to_gate))
+
+
 func allows(car: int, turn: Vector3, destination: Vector3, clearance := 0.) -> bool:
 	if not _requests.has(car):
 		_requests[car] = Request.new(_next, turn, destination)
