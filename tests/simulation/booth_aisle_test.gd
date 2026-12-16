@@ -29,7 +29,8 @@ func _run() -> void:
 	_check_lumber_trailer()
 	_check_committed_crossover()
 	_check_short_reader_curve()
-	_check_second_reader()
+	_check_second_reader(false)
+	_check_second_reader(true)
 	_check_hitch_swing()
 	_check_long_exit()
 	_check_straightening_exit()
@@ -777,7 +778,7 @@ func _check_short_reader_curve() -> void:
 
 
 ## Frame 1347. The front of a long box truck reaches the exit from the second reader.
-func _check_second_reader() -> void:
+func _check_second_reader(sedan: bool) -> void:
 	for rate in [30, 60]:
 		for reverse in [false, true]:
 			var traffic := RoadTraffic.new()
@@ -785,12 +786,14 @@ func _check_second_reader() -> void:
 			town.trial_queue_following = true
 			town.dock_dir = Vector3.BACK
 			var box := VehicleFactory.from_parts(true, "truck_box", 0)
-			var reefer := VehicleFactory.from_parts(true, "truck_reefer", 0)
-			var cars := [box, reefer] if reverse else [reefer, box]
+			var outbound := VehicleFactory.from_parts(
+				not sedan, "sedan_nineties" if sedan else "truck_reefer", 0
+			)
+			var cars := [box, outbound] if reverse else [outbound, box]
 			for car in cars:
 				car.road_traffic = traffic
 				lot.add_child(car)
-			box.position = Vector3(-8.4, 0, -81.045)
+			box.position = Vector3(-8.4, 0, -78.496 if sedan else -81.045)
 			box.rotation.y = 0.
 			box.drive(PackedVector3Array([Vector3(15.9, 0, -73.2)]))
 			box.path = PackedVector3Array(
@@ -802,24 +805,38 @@ func _check_second_reader() -> void:
 					Vector3(15.9, 0, -73.2)
 				]
 			)
+			if sedan:
+				# Combined pilot frame 3862. The sedan arrives during the turn.
+				box.path = PackedVector3Array(
+					[
+						Vector3(-8.4, 0, -78),
+						Vector3(-8.4, 0, -76.8),
+						Vector3(-7.413, 0, -75.569),
+						Vector3(-7.201, 0, -75.546),
+						Vector3(44.7, 0, -73.2)
+					]
+				)
 			box.approach(town, true)
 			box.entering_lot = true
-			reefer.position = Vector3(2.4, 0, -71.741)
-			reefer.rotation.y = PI
-			reefer.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), reefer.finish_road_exit)
-			reefer.approach(town)
+			outbound.position = Vector3(2.4, 0, -66.458 if sedan else -71.741)
+			outbound.rotation.y = PI
+			outbound.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), outbound.finish_road_exit)
+			outbound.approach(town)
 			var clear := true
 			for tick in int(rate * .6):
 				for car in cars:
 					car.advance_service(4. / rate)
-					clear = clear and not Contacts.surfaces_intersect(box, reefer)
-			_expect(clear, "Box truck waits for reefer at %s FPS, reverse %s" % [rate, reverse])
+					clear = clear and not Contacts.surfaces_intersect(box, outbound)
 			_expect(
-				reefer.position.z < -90 and box.position.x > 10,
-				"Both trucks clear the second reader"
+				clear,
+				"Box truck waits for %s at %s FPS, reverse %s" % [outbound.model, rate, reverse]
+			)
+			_expect(
+				outbound.position.z < -90 and box.position.x > 10,
+				"Both drivers clear the second reader"
 			)
 			box.free()
-			reefer.free()
+			outbound.free()
 
 
 ## Frame 995. The tractor turns away but its hitch swings toward a passing sedan.

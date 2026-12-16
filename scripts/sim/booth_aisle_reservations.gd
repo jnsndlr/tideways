@@ -185,10 +185,15 @@ static func before_turn(car: Vehicle, front: Vector3, tail: Vector3, axis: Vecto
 		or (tail - point).dot(axis) > Vehicle.FOLLOW_WIDTH
 	):
 		return INF
-	if (point - front).dot(axis) >= Vehicle.FOLLOW_WIDTH:
-		return INF
+	var travel := (point - front).dot(axis)
 	if distance > 2. * Vehicle.FOLLOW_WIDTH:
-		return maxf(0., remaining - Vehicle.FOLLOW_WIDTH)
+		# The second reader leaves enough space to wait on the bend.
+		# Include the following gap before swinging the nose into the exit.
+		if travel < Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP:
+			return maxf(0., remaining - Vehicle.FOLLOW_WIDTH)
+		return INF
+	if travel >= Vehicle.FOLLOW_WIDTH:
+		return INF
 	return maxf(0., remaining - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP - bumper)
 
 
