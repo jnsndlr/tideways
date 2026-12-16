@@ -101,6 +101,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 					town.trial_inbound_merge = town.trial_street_entry
 				"Tern Island":
 					town.trial_merge = values.has("tern-merge")
+	if map.map_seed == 777 and values.has("lumber-queue"):
+		for town in map.dock_towns():
+			town.trial_queue_following = town.name == "Lumber Bay"
 	if values.has("tern-exit") and map.map_seed == 123:
 		for town in map.dock_towns():
 			if town.name == "Tern Island" and not town.plaza:

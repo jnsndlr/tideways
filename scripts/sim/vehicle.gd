@@ -71,6 +71,7 @@ var trailer_model := ""
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
 var _timed_turn := false
+var _queue_following := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
@@ -205,6 +206,7 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
+	_queue_following = inbound and site.trial_queue_following
 	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
@@ -218,6 +220,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	entering_lot = false
 	_parking_yaw = NAN
 	trial_merge = false
+	_queue_following = false
 	_timed_turn = false
 	exit_site = null
 	plaza = null
@@ -890,22 +893,23 @@ func defer_entry(seconds: float) -> void:
 	_list(false)
 
 
-## A reservation can outlast the crossing it protected. In that case
-## the normal recovery must still be able to clear the booth queue.
-func _waiting_at_exit() -> bool:
-	if not entering_lot or plaza:
+## Protect the queue before it reaches the reader. An old reservation alone
+## must not prevent recovery once crossing traffic has cleared.
+func _waiting_in_queue() -> bool:
+	if plaza:
+		return plaza.compact and (is_leaving_terminal() or entering_lot)
+	if not entering_lot or path.size() == 1:
+		return entering_lot
+	var queued := road_traffic.booth_aisle.has_request(get_instance_id())
+	if not queued and not _queue_following:
 		return false
-	if path.size() == 1:
-		return true
-	if not road_traffic.booth_aisle.has_request(get_instance_id()):
-		return false
-	const QUEUE_RANGE_SQUARED := 30.0 * 30.0
-	for other in road_traffic.nearby(_g_front, QUEUE_RANGE_SQUARED):
-		if (
-			other.entering_lot
-			and other.path.size() == 1
-			and _g_front.distance_squared_to(other._g_tail) < QUEUE_RANGE_SQUARED
-		):
+	const RANGE_SQ := 30.0 * 30.0
+	for car in road_traffic.nearby(_g_front, RANGE_SQ):
+		if car == self or not car.entering_lot:
+			continue
+		if _queue_following and _g_fwd.dot(car._g_fwd) >= SAME_WAY and _room_to(car) < 0.5:
+			return true
+		if queued and car.path.size() == 1 and _g_front.distance_squared_to(car._g_tail) < RANGE_SQ:
 			return true
 	return false
 
@@ -936,13 +940,7 @@ func advance_service(delta: float) -> void:
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		# Either stream can queue while the shared aisle is occupied.
-		# Never apply deadlock recovery through the car stopped ahead.
-		if (
-			_held > MAX_HOLD
-			and not _waiting_at_exit()
-			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
-		):
+		if _held > MAX_HOLD and not _waiting_in_queue():
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
