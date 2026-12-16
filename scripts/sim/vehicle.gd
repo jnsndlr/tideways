@@ -31,6 +31,7 @@ var plaza: RefCounted
 var trial_merge := false
 var trial_turn_clearance := false
 var trial_opposing_gap := false
+var ramp_site: MapData.Town
 var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
@@ -214,8 +215,9 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	trial_opposing_gap = inbound and site.trial_opposing_gap
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
+	ramp_site = site if not inbound and site.trial_ramp_order else null
 	plaza = site.plaza
-	road_site = site.key if plaza or trial_merge or exit_site else ""
+	road_site = site.key if plaza or trial_merge or exit_site or ramp_site else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -227,6 +229,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	trial_opposing_gap = false
 	trial_merge = false
 	_timed_turn = false
+	ramp_site = null
 	exit_site = null
 	plaza = null
 	road_site = ""
@@ -419,6 +422,8 @@ func _room_ahead() -> float:
 	if leader != null:
 		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
+			if ramp_site and leader.ramp_site == ramp_site:
+				room = minf(room, StreetPriority.ramp_room(ramp_site, _g_front, leader._g_tail))
 			# At the aisle exit the nose still points sideways. Reserve the
 			# bumper gap along the lane before turning into the queue.
 			if not is_nan(_parking_yaw) and lane_v == leader.lane_v:

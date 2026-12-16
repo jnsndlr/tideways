@@ -510,3 +510,19 @@ static func approaching_shared_bend(
 		and car.path[1].distance_to(other.path[0]) <= Vehicle.TURN_RADIUS
 		and car.path.find(other.path[0], 1) > 0
 	)
+
+
+## The lanes converge at the transfer span. Keep the dispatch gap along
+## the slip axis even while the next driver is still pointing diagonally.
+static func ramp_room(site: MapData.Town, front: Vector3, tail: Vector3) -> float:
+	var along := (front - site.shore).dot(site.dock_dir)
+	if along < SlipRamp.TIP_U or along > SlipRamp.TOE_U + 2. * Vehicle.TURN_RADIUS:
+		return INF
+	# Trial only the outer slip whose deck lanes converge here.
+	var across := (front - site.shore).dot(site.lateral())
+	if absf(across + Layout.SLIP_SPACING) >= Layout.SLIP_SPACING * .5:
+		return INF
+	var gap := front - tail
+	if absf(gap.dot(site.lateral())) >= Layout.SLIP_SPACING * .5:
+		return INF
+	return maxf(0., gap.dot(site.dock_dir) - Vehicle.FOLLOW_GAP)
