@@ -362,6 +362,10 @@ func _northpoint(region: MapData) -> void:
 		var admissions := Admissions.new()
 		var exits: Array[PackedVector3Array] = []
 		admissions.refresh(town, exits)
+		for rate in [30, 60]:
+			for swap in [true, false]:
+				for van in [true, false]:
+					_northpoint_merge(town, admissions, rate, swap, van)
 		var probe := VehicleFactory.from_parts(false, "sedan_ev", 0)
 		root.add_child(probe)
 		for index in admissions.paths.size():
@@ -524,3 +528,44 @@ func _check_northpoint_turns(region: MapData, town: MapData.Town) -> void:
 				incoming.normalized().dot(outgoing.normalized()) > -.5, "No hairpin at Northpoint"
 			)
 	check(affected > 0, "Exercise the minivan's turn")
+
+
+## Seed 123, frames 1299 and 1505. A pickup joins the through lane south of junction 29.
+func _northpoint_merge(
+	town: MapData.Town, arrivals: Admissions, fps: int, reverse: bool, van: bool
+) -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var pickup := VehicleFactory.from_parts(
+		false, "pickup_fullsize" if van else "pickup_midsize", 0
+	)
+	var through := VehicleFactory.from_parts(van, "truck_step" if van else "suv_crossover", 0)
+	for car: Vehicle in [pickup, through]:
+		car.road_traffic = traffic
+	_resume_street(
+		pickup,
+		town,
+		arrivals,
+		Vector3(-1810.364, 22.26262, 96.38361),
+		Vector3(-1810.665, 22.25808, 99.07286)
+	)
+	_resume_street(
+		through,
+		town,
+		arrivals,
+		Vector3(-1792.525, 21.92366, 109.0739) if van else Vector3(-1793.547, 21.98623, 109.373),
+		Vector3(-1805.22, 22.70081, 112.7886)
+	)
+	through.speed = 20. if van else 24.
+	frame.add_child(through)
+	frame.add_child(pickup)
+	var hits := 0
+	for tick in int(fps * .7):
+		for car: Vehicle in [pickup, through] if reverse else [through, pickup]:
+			car.advance_service(4. / fps)
+		if Samples.surfaces_intersect(pickup, through):
+			hits += 1
+	check(hits == 0, "Clear Northpoint merge at %d FPS, reverse %s, van %s" % [fps, reverse, van])
+	check(maxf(pickup.position.x, through.position.x) < -1820., "Both leave Northpoint merge")
+	frame.free()
