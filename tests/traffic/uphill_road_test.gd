@@ -104,12 +104,17 @@ func _check_corner(yaw: float, reorder: bool) -> void:
 		"reverse station order keeps physical shoulder"
 	)
 	check(corner.shoulder(43.) == 0., "taper ends on street")
-	var offset := corner.flare(0., side)
-	check(
-		offset.is_equal_approx(side.cross(Vector3.UP) * corner.shoulder(TruckCorner.REACH)),
-		"continuous rim"
-	)
-	check(corner.flare(1., side).length() < .0001, "feeder rim unchanged")
+	var start := pivot + side * TruckCorner.REACH + side.cross(Vector3.UP) * RoadMesh.HALF
+	var end := pivot - direction * TruckCorner.REACH + direction.cross(Vector3.UP) * RoadMesh.HALF
+	var widened := start + side.cross(Vector3.UP) * corner.shoulder(TruckCorner.REACH)
+	var first := corner.rounded_edge(start, side, end, -direction, 0.)
+	var last := corner.rounded_edge(start, side, end, -direction, 1.)
+	check(first.is_equal_approx(widened), "Meet the widened shoulder")
+	check(last.is_equal_approx(end), "Keep the feeder rim unchanged")
+	var after := corner.rounded_edge(start, side, end, -direction, .01)
+	var before := corner.rounded_edge(start, side, end, -direction, .99)
+	check((after - first).normalized().dot(-side) > .99, "Leave the shoulder smoothly")
+	check((last - before).normalized().dot(-direction) > .99, "Meet the feeder smoothly")
 	check(
 		corner.setback(edges.find(straight), Vector2(pivot.x, pivot.z)) == 0.,
 		"no unrelated lot setback"
