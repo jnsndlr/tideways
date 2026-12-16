@@ -56,6 +56,19 @@ case "$OUTCOME" in
     if [[ " $* " == *" $FAIL_SCRIPT "* ]]; then exit 5; fi ;;
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
+if [[ " $* " == *" --road-scan "* ]]; then
+  for option in seed=123 frames=6000 junction-all boarding-contacts booth-contacts terminal-pair uphill-roads northpoint-merge exit-bends northpoint-turns bramble-turns sunset-merge driftwood-merge lumber-merge tern-merge tern-exit freight-approach; do
+    [[ " $* " == *" --$option "* ]] || exit 1
+  done
+  echo 'Rigid booth contact frames 0'
+  echo 'Road frames 6000, inbound/outbound vehicle-frames [101, 90], candidates 15, contacts 0, longest 0'
+  echo 'Junction frames 6000, contacts 0'
+  echo 'Boarding vehicle-frames 10, contacts 0'
+  echo 'stalls 0'
+  if [[ $OUTCOME == pilot-hit ]]; then
+    echo 'ROAD_HIT|2119|sedan_nineties|in|suv_threerow|in|(-510, 14, 1732)|1'
+  fi
+fi
 if [[ " $* " == *" --junction-windows "* ]]; then
   if [[ " $* " == *" --junction-sweep "* ]]; then
     echo 'Swept intervals 526, pairs 3, candidates 0'
@@ -82,12 +95,18 @@ if OUTCOME=paired-contact GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traf
   exit 1
 fi
 grep -Fxq 'Junction frames 530, contacts 2' "$fixture/result"
+if OUTCOME=pilot-hit GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh traffic > "$fixture/result" 2>&1; then
+  echo "Scheduled runner accepted a road contact despite a clean summary" >&2
+  exit 1
+fi
+grep -Fq 'Combined pilot contact: ROAD_HIT|2119|' "$fixture/result"
 for suite in fast traffic; do
   OUTCOME=pass GODOT_BIN="$fixture/engine" bash tools/fast_ci.sh "$suite" > "$fixture/control"
   if [[ $suite == fast ]]; then
     sed -n 's/^Running //p' "$fixture/control" | LC_ALL=C sort > "$fixture/all-fast"
   fi
   if [[ $suite == traffic ]]; then
+    grep -Fq 'Passed combined road pilot in ' "$fixture/control"
     grep -Fxq 'Running plaza-inventory' "$fixture/control"
     grep -Fxq 'Seed 123: 0 moving mesh observations in 530 junction frames' "$fixture/control"
   elif grep -Fxq 'Running plaza-inventory' "$fixture/control"; then
