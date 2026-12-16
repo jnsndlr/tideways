@@ -287,10 +287,16 @@ func _exit_bend(fps: int, articulated := false) -> void:
 	)
 	if not articulated:
 		check(
-			Vehicle.StreetPriority.exit_width(car, truck) > Vehicle.FOLLOW_WIDTH,
+			(
+				Vehicle.StreetPriority.exit_width(car, truck, car.basis.z, truck.basis.z)
+				> Vehicle.FOLLOW_WIDTH
+			),
 			"Keep room for truck width"
 		)
-		check(Vehicle.StreetPriority.exit_width(truck, car) == 0., "Do not make both drivers wait")
+		check(
+			Vehicle.StreetPriority.exit_width(truck, car, truck.basis.z, car.basis.z) == 0.,
+			"Do not make both drivers wait"
+		)
 	var ok := OutboundTrafficSnapshot.restore(rows, fresh, VehicleFactory.from_parts)
 	check(ok, "Continue at exit bend")
 	if ok:

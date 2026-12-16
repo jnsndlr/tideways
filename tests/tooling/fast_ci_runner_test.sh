@@ -69,11 +69,12 @@ case "$OUTCOME" in
   process-failure) echo 'TEST PASSED'; exit 5 ;;
 esac
 if [[ " $* " == *" --road-scan "* ]]; then
-  for option in frames=6000 junction-all junction-sweep interpolated-contacts boarding-contacts booth-contacts "${pilot_roads[@]}"; do
+  for option in frames=6000 road-sweep junction-all junction-sweep interpolated-contacts boarding-contacts booth-contacts "${pilot_roads[@]}"; do
     [[ " $* " == *" --$option "* ]] || exit 1
   done
   echo 'Rigid booth contact frames 0'
   echo 'Road frames 6000, inbound/outbound vehicle-frames [101, 90], candidates 15, contacts 0, longest 0'
+  echo 'Road pair intervals 35, between-frame contacts 0'
   echo 'Junction frames 6000, contacts 0'
   echo 'Swept intervals 5999, pairs 50, candidates 2'
   echo 'Interpolated part contacts 0'

@@ -29,6 +29,8 @@ const SAME_WAY := 0.7
 
 var plaza: RefCounted
 var trial_merge := false
+var trial_turn_clearance := false
+var trial_opposing_gap := false
 var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
@@ -206,7 +208,11 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
-	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
+	_timed_turn = (
+		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
+	)
+	trial_turn_clearance = inbound and site.trial_turn_clearance
+	trial_opposing_gap = inbound and site.trial_opposing_gap
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
@@ -219,13 +225,17 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
+	trial_turn_clearance = false
+	trial_opposing_gap = false
 	trial_merge = false
 	_queue_following = false
 	_timed_turn = false
 	exit_site = null
 	plaza = null
 	road_site = ""
-	path = _round_corners(points)
+	path = preload("res://scripts/sim/street_turn.gd").rounded(
+		position, points, maxf(TURN_RADIUS, length * .5)
+	)
 	_on_arrive = on_arrive
 	delay = start_delay
 	if trailer:
@@ -439,6 +449,16 @@ func _room_ahead() -> float:
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
+		if (
+			plaza
+			and plaza.trial_bend_following
+			and entering_lot
+			and path.size() == 1
+			and not is_nan(o._parking_yaw)
+			and not trailer
+			and not o.trailer
+		):
+			room = minf(room, _crossing_room(o._g_tail, o._g_front))
 		# Parking clears the rig's approach state before its trailer is clear.
 		if (
 			plaza
@@ -467,7 +487,7 @@ func _room_ahead() -> float:
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
 			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
 				room = minf(room, _trailer_clearance(o))
-			var width := StreetPriority.exit_width(self, o)
+			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		if exit_site and o.entering_lot and is_leaving_terminal():
@@ -486,6 +506,8 @@ func _room_ahead() -> float:
 			and o.plaza == plaza
 			and plaza.trial_approach
 		):
+			if _timed_turn and StreetPriority.wait_for_passing_car(self, o, _g_fwd, o._g_fwd):
+				room = 0.
 			room = minf(
 				room,
 				StreetPriority.tail_room(
@@ -646,48 +668,21 @@ func _street_turn_room(other: Vehicle) -> float:
 			0.0, _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0) - FOLLOW_GAP * .5
 		)
 	var index := path.size() - other.path.size()
-	if (index > 0 and path[index].is_equal_approx(other.path[0])) or _approaching_turn(other):
+	if (
+		(index > 0 and path[index].is_equal_approx(other.path[0]))
+		or StreetPriority.approaching_turn(self, other, _g_fwd, other._g_fwd)
+	):
 		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
-	if index <= 0 or not _approaching_shared_bend(other):
+	if index <= 0 or not StreetPriority.approaching_shared_bend(self, other, _g_fwd, other._g_fwd):
 		return INF
 	var room := _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
 	return room if room < TURN_RADIUS else INF
 
 
-## Booth routes can round the same bend with different waypoints. Only
-## the car on the straight yields. A longer vehicle can swing back across
-## its approach even before the two centerlines meet.
-func _approaching_turn(other: Vehicle) -> bool:
-	var approach := path[1] - path[0]
-	if approach.length() < TURN_RADIUS or approach.normalized().dot(_g_fwd) < SAME_WAY:
-		return false
-	var remaining := position.distance_to(path[0])
-	if remaining > TURN_RADIUS:
-		return false
-	var distance := path[1].distance_to(other.position)
-	if distance < FOLLOW_WIDTH and other.path[0].distance_to(other.position) > TURN_RADIUS:
-		return true
-	if other.length > TURN_RADIUS * 2.0 and remaining < FOLLOW_GAP:
-		return distance <= other.length
-	return distance <= TURN_RADIUS and other.length > length and _g_fwd.dot(other._g_fwd) < 0.0
-
-
-## Different booth destinations change the remaining waypoint count.
-## Look for the leader doubling back over the end of our next straight,
-## while we still have space to yield before the rounded part of the turn.
-func _approaching_shared_bend(other: Vehicle) -> bool:
-	return (
-		_g_fwd.dot(other._g_fwd) < 0.0
-		and position.distance_to(path[0]) <= TURN_RADIUS
-		and path[0].distance_to(path[1]) >= TURN_RADIUS
-		and path[1].distance_to(other.path[0]) <= TURN_RADIUS
-		and path.find(other.path[0], 1) > 0
-	)
-
-
-## A long truck rounds a wider arc than a car. Its side can still block
-## a departing follower after its tail leaves the follower's lane.
+## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
+	if exit_site and exit_site == leader.exit_site and is_leaving_terminal():
+		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
 		return _g_fwd.dot(leader._g_fwd) < .95
 	return (
@@ -728,6 +723,13 @@ func _booth_room(crossing: Vehicle) -> float:
 	if opposing and not _at_turn():
 		end += crossing._g_fwd * minf(crossing.length, remaining.length())
 	var width := FOLLOW_WIDTH
+	if (
+		not plaza
+		and trial_merge
+		and crossing.trial_merge
+		and crossing.length > StreetPriority.LONG_RIGID
+	):
+		width += 1.
 	if opposing and not crossing.model.is_empty():
 		var size: Vector3 = VehicleData.VARIANTS[crossing.model].size
 		var half_width := size.x * crossing.scale.x * .5
@@ -762,43 +764,6 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_list(false)
-
-
-## The waypoints with each corner (the start included) eased into a curve, so the
-## vehicle steers round it instead of pivoting on the spot. The end point is kept.
-func _round_corners(points: PackedVector3Array) -> PackedVector3Array:
-	var pts := PackedVector3Array([position])
-	for p in points:
-		if p.distance_squared_to(pts[pts.size() - 1]) > 1e-6:
-			pts.append(p)
-	var out := PackedVector3Array()
-	var radius := maxf(TURN_RADIUS, length * 0.5)
-	for i in range(1, pts.size()):
-		var p := pts[i]
-		if i == pts.size() - 1:
-			out.append(p)
-			break
-		var a := pts[i - 1] - p
-		var b := pts[i + 1] - p
-		var la := a.length()
-		var lb := b.length()
-		a /= la
-		b /= lb
-		var turn := PI - a.angle_to(b)
-		var r := minf(radius, minf(la, lb) * 0.5)
-		if turn < 0.05 or r < 0.1:
-			out.append(p)
-			continue
-		# A quadratic Bezier from one leg to the other with the corner as its control.
-		var p0 := p + a * r
-		var p2 := p + b * r
-		var n := maxi(2, ceili(turn / (PI / 16.0)))
-		for k in range(n + 1):
-			var t := float(k) / n
-			out.append(p0.lerp(p, t).lerp(p.lerp(p2, t), t))
-	if out.is_empty() and not points.is_empty():
-		out.append(points[points.size() - 1])  # (already there: still arrive)
-	return out
 
 
 func _physics_process(_delta: float) -> void:
@@ -925,7 +890,7 @@ func advance_service(delta: float) -> void:
 		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
 	if delay > 0.0:
 		delay -= delta
-		if delay >= 0. or not (pending_entry and _timed_turn):
+		if delay >= 0. or not _timed_turn:
 			return
 		delta = -delay
 		delay = 0.
