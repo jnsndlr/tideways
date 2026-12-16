@@ -4,6 +4,7 @@ extends "res://tests/rule_test_case.gd"
 const Tyres = preload("res://tools/tyre_samples.gd")
 const SurfaceAudit = preload("res://tools/road_audit_surface.gd")
 const CENTRE := Vector3(-467, 9, -280)
+const REPLAY_FRAMES := 6000
 var main: Node
 var frame := 0
 var surface: SurfaceAudit
@@ -23,14 +24,15 @@ func _process(_delta: float) -> bool:
 	frame += 1
 	if frame == 5:
 		Engine.time_scale = 4.0
-	if frame < 5180:
+	# Arrival and departure times shift with the queue. Cover the whole replay.
+	if frame < 5:
 		return false
-	if not surface:
-		surface = SurfaceAudit.new(main.map, main.terrain)
 	for car: Vehicle in main.sim.moving_vehicles:
 		if car.model == "truck_tank" and car.global_position.distance_to(CENTRE) < 20:
+			if not surface:
+				surface = SurfaceAudit.new(main.map, main.terrain)
 			inspect(car)
-	if frame == 5280:
+	if frame == REPLAY_FRAMES:
 		print("Bramble Bay tanker patches ", samples, " misses ", misses)
 		check(inbound and outbound, "Sample both tanker directions")
 		check(misses == 0, "Tanker tyres stay on pavement through the square")
