@@ -178,6 +178,8 @@ func _plaza_drive(branch: PackedVector3Array) -> bool:
 				if town.trial_trim_approach:
 					var trimmed := StreetTurn.trim(path)
 					if trimmed != path:
+						if town.plaza.trial_approach:
+							StreetTurn.ease_join(path, trimmed)
 						turn_distance[_inbound.size()] = (
 							RoadGeometry.length_of(path) - RoadGeometry.length_of(trimmed)
 						)
