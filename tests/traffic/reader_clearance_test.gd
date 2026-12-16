@@ -14,6 +14,7 @@ func run() -> void:
 			for reverse in [false, true]:
 				pair(truck, fps, reverse)
 	flatbed_clearance()
+	parking_clearance()
 	finish()
 
 
@@ -120,3 +121,32 @@ func flatbed_clearance() -> void:
 	)
 	check(is_zero_approx(hold), "Wait for the swinging trailer corner")
 	check(is_inf(release), "Release after the flatbed clears")
+
+
+## Tick 5645. The truck has released its reservation but still faces
+## across the aisle. Its rear will swing into the pickup's approach.
+func parking_clearance() -> void:
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	truck.position = Vector3(-1796.554, 3.6, -1440.943)
+	truck.rotation.y = -.443176
+	truck.path = PackedVector3Array([Vector3(-1775.757, 3.6, -1421.457)])
+	truck.resume_parking(.817933)
+	pickup.position = Vector3(-1802.859, 3.6, -1448.906)
+	pickup.rotation.y = .817933
+	pickup.path = PackedVector3Array(
+		[Vector3(-1796.414, 3.6, -1444.509), Vector3(-1764.966, 3.6, -1474.656)]
+	)
+	var step := pickup.speed * 4. / 30.
+	check(
+		is_zero_approx(BoothAisleReservations.reader_limit(pickup, truck, step)),
+		"Hold before the truck pivots"
+	)
+	truck.position = Vector3(-1790.717, 3.6, -1435.473)
+	truck.rotation.y = .817933
+	check(
+		BoothAisleReservations.reader_limit(pickup, truck, step) == step,
+		"Resume after the rear clears"
+	)
+	truck.free()
+	pickup.free()

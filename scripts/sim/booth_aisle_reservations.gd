@@ -325,6 +325,21 @@ static func reader_limit(car: Vehicle, other: Vehicle, step: float) -> float:
 	var turn := car.path[-2]
 	var reach := car.length * .5 + car.center_offset
 	var distance := car.position.distance_to(turn)
+	# The rear of a long truck pivots into the approach when it switches
+	# from crossing the aisle to parking. Keep that space until it aligns.
+	if (
+		not other.entering_lot
+		and other.length > Vehicle.StreetPriority.LONG_RIGID
+		and not other.path.is_empty()
+	):
+		var parking := other.position.direction_to(other.path[0])
+		if parking.dot(other.basis.z.normalized()) < Vehicle.SAME_WAY:
+			var rear_point := other.position - parking * (other.length * .5 - other.center_offset)
+			var offset := rear_point - car.position
+			var forward := car.basis.z.normalized()
+			var depth := offset.dot(forward)
+			if depth > 0. and absf(offset.dot(forward.cross(Vector3.UP))) < Vehicle.FOLLOW_WIDTH:
+				return minf(step, maxf(0., depth - reach - Vehicle.FOLLOW_GAP))
 	if distance >= Vehicle.TURN_RADIUS or distance > step + reach:
 		return step
 	var axis := turn.direction_to(car.path[-1])
