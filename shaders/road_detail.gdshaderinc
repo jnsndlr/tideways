@@ -30,6 +30,8 @@ uniform vec3 dirt_color : source_color = vec3(0.46, 0.36, 0.25);
 instance uniform float road_stage = 2.0;
 instance uniform int hidden_arms = 0;
 instance uniform bool two_way_gravel = false;
+// Unit normal toward the closed arm and its junction centre projection.
+instance uniform vec3 closed_edge = vec3(0.0);
 
 // A line `hw` either side of 0, box-filtered over a pixel `fw` wide: its share of
 // the pixel, so a thin line far off fades to its average rather than sparkling.
@@ -63,7 +65,7 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 			int arm = int(round(s)) - 1;
 			bool closed = arm >= 0 && arm < 31 && (hidden_arms & (1 << clamp(arm, 0, 30))) != 0;
 			ax = closed ? (uv2.x - 2.0) * RD_ASPHALT_HALF : abs(uv2.y);
-			if (closed) { tracks = 0.0; wide = false; }
+			if (closed) { tracks = 0.0; wide = wide && dot(closed_edge.xy, closed_edge.xy) > 0.5; }
 		}
 		float g_grain = gd_octave(p, 2.6, mpp) + 0.7 * gd_octave(p, 6.5, mpp);
 		float g_mottle = gd_octave(p, 0.11, mpp) + 0.5 * gd_octave(p, 0.37, mpp);
@@ -76,6 +78,10 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 		float rut = tracks * (1.0 - smoothstep(0.15, 0.45, abs(ax - 0.95)));
 		base *= 1.0 - (dirt ? 0.18 : 0.08) * rut;
 		float mid_grass = dirt ? tracks * (1.0 - smoothstep(0.25, 0.5, ax + 0.25 * g_edge)) * 0.8 : 0.0;
+		if (two_way_gravel) {
+			float verge = dot(p, closed_edge.xy) - closed_edge.z;
+			ax = max(ax, verge);
+		}
 		float side_grass = smoothstep(half_w - 0.3, half_w + 0.3, ax);
 		vec3 grass = verge_color * (1.0 + 0.3 * g_grain + 0.2 * g_mottle);
 		float g_cover = clamp(side_grass + mid_grass, 0.0, 1.0);

@@ -140,6 +140,9 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	builder.grade_trial = preload("res://scripts/world/street_grade_trial.gd").select(
 		map.map_seed, Scenes.launch_options.values
 	)
+	builder.gravel_streets = (
+		Scenes.launch_options.values.has("lumber-gravel") and map.map_seed == 123
+	)
 	builder.show_routes = Scenes.launch_options.values.has("street-approaches")
 	builder.scenery = scenery
 	if async_build:

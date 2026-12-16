@@ -94,6 +94,7 @@ var scenery: OpeningScenery
 var map: MapData
 var grade_trial: GradeTrial
 var store_grades := false
+var gravel_streets := false
 var show_routes := false
 var grounding: RefCounted
 var terrain: Terrain
@@ -474,7 +475,8 @@ func _build_terrain() -> void:
 			ExitView.prepare(town, terrain, _apron_caps, junction_nodes, street_nodes)
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
-			_crossings.open_crossings(town, street_nodes, junction_nodes, terrain, _apron_caps)
+		if town.plaza or _gravel_pilot(town):
+			_open_crossings(town)
 	if not _apron_caps.is_empty():
 		scenery = null
 	_setup_cover()
@@ -1491,15 +1493,24 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 # --- Roads & towns ------------------------------------------------------------------
 
 
+func _gravel_pilot(town: MapData.Town) -> bool:
+	return gravel_streets and town.name == "Lumber Bay"
+
+
+func _open_crossings(town: MapData.Town) -> Rect2i:
+	var support = grounding.surface if _gravel_pilot(town) else null
+	return _crossings.open_crossings(
+		town, street_nodes, junction_nodes, terrain, _apron_caps, support
+	)
+
+
 ## Shows and paves each plan street for how many of its lots are built.
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
-	if isl.plaza and terrain_material:
-		var area := _crossings.open_crossings(
-			isl, street_nodes, junction_nodes, terrain, _apron_caps
-		)
+	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes, _gravel_pilot(isl))
+	if (isl.plaza or _gravel_pilot(isl)) and terrain_material:
+		var area := _open_crossings(isl)
 		if area.has_area():
 			refresh_tiles(area)
 	if grade_trial and terrain_material and grade_trial.junction.x == isl.id and grounding:
@@ -1520,10 +1531,10 @@ func _build_roads() -> void:
 	var road_mat := RoadMesh.material(map.towns.any(func(t): return t.plaza != null))
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
-	if (
-		grounding == null
-		and (store_grades or map.towns.any(func(t): return t.exit_connector != null))
-	):
+	var collect := (
+		gravel_streets or store_grades or map.towns.any(func(t): return t.exit_connector != null)
+	)
+	if grounding == null and collect:
 		grounding = Grounding.new()
 	var lights := StreetLights.new(grounding, _perch)
 	var aprons := MeshBuilder.new()
@@ -1599,7 +1610,8 @@ func _junctions(
 				trims[k] = 0.0  # a dead end or a street running straight on
 			continue
 		var plaza = map.towns[tid].plaza if tid >= 0 else null
-		var reach := StreetView.junction_reach(arms, at[n], plaza)
+		var gravel := tid >= 0 and _gravel_pilot(map.towns[tid])
+		var reach := StreetView.junction_reach(arms, at[n], plaza, gravel)
 		var mouths := StreetView.Mouths.new(at[n], reach)
 		var keys: Array = at[n][2]
 		if tid < 0 or keys.has("lot"):
@@ -1609,26 +1621,12 @@ func _junctions(
 				mouths.build(mb, ROAD, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
-			var jmb := MeshBuilder.new()
-			var rise := 0.0
-			if store_grades:
-				for key: String in keys:
-					rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
-			mouths.build(
-				jmb,
-				ROAD,
-				-1,
-				plaza,
-				RoadMesh.SKIRT + rise,
-				(
-					grade_trial != null
-					and grade_trial.matched
-					and grade_trial.junction == Vector2i(tid, n)
-				)
-			)
+			var id := Vector2i(tid, n)
+			var flush := grade_trial != null and grade_trial.matched and grade_trial.junction == id
+			var jmb := mouths.street_mesh(plan, keys, plaza, store_grades, flush, gravel)
 			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
-			StreetView.add_junction(root, junction_nodes, Vector2i(tid, n), jmb.commit(mat), keys)
+			StreetView.add_junction(root, junction_nodes, id, jmb.commit(mat), keys)
 		for i in arms.size():
 			trims[at[n][2][i]] = reach[i]
 	return trims
