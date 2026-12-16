@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Keep every replay log even when one layout fails.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+logs=${1:?Provide an output directory}
+mkdir -p "$logs"
+result=0
+for layout in opening 7 42 123 777 4242 32395; do
+  start=$SECONDS
+  flag="--seed=$layout"
+  if [[ $layout == opening ]]; then flag=--opening; fi
+  log="$logs/$layout.log"
+  if ! python3 -B tools/check_road_traffic.py -- "$flag" --frames=6000 --road-scan >"$log" 2>&1; then
+    tail -30 "$log"
+    result=1
+  fi
+  echo "Layout $layout took $((SECONDS-start))s"
+done
+python3 -B tools/check_live_contacts.py "$logs"
+exit "$result"

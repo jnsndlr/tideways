@@ -125,18 +125,59 @@ can be parked. Each vehicle occupies every 32 m grid cell touched by its
 world-space mesh bounds, including its trailer. Only overlapping bounds
 reach the triangle test. Use `--deck-contacts` separately for ferry decks.
 
-Each `ROAD_HIT` gives the frame, two model and phase pairs, the centre of
-the overlapping bounds and consecutive frames for those two vehicles.
+Each `ROAD_HIT` gives the frame, both models, trailers, travel phases and
+lane offsets, the centre of the overlapping bounds, the consecutive frame
+count for the pair and the nearest terminal. An offset of zero can also
+mean unassigned. A mesh intersection indicates zero clearance. The test
+does not measure penetration depth.
 Use that centre to place a camera. It approximates the location of the hit.
 A run must cover both directions and test actual candidates. The diagnostic
 reports contacts even when the existing checks pass. Inspect the reported
 turns in motion before deciding whether to change priority or geometry.
 This check cannot establish clearance between frames.
 
+For a separate, strict diagnostic, substitute `--road-sweep` for `--road-scan`.
+For example, run
+`python3 tools/check_road_traffic.py -- --seed=777 --frames=6000 --road-sweep`.
+Expect a nonzero exit on known between-frame contacts. This also emits the
+ordinary frame observations, without adding interior hits to that baseline.
+
+For pairs clear at both ends, the sweep follows each continuously visible
+mesh part using linear translation and shortest rotation at constant scale.
+It checks up to 63 interior poses per candidate part pair. Each
+`ROAD_BETWEEN` row reports one witness per vehicle pair and interval, with
+the seed, frame range, fraction, nearest terminal, vehicles, lower bound
+on box clearance in metres, travel of each part origin and a camera flag.
+The bound is not penetration depth. Inspect large displacements for pose
+resets or placement jumps before treating them as driving conflicts.
+A sampled intersection does not prove a rendered crash, and even 63 samples
+can miss shorter contacts. Use the existing nightly baseline separately.
+
+After import, run `bash tools/check_live_contacts.sh /tmp/live-roads` or
+dispatch the roads suite. The nightly job scans the opening and six seeds
+at 30 FPS for 6,000 frames each, switching to 4× at frame 5. Allow about
+nine minutes on the development Mac. Inspect each layout log for the full
+frame history. Compare against `tests/fixtures/live_contacts.txt` by layout,
+nearest terminal, rounded metre cell, unordered vehicle details and frame.
+The last field lists frame numbers in order. A repeated number represents
+multiple matching pairs in that frame. Any new pair at a given frame fails
+even if the total falls. Review the affected clips before manually updating
+the fixture. Keep default and opt-in observations separate.
+
+The overlap replay checks reserved arrivals every frame, including vehicles
+waiting offscreen. Each `ENTRY` row lists terminal key, pending episodes,
+peak pending drivers, longest blocked wait in frames, drivers still blocked,
+and drivers still on a timed approach. Scheduled travel does not count toward
+blocked time. A driver blocked for 750 consecutive frames triggers
+`ENTRY_STALL` and fails verification even if the queue later clears.
+This matches the moving traffic check's 150 samples every five frames.
+
 ### Combined pilot and service replay
 
 Run `python3 tools/check_road_traffic.py --combined-pilot` to fail on a road
-contact anywhere in the 6,000-frame seed 123 scan. At the monitored Northpoint
+contact anywhere in the 6,000-frame seed 123 scan. The pilot also checks moving road pairs between frames outside the
+junction windows. Missing pair coverage or a ROAD_BETWEEN hit fails the run.
+At the monitored Northpoint
 and Bramble Bay junctions the combined run also checks 5,999 consecutive
 intervals. If moving boxes could overlap, it samples mesh triangles at 63
 evenly spaced interior times using interpolated part transforms. A SWEEP
@@ -609,3 +650,37 @@ echo "$logs"
 For a changed passenger count, compare the queues and track unmatched
 walk-ons by origin, destination, appearance and arrival time into the next
 boarding cycle. A noon snapshot alone cannot distinguish delays from losses.
+
+## Check quiet authored approaches
+
+When no live vehicles reach a flagged site, run a controlled pass on the
+imported project. This drives one compact sedan per flagged inbound route
+without opening a terminal or creating company demand.
+
+```sh
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tools/opening_grade_probe.gd -- --opening
+```
+
+The probe selects only default inbound terrain rows from the opening
+fixture. Nearby rows can have distinct route IDs. Each CONTROL_ENTRY reports
+layout, town, coordinates, paths requested, vehicles sampled, patches over
+road, missing road samples and the largest signed tyre error in metres.
+The run requires every selected drive to finish, visit the seven-metre
+sample area and have terrain coverage. Success describes coverage only.
+Check LAYERS for overlapping pavement and soil above the top road.
+
+Baseline on a78c7242, Godot 4.7.2, 48 drives. Counts are tyre samples,
+so repeated observations of the same turn are included.
+
+| Site (X, Z) | Drives | Over road | Missing road | Soil over 5 cm | Peak soil (cm) | Peak tyre error (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Driftwood (−1053, 979) | 9 | 336 | 0 | 180 | 86 | −8 |
+| Port Two Tree (1331, −1322) | 3 | 120 | 0 | 30 | 22 | −44 |
+| Port Two Tree (1332, −1322) | 9 | 288 | 0 | 66 | 25 | −66 |
+| Squak Harbor (−1580, −938) | 18 | 576 | 0 | 108 | 8 | +58 |
+| Squak Harbor (−1738, −1010) | 6 | 102 | 90 | 36 | 9 | +41 |
+| Wingtip Point (−2387, −184) | 3 | 120 | 0 | 12 | 30 | −42 |
+
+Only the second Squak Harbor site had layered samples (60, up to 25 cm
+apart). Check the turn against the street edges before cutting terrain.
+Removing soil alone cannot support tyres beyond the pavement.

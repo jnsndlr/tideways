@@ -18,7 +18,7 @@ PILOT_ROADS = (
     "--driftwood-merge", "--lumber-merge", "--tern-merge", "--tern-exit", "--freight-approach",
 )
 PILOT = (
-    "--frames=6000", "--road-scan", "--junction-all", "--boarding-contacts", "--booth-contacts",
+    "--frames=6000", "--road-scan", "--road-sweep", "--junction-all", "--boarding-contacts", "--booth-contacts",
     "--junction-sweep", "--interpolated-contacts", *PILOT_ROADS,
 )
 
@@ -28,17 +28,19 @@ def check_pilot(console):
     expected = {
         "Road frames ": r"Road frames 6000, inbound/outbound vehicle-frames "
                         r"\[[1-9]\d*, [1-9]\d*\], candidates [1-9]\d*, contacts 0, longest 0",
+        "Road pair intervals ": r"Road pair intervals [1-9]\d*, between-frame contacts 0",
         "Swept intervals ": r"Swept intervals 5999, pairs [1-9]\d*, candidates \d+",
         "Interpolated part contacts ": r"Interpolated part contacts 0",
         "Junction frames ": r"Junction frames 6000, contacts 0",
         "Rigid booth contact frames ": r"Rigid booth contact frames 0",
         "Boarding vehicle-frames ": r"Boarding vehicle-frames [1-9]\d*, contacts 0",
+        "Entry frames ": r"Entry frames 6000, terminals [1-9]\d*, stalls 0",
         "stalls ": r"stalls 0",
     }
     seen = set()
     for raw in console:
         line = raw.decode(errors="replace").strip()
-        if line.startswith(("ROAD_HIT|", "CONTACT|", "INTERPOLATED|")):
+        if line.startswith(("ROAD_HIT|", "ROAD_BETWEEN|", "CONTACT|", "INTERPOLATED|", "ENTRY_STALL|")):
             raise ValueError(f"Combined pilot contact: {line}")
         for label, pattern in expected.items():
             if line.startswith(label):
