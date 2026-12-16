@@ -1,0 +1,104 @@
+extends "res://tests/rule_test_case.gd"
+## Seed 777, Lumber Bay. Reuse the remaining rounded waypoints at the start
+## of ticks 867 (reefer parking) and 1282 (minivan crossing the next reader).
+const Sweep = preload("res://tests/traffic/junction_sweep.gd")
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	for truck in [true, false]:
+		for fps in [30, 60]:
+			for reverse in [false, true]:
+				pair(truck, fps, reverse)
+	finish()
+
+
+func pair(truck: bool, fps: int, reverse: bool) -> void:
+	var lot = Node3D.new()
+	root.add_child(lot)
+	var traffic = RoadTraffic.new()
+	var town = MapData.Town.new()
+	town.trial_queue_following = true
+	var ahead = VehicleFactory.from_parts(truck, "truck_reefer" if truck else "minivan_ev", 0)
+	var car = VehicleFactory.from_parts(false, "suv_nineties" if truck else "suv_crossover", 0)
+	ahead.speed = 20. if truck else 24.
+	ahead.position = (
+		Vector3(-1789.686, 3.6, -1444.374) if truck else Vector3(-1786.736, 3.6, -1454.406)
+	)
+	ahead.rotation.y = .817932 if truck else 8.632136
+	ahead.path = PackedVector3Array(
+		[Vector3(-1770.834, 3.6, -1426.711) if truck else Vector3(-1750.197, 3.6, -1490.419)]
+	)
+	if truck:
+		ahead.resume_parking(.817933)
+	else:
+		ahead.approach(town, true)
+		ahead.entering_lot = true
+	car.position = (
+		Vector3(-1797.786, 3.6, -1444.231) if truck else Vector3(-1792.481, 3.603357, -1455.626)
+	)
+	car.rotation.y = 1.041958 if truck else .817924
+	car.path = PackedVector3Array(
+		(
+			[
+				Vector3(-1797.719, 3.6, -1444.192),
+				Vector3(-1797.5, 3.6, -1444.116),
+				Vector3(-1797.282, 3.6, -1444.091),
+				Vector3(-1797.065, 3.6, -1444.118),
+				Vector3(-1796.848, 3.6, -1444.197),
+				Vector3(-1796.631, 3.6, -1444.327),
+				Vector3(-1796.414, 3.6, -1444.509),
+				Vector3(-1764.966, 3.6, -1474.656)
+			]
+			if truck
+			else [
+				Vector3(-1790.827, 3.6, -1454.076),
+				Vector3(-1789.951, 3.6, -1453.256),
+				Vector3(-1789.699, 3.6, -1453.052),
+				Vector3(-1789.442, 3.6, -1452.91),
+				Vector3(-1789.18, 3.6, -1452.829),
+				Vector3(-1788.914, 3.6, -1452.809),
+				Vector3(-1788.643, 3.6, -1452.85),
+				Vector3(-1788.368, 3.6, -1452.953),
+				Vector3(-1788.088, 3.6, -1453.118),
+				Vector3(-1779.735, 3.6, -1458.894)
+			]
+		)
+	)
+	car.approach(town, true)
+	car.entering_lot = true
+	for c in [car, ahead]:
+		c.road_traffic = traffic
+		lot.add_child(c)
+		c.resume_drive(Callable())
+	var a = car.get_child(0) as MeshInstance3D
+	var b = ahead.get_child(0) as MeshInstance3D
+	var hits = 0
+	var start = car.position
+	for tick in range(fps / 4):
+		var t = a.global_transform
+		var u = b.global_transform
+		for c in [car, ahead] if reverse else [ahead, car]:
+			if not c.path.is_empty():
+				c.advance_service(4. / fps)
+		var m = Sweep.Motion.new(t, a.global_transform, a.mesh)
+		var n = Sweep.Motion.new(u, b.global_transform, b.mesh)
+		if (
+			Sweep.Samples.surfaces_intersect(car, ahead)
+			or (Sweep.gap(m, n) <= 0 and Sweep.first_contact(m, n) > 0)
+		):
+			hits += 1
+	check(
+		(
+			hits == 0
+			and car.path.size() <= 1
+			and car.position.distance_to(start) > Vehicle.TURN_RADIUS
+		),
+		"%s fps %s reverse %s hits %s" % [ahead.model, fps, reverse, hits]
+	)
+	car.free()
+	ahead.free()
+	lot.free()

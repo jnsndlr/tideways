@@ -307,3 +307,33 @@ static func _to_exit(car: Vehicle, frame: Transform3D) -> float:
 			return total + (frame * point).z - Layout.LOT_BACK
 		last = point
 	return INF
+
+
+## Check the nose at the end of the reader curve. A vehicle turning into
+## parking can still sweep across it after releasing its aisle reservation.
+static func reader_limit(car: Vehicle, other: Vehicle, step: float) -> float:
+	if step <= 0.:
+		return step
+	var turn := car.path[-2]
+	var reach := car.length * .5 + car.center_offset
+	var distance := car.position.distance_to(turn)
+	if distance >= Vehicle.TURN_RADIUS or distance > step + reach:
+		return step
+	var axis := turn.direction_to(car.path[-1])
+	var nose := turn + axis * reach
+	var heading := other.basis.z.normalized()
+	var relative := other.position - nose
+	var along := relative.dot(heading)
+	if along < 0. or absf(relative.dot(heading.cross(Vector3.UP))) > Vehicle.FOLLOW_WIDTH:
+		return step
+	var rear := along - other.length * .5
+	if absf(heading.dot(axis)) < Vehicle.SAME_WAY:
+		if distance > reach or rear > Vehicle.FOLLOW_GAP:
+			return step
+	else:
+		# Parallel traffic is already covered by ordinary following. Only
+		# guard a rear corner cutting diagonally across the turning nose.
+		var swing := absf(heading.cross(axis).y) * other.length
+		if rear > 0. or swing < Vehicle.FOLLOW_WIDTH * .25:
+			return step
+	return step * .5

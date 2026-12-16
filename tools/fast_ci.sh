@@ -193,6 +193,7 @@ check plaza-priority test --fixed-fps 30 --script tests/traffic/plaza_priority_t
 check plaza-growth test --fixed-fps 30 --script tests/traffic/plaza_growth_test.gd
 check plaza-assignment test --fixed-fps 30 --script tests/traffic/plaza_assignment_test.gd
 check booth-aisle test --script tests/simulation/booth_aisle_test.gd
+check reader-clearance test --script tests/traffic/reader_clearance_test.gd
 check simulation-rules test --script tests/simulation/simulation_rules_test.gd
 check airfield-access-road test --script tests/world/airfield_access_road_test.gd
 check navigation-aid-models test --script tests/world/navigation_aid_models_test.gd

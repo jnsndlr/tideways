@@ -803,7 +803,12 @@ func _booth_aisle_step(step: float) -> float:
 	if not entering_lot or path.is_empty():
 		return step
 	if _queue_following and path.size() > 1 and position.distance_to(path[-2]) <= 2. * TURN_RADIUS:
+		var requested := step
 		for other in road_traffic.nearby(_g_front, 60. * 60.):
+			if not trailer and other != self and not other.trailer:
+				var crossing := other.entering_lot and other.path.size() == 1
+				if crossing or not is_nan(other._parking_yaw):
+					step = minf(step, BoothAisleReservations.reader_limit(self, other, requested))
 			if other._exit_guard and other.is_leaving_terminal():
 				step = minf(
 					step,
