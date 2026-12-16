@@ -7,6 +7,7 @@ extends Node3D
 
 signal road_pose_cleared
 
+const StreetTurn = preload("res://scripts/sim/street_turn.gd")
 const StreetPriority = preload("res://scripts/sim/street_priority.gd")
 const Crossing = preload("res://scripts/sim/plaza_priority.gd")
 
@@ -72,6 +73,8 @@ var trailer_model := ""
 var leader: Vehicle
 var _timed_turn := false
 var _queue_following := false
+var _exit_frame := Transform3D.IDENTITY
+var _exit_guard := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
@@ -208,10 +211,13 @@ func _ready() -> void:
 func approach(site: MapData.Town, inbound := false) -> void:
 	_timed_turn = inbound and site.trial_trim_approach and site.plaza != null
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
+	_exit_guard = not inbound and site.trial_queue_following
+	if _exit_guard:
+		_exit_frame = site.lot_xform().affine_inverse()
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = site.plaza
 	_queue_following = inbound and site.trial_queue_following
-	road_site = site.key if plaza or trial_merge or exit_site else ""
+	road_site = site.key if plaza or trial_merge or exit_site or _exit_guard else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -221,11 +227,12 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	_parking_yaw = NAN
 	trial_merge = false
 	_queue_following = false
+	_exit_guard = false
 	_timed_turn = false
 	exit_site = null
 	plaza = null
 	road_site = ""
-	path = _round_corners(points)
+	path = StreetTurn.round_corners(position, points, maxf(TURN_RADIUS, length * .5))
 	_on_arrive = on_arrive
 	delay = start_delay
 	if trailer:
@@ -381,28 +388,10 @@ func _trailer_clearance(rig: Vehicle) -> float:
 	return _crossing_room(rig._g_tail, hitch, FOLLOW_WIDTH + rig.scale.x * size.x * .5)
 
 
-## Clip a crossing vehicle or trailer segment to the strip ahead of our bumper.
 func _crossing_room(tail_world: Vector3, nose_world: Vector3, half_width := FOLLOW_WIDTH) -> float:
-	var tail := tail_world - _g_front
-	var nose := nose_world - _g_front
-	if absf(tail.y) > FOLLOW_WIDTH:
-		return INF
-	var right := _g_fwd.cross(Vector3.UP)
-	var x0 := tail.dot(right)
-	var x1 := nose.dot(right)
-	if minf(x0, x1) > half_width or maxf(x0, x1) < -half_width:
-		return INF
-	var z0 := tail.dot(_g_fwd)
-	var z1 := nose.dot(_g_fwd)
-	if not is_equal_approx(x0, x1):
-		var t0 := (-half_width - x0) / (x1 - x0)
-		var t1 := (half_width - x0) / (x1 - x0)
-		var near_z := lerpf(z0, z1, clampf(minf(t0, t1), 0.0, 1.0))
-		z1 = lerpf(z0, z1, clampf(maxf(t0, t1), 0.0, 1.0))
-		z0 = near_z
-	if maxf(z0, z1) <= 0.0:
-		return INF
-	return maxf(0.0, minf(z0, z1) - FOLLOW_GAP)
+	return BoothAisleReservations.crossing_room(
+		_g_front, _g_fwd, tail_world, nose_world, half_width
+	)
 
 
 ## Keep clear of the assigned leader, traffic moving the same way and vehicles
@@ -764,43 +753,6 @@ func _exit_tree() -> void:
 	_list(false)
 
 
-## The waypoints with each corner (the start included) eased into a curve, so the
-## vehicle steers round it instead of pivoting on the spot. The end point is kept.
-func _round_corners(points: PackedVector3Array) -> PackedVector3Array:
-	var pts := PackedVector3Array([position])
-	for p in points:
-		if p.distance_squared_to(pts[pts.size() - 1]) > 1e-6:
-			pts.append(p)
-	var out := PackedVector3Array()
-	var radius := maxf(TURN_RADIUS, length * 0.5)
-	for i in range(1, pts.size()):
-		var p := pts[i]
-		if i == pts.size() - 1:
-			out.append(p)
-			break
-		var a := pts[i - 1] - p
-		var b := pts[i + 1] - p
-		var la := a.length()
-		var lb := b.length()
-		a /= la
-		b /= lb
-		var turn := PI - a.angle_to(b)
-		var r := minf(radius, minf(la, lb) * 0.5)
-		if turn < 0.05 or r < 0.1:
-			out.append(p)
-			continue
-		# A quadratic Bezier from one leg to the other with the corner as its control.
-		var p0 := p + a * r
-		var p2 := p + b * r
-		var n := maxi(2, ceili(turn / (PI / 16.0)))
-		for k in range(n + 1):
-			var t := float(k) / n
-			out.append(p0.lerp(p, t).lerp(p.lerp(p2, t), t))
-	if out.is_empty() and not points.is_empty():
-		out.append(points[points.size() - 1])  # (already there: still arrive)
-	return out
-
-
 func _physics_process(_delta: float) -> void:
 	if FerryServiceClock.step_seconds > 0.0:
 		advance_service(FerryServiceClock.step_seconds)
@@ -809,6 +761,36 @@ func _physics_process(_delta: float) -> void:
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
+	if _exit_guard and is_leaving_terminal():
+		if is_instance_valid(leader) and leader.is_leaving_terminal():
+			step = minf(
+				step,
+				BoothAisleReservations.follower_room(
+					self,
+					leader,
+					_exit_frame,
+					_g_front,
+					_g_fwd,
+					leader._g_front,
+					leader._g_tail,
+					leader._g_fwd
+				)
+			)
+		for other in road_traffic.nearby(_g_front, 60.0 * 60.0):
+			if (
+				not other._queue_following
+				or not other.entering_lot
+				or not other.trailer
+				or other.path.is_empty()
+			):
+				continue
+			var pin := other.global_transform * other._hitch
+			step = minf(
+				step,
+				BoothAisleReservations.committed_turn(
+					_g_front, _g_fwd, other._g_front, other._g_fwd, pin, _trailer_clearance(other)
+				)
+			)
 	if not entering_lot or path.is_empty():
 		return step
 	if not plaza and path.size() == 1:
@@ -816,18 +798,10 @@ func _booth_aisle_step(step: float) -> float:
 		# Keep the crossing gate active during deadlock recovery, too.
 		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
 			if other.is_leaving_terminal():
-				step = minf(
-					step,
-					BoothAisleReservations.exit_room(
-						self,
-						_g_front,
-						_g_fwd,
-						other._g_front,
-						other._g_tail,
-						other._g_fwd,
-						other.speed
-					)
+				var room := BoothAisleReservations.exit_room(
+					self, _g_front, _g_fwd, other._g_front, other._g_tail, other._g_fwd, other.speed
 				)
+				step = minf(step, room)
 	if trailer:
 		return step
 	var turn := path[-2] if path.size() > 1 else position

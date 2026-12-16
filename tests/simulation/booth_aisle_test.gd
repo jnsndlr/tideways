@@ -26,6 +26,7 @@ func _run() -> void:
 	_check_reader_swing()
 	_check_short_turn_order()
 	_check_lumber_exit()
+	_check_lumber_trailer()
 	_check_long_exit()
 	_check_straightening_exit()
 	_check_exit_followers()
@@ -657,3 +658,41 @@ func _check_reader_swing() -> void:
 	_expect(rig.path.is_empty() and van.path.is_empty(), "Both trucks reach their lanes")
 	rig.free()
 	van.free()
+
+
+## Seed 777, frame 888. The cab turns right across a departing box truck.
+func _check_lumber_trailer() -> void:
+	for reverse in [false, true]:
+		for rate in [30, 60]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+			var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+			var cars := [rig, truck] if reverse else [truck, rig]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			rig.position = Vector3(-2.4, 0, -80.725)
+			rig.straighten()
+			rig.drive(
+				PackedVector3Array(
+					[Vector3(-2.4, 0, -78), Vector3(-2.4, 0, -75.6), Vector3(44.7, 0, -73.2)]
+				)
+			)
+			rig.approach(town, true)
+			rig.entering_lot = true
+			truck.position = Vector3(2.4, 0, -56.667)
+			truck.rotation.y = PI
+			truck.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), truck.finish_road_exit)
+			truck.approach(town)
+			var clear := true
+			for tick in rate:
+				for car in cars:
+					car.advance_service(4.0 / rate)
+					clear = clear and not Contacts.surfaces_intersect(rig, truck)
+			_expect(clear, "Box truck clears trailer %s %s" % [reverse, rate])
+			_expect(rig.path.is_empty() and truck.position.z < -95, "Both streams resume")
+			truck.free()
+			rig.free()

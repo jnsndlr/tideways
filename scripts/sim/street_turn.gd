@@ -75,3 +75,41 @@ static func ease_join(original: PackedVector3Array, line: PackedVector3Array) ->
 			continue
 		var inside := (a.normalized() + b.normalized()).normalized()
 		line[i] += inside * minf(.8, minf(a.length(), b.length()) * .25)
+
+
+## The waypoints with each corner (the start included) eased into a curve, so the
+## vehicle steers round it instead of pivoting on the spot. The end point is kept.
+static func round_corners(
+	position: Vector3, points: PackedVector3Array, radius: float
+) -> PackedVector3Array:
+	var pts := PackedVector3Array([position])
+	for p in points:
+		if p.distance_squared_to(pts[pts.size() - 1]) > 1e-6:
+			pts.append(p)
+	var out := PackedVector3Array()
+	for i in range(1, pts.size()):
+		var p := pts[i]
+		if i == pts.size() - 1:
+			out.append(p)
+			break
+		var a := pts[i - 1] - p
+		var b := pts[i + 1] - p
+		var la := a.length()
+		var lb := b.length()
+		a /= la
+		b /= lb
+		var turn := PI - a.angle_to(b)
+		var r := minf(radius, minf(la, lb) * 0.5)
+		if turn < 0.05 or r < 0.1:
+			out.append(p)
+			continue
+		# A quadratic Bezier from one leg to the other with the corner as its control.
+		var p0 := p + a * r
+		var p2 := p + b * r
+		var n := maxi(2, ceili(turn / (PI / 16.0)))
+		for k in range(n + 1):
+			var t := float(k) / n
+			out.append(p0.lerp(p, t).lerp(p.lerp(p2, t), t))
+	if out.is_empty() and not points.is_empty():
+		out.append(points[points.size() - 1])  # (already there: still arrive)
+	return out

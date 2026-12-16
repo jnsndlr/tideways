@@ -21,6 +21,7 @@ func _run() -> void:
 	for fps in [30, 60]:
 		_occupied_entry(fps)
 		_reader_queue(fps)
+		_crossing_trailer(fps)
 		for reverse in [false, true]:
 			for inbound_only in [false, true]:
 				_compare(fps, reverse, inbound_only)
@@ -212,4 +213,57 @@ func _check_entry_scan() -> void:
 	car.advance_service(.1)
 	scan.inspect(live)
 	check(scan.stalls == 1 and site.blocked == 0, "Late release cannot hide a stall")
+	live.free()
+
+
+func _crossing_trailer(fps: int) -> void:
+	var build := _network.bind(false, false, true)
+	var live: Simulation = build.call()
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	for car: Vehicle in [rig, truck]:
+		car.road_traffic = live.road_traffic
+		live.traffic.add_child(car)
+	rig.dest = port.lane_keys()[0]
+	lane.reserve_arrival(rig.get_instance_id(), rig.slots, false)
+	port.depart_for_lot(
+		rig,
+		lane,
+		PackedVector3Array(
+			[
+				Vector3(-2.4, 0, -80.725),
+				Vector3(-2.4, 0, -78),
+				Vector3(-2.4, 0, -75.6),
+				Vector3(44.7, 0, -73.2)
+			]
+		)
+	)
+	truck.position = Vector3(2.4, 0, -56.667)
+	truck.rotation.y = PI
+	truck.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), truck.finish_road_exit)
+	truck.approach(port.town)
+	var pair := live.traffic.get_children()
+	var dt := 4. / fps
+	for tick in int(fps / 6.):
+		_step_pair(pair, false, dt)
+	var saved := _save(live)
+	var copy := CompanySnapshot.restore(saved, build, VehicleFactory.from_parts)
+	check(copy != null, "Resume across the ticket aisle")
+	if copy:
+		var restored := copy.traffic.get_children()
+		check(restored.size() == 2, "Both crossing vehicles reopen")
+		if restored.size() == 2:
+			for tick in int(fps * .8):
+				_step_pair(pair, false, dt)
+				_step_pair(restored, false, dt)
+				for i in 2:
+					check(
+						pair[i].position.distance_to(restored[i].position) < .001,
+						"Same crossing after Continue"
+					)
+			check(truck.position.z < -82, "Box truck follows the clearing trailer")
+		copy.free()
 	live.free()

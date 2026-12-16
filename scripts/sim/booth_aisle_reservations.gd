@@ -115,3 +115,98 @@ static func exit_room(
 	if travel > clearance * exit_speed / car.speed + Vehicle.FOLLOW_GAP:
 		return INF
 	return maxf(0, distance - Vehicle.FOLLOW_WIDTH - Vehicle.FOLLOW_GAP)
+
+
+## Clip a crossing vehicle or trailer segment to the strip ahead of our bumper.
+static func crossing_room(
+	front: Vector3,
+	heading: Vector3,
+	tail_world: Vector3,
+	nose_world: Vector3,
+	half_width := Vehicle.FOLLOW_WIDTH
+) -> float:
+	var tail := tail_world - front
+	var nose := nose_world - front
+	if absf(tail.y) > Vehicle.FOLLOW_WIDTH:
+		return INF
+	var right := heading.cross(Vector3.UP)
+	var x0 := tail.dot(right)
+	var x1 := nose.dot(right)
+	if minf(x0, x1) > half_width or maxf(x0, x1) < -half_width:
+		return INF
+	var z0 := tail.dot(heading)
+	var z1 := nose.dot(heading)
+	if not is_equal_approx(x0, x1):
+		var t0 := (-half_width - x0) / (x1 - x0)
+		var t1 := (half_width - x0) / (x1 - x0)
+		var near_z := lerpf(z0, z1, clampf(minf(t0, t1), 0.0, 1.0))
+		z1 = lerpf(z0, z1, clampf(maxf(t0, t1), 0.0, 1.0))
+		z0 = near_z
+	if maxf(z0, z1) <= 0.0:
+		return INF
+	return maxf(0.0, minf(z0, z1) - Vehicle.FOLLOW_GAP)
+
+
+## Only give way once the cab has crossed the exit. Waiting sooner can
+## deadlock with exit_room. The trailer may still cut across behind the cab.
+static func committed_turn(
+	front: Vector3,
+	heading: Vector3,
+	nose: Vector3,
+	forward: Vector3,
+	pin: Vector3,
+	trailer_room: float
+) -> float:
+	var side := heading.cross(Vector3.UP)
+	if absf(heading.dot(forward)) > .55 or (nose - front).dot(side) * forward.dot(side) < 0.:
+		return INF
+	var ahead := (pin - front).dot(heading)
+	if ahead < 1. or minf(crossing_room(front, heading, pin, nose, 3.6), trailer_room) >= 30.:
+		return INF
+	return maxf(0., ahead - Vehicle.TURN_RADIUS)
+
+
+## Follow the actual bend into the common exit lane. A straight projection
+## loses the leader as it turns away from the follower’s bumper.
+static func follower_room(
+	car: Vehicle,
+	leader: Vehicle,
+	frame: Transform3D,
+	front: Vector3,
+	heading: Vector3,
+	leader_front: Vector3,
+	leader_tail: Vector3,
+	leader_heading: Vector3
+) -> float:
+	var nose := frame * front
+	if nose.z < Layout.LOT_BACK and not car.trailer and not leader.trailer:
+		if heading.dot(leader_heading) < .95 and leader.length > Vehicle.StreetPriority.LONG_RIGID:
+			return crossing_room(
+				front, heading, leader_tail, leader_front, Vehicle.FOLLOW_WIDTH + 1.
+			)
+	if nose.z <= Layout.LANE_HEAD or nose.z >= Layout.LOT_FRONT + Vehicle.TURN_RADIUS:
+		return INF
+	var tail := frame * leader_tail
+	if (
+		tail.z >= Layout.LANE_HEAD + 10.
+		or absf(tail.x - Layout.EXIT_V) >= 10.
+		or absf(nose.x - Layout.EXIT_V) >= 14.
+	):
+		return INF
+	var distance := _to_exit(car, frame) - _to_exit(leader, frame)
+	if distance > 0. and distance < 40.:
+		return maxf(0., distance - (car.length + leader.length + Vehicle.FOLLOW_GAP) * .5)
+	return INF
+
+
+## Project the first waypoint on the straight back to the same lot boundary.
+static func _to_exit(car: Vehicle, frame: Transform3D) -> float:
+	var last := car.global_position
+	var total := 0.
+	for waypoint in car.path:
+		var point := car.get_parent_node_3d().to_global(waypoint)
+		total += last.distance_to(point)
+		if (frame * point).z < Layout.LANE_HEAD - 25.:
+			return total + (frame * point).z - Layout.LOT_BACK
+		last = point
+	return INF
