@@ -1,5 +1,7 @@
 extends "res://tests/support/company_snapshot_case.gd"
 
+const Scan = preload("res://tests/traffic/road_entry_scan.gd")
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -8,6 +10,8 @@ func _initialize() -> void:
 func _network() -> Simulation:
 	var region := TinyRegion.build()
 	for town in region.map.towns:
+		town.construction_staging_lanes = 1
+		town.lane_extension_price = 2500
 		town.trial_queue_following = true
 		town.trial_signal = true
 		town.trial_street_entry = true
@@ -40,6 +44,11 @@ func _run() -> void:
 		route.append(port.town.lot_xform() * Vector3(-2.4, Layout.LOT_Y, z))
 	port.depart_for_lot(car, lane, route)
 	check(car.pending_entry and not car.visible, "Reserve without spawning on red")
+	_check_waits(sim, port)
+	var capacity := port.capacity()
+	check(port.buy_holding_lane(), "Start a lane purchase while traffic is held")
+	check(port.staging_lanes.has(lane), "The reserved lane must drain before work starts")
+	check(port.capacity() == capacity - port.slots_per_lane, "Crew closes one lane")
 	var saved := _save(sim)
 	var copy := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
 	check(copy != null, "Continue during red")
@@ -58,6 +67,9 @@ func _run() -> void:
 					break
 			check(not restored.pending_entry and restored.visible, "Admit after unloading")
 			var restored_lane: TerminalLane = copy.terminals[port.town.id].lanes[car.dest][0]
+			var reopened: Terminal = copy.terminals[port.town.id]
+			check(reopened.staging_lanes.has(restored_lane), "Preserve closure while draining")
+			check(reopened.capacity() == port.capacity(), "Match capacity after Continue")
 			check(restored_lane.enroute == car.slots, "Reserve this driver's space once")
 			for tick in 500:
 				_step(ferry)
@@ -77,3 +89,12 @@ func _waiting(sim: Simulation) -> Vehicle:
 		if car.pending_entry:
 			return car
 	return null
+
+
+func _check_waits(sim: Simulation, port: Terminal) -> void:
+	var scan := Scan.new()
+	for tick in Scan.LIMIT:
+		scan.inspect(sim)
+	var site: Scan.Site = scan.sites[port.town.key]
+	check(site.longest_green == 0 and site.red_frames == Scan.LIMIT, "Count red separately")
+	check(site.longest == Scan.LIMIT and scan.stalls == 1, "A stuck signal still raises an alarm")
