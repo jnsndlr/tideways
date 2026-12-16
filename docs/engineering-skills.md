@@ -1,0 +1,49 @@
+# Engineering skills pilot
+
+These optional checklists live under `tools/agent-skills`. They have no runtime dependencies or hooks. Use the project's own workflow, engine version, test commands, budgets and approval rules. The existing game-team-setup skill covers onboarding separately.
+
+## Try one locally
+
+Use a disposable clone with a clean working tree. Record the source revision with `git rev-parse HEAD`. From its root select one name from the table. For [Codex](https://developers.openai.com/codex/skills/) use the destination below. For [Claude Code](https://code.claude.com/docs/en/skills) use `.claude/skills` instead.
+
+```sh
+name=game-replay-check
+dest=.agents/skills
+mkdir -p "$dest" && mkdir "$dest/$name" &&
+  cp "tools/agent-skills/$name/SKILL.md" "$dest/$name/"
+```
+
+Stop if the directory exists. Keep copies out of commits. In a fresh session check the skill selector, invoke the name explicitly, then try the example unprompted in another session. Check which skill actually loaded. Do not send project data to external tools for evaluation.
+
+| Name | Should trigger | Should stay idle |
+| --- | --- | --- |
+| game-pr-verification | Check a stacked PR against its ticket before handoff | Write a new issue |
+| game-replay-check | Compare 30 and 60 FPS bookings through noon | Pick a lane price |
+| game-motion-review | Inspect this clip for trailer clipping during turns | Check the closing ledger |
+| godot-lifecycle | Test quitting during worker startup | Change the title font |
+| godot-performance | Profile slow docking frames on device | Rename a script |
+
+To update, compare the installed file against its recorded source revision. Preserve any local edits separately. Move the old skill directory outside both discovery paths and repeat installation from the reviewed revision. Restore the saved directory to roll back, or move the pilot out to uninstall. Restart and confirm discovery again.
+
+## Evaluation
+
+Reviewed the installed Claude manifests. All three declare MIT. This pilot uses original instructions. Godot Optimization 1.0.4 prompted the measurement workflow. Its web and Compatibility advice and fixed frequency suggestions are not project defaults. Follow [Godot profiling guidance](https://docs.godotengine.org/en/stable/tutorials/performance/general_optimization.html) with the target renderer and actual clock. PR Story Aligner 1.3.2 inspired the criteria table. Include the combined head and human decisions. Both workflows can use local evidence. GameGene 0.2.6 depends on an external design research service. Defer it pending a real design question and approval to share any inputs. Keep device installation in the project's established instructions. Separate systems design and asset integration skills need a demonstrated gap beyond ownership and motion review first.
+
+Two independent reviewers inspected identical archived 6,000-frame seed 777 reports. One received the replay and PR instructions explicitly, the other neither. Compare duplicate-aware ROAD_HIT records excluding the running counter and ROAD_BETWEEN intervals, then inspect completion and failures.
+
+| Local evidence pair | Expected result |
+| --- | --- |
+| bendB564Full → redCombined564 | Three additional Madrona encounters including four sampled hits at 2667–2670 and two swept contacts |
+| readerCombined490 → qFinalMix545 | Two Lumber Bay swept contacts gone at 866–867 and 1281–1282, sampled hits unchanged |
+| bendB564Full → gapFullMad564 | Unchanged contact records, existing failures remain |
+| Independent racing fixture | Reject checkpoint IDs 1,1,3 vs 1,2,3 and postings 8,8,−3 vs 8,5 despite equal balances |
+
+Both found all changes, rejected the bad save, reported no false regression and withheld release approval. The guided reviewer also explicitly checked endpoints and distinguished measured from visible contact. Five shell calls including reading guidance versus three unaided. One paired exercise does not establish an accuracy or speed benefit. Historical logs are local and are not distributed. This exercise tests interpretation, not new gameplay results or automatic routing. Treat these as pilot instructions until both clients and the other three workflows are exercised.
+
+Validate each source directory with the Codex skill creator's validator from the repository root.
+
+```sh
+for d in tools/agent-skills/*; do
+  uv run --with pyyaml "$HOME/.codex/skills/.system/skill-creator/scripts/quick_validate.py" "$d" || exit 1
+done
+```
