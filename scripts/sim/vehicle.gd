@@ -31,6 +31,7 @@ var plaza: RefCounted
 var trial_merge := false
 var trial_turn_clearance := false
 var trial_opposing_gap := false
+var bend_site: MapData.Town
 var exit_site: MapData.Town
 var road_site := ""
 var fare_paid := 0.0
@@ -213,6 +214,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	)
 	_gate_yield = inbound and site.trial_gate_yield
 	trial_turn_clearance = inbound and site.trial_turn_clearance
+	bend_site = site if not inbound and site.trial_bend_following and site.trial_merge else null
 	trial_opposing_gap = inbound and site.trial_opposing_gap
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
 	exit_site = site if not inbound and site.trial_exit_bends else null
@@ -228,6 +230,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	_gate_yield = false
 	trial_turn_clearance = false
 	trial_opposing_gap = false
+	bend_site = null
 	trial_merge = false
 	_timed_turn = false
 	exit_site = null
@@ -422,6 +425,8 @@ func _room_ahead() -> float:
 	if leader != null:
 		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
+			if bend_site and leader.bend_site == bend_site:
+				room = minf(room, StreetPriority.bend_gap(self, leader, _g_fwd, leader._g_fwd))
 			# At the aisle exit the nose still points sideways. Reserve the
 			# bumper gap along the lane before turning into the queue.
 			if not is_nan(_parking_yaw) and lane_v == leader.lane_v:
@@ -498,7 +503,7 @@ func _room_ahead() -> float:
 				room = minf(room, _trailer_clearance(o))
 		if exit_site and exit_site.trial_exit_fold and o.trial_merge and o.entering_lot:
 			room = minf(room, StreetPriority.rigid_turn_room(self, o, _g_fwd, o._g_fwd))
-		if exit_site and o.entering_lot and is_leaving_terminal():
+		if (bend_site or exit_site) and o.entering_lot and is_leaving_terminal():
 			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
@@ -678,48 +683,20 @@ func _street_turn_room(other: Vehicle) -> float:
 			0.0, _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0) - FOLLOW_GAP * .5
 		)
 	var index := path.size() - other.path.size()
-	if (index > 0 and path[index].is_equal_approx(other.path[0])) or _approaching_turn(other):
+	if (
+		(index > 0 and path[index].is_equal_approx(other.path[0]))
+		or StreetPriority.approaching_turn(self, other, _g_fwd, other._g_fwd)
+	):
 		return _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
-	if index <= 0 or not _approaching_shared_bend(other):
+	if index <= 0 or not StreetPriority.approaching_shared_bend(self, other, _g_fwd, other._g_fwd):
 		return INF
 	var room := _crossing_room(other._g_tail, other._g_front, FOLLOW_WIDTH + 1.0)
 	return room if room < TURN_RADIUS else INF
 
 
-## Booth routes can round the same bend with different waypoints. Only
-## the car on the straight yields. A longer vehicle can swing back across
-## its approach even before the two centerlines meet.
-func _approaching_turn(other: Vehicle) -> bool:
-	var approach := path[1] - path[0]
-	if approach.length() < TURN_RADIUS or approach.normalized().dot(_g_fwd) < SAME_WAY:
-		return false
-	var remaining := position.distance_to(path[0])
-	if remaining > TURN_RADIUS:
-		return false
-	var distance := path[1].distance_to(other.position)
-	if distance < FOLLOW_WIDTH and other.path[0].distance_to(other.position) > TURN_RADIUS:
-		return true
-	if other.length > TURN_RADIUS * 2.0 and remaining < FOLLOW_GAP:
-		return distance <= other.length
-	return distance <= TURN_RADIUS and other.length > length and _g_fwd.dot(other._g_fwd) < 0.0
-
-
-## Different booth destinations change the remaining waypoint count.
-## Look for the leader doubling back over the end of our next straight,
-## while we still have space to yield before the rounded part of the turn.
-func _approaching_shared_bend(other: Vehicle) -> bool:
-	return (
-		_g_fwd.dot(other._g_fwd) < 0.0
-		and position.distance_to(path[0]) <= TURN_RADIUS
-		and path[0].distance_to(path[1]) >= TURN_RADIUS
-		and path[1].distance_to(other.path[0]) <= TURN_RADIUS
-		and path.find(other.path[0], 1) > 0
-	)
-
-
 ## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
-	if exit_site and exit_site == leader.exit_site and is_leaving_terminal():
+	if (bend_site or (exit_site and exit_site == leader.exit_site)) and is_leaving_terminal():
 		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
 		return _g_fwd.dot(leader._g_fwd) < .95
@@ -936,6 +913,11 @@ func advance_service(delta: float) -> void:
 		visible = true
 		_list(true)
 	var step := speed * delta
+	# The smoother apron shortens the drive. Ease through the junction
+	# rather than taking the full street speed into the uphill queue.
+	if bend_site and bend_site.trial_ticket_curve and not bend_site.road_main_a.is_empty():
+		if position.distance_squared_to(bend_site.road_main_a[-1]) < 4. * TURN_RADIUS * TURN_RADIUS:
+			step *= .8
 	if _creep > 0.0:
 		_creep -= delta
 	else:

@@ -314,7 +314,7 @@ func start_arrival(
 	var route := path
 	var delay := 0.
 	if town.trial_trim_fold and not car.trailer:
-		route = StreetTurn.trim_fold(path)
+		route = StreetTurn.trim(path) if town.trial_opposing_gap else StreetTurn.trim_fold(path)
 		if route != path and not wait:
 			delay = StreetTurn.allowance(path, route, car)
 	car.drive(route, on_arrive, delay)

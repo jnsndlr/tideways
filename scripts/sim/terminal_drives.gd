@@ -13,6 +13,28 @@ var _inbound: Array[PackedVector3Array]
 var _outbound: Array[PackedVector3Array]
 
 
+## Out of lane `from_v` and home along the exit lane.
+static func leave_path(
+	port: Terminal, from_v: float, road: PackedVector3Array
+) -> PackedVector3Array:
+	var path := PackedVector3Array(
+		[
+			port.lot_point(from_v, Layout.LANE_HEAD + 6.0),
+			port.lot_point(Layout.EXIT_V, Layout.LANE_HEAD + 6.0),
+			port.lot_point(Layout.EXIT_V, Layout.LOT_BACK + 1.5),
+		]
+	)
+	if (
+		port.town.plaza
+		and not port.town.plaza.compact
+		and not port.town.plaza.square_only
+		and road.size() > 34
+	):
+		path.remove_at(path.size() - 1)
+	path.append_array(road)
+	return path
+
+
 func rebuild(
 	site: MapData.Town, arrivals: Array[PackedVector3Array], exits: Array[PackedVector3Array]
 ) -> int:
@@ -130,6 +152,8 @@ static func _outbound_path(site: MapData.Town, branch: PackedVector3Array) -> Pa
 	var lane := StreetTurn.trim(StreetTurn.keep_right(_simplify(path, ROAD_TOLERANCE)))
 	if site.trial_exit_fold:
 		StreetTurn.trim_exit_spur(lane)
+	if site.trial_ticket_curve:
+		StreetTurn.join_exit(lane)
 	return lane
 
 
