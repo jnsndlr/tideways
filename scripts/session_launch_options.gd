@@ -74,6 +74,9 @@ func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) 
 
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
+	if map.map_seed == 777 and values.has("lumber-slip"):
+		for town in map.dock_towns():
+			town.trial_slip_flare = town.name == "Lumber Bay"
 	if map.map_seed == 123:
 		for town in map.dock_towns():
 			town.trial_exit_bends = (
@@ -101,9 +104,6 @@ func prepare_terminal_pilot(map: MapData) -> void:
 					town.trial_inbound_merge = town.trial_street_entry
 				"Tern Island":
 					town.trial_merge = values.has("tern-merge")
-	if map.map_seed == 777 and values.has("lumber-slip"):
-		for town in map.dock_towns():
-			town.trial_slip_flare = town.name == "Lumber Bay"
 	if values.has("tern-exit") and map.map_seed == 123:
 		for town in map.dock_towns():
 			if town.name == "Tern Island" and not town.plaza:
