@@ -840,24 +840,7 @@ func _booth_aisle_step(step: float) -> float:
 				step = minf(step, room)
 	if trailer:
 		return step
-	var turn := path[-2] if path.size() > 1 else position
-	var to_gate := (
-		position.distance_to(turn) - length * 0.5 - center_offset - FOLLOW_WIDTH - FOLLOW_GAP
-	)
-	if to_gate > step:
-		return step
-	var frame := get_parent_node_3d()
-	var allowed := road_traffic.booth_aisle.allows(
-		get_instance_id(),
-		frame.to_global(turn),
-		frame.to_global(path[-1]),
-		length * .5 + center_offset + FOLLOW_GAP if _queue_following and path.size() > 1 else 0.
-	)
-	# A vehicle already inside must clear the aisle. Allow a centimetre of
-	# roundoff when a waiting car stops on the line at world coordinates.
-	if allowed or to_gate < -0.01:
-		return step
-	return minf(step, maxf(0.0, to_gate))
+	return road_traffic.booth_aisle.entry_step(self, step, _queue_following)
 
 
 ## An occupied crossing is its own reservation. Restoring vehicle poses
