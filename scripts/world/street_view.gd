@@ -129,7 +129,17 @@ func build_lanes(
 		var t0: float = trims.get("%d_0" % li, RoadMesh.HALF)
 		var t1: float = trims.get("%d_1" % li, RoadMesh.HALF)
 		var show := func(s: float) -> float:
-			return 0.5 + 0.5 * smoothstep(t0, t0 + 5.0, s) * smoothstep(t1, t1 + 5.0, length - s)
+			var detail := (
+				0.5 + 0.5 * smoothstep(t0, t0 + 5.0, s) * smoothstep(t1, t1 + 5.0, length - s)
+			)
+			# Stop the sidewalk before it intersects the flared ticket approach.
+			if isl.exit_connector:
+				var square := isl.road_main_a[-1]
+				if line[0].is_equal_approx(square):
+					return detail * smoothstep(t0, t0 + 6., s)
+				if line[-1].is_equal_approx(square):
+					return detail * smoothstep(t1, t1 + 6., length - s)
+			return detail
 		var lane_style: RoadMesh.Style = (
 			zone_style[plan.edges[li].zone] if by_plan else RoadMesh.Style.DASHED
 		)
@@ -365,6 +375,9 @@ class Mouths:
 		lot: int,
 		plaza: RefCounted,
 		skirt := RoadMesh.SKIRT,
-		flush := false
+		flush := false,
+		connector := false
 	) -> void:
-		RoadMesh.junction(mesh, centre, points, tangents, styles, color, lot, plaza, skirt, flush)
+		RoadMesh.junction(
+			mesh, centre, points, tangents, styles, color, lot, plaza, skirt, flush, connector
+		)

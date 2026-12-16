@@ -471,7 +471,7 @@ func _build_terrain() -> void:
 		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
 	for town in map.terminal_towns():
 		if town.exit_connector:
-			ExitView.cut(town.exit_connector.line, terrain, _apron_caps)
+			ExitView.prepare(town, terrain, _apron_caps, junction_nodes, street_nodes)
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
 			_crossings.open_crossings(town, street_nodes, junction_nodes, terrain, _apron_caps)
@@ -1605,7 +1605,8 @@ func _junctions(
 		if tid < 0 or keys.has("lot"):
 			# The uphill apron already spans the square. Keep the trims below.
 			if not (plaza and plaza.trial_approach):
-				mouths.build(mb, ROAD, keys.find("lot"), plaza)
+				var connector := tid >= 0 and map.towns[tid].exit_connector != null
+				mouths.build(mb, ROAD, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
 			var jmb := MeshBuilder.new()
