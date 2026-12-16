@@ -24,6 +24,7 @@ def vehicle(value):
 def read(layout, lines):
     observed = Counter()
     headers, summaries, stalls = [], [], []
+    entries = []
     longest = episodes = passes = 0
     for line in lines:
         line = line.strip()
@@ -31,6 +32,10 @@ def read(layout, lines):
             headers.append(line)
         elif line.startswith("Road frames"):
             summaries.append(line)
+        elif line.startswith("Entry frames"):
+            entries.append(line)
+        elif line.startswith("ENTRY_STALL|"):
+            raise ValueError(f"{layout}: {line}")
         elif line.startswith("stalls "):
             stalls.append(line)
         elif line == "TEST PASSED":
@@ -53,6 +58,7 @@ def read(layout, lines):
     expected = "6839|opening" if layout == "opening" else layout + "|sandbox"
     summary = SUMMARY.fullmatch(summaries[0]) if len(summaries) == 1 else None
     if (layout not in LAYOUTS or headers != ["ROAD_LAYOUT|" + expected]
+            or len(entries) != 1 or not re.fullmatch(r"Entry frames 6000, terminals [1-9]\d*, stalls 0", entries[0])
             or stalls != ["stalls 0"] or passes != 1 or not summary):
         raise ValueError(f"{layout}: wrong map, stalls or incomplete replay")
     candidates, count, peak = map(int, summary.groups())

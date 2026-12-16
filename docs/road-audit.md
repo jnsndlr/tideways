@@ -146,6 +146,14 @@ An increase in any group fails even if the total falls. Timing changes
 within a group can cancel out. Review the affected clips before manually
 updating the fixture. Keep default and opt-in observations separate.
 
+The overlap replay checks reserved arrivals every frame, including vehicles
+waiting offscreen. Each `ENTRY` row lists terminal key, pending episodes,
+peak pending drivers, longest blocked wait in frames, drivers still blocked,
+and drivers still on a timed approach. Scheduled travel does not count toward
+blocked time. A driver blocked for 750 consecutive frames triggers
+`ENTRY_STALL` and fails verification even if the queue later clears.
+This matches the moving traffic check's 150 samples every five frames.
+
 ### Combined pilot and service replay
 
 Run `python3 tools/check_road_traffic.py --combined-pilot` to fail on a road

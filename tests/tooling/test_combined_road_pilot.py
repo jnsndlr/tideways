@@ -10,6 +10,7 @@ Junction frames 6000, contacts 0
 Swept intervals 5999, pairs 56198, candidates 9
 Interpolated part contacts 0
 Boarding vehicle-frames 27261, contacts 0
+Entry frames 6000, terminals 6, stalls 0
 stalls 0
 TEST PASSED
 """
@@ -41,6 +42,8 @@ class CombinedPilotTest(unittest.TestCase):
             (b"6000, contacts 0", b"6000, contacts 1"),
             (b"booth contact frames 0", b"booth contact frames 1"),
             (b"27261, contacts 0", b"27261, contacts 1"),
+            (b"terminals 6", b"terminals 0"),
+            (b"TEST PASSED", b"ENTRY_STALL|Port|sedan|1\nTEST PASSED"),
             (b"stalls 0", b"stalls 1"),
             (b"TEST PASSED", b"CONTACT|123|5351|Lumber Bay\nTEST PASSED"),
         ]:

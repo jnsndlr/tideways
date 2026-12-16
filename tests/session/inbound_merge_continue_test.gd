@@ -16,6 +16,7 @@ func _network(inbound_only: bool, entry := false) -> Simulation:
 
 
 func _run() -> void:
+	_check_entry_scan()
 	for fps in [30, 60]:
 		_occupied_entry(fps)
 		for reverse in [false, true]:
@@ -127,4 +128,41 @@ func _occupied_entry(fps: int) -> void:
 				"Enter exactly once when clear"
 			)
 		copy.free()
+	live.free()
+
+
+## A lane reservation is live even when its driver has yet to appear on the road.
+func _check_entry_scan() -> void:
+	const Scan = preload("res://tests/traffic/road_entry_scan.gd")
+	var live := _network(true, true)
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	var car := VehicleFactory.from_parts(false, "sedan_luxury", 0)
+	car.road_traffic = live.road_traffic
+	live.traffic.add_child(car)
+	car.dest = port.lane_keys()[0]
+	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	port.depart_for_lot(car, lane, PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 60.]))
+	car.defer_entry(10.)
+	var scan := Scan.new()
+	for tick in Scan.LIMIT:
+		scan.inspect(live)
+	var site: Scan.Site = scan.sites[port.town.key]
+	check(site.timed == 1 and site.longest == 0, "Scheduled travel is not a blocked entry")
+	car.delay = 0.
+	for tick in Scan.LIMIT - 1:
+		scan.inspect(live)
+	check(scan.stalls == 0 and site.blocked == 1, "Wait up to the road stall limit")
+	car.advance_service(.1)
+	scan.inspect(live)
+	check(site.blocked == 0 and scan.stalls == 0, "Release clears the wait")
+	car.defer_entry(0.)
+	for tick in Scan.LIMIT + 1:
+		scan.inspect(live)
+	check(scan.stalls == 1 and site.entries == 2, "New sustained wait counted exactly once")
+	check(site.peak == 1 and site.longest == Scan.LIMIT + 1, "Keep peak and longest wait")
+	car.advance_service(.1)
+	scan.inspect(live)
+	check(scan.stalls == 1 and site.blocked == 0, "Late release cannot hide a stall")
 	live.free()
