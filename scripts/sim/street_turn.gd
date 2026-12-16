@@ -135,3 +135,16 @@ static func allowance(
 	var before := rounded(car.position, original, radius)
 	var after := rounded(car.position, corrected, radius)
 	return maxf(0., RoadGeometry.length_of(before) - RoadGeometry.length_of(after)) / car.speed
+
+
+## A short offset link at an acute junction can send the driver past
+## the outgoing street and back across the following car.
+static func trim_exit_spur(line: PackedVector3Array) -> void:
+	for i in range(line.size() - 3, 0, -1):
+		var link := line[i + 1] - line[i]
+		var incoming := line[i] - line[i - 1]
+		if (
+			link.length() < RoadGeometry.HALF_WIDTH
+			and incoming.normalized().dot(link.normalized()) < -.9
+		):
+			line.remove_at(i)

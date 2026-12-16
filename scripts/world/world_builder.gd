@@ -1493,8 +1493,12 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 # --- Roads & towns ------------------------------------------------------------------
 
 
+func _needs_road_surface(town: MapData.Town) -> bool:
+	return town.exit_connector != null or _gravel_pilot(town)
+
+
 func _gravel_pilot(town: MapData.Town) -> bool:
-	return gravel_streets and town.name == "Lumber Bay"
+	return town.trial_exit_fold or (gravel_streets and town.name == "Lumber Bay")
 
 
 func _open_crossings(town: MapData.Town) -> Rect2i:
@@ -1531,10 +1535,7 @@ func _build_roads() -> void:
 	var road_mat := RoadMesh.material(map.towns.any(func(t): return t.plaza != null))
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
-	var collect := (
-		gravel_streets or store_grades or map.towns.any(func(t): return t.exit_connector != null)
-	)
-	if grounding == null and collect:
+	if grounding == null and (store_grades or map.towns.any(_needs_road_surface)):
 		grounding = Grounding.new()
 	var lights := StreetLights.new(grounding, _perch)
 	var aprons := MeshBuilder.new()
@@ -1554,7 +1555,6 @@ func _build_roads() -> void:
 			plan = grade_trial.street_plan(isl, plan)
 		if store_grades and plan:
 			plan = Frontage.graded_plan(isl, plan)
-		var by_plan := plan != null
 		var style := (
 			RoadMesh.Style.DOUBLE_EDGES
 			if isl.population >= DOUBLE_LINE_POP
@@ -1563,7 +1563,7 @@ func _build_roads() -> void:
 		var zone_style := StreetView.ZONE_STYLES
 		var trims := (
 			_junctions(mb, plan, isl.road_main_a, style, zone_style, isl.id, road_mat)
-			if by_plan
+			if plan
 			else {}
 		)
 		var lines := StreetView.build_arms(mb, isl, style, trims)
@@ -1580,7 +1580,7 @@ func _build_roads() -> void:
 		for li in isl.road_lanes.size():
 			var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 			if node:
-				var line: PackedVector3Array = plan.edges[li].pts if by_plan else isl.road_lanes[li]
+				var line: PackedVector3Array = plan.edges[li].pts if plan else isl.road_lanes[li]
 				var glow := lights.add_lane(node, line, isl.road_main_a[-1], isl.plaza)
 				if glow:
 					_lane_glows.append(glow)

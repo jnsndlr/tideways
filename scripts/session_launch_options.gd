@@ -111,6 +111,11 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				town.trial_merge = true
 				town.trial_opposing_gap = true
 				town.trial_street_entry = true
+	if map.map_seed == 777 and values.has("gull-exit"):
+		for town in map.dock_towns():
+			if town.name == "Gull Rock":
+				town.trial_exit_fold = true
+				town.trial_exit_bends = true
 	if map.map_seed == 777 and values.has("tern-entry"):
 		for town in map.dock_towns():
 			if town.name == "Tern Island":

@@ -106,6 +106,7 @@ class Town:
 	var freight_entry: RefCounted
 	var trial_merge := false
 	var trial_exit_bends := false
+	var trial_exit_fold := false
 	var trial_inbound_merge := false
 	var trial_turn_clearance := false
 	var trial_opposing_gap := false
