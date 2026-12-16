@@ -1,5 +1,6 @@
 extends SceneTree
 ## Generate the production Sandbox region and step a voyage along one of its routes.
+const Plan = preload("res://scripts/map/terminal_junction.gd")
 
 
 func _initialize() -> void:
@@ -45,7 +46,7 @@ func _initialize() -> void:
 	if region == null or region.routes.size() != 4:
 		fail("Seed 123 should produce four routes")
 		return
-	if not check_resident_berths(region):
+	if not check_resident_berths(region) or not check_terminal_plans(region):
 		return
 	var route := region.routes[0]
 	if route.a == route.b or route.curve == null or route.length <= 0.0:
@@ -74,6 +75,69 @@ func _initialize() -> void:
 		region.routes.size(), region.towns[route.a].key, region.towns[route.b].key, route.length, steps])
 	print("TEST PASSED")
 	quit(0)
+
+
+## Exercise the production plans before town scenery or model libraries exist.
+func check_terminal_plans(region: MapData) -> bool:
+	var docks := region.dock_towns()
+	var compact := 0
+	var arms := 0
+	for town in docks:
+		var plan := Plan.new()
+		plan.build_for_town(town)
+		if plan.compact:
+			compact += 1
+		var apron := plan.apron
+		if plan.movements.is_empty() or not plan.short_arms.is_empty():
+			fail("Incomplete terminal approaches at " + town.name)
+			return false
+		if apron.readers != Plan.standard_gates() or apron.posts.size() != 2:
+			fail("Missing readers or canopy supports at " + town.name)
+			return false
+		var streets := {}
+		for move in plan.movements:
+			var turns: Dictionary = streets.get_or_add(move.street, {})
+			if turns.has(move.booth) or move.line.size() < 2:
+				fail("Duplicate or empty terminal movement at " + town.name)
+				return false
+			turns[move.booth] = move.line
+		for street: int in streets:
+			var site := "%s street %d" % [town.name, street]
+			if not check_arm(plan, streets[street], site):
+				return false
+			arms += 1
+	if docks.size() != 6 or compact != 1 or arms != 8:
+		fail(
+			(
+				"Seed 123 terminal coverage changed: %d docks, %d compact, %d arms"
+				% [docks.size(), compact, arms]
+			)
+		)
+		return false
+	print("Art-free terminals: %d docks, %d arms" % [docks.size(), arms])
+	return true
+
+
+func check_arm(plan: Plan, turns: Dictionary, site: String) -> bool:
+	if turns.size() != plan.gates.size() + 1 or not turns.has(Plan.EXIT):
+		fail("Missing exit or reader turn at %s" % site)
+		return false
+	var exit: PackedVector3Array = turns[Plan.EXIT]
+	var start := plan.square_frame * exit[0]
+	if absf(start.x - Layout.EXIT_V) > .001 or start.z < plan.depth - .001:
+		fail("Exit misses the central aisle at " + site)
+		return false
+	for booth in plan.gates.size():
+		var approach: PackedVector3Array = turns.get(booth, PackedVector3Array())
+		var gate := Vector3(plan.gates[booth], 0, plan.depth)
+		if approach.is_empty() or (plan.square_frame * approach[-1]).distance_to(gate) > .001:
+			fail("Approach misses its reader at %s booth %d" % [site, booth])
+			return false
+		var spacing := approach[0].distance_to(exit[-1])
+		if absf(spacing - 2. * Layout.EXIT_V) > .001:
+			fail("Street lanes do not align at %s" % site)
+			return false
+	return true
 
 
 ## Ordered berth records captured from player Sandbox startup on 3b3885d, before scenery
