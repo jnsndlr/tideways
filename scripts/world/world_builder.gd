@@ -94,6 +94,7 @@ var scenery: OpeningScenery
 var map: MapData
 var grade_trial: GradeTrial
 var store_grades := false
+var gravel_streets := false
 var show_routes := false
 var grounding: RefCounted
 var terrain: Terrain
@@ -474,6 +475,7 @@ func _build_terrain() -> void:
 			ExitView.prepare(town, terrain, _apron_caps, junction_nodes, street_nodes)
 		if town.plaza:
 			PlazaView.ground_caps(town, terrain, _apron_caps)
+		if town.plaza or _gravel_pilot(town):
 			_crossings.open_crossings(town, street_nodes, junction_nodes, terrain, _apron_caps)
 	if not _apron_caps.is_empty():
 		scenery = null
@@ -1490,12 +1492,16 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 # --- Roads & towns ------------------------------------------------------------------
 
 
+func _gravel_pilot(town: MapData.Town) -> bool:
+	return gravel_streets and town.name == "Lumber Bay"
+
+
 ## Shows and paves each plan street for how many of its lots are built.
 func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
-	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes)
-	if isl.plaza and terrain_material:
+	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes, _gravel_pilot(isl))
+	if (isl.plaza or _gravel_pilot(isl)) and terrain_material:
 		var area := _crossings.open_crossings(
 			isl, street_nodes, junction_nodes, terrain, _apron_caps
 		)
@@ -1609,26 +1615,14 @@ func _junctions(
 				mouths.build(mb, ROAD, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector)
 		else:
 			# Off the square, a junction shows (and paves) with the streets it joins.
-			var jmb := MeshBuilder.new()
-			var rise := 0.0
-			if store_grades:
-				for key: String in keys:
-					rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
-			mouths.build(
-				jmb,
-				ROAD,
-				-1,
-				plaza,
-				RoadMesh.SKIRT + rise,
-				(
-					grade_trial != null
-					and grade_trial.matched
-					and grade_trial.junction == Vector2i(tid, n)
-				)
+			var id := Vector2i(tid, n)
+			var flush := grade_trial != null and grade_trial.matched and grade_trial.junction == id
+			var jmb := mouths.street_mesh(
+				plan, keys, plaza, store_grades, flush, _gravel_pilot(map.towns[tid])
 			)
 			if plaza or store_grades:
 				grounding.surface.add(jmb.verts)
-			StreetView.add_junction(root, junction_nodes, Vector2i(tid, n), jmb.commit(mat), keys)
+			StreetView.add_junction(root, junction_nodes, id, jmb.commit(mat), keys)
 		for i in arms.size():
 			trims[at[n][2][i]] = reach[i]
 	return trims

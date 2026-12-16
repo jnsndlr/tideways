@@ -14,6 +14,7 @@ class Fixture:
 
 
 func _initialize() -> void:
+	_check_future_road()
 	_check_crossing()
 	_check_lamps()
 	_check_join()
@@ -165,3 +166,32 @@ func _check_crossing() -> void:
 	check(not trial.open_crossings(town, streets, joins, terrain, caps).has_area(), "No recut")
 	join.free()
 	road.free()
+
+
+func _check_future_road() -> void:
+	var plan := StreetPlan.new()
+	var centre := Vector3(-398, 13, 1586)
+	plan.nodes.append(centre)
+	# Construction order, including a reversed edge and an oblique future branch.
+	for direction: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD, Vector3(1, 0, 0.3)]:
+		var line := PackedVector3Array([centre, centre + direction * 10])
+		var reverse := direction == Vector3.FORWARD
+		if reverse:
+			line.reverse()
+		plan.edges.append({"a": 1 if reverse else 0, "pts": line})
+	var crossing := MeshInstance3D.new()
+	var joins := {Vector2i.ZERO: [crossing, [0, 1, 2, 3]]}
+	var stages := PackedInt32Array([1, 1, 1, -1])
+	Street.refresh_junctions(0, joins, stages, true, plan)
+	check(crossing.get_instance_shader_parameter("hidden_arms") == 8, "Only fourth street hidden")
+	var plane: Vector3 = crossing.get_instance_shader_parameter("closed_edge")
+	check(plane.is_equal_approx(Vector3(1, 0, centre.x)), "Follow the through road")
+	stages[3] = 1
+	Street.refresh_junctions(0, joins, stages, true, plan)
+	check(crossing.get_instance_shader_parameter("hidden_arms") == 0, "All streets open")
+	check(crossing.get_instance_shader_parameter("closed_edge") == Vector3.ZERO, "Restore gravel")
+	stages[0] = -1
+	stages[3] = -1
+	Street.refresh_junctions(0, joins, stages, true, plan)
+	check(crossing.get_instance_shader_parameter("closed_edge") == Vector3.ZERO, "Two hidden")
+	crossing.free()

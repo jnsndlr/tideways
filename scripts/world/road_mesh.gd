@@ -248,7 +248,8 @@ static func junction(
 	plaza: RefCounted = null,
 	skirt := SKIRT,
 	flush := false,
-	pave_both_sides := false
+	pave_both_sides := false,
+	gravel := false
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -296,7 +297,7 @@ static func junction(
 				col,
 				tangents[i]
 			)
-		if plaza and apron_arm < 0:
+		if (plaza or gravel) and apron_arm < 0:
 			openings[rim.size()] = i + 1
 		rim.append(mouths[i] - ri * asphalt)
 		rim.append(mouths[i] + ri * asphalt)

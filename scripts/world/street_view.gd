@@ -44,7 +44,11 @@ static func _set_gravel(road: GeometryInstance3D, stage: int, pilot: bool) -> vo
 
 
 static func refresh_junctions(
-	town_id: int, junction_nodes: Dictionary, stages: PackedInt32Array, pilot := false
+	town_id: int,
+	junction_nodes: Dictionary,
+	stages: PackedInt32Array,
+	pilot := false,
+	plan: StreetPlan = null
 ) -> void:
 	for key: Vector2i in junction_nodes:
 		if key.x != town_id:
@@ -58,6 +62,9 @@ static func refresh_junctions(
 			if stage < 0 and arm < 31:
 				hidden |= 1 << arm
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("hidden_arms", hidden)
+		if plan:
+			var boundary := closed_edge(plan, key.y, j[1], stages)
+			j[0].set_instance_shader_parameter("closed_edge", boundary)
 		_set_gravel(j[0], best, pilot)
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
@@ -68,7 +75,8 @@ func refresh(
 	street_nodes: Dictionary,
 	junction_nodes: Dictionary,
 	grounding: RefCounted,
-	show_routes: bool
+	show_routes: bool,
+	gravel := false
 ) -> void:
 	if not _frontages.is_empty():
 		for lot in isl.growth_lots:
@@ -81,8 +89,54 @@ func refresh(
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
 			continue
-		set_stage(node, stages[li], isl.plaza != null)
-	refresh_junctions(isl.id, junction_nodes, stages, isl.plaza != null)
+		set_stage(node, stages[li], gravel or isl.plaza != null)
+	refresh_junctions(
+		isl.id,
+		junction_nodes,
+		stages,
+		gravel or isl.plaza != null,
+		isl.street_plan if gravel else null
+	)
+
+
+## Carry the verge between opposite open streets while a fourth street is unbuilt.
+## Use the through road for alignment even when the future branch is oblique.
+static func closed_edge(
+	plan: StreetPlan, node: int, arms: Array, stages: PackedInt32Array
+) -> Vector3:
+	if arms.size() != 4:
+		return Vector3.ZERO
+	var closed := Vector2.ZERO
+	var open: Array[Vector2] = []
+	for index: int in arms:
+		var outward := _outward(plan, node, index)
+		if stages[index] < 0:
+			closed = outward
+		else:
+			open.append(outward)
+	if open.size() != 3:
+		return Vector3.ZERO
+	# The plan stores arms in construction order. Find the near-straight pair.
+	for i in 3:
+		var a := open[i]
+		var b := open[(i + 1) % 3]
+		if a.dot(b) > -0.995:
+			continue
+		var normal := (a - b).normalized().orthogonal()
+		if normal.dot(closed) < 0.:
+			normal = -normal
+		if normal.dot(open[(i + 2) % 3]) >= 0.:
+			return Vector3.ZERO
+		var centre := plan.nodes[node]
+		return Vector3(normal.x, normal.y, normal.dot(Vector2(centre.x, centre.z)))
+	return Vector3.ZERO
+
+
+static func _outward(plan: StreetPlan, node: int, index: int) -> Vector2:
+	var edge: Dictionary = plan.edges[index]
+	var line: PackedVector3Array = edge.pts
+	var delta := line[1] - line[0] if edge.a == node else line[-2] - line[-1]
+	return Vector2(delta.x, delta.z).normalized()
 
 
 ## Build the main street and crossing arms. Return their centrelines for lamps.
@@ -390,8 +444,36 @@ class Mouths:
 		plaza: RefCounted,
 		skirt := RoadMesh.SKIRT,
 		flush := false,
-		connector := false
+		connector := false,
+		gravel := false
 	) -> void:
 		RoadMesh.junction(
-			mesh, centre, points, tangents, styles, color, lot, plaza, skirt, flush, connector
+			mesh,
+			centre,
+			points,
+			tangents,
+			styles,
+			color,
+			lot,
+			plaza,
+			skirt,
+			flush,
+			connector,
+			gravel
 		)
+
+	func street_mesh(
+		plan: StreetPlan,
+		keys: Array,
+		plaza: RefCounted,
+		store_grades: bool,
+		flush: bool,
+		gravel: bool
+	) -> MeshBuilder:
+		var rise := 0.
+		if store_grades:
+			for key: String in keys:
+				rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
+		var mesh := MeshBuilder.new()
+		build(mesh, RoadMesh.ASPHALT_COLOR, -1, plaza, RoadMesh.SKIRT + rise, flush, false, gravel)
+		return mesh
