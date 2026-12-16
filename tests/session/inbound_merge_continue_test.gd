@@ -12,6 +12,7 @@ func _network(inbound_only: bool, entry := false) -> Simulation:
 	region.map.towns[0].trial_merge = not inbound_only
 	region.map.towns[0].trial_inbound_merge = inbound_only
 	region.map.towns[0].trial_street_entry = entry
+	region.map.towns[0].trial_trim_fold = entry
 	return region.start(root)
 
 
@@ -19,6 +20,7 @@ func _run() -> void:
 	_check_entry_scan()
 	for fps in [30, 60]:
 		_occupied_entry(fps)
+		_folded_entry(fps)
 		for reverse in [false, true]:
 			for inbound_only in [false, true]:
 				_compare(fps, reverse, inbound_only)
@@ -165,4 +167,44 @@ func _check_entry_scan() -> void:
 	car.advance_service(.1)
 	scan.inspect(live)
 	check(scan.stalls == 1 and site.blocked == 0, "Late release cannot hide a stall")
+	live.free()
+
+
+## A driver can save during the short allowance for the removed bend.
+func _folded_entry(fps: int) -> void:
+	var live := _network(true, true)
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var lane: TerminalLane = port.lanes[port.lane_keys()[0]][0]
+	var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	car.road_traffic = live.road_traffic
+	live.traffic.add_child(car)
+	car.dest = port.lane_keys()[0]
+	lane.reserve_arrival(car.get_instance_id(), car.slots, false)
+	var line := PackedVector3Array(
+		[
+			Vector3(0, 0, -40),
+			Vector3(0, 0, -4),
+			Vector3(0, 0, .6),
+			Vector3(.6, 0, .6),
+			Vector3(.6, 0, 0),
+			Vector3(-8, 0, 0),
+			Vector3(-40, 0, 0)
+		]
+	)
+	port.depart_for_lot(car, lane, line)
+	check(car.delay > 0. and car.visible, "Fold time retained on an open approach")
+	var copy := CompanySnapshot.restore(
+		_save(live), _network.bind(true, true), VehicleFactory.from_parts
+	)
+	check(copy != null, "Restore folded approach")
+	if copy:
+		var restored: Vehicle = copy.traffic.get_child(0)
+		check(is_equal_approx(car.delay, restored.delay), "Preserve time before movement")
+		for tick in fps:
+			car.advance_service(2. / fps)
+			restored.advance_service(2. / fps)
+			check(car.position.distance_to(restored.position) < .001, "Continue follows same turn")
+		check(car.position.x < -4., "Finish the turn once")
+		copy.free()
 	live.free()
