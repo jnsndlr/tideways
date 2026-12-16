@@ -25,9 +25,9 @@ static func create(town_id: int, edge: int, mesh: Mesh) -> Node3D:
 	return node
 
 
-static func set_stage(node: Node3D, stage: int, pilot := false) -> void:
+static func set_stage(node: Node3D, stage: int, pilot := false, wide_dirt := false) -> void:
 	node.visible = stage >= 0
-	_set_gravel(node.get_node("Road"), stage, pilot)
+	_set_gravel(node.get_node("Road"), stage, pilot, wide_dirt)
 	(node.get_node("Road") as GeometryInstance3D).set_instance_shader_parameter(
 		"road_stage", float(maxi(stage, 0))
 	)
@@ -37,9 +37,16 @@ static func set_stage(node: Node3D, stage: int, pilot := false) -> void:
 
 
 ## Only two-way pilot roads need room for tyres at the 2.4 m lane offset.
-static func _set_gravel(road: GeometryInstance3D, stage: int, pilot: bool) -> void:
+static func _set_gravel(road: GeometryInstance3D, stage: int, pilot: bool, wide_dirt: bool) -> void:
 	road.set_instance_shader_parameter(
-		"two_way_gravel", pilot and stage == TownStreetSurface.Stage.GRAVEL
+		"two_way_gravel",
+		(
+			pilot
+			and (
+				stage == TownStreetSurface.Stage.GRAVEL
+				or (wide_dirt and stage == TownStreetSurface.Stage.DIRT)
+			)
+		)
 	)
 
 
@@ -48,7 +55,8 @@ static func refresh_junctions(
 	junction_nodes: Dictionary,
 	stages: PackedInt32Array,
 	pilot := false,
-	plan: StreetPlan = null
+	plan: StreetPlan = null,
+	wide_dirt := false
 ) -> void:
 	for key: Vector2i in junction_nodes:
 		if key.x != town_id:
@@ -65,7 +73,7 @@ static func refresh_junctions(
 		if plan:
 			var boundary := closed_edge(plan, key.y, j[1], stages)
 			j[0].set_instance_shader_parameter("closed_edge", boundary)
-		_set_gravel(j[0], best, pilot)
+		_set_gravel(j[0], best, pilot, wide_dirt)
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
 
@@ -89,13 +97,14 @@ func refresh(
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
 			continue
-		set_stage(node, stages[li], gravel or isl.plaza != null)
+		set_stage(node, stages[li], gravel or isl.plaza != null, isl.trial_exit_fold)
 	refresh_junctions(
 		isl.id,
 		junction_nodes,
 		stages,
 		gravel or isl.plaza != null,
-		isl.street_plan if gravel else null
+		isl.street_plan if gravel else null,
+		isl.trial_exit_fold
 	)
 
 
