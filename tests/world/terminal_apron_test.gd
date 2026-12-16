@@ -81,3 +81,38 @@ func _check_street_corners() -> void:
 			if mesh.verts[i].z < 0 and mesh.uv2s[i].x > 0 and plan.apron.contains(mesh.verts[i]):
 				sidewalk = true
 		check(sidewalk != pilot, "Only the pilot paves the opposite kerbs inside its footprint")
+		for coord in mesh.uv2s:
+			check(coord.x >= 0., "Keep the terminal apron paved")
+		var street := MeshBuilder.new()
+		RoadMesh.junction(
+			street,
+			Vector3.ZERO,
+			mouths,
+			directions,
+			styles,
+			Color.WHITE,
+			-1,
+			plan if pilot else null
+		)
+		var mouths_found := 0
+		for i in range(0, street.verts.size(), 3):
+			var a := street.uv2s[i]
+			if a.x >= 0.:
+				continue
+			check(pilot and a == Vector2(-1., 0.), "Only pilot streets clear the grassy hub")
+			var b := street.uv2s[i + 1]
+			var c := street.uv2s[i + 2]
+			check(b.x == -2. and c.x == -2., "Tracks reach the rim")
+			if b.y * c.y < 0.:
+				mouths_found += 1
+				var arm := int(street.uvs[i].y) - 1
+				var middle := (street.verts[i + 1] + street.verts[i + 2]) * .5
+				check(
+					arm >= 0 and arm < mouths.size() and middle.distance_to(mouths[arm]) < .04,
+					"Mouth retains original street after angular sorting"
+				)
+				check(
+					is_equal_approx(b.y, -c.y) and is_equal_approx(absf(b.y), RoadMesh.PILOT_HALF),
+					"Tracks meet road centre and match width"
+				)
+		check(mouths_found == (mouths.size() if pilot else 0), "Connect every street exactly once")

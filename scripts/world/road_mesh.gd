@@ -265,6 +265,7 @@ static func junction(
 	var street_bend := plaza != null and n == 2 and apron_arm < 0
 	var asphalt := PILOT_HALF if plaza else ASPHALT_HALF
 	var rim := PackedVector3Array()
+	var openings: Dictionary[int, int] = {}
 	var none := Vector2(0.0, Style.NONE)
 	for oi in n:
 		var i := order[oi]
@@ -294,6 +295,8 @@ static func junction(
 				col,
 				tangents[i]
 			)
+		if plaza and apron_arm < 0:
+			openings[rim.size()] = i + 1
 		rim.append(mouths[i] - ri * asphalt)
 		rim.append(mouths[i] + ri * asphalt)
 		# The corner from arm i's high side round to arm j's low side.
@@ -380,18 +383,24 @@ static func junction(
 				away
 			)
 			s += seg
+	# Negative UV2.x fades tracks from rim (-2) to hub (-1). UV2.y measures across
+	# each road mouth. At the corners both ends are on the same verge.
+	var hub := Vector2(-1., 0.) if not openings.is_empty() else none
+	var edge := Vector2(-2., asphalt) if not openings.is_empty() else none
 	for i in rim.size():
+		# The street key stays constant across the triangle even at the hub.
+		var arm := Vector2(0., openings.get(i, 0))
 		_tri(
 			mb,
 			centre + lift,
 			rim[i] + lift,
 			rim[(i + 1) % rim.size()] + lift,
-			Vector2.ZERO,
-			Vector2.ZERO,
-			Vector2.ZERO,
-			none,
-			none,
-			none,
+			arm,
+			arm,
+			arm,
+			hub,
+			Vector2(-2., -asphalt) if i in openings else edge,
+			edge,
 			col,
 			Vector3.UP
 		)
