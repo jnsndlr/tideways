@@ -47,3 +47,9 @@ for d in tools/agent-skills/*; do
   uv run --with pyyaml "$HOME/.codex/skills/.system/skill-creator/scripts/quick_validate.py" "$d" || exit 1
 done
 ```
+
+## Discovery results
+
+On 49f1b730, copied the five directories into a disposable Git root under `.agents/skills`. Started `codex app-server` there and called `initialize` followed by `skills/list` with that directory in `cwds` and `forceReload` true. All five were enabled. Moved the directory outside discovery and repeated the query. None remained. No model request or persistent install was needed.
+
+An independent reviewer using only names and descriptions selected the intended workflow on five prompts (parent PR readiness, frame intervals, trailer swing, quit during generation and saved bookings) and none on five unrelated prompts (spelling, colors, pricing, launch copy and island sketch). This checks description clarity. Actual automatic model selection in both clients, Claude Code discovery and full motion, lifecycle and device exercises remain unverified. Claude Code was unavailable on PATH.
