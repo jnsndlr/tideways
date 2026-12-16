@@ -499,6 +499,9 @@ func _check_bramble_turn(region: MapData) -> void:
 			exits == old_exits and after.paths.size() == before.paths.size(),
 			"Same exits and readers"
 		)
+		for model in ["van_retro", "sedan_luxury"]:
+			for reverse in [false, true]:
+				_passing_car(town, model, reverse)
 		var found := false
 		for i in before.paths.size():
 			var original := before.paths[i]
@@ -519,3 +522,47 @@ func _check_bramble_turn(region: MapData) -> void:
 					"Remove the fold and retain its travel time"
 				)
 		check(found, "Exercise the Bramble box truck turn")
+
+
+## Frame 1145. Both sampled endpoints were clear, but the rear corner
+## swept through the passing van. Repeat with the sedan from frame 3431.
+func _passing_car(town: MapData.Town, model: String, reverse: bool) -> void:
+	const Sweep = preload("res://tests/traffic/junction_sweep.gd")
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	var passing := VehicleFactory.from_parts(false, model, 0)
+	var cars: Array[Vehicle] = [truck, passing]
+	if reverse:
+		cars.reverse()
+	truck.position = Vector3(-274.3623, 19.67392, -311.3034)
+	truck.rotation.y = atan2(.479288, 1.165282)
+	truck.drive(PackedVector3Array([Vector3(-273., 19.6, -307.5), Vector3(-300., 19., -305.)]))
+	truck.entering_lot = true
+	passing.position = Vector3(-269.0745, 19.61407, -310.886)
+	passing.rotation.y = atan2(-.449642, -1.177039)
+	passing.drive(
+		PackedVector3Array([Vector3(-270.9164, 19.72583, -315.4834), Vector3(-282., 19., -343.)]),
+		passing.finish_road_exit
+	)
+	for car in cars:
+		car.road_traffic = traffic
+		car.approach(town, car == truck)
+		frame.add_child(car)
+	var sweep := Sweep.new()
+	sweep.check_meshes = true
+	var start := truck.position
+	var held := false
+	for tick in 8:
+		sweep.inspect(tick, cars, func(_p): return "Bramble", func(v): return v.model)
+		check(not Samples.surfaces_intersect(truck, passing), "Clear endpoints")
+		var before := truck.position
+		for car in cars:
+			car.advance_service(4. / 30.)
+		held = held or truck.position == before
+	check(
+		held and truck.position.x < start.x - 4., "Truck yields then completes turn past " + model
+	)
+	check(sweep.contacts == 0, "Keep tail clear between ticks past " + model)
+	frame.free()
