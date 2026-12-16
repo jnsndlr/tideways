@@ -3,11 +3,46 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import resource
 import shutil
 import subprocess
 import sys
 import tempfile
+
+
+# Keep the combined pilot separate from default roads and the paired-only baseline.
+PILOT = (
+    "--seed=123", "--frames=6000", "--road-scan", "--junction-all", "--boarding-contacts",
+    "--booth-contacts", "--terminal-pair", "--uphill-roads", "--northpoint-merge",
+    "--exit-bends", "--northpoint-turns", "--bramble-turns", "--sunset-merge",
+    "--driftwood-merge", "--lumber-merge", "--tern-merge", "--tern-exit", "--freight-approach",
+)
+
+
+def check_pilot(console):
+    """Reject missing coverage as well as a contact hidden by a successful engine exit."""
+    expected = {
+        "Road frames ": r"Road frames 6000, inbound/outbound vehicle-frames "
+                        r"\[[1-9]\d*, [1-9]\d*\], candidates [1-9]\d*, contacts 0, longest 0",
+        "Junction frames ": r"Junction frames 6000, contacts 0",
+        "Rigid booth contact frames ": r"Rigid booth contact frames 0",
+        "Boarding vehicle-frames ": r"Boarding vehicle-frames [1-9]\d*, contacts 0",
+        "stalls ": r"stalls 0",
+    }
+    seen = set()
+    for raw in console:
+        line = raw.decode(errors="replace").strip()
+        if line.startswith(("ROAD_HIT|", "CONTACT|")):
+            raise ValueError(f"Combined pilot contact: {line}")
+        for label, pattern in expected.items():
+            if line.startswith(label):
+                if label in seen or not re.fullmatch(pattern, line):
+                    raise ValueError(f"Unexpected combined pilot result: {line}")
+                seen.add(label)
+    missing = expected.keys() - seen
+    if missing:
+        raise ValueError(f"Missing combined pilot reports: {sorted(missing)}")
 
 
 def run_probe(engine, script, arguments, *, timeout=600, log_limit=8 * 1024 * 1024):
@@ -48,6 +83,13 @@ def run_probe(engine, script, arguments, *, timeout=600, log_limit=8 * 1024 * 10
             if result is None or result.returncode != 0:
                 return 1
             console.seek(0)
+            if tuple(arguments) == PILOT:
+                try:
+                    check_pilot(console)
+                except ValueError as error:
+                    print(error, file=sys.stderr)
+                    return 1
+                console.seek(0)
             checker = Path(__file__).with_name("godot_result.awk")
             return subprocess.run(
                 ["awk", "-v", "phase=road-traffic", "-v", "expected=test", "-f", checker],
@@ -57,10 +99,16 @@ def run_probe(engine, script, arguments, *, timeout=600, log_limit=8 * 1024 * 10
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--combined-pilot", action="store_true",
+                        help="Require a clear 6,000-frame seed 123 pilot replay")
     parser.add_argument("--script", default="tests/traffic/vehicle_overlap_test.gd")
     parser.add_argument("arguments", nargs=argparse.REMAINDER, help="Probe arguments after --")
     options = parser.parse_args()
     arguments = options.arguments
     if arguments[:1] == ["--"]:
         arguments = arguments[1:]
+    if options.combined_pilot:
+        if arguments or options.script != "tests/traffic/vehicle_overlap_test.gd":
+            parser.error("--combined-pilot uses a fixed script and arguments")
+        arguments = PILOT
     sys.exit(run_probe(os.environ.get("GODOT_BIN", "godot"), options.script, arguments))

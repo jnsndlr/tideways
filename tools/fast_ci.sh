@@ -95,6 +95,9 @@ if [[ $suite == traffic ]]; then
   grep -Fxq 'Junction frames 530, contacts 0' "$logs/paired-traffic.log"
   grep -Fxq 'Rigid booth contact frames 0' "$logs/paired-traffic.log"
   grep -Eq '^Boarding vehicle-frames [1-9][0-9]*, contacts 0$' "$logs/paired-traffic.log"
+  start=$SECONDS
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py --combined-pilot | tee "$logs/combined-pilot.log"
+  echo "Passed combined road pilot in $((SECONDS - start))s"
   check shared-slip test --fixed-fps 30 --script tests/traffic/shared_slip_test.gd -- --scenario=shared_slip
   for exit_mode in menu quit; do
     for phase in "$exit_mode" reopen; do
