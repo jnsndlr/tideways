@@ -78,7 +78,10 @@ func prepare_terminal_pilot(map: MapData) -> void:
 		for town in map.dock_towns():
 			town.trial_exit_bends = (
 				values.has("exit-bends")
-				and town.name in ["Northpoint", "Lumber Bay", "Driftwood", "Bramble Bay"]
+				and (
+					town.name
+					in ["Northpoint", "Lumber Bay", "Driftwood", "Bramble Bay", "Sunset Point"]
+				)
 			)
 			match town.name:
 				"Bramble Bay":

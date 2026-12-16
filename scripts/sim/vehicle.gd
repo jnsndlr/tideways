@@ -481,7 +481,7 @@ func _room_ahead() -> float:
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
 			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
 				room = minf(room, _trailer_clearance(o))
-			var width := StreetPriority.exit_width(self, o)
+			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		if exit_site and o.entering_lot and is_leaving_terminal():
@@ -703,9 +703,10 @@ func _approaching_shared_bend(other: Vehicle) -> bool:
 	)
 
 
-## A long truck rounds a wider arc than a car. Its side can still block
-## a departing follower after its tail leaves the follower's lane.
+## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
+	if exit_site and exit_site == leader.exit_site and is_leaving_terminal():
+		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
 		return _g_fwd.dot(leader._g_fwd) < .95
 	return (

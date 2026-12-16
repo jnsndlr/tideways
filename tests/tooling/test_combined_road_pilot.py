@@ -6,6 +6,7 @@ from tools.check_road_traffic import check_pilot
 
 CLEAR = b"""Rigid booth contact frames 0
 Road frames 6000, inbound/outbound vehicle-frames [83334, 76774], candidates 6833, contacts 0, longest 0
+Road pair intervals 30913, between-frame contacts 0
 Junction frames 6000, contacts 0
 Swept intervals 5999, pairs 56198, candidates 9
 Interpolated part contacts 0
@@ -30,6 +31,9 @@ class CombinedPilotTest(unittest.TestCase):
         for old, new in [
             (b"6000", b"5999"),
             (b"5999", b"5998"),
+            (b"30913", b"0"),
+            (b"between-frame contacts 0", b"between-frame contacts 1"),
+            (b"TEST PASSED", b"ROAD_BETWEEN|123|4107-4108|1/64|Northpoint\nTEST PASSED"),
             (b"56198", b"0"),
             (b"part contacts 0", b"part contacts 1"),
             (b"TEST PASSED", b"INTERPOLATED|2246|4/64|suv_coupe|truck_box\nTEST PASSED"),

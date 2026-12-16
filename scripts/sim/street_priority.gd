@@ -283,6 +283,13 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	if fwd.dot(other_fwd) < 0. and not car.model.is_empty():
 		var width: float = VehicleData.VARIANTS[car.model].size.x * car.scale.x
 		margin += (Vector2(car.length, width).length() - car.length) * .5
+		if (
+			other.length > Vehicle.TURN_RADIUS
+			and car.length > Vehicle.TURN_RADIUS
+			and not other.model.is_empty()
+		):
+			var adjacent: float = VehicleData.VARIANTS[other.model].size.x * other.scale.x
+			margin += adjacent * .5
 	if other.length >= LONG_RIGID and fwd.dot(other_fwd) < 0.:
 		# Leave space for the opposing cab to swing across the lane before the truck turns.
 		margin += other.length * .5
@@ -380,10 +387,21 @@ static func follow_room(car: Vehicle, other: Vehicle) -> float:
 	return INF
 
 
-## Keep a shorter departure off the swinging rear of an unrelated rigid truck.
-## The original Tern pilot uses a fixed allowance for trucks over two turn radii.
-static func exit_width(car: Vehicle, other: Vehicle) -> float:
-	if car.trailer or other.trailer or car.length >= other.length:
+## When two cars leave different lanes, the one farther from the turn yields.
+## Preserve the existing priority for long trucks and articulated rigs.
+static func exit_width(car: Vehicle, other: Vehicle, forward: Vector3, heading: Vector3) -> float:
+	if car.trailer or other.trailer:
+		return 0.
+	if (
+		car.exit_site
+		and car.exit_site == other.exit_site
+		and maxf(car.length, other.length) < LONG_RIGID
+		and absf(forward.dot(heading)) < .55
+	):
+		var offset := other.position - car.position
+		if offset.dot(forward) > maxf(0., -offset.dot(heading)):
+			return Vehicle.FOLLOW_WIDTH + 1.
+	if car.length >= other.length:
 		return 0.
 	if car.exit_site and car.exit_site == other.exit_site and other.length >= LONG_RIGID:
 		if not other.model.is_empty():

@@ -2,6 +2,7 @@ extends "res://tests/rule_test_case.gd"
 ## Seed 123. Exercise both conflicts and the SUV already crossing ahead
 ## of the pickup. Recreate four frames of lead-in from each recorded pose.
 const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
+const Sweep = preload("res://tests/traffic/junction_sweep.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
@@ -502,11 +503,17 @@ func _sunset_turn(
 	frame.add_child(left)
 	frame.add_child(right)
 	var hits := 0
-	for tick in int(fps * .7):
-		for car: Vehicle in [left, right] if reverse else [right, left]:
-			car.advance_service(4. / fps)
+	var sweep := Sweep.new()
+	sweep.check_meshes = true
+	var cars: Array[Vehicle] = [left, right]
+	for tick in range(int(fps * .7) + 1):
+		if tick > 0:
+			for car: Vehicle in [left, right] if reverse else [right, left]:
+				car.advance_service(4. / fps)
+		sweep.inspect(tick, cars, func(_p): return "Sunset Point", func(v): return v.model)
 		if Samples.surfaces_intersect(left, right):
 			hits += 1
+	check(sweep.pairs > 0 and sweep.contacts == 0, "Sunset Point clear between ticks")
 	check(hits == 0, "Sunset Point %s merge at %d FPS, reverse %s" % [left.model, fps, reverse])
 	check(minf(left.position.z, right.position.z) > -1340, "Both drivers clear the merge")
 	frame.free()
@@ -687,7 +694,6 @@ func _folded_bend(town: MapData.Town) -> void:
 
 ## Northpoint, tick 594. A step truck has just begun parking across the SUV's lane.
 func _parking_clearance(town: MapData.Town, reverse: bool) -> void:
-	const Sweep = preload("res://tests/traffic/junction_sweep.gd")
 	var frame := Node3D.new()
 	root.add_child(frame)
 	var traffic := RoadTraffic.new()
