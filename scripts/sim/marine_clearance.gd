@@ -360,9 +360,13 @@ func _contact_breaker(v: RailVessel, dt: float) -> void:
 	v.contact_t = 0.0
 	var o := v.blocker
 	var t := (v.ahead(1.0) - v.pos2()).normalized()
-	if t == Vector2.ZERO:
+	# A ship moving sideways keeps its hull along the channel. Measuring from
+	# the diagonal travel direction can reverse the escape into the other boat.
+	if v.crabbing() or t == Vector2.ZERO:
 		t = v.heading2()
-	var side := signf(RailVessel.starboard(t).dot(o.pos2() - v.pos2()))
+	var lateral := RailVessel.starboard(t).dot(o.pos2() - v.pos2())
+	# Exactly bow to bow, choose starboard. A zero sign gives three zero offsets.
+	var side := 1.0 if lateral > 0.0 else -1.0
 	var need := v.hull_radius + o.hull_radius + o.half_seg + MARGIN + 6.0
 	for want: float in [-side * need, side * need, -side * need * 2.0]:
 		var off := v.dodge + want

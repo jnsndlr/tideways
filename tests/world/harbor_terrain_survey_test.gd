@@ -6,10 +6,13 @@ class Coast:
 	var shoreline := 24.0
 	var depth := -9.0
 	var shelf := false
+	var fill := false
 
 	func height_at(x: float, z: float) -> float:
 		if x < shoreline:
 			return 3.0
+		if fill and absf(z - 4.5) < 1.0 and absf(x - shoreline - 63.0) < 1.0:
+			return 2.0
 		if shelf and z > 25.0 and x > shoreline + 45.0:
 			return -5.0
 		return depth
@@ -27,7 +30,17 @@ func _initialize() -> void:
 	check_sites(terrain, island, shore, shore, "Minimum trawler depth")
 	terrain.shelf = true
 	check_sites(terrain, island, Vector3.INF, Vector3.INF, "Shoal across part of the approach")
+	check(
+		HarborTerrainSurvey.visitor_tracks_clear(terrain, shore, Vector3.RIGHT),
+		"An outer shelf leaves the existing visitor pier usable"
+	)
 	terrain.shelf = false
+	terrain.fill = true
+	check(
+		not HarborTerrainSurvey.visitor_tracks_clear(terrain, shore, Vector3.RIGHT),
+		"Fill in one visitor track invalidates a previously safe reservation"
+	)
+	terrain.fill = false
 	terrain.shoreline = 22.5
 	check_sites(terrain, island, Vector3.INF, Vector3.INF, "Shore too close to island center")
 	terrain.shoreline = 190.0

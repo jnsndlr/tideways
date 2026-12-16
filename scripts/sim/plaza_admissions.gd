@@ -1,5 +1,6 @@
 extends RefCounted
 ## One terminal owns both the street choices and the trucks still awaiting a safe turn.
+const StreetTurn = preload("res://scripts/sim/street_turn.gd")
 const Attendant = preload("res://scripts/sim/plaza_attendant.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 ## Give a truck two loading windows on a slow route.
@@ -287,7 +288,7 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 	if town.trial_inbound_merge:
 		for i in paths.size():
 			var path: PackedVector3Array = rigid.get(i, paths[i])
-			var trimmed := preload("res://scripts/sim/street_turn.gd").trim(path)
+			var trimmed := StreetTurn.trim(path)
 			if trimmed != path:
 				_truck_turns[i] = trimmed
 
@@ -308,7 +309,13 @@ func start_arrival(
 		and path.size() > 1
 		and not car.road_traffic.entry_clear(car, path[0], path[1])
 	)
-	car.drive(path, on_arrive)
+	var route := path
+	var delay := 0.
+	if town.trial_trim_fold and not car.trailer:
+		route = StreetTurn.trim(path) if town.trial_opposing_gap else StreetTurn.trim_fold(path)
+		if route != path and not wait:
+			delay = StreetTurn.allowance(path, route, car)
+	car.drive(route, on_arrive, delay)
 	if wait:
 		car.defer_entry(0.)
 	car.approach(town, true)

@@ -45,7 +45,8 @@ static func strip(
 	plaza: RefCounted = null,
 	retaining_wall: Callable = Callable(),
 	skirt := SKIRT,
-	graded_verge := false
+	graded_verge := false,
+	apron_side := false
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -100,7 +101,10 @@ static func strip(
 		for k in 3:
 			var start_detail := d0
 			var end_detail := d1
-			if plaza and k == 1:
+			if apron_side and k == 0:
+				start_detail = Vector2.ZERO
+				end_detail = Vector2.ZERO
+			elif plaza and k == 1:
 				# A negative show value fades the street's gutters and wheel tracks
 				# into the continuous apron even where the far sidewalk remains.
 				if plaza.apron.contains(plaza.square_frame * centres[i]):
@@ -123,10 +127,10 @@ static func strip(
 				Vector2(xs[k + 1], along[i]),
 				Vector2(xs[k + 1], along[i + 1]),
 				Vector2(xs[k], along[i + 1]),
-				start_detail,
+				Vector2(0.5, style) if apron_side and k == 1 else start_detail,
 				start_detail,
 				end_detail,
-				end_detail,
+				Vector2(0.5, style) if apron_side and k == 1 else end_detail,
 				col,
 				Vector3.UP
 			)
@@ -263,7 +267,8 @@ static func junction(
 	skirt := SKIRT,
 	flush := false,
 	pave_both_sides := false,
-	gravel := false
+	gravel := false,
+	freight_turn := Vector2i(-1, -1)
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -321,7 +326,8 @@ static func junction(
 		# Long freight approaches need a swept inside corner. Round the
 		# other kerbs back to their streets, clear of the neighbouring plots.
 		var round_kerb := (
-			street_bend
+			freight_turn.x >= 0
+			or street_bend
 			or (
 				gravel
 				and n == 4
@@ -348,6 +354,17 @@ static func junction(
 				inner[k] += delta
 				outer[k] += delta
 			rim[-1] = inner[0]
+		if freight_turn == Vector2i(i, j):
+			for edge: PackedVector3Array in [inner, outer]:
+				var start := edge[0]
+				var end := edge[-1]
+				for k in range(1, edge.size() - 1):
+					var f := float(k) / (edge.size() - 1)
+					edge[k] = start.bezier_interpolate(
+						start - tangents[i] * 3., end - tangents[j] * 3., end, f
+					)
+					edge[k] += (tangents[i] + tangents[j]).normalized() * 2. * pow(sin(PI * f), 2.)
+					edge[k].y += .6 * sin(PI * f)
 		var s := 0.0
 		# A pilot apron can also reach the opposite kerb. Do not leave
 		# isolated triangles of sidewalk in the turning area.
@@ -467,8 +484,34 @@ static func _corner(
 	return out
 
 
+## A high vertex across a cell can poke through the curved edge.
+## Lower the rendered ground only, preserving reserved building pads.
+static func cap_ticket_edge(
+	vertices: PackedVector3Array, first: int, terrain: Terrain, caps: Dictionary[int,float]
+) -> void:
+	for k in range(first, vertices.size(), 3):
+		var a := vertices[k]
+		var b := vertices[k + 1]
+		var c := vertices[k + 2]
+		if absf((b - a).cross(c - a).y) < .0001:
+			continue
+		var low := (a.min(b).min(c) + Vector3.ONE * terrain.half_size) / Terrain.CELL
+		var high := (a.max(b).max(c) + Vector3.ONE * terrain.half_size) / Terrain.CELL
+		var limit := minf(a.y, minf(b.y, c.y)) - .08
+		for j in range(maxi(0, floori(low.z)), mini(terrain.n, ceili(high.z)) + 1):
+			for i in range(maxi(0, floori(low.x)), mini(terrain.n, ceili(high.x)) + 1):
+				var index := j * (terrain.n + 1) + i
+				if terrain.pinned.is_empty() or not terrain.pinned[index]:
+					caps[index] = minf(caps.get(index, terrain.h_grid[index]), limit)
+
+
 static func ticket_approach(
-	mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town, white: Color, lumber := false
+	mb: MeshBuilder,
+	road: MeshBuilder,
+	isl: MapData.Town,
+	white: Color,
+	mouths: RefCounted = null,
+	lumber := false
 ) -> void:
 	if isl.plaza:
 		return
@@ -482,6 +525,8 @@ static func ticket_approach(
 		for side in [-1.0, 1.0]:
 			_ticket_side(road, isl, length, side, _lumber_edge(isl, side))
 		_lumber_taper(road, isl)
+	elif mouths:
+		_ticket_curve(road, isl, length, mouths)
 	else:
 		_ticket_side(road, isl, length, -1.0, TownGround.ticket_edge(isl))
 	# Broken white dividers lead from the road into the booth lanes.
@@ -560,6 +605,42 @@ static func _lumber_taper(road: MeshBuilder, isl: MapData.Town) -> void:
 					break
 			_pave_side(road, inner, outer, RoadGeometry.length_of(inner))
 		return
+
+
+static func _ticket_curve(
+	road: MeshBuilder, isl: MapData.Town, length: float, mouths: RefCounted
+) -> void:
+	const STEPS := TownGround.STEPS
+	var entrance := isl.road_main_a[0]
+	var edge := TownGround.ticket_edge(isl)
+	var seam := PackedVector3Array()
+	# Follow the actual shoulder around the bend instead of ending at the square.
+	var heading: Vector3 = mouths.tangents[1]
+	var lot: Vector3 = mouths.tangents[0]
+	var start: Vector3 = mouths.points[0] + lot.cross(Vector3.UP) * HALF
+	var finish: Vector3 = mouths.points[1] - heading.cross(Vector3.UP) * HALF
+	var bend := _corner(start, lot, finish, heading, false)
+	var corner := edge[0]
+	var control := corner - isl.dock_dir * (length * .88)
+	# Stay parallel to the incoming street for the longest rigid wheelbase.
+	var throat := finish - heading * (2.0 * HALF)
+	throat.y = entrance.y
+	var turn := throat - heading * (1.65 * HALF)
+	turn.y = entrance.y
+	var kerb0 := entrance - isl.lateral() * HALF - Vector3.UP * SHOULDER_DROP
+	var straight := STEPS + 1 - bend.size()
+	const SPLIT := STEPS - 4
+	for k in edge.size():
+		if k <= SPLIT:
+			edge[k] = corner.bezier_interpolate(control, turn, throat, float(k) / SPLIT)
+		else:
+			edge[k] = throat.lerp(finish, float(k - SPLIT) / (STEPS - SPLIT))
+		if k < straight:
+			seam.append(kerb0.lerp(start - Vector3.UP * SHOULDER_DROP, float(k) / straight))
+		else:
+			seam.append(bend[k - straight] + Vector3.UP * (.03 - SHOULDER_DROP))
+	edge[-1] = seam[-1]
+	_pave_side(road, seam, edge, length)
 
 
 static func _ticket_side(

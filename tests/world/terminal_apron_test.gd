@@ -205,7 +205,7 @@ func _check_lumber_pavement() -> void:
 	town.road_lanes.append(feeder)
 	for pilot in [false, true]:
 		var road := MeshBuilder.new()
-		RoadMesh.ticket_approach(MeshBuilder.new(), road, town, Color.WHITE, pilot)
+		RoadMesh.ticket_approach(MeshBuilder.new(), road, town, Color.WHITE, null, pilot)
 		var surface := Surface.new()
 		surface.add(road.verts)
 		# Outermost tyre positions from seed 777 at lot, readers and square.
