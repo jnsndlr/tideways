@@ -4,6 +4,7 @@ const View = preload("res://scripts/world/northpoint_plaza.gd")
 
 
 func _initialize() -> void:
+	_check_gravel()
 	_check_street_corners()
 	var count := 0
 	for depth in [12., 18., 26., 40.]:
@@ -116,3 +117,35 @@ func _check_street_corners() -> void:
 					"Tracks meet road centre and match width"
 				)
 		check(mouths_found == (mouths.size() if pilot else 0), "Connect every street exactly once")
+
+
+func _check_gravel() -> void:
+	const Street = preload("res://scripts/world/street_view.gd")
+	const STAGE = TownStreetSurface.Stage
+	var lane := Street.create(0, 0, BoxMesh.new())
+	var lamps := Node3D.new()
+	lamps.name = "Lamps"
+	lane.add_child(lamps)
+	var road: MeshInstance3D = lane.get_node("Road")
+	var crossing := MeshInstance3D.new()
+	var joins := {Vector2i.ZERO: [crossing, [0, 1]]}
+	for pilot in [true, false]:
+		for stage in [STAGE.DIRT, STAGE.GRAVEL, STAGE.PAVED, STAGE.HIDDEN]:
+			var wide: bool = pilot and stage == STAGE.GRAVEL
+			Street.set_stage(lane, stage, pilot)
+			Street.refresh_junctions(0, joins, PackedInt32Array([stage, STAGE.HIDDEN]), pilot)
+			check(
+				road.get_instance_shader_parameter("two_way_gravel") == wide,
+				"Only pilot gravel expands"
+			)
+			check(
+				crossing.get_instance_shader_parameter("two_way_gravel") == wide,
+				"Same gravel at the junction"
+			)
+			check(lamps.visible == (stage == STAGE.PAVED), "Gravel remains unpaved")
+			check(
+				lane.visible == (stage >= 0) and crossing.visible == lane.visible,
+				"Respect closed roads"
+			)
+	lane.free()
+	crossing.free()

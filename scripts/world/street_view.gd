@@ -25,8 +25,9 @@ static func create(town_id: int, edge: int, mesh: Mesh) -> Node3D:
 	return node
 
 
-static func set_stage(node: Node3D, stage: int) -> void:
+static func set_stage(node: Node3D, stage: int, pilot := false) -> void:
 	node.visible = stage >= 0
+	_set_gravel(node.get_node("Road"), stage, pilot)
 	(node.get_node("Road") as GeometryInstance3D).set_instance_shader_parameter(
 		"road_stage", float(maxi(stage, 0))
 	)
@@ -35,8 +36,15 @@ static func set_stage(node: Node3D, stage: int) -> void:
 		(node.get_meta("glow") as Node3D).visible = stage == TownStreetSurface.Stage.PAVED
 
 
+## Only two-way pilot roads need room for tyres at the 2.4 m lane offset.
+static func _set_gravel(road: GeometryInstance3D, stage: int, pilot: bool) -> void:
+	road.set_instance_shader_parameter(
+		"two_way_gravel", pilot and stage == TownStreetSurface.Stage.GRAVEL
+	)
+
+
 static func refresh_junctions(
-	town_id: int, junction_nodes: Dictionary, stages: PackedInt32Array
+	town_id: int, junction_nodes: Dictionary, stages: PackedInt32Array, pilot := false
 ) -> void:
 	for key: Vector2i in junction_nodes:
 		if key.x != town_id:
@@ -50,6 +58,7 @@ static func refresh_junctions(
 			if stage < 0 and arm < 31:
 				hidden |= 1 << arm
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("hidden_arms", hidden)
+		_set_gravel(j[0], best, pilot)
 		(j[0] as MeshInstance3D).visible = best >= 0
 		(j[0] as MeshInstance3D).set_instance_shader_parameter("road_stage", float(maxi(best, 0)))
 
@@ -72,8 +81,8 @@ func refresh(
 		var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
 		if node == null:
 			continue
-		set_stage(node, stages[li])
-	refresh_junctions(isl.id, junction_nodes, stages)
+		set_stage(node, stages[li], isl.plaza != null)
+	refresh_junctions(isl.id, junction_nodes, stages, isl.plaza != null)
 
 
 ## Build the main street and crossing arms. Return their centrelines for lamps.

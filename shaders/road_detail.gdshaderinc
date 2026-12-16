@@ -28,6 +28,7 @@ uniform vec3 dirt_color : source_color = vec3(0.46, 0.36, 0.25);
 // 0 a dirt track, 1 gravel, 2 paved (its zone's look, from UV2.y).
 instance uniform float road_stage = 2.0;
 instance uniform int hidden_arms = 0;
+instance uniform bool two_way_gravel = false;
 
 // A line `hw` either side of 0, box-filtered over a pixel `fw` wide: its share of
 // the pixel, so a thin line far off fades to its average rather than sparkling.
@@ -54,19 +55,21 @@ void road_detail(vec3 wp, vec2 uv, vec2 uv2, vec2 fw, float mpp, inout vec3 albe
 		// Unpaved: a dirt track with two worn ruts and grass up the middle, or packed
 		// gravel; both narrower than tarmac and fraying into the grass at the sides.
 		// At an unmarked pilot junction the wheel tracks blend into a shared clearing.
+		bool wide = two_way_gravel;
 		float tracks = junction ? smoothstep(2.45, 3.0, uv2.x) : 1.0;
 		if (junction) {
 			// UV.y is the one-based street index at an opening, zero on corners.
 			int arm = int(round(s)) - 1;
 			bool closed = arm >= 0 && arm < 31 && (hidden_arms & (1 << clamp(arm, 0, 30))) != 0;
 			ax = closed ? (uv2.x - 2.0) * RD_ASPHALT_HALF : abs(uv2.y);
-			if (closed) { tracks = 0.0; }
+			if (closed) { tracks = 0.0; wide = false; }
 		}
 		float g_grain = gd_octave(p, 2.6, mpp) + 0.7 * gd_octave(p, 6.5, mpp);
 		float g_mottle = gd_octave(p, 0.11, mpp) + 0.5 * gd_octave(p, 0.37, mpp);
 		float g_edge = gd_noise(p * 0.45) * 0.6 + gd_noise(p * 1.6) * 0.4;
 		bool dirt = road_stage < 0.5;
-		float half_w = (dirt ? 2.4 : 3.2) - 0.6 * g_edge;
+		// Keep the loose edge beyond both tyre tracks, inside the existing shoulder.
+		float half_w = wide ? 4.1 - 0.25 * g_edge : (dirt ? 2.4 : 3.2) - 0.6 * g_edge;
 		vec3 base = dirt ? dirt_color * (1.0 + 0.25 * g_grain + 0.18 * g_mottle)
 			: gravel_color * (1.0 + 0.4 * g_grain + 0.12 * g_mottle);
 		float rut = tracks * (1.0 - smoothstep(0.15, 0.45, abs(ax - 0.95)));
