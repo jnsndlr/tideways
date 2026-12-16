@@ -91,6 +91,7 @@ func prepare_terminal_pilot(map: MapData) -> void:
 					)
 				"Lumber Bay":
 					town.trial_inbound_merge = values.has("lumber-merge")
+					town.trial_street_entry = town.trial_inbound_merge
 				"Driftwood":
 					town.trial_inbound_merge = values.has("driftwood-merge")
 					town.trial_street_entry = town.trial_inbound_merge

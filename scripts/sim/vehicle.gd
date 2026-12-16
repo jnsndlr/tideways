@@ -466,6 +466,8 @@ func _room_ahead() -> float:
 			var width := StreetPriority.exit_width(self, o)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
+		if exit_site and o.entering_lot and is_leaving_terminal():
+			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:
 			if trial_merge and o.trial_merge:
 				if not trailer and o.trailer:

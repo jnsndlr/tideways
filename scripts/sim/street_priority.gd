@@ -353,3 +353,51 @@ static func exit_width(car: Vehicle, other: Vehicle) -> float:
 	if car.trial_merge and other.trial_merge and other.length > Vehicle.TURN_RADIUS * 2.:
 		return Vehicle.FOLLOW_WIDTH + 1.
 	return 0.
+
+
+## A departing driver can cross the inbound lane before the other driver is in
+## front of its bumper. Hold outside the crossing while both approach it.
+static func crossing_room(car: Vehicle, other: Vehicle) -> float:
+	# Allow for both bodies and the sweep of their corners through the turn.
+	const SWEEP := 3.5
+	if not car.exit_site or not car.exit_site.trial_inbound_merge:
+		return INF
+	if car.trailer or other.trailer or car.road_site != other.road_site:
+		return INF
+	var offset := other.position - car.position
+	if offset.length_squared() > 4 * LOOK_AHEAD * LOOK_AHEAD or absf(offset.y) > MAX_RISE:
+		return INF
+	var plan := car.exit_site.street_plan
+	if not plan or not _near_crossing(plan, car.position):
+		return INF
+	var start := car.position
+	var travelled := 0.
+	for point in car.path:
+		var from := other.position
+		var distance := 0.
+		for to in other.path:
+			var near := Geometry3D.get_closest_points_between_segments(start, point, from, to)
+			if near[0].distance_squared_to(near[1]) < SWEEP * SWEEP:
+				var here := travelled + start.distance_to(near[0])
+				var there := distance + from.distance_to(near[1])
+				var gap := (car.length + other.length) * .5 + Vehicle.FOLLOW_GAP
+				if here > car.length * .5 and there <= here + gap:
+					var stop := car.length * .5 + Vehicle.FOLLOW_GAP + Vehicle.FOLLOW_WIDTH
+					return maxf(0., here - stop)
+				return INF
+			distance += from.distance_to(to)
+			if distance > LOOK_AHEAD:
+				break
+			from = to
+		travelled += start.distance_to(point)
+		if travelled > LOOK_AHEAD:
+			break
+		start = point
+	return INF
+
+
+static func _near_crossing(plan: StreetPlan, pos: Vector3) -> bool:
+	for center in plan.nodes:
+		if center.distance_squared_to(pos) <= LOOK_AHEAD * LOOK_AHEAD:
+			return true
+	return false
