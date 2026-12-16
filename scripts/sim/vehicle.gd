@@ -901,6 +901,11 @@ func advance_service(delta: float) -> void:
 		visible = true
 		_list(true)
 	var step := speed * delta
+	# The smoother apron shortens the drive. Ease through the junction
+	# rather than taking the full street speed into the uphill queue.
+	if bend_site and bend_site.trial_ticket_curve and not bend_site.road_main_a.is_empty():
+		if position.distance_squared_to(bend_site.road_main_a[-1]) < 4. * TURN_RADIUS * TURN_RADIUS:
+			step *= .8
 	if _creep > 0.0:
 		_creep -= delta
 	else:
