@@ -4,6 +4,8 @@ const View = preload("res://scripts/world/northpoint_plaza.gd")
 
 
 func _initialize() -> void:
+	_check_ticket_canopy()
+	_check_lumber_pavement()
 	_check_gravel()
 	_check_street_corners()
 	var count := 0
@@ -159,3 +161,84 @@ func _check_gravel() -> void:
 			)
 	lane.free()
 	crossing.free()
+
+
+## Reproduce the loaded truck crossing the original booth shelf, then
+## check all three readers and the exit against the pilot's actual mesh.
+func _check_ticket_canopy() -> void:
+	const Contacts = preload("res://tests/traffic/vehicle_contact_samples.gd")
+	var old := preload("res://assets/models/ferry_ticket_plaza.glb").instantiate()
+	var booth := old.find_child("ferry_ticket_plaza", true, false) as MeshInstance3D
+	var canopy := View.ticket_canopy(GlowBuilder.new())
+	var body := RoadVehicleModel.body_mesh("truck_box", 0)
+	var original := Transform3D(Basis.IDENTITY, Vector3(0, Layout.LOT_Y, Layout.TICKET_U))
+	var legacy_hit := false
+	var clear := true
+	var lanes := PackedFloat32Array(Layout.TICKET_LANES)
+	lanes.append(Layout.EXIT_V)
+	for x in lanes:
+		var heading := PI if x == Layout.EXIT_V else 0.
+		var basis := Basis(Vector3.UP, heading).scaled(Vector3.ONE * Units.VEHICLE_MODEL_SCALE)
+		for offset in range(-12, 12):
+			var pose := Transform3D(basis, Vector3(x, Layout.LOT_Y, Layout.TICKET_U + offset))
+			if (
+				booth
+				and Contacts.meshes_intersect(body, original.affine_inverse() * pose, booth.mesh)
+			):
+				legacy_hit = true
+			if Contacts.meshes_intersect(body, pose, canopy):
+				clear = false
+	old.free()
+	check(legacy_hit, "Truck probe reproduces the ticket booth obstruction")
+	check(clear, "Box trucks clear all readers and the return lane")
+
+	# Seed 777, frames 207 and 898. The cab is already clear when the rear
+	# swings into the first trial's left and right supports respectively.
+	var trailer := RoadVehicleModel.body_mesh("trailer_van", 0)
+	for turn in [Vector3(-22.449, -.891, -80.475), Vector3(9.033, .894, -80.320)]:
+		var yaw := Basis(Vector3.UP, turn.y).scaled(Vector3.ONE * Units.VEHICLE_MODEL_SCALE)
+		var pose := Transform3D(yaw, Vector3(turn.x, Layout.LOT_Y, turn.z))
+		check(
+			not Contacts.meshes_intersect(trailer, pose, canopy), "Trailer swing clears the canopy"
+		)
+
+
+func _check_lumber_pavement() -> void:
+	const Surface = preload("res://scripts/world/road_surface.gd")
+	var town := MapData.Town.new()
+	town.dock_dir = Vector3.RIGHT
+	for i in range(27):
+		town.road_main_a.append(Vector3.LEFT * i)
+	var feeder := PackedVector3Array()
+	for i in range(0, 42, 2):
+		feeder.append(town.road_main_a[-1] + Vector3.LEFT * i + Vector3.UP * i * .08)
+	town.road_lanes.append(feeder)
+	for pilot in [false, true]:
+		var road := MeshBuilder.new()
+		RoadMesh.ticket_approach(MeshBuilder.new(), road, town, Color.WHITE, null, pilot)
+		var surface := Surface.new()
+		surface.add(road.verts)
+		# Outermost tyre positions from seed 777 at lot, readers and square.
+		for track: Vector2 in [
+			Vector2(-46.24, 4),
+			Vector2(31.79, 4),
+			Vector2(-17.21, 11),
+			Vector2(3.98, 20),
+			Vector2(-9.45, 26)
+		]:
+			var point := town.lateral() * track.x - town.dock_dir * track.y
+			check(is_finite(surface.height(point)) == pilot, "Lumber tyre at %s" % track)
+		var uphill := surface.height(feeder[3] - town.lateral() * 6.4)
+		if pilot:
+			check(is_equal_approx(uphill, feeder[3].y + .015), "Pavement follows uphill grade")
+		else:
+			check(not is_finite(uphill), "Default feeder unchanged")
+		check(
+			not is_finite(surface.height(feeder[-1] - town.lateral() * 5.0)),
+			"Taper ends before next street"
+		)
+		check(not is_finite(surface.height(Vector3.LEFT * 10)), "Main street remains separate")
+		check(
+			not is_finite(surface.height(Vector3.LEFT * 10 + town.lateral() * 18)),
+			"Outside turn stays clear"
+		)

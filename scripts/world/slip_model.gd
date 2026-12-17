@@ -88,7 +88,7 @@ static func append_abutment(mb: MeshBuilder, town: MapData.Town, v: float) -> vo
 		u,
 		func(_z: float) -> float: return town.lot_y,
 		u,
-		town.plaza != null
+		town.wide_exit()
 	)
 
 
@@ -108,7 +108,7 @@ static func append_plain_trestle(
 		deck.box(Vector3(0, -0.6, center), Vector3(15.0, 1.2, next - u), CONCRETE)
 		deck.box(Vector3(0, 0.03, center), Vector3(0.36, 0.06, next - u), LINE_YELLOW)
 		u = next
-	append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y, front, isl.plaza != null)
+	append_on_profile(mb, deck, mb.xform, v, 0.0, isl.road_y, front, isl.wide_exit())
 	u = front + 3.0
 	while u < end:
 		for side: float in [-6.6, 6.6]:
@@ -125,7 +125,7 @@ static func append_plain_trestle(
 ## where cars cross from the lanes to the pier and back.
 static func append_forecourt(mb: MeshBuilder, town: MapData.Town, v: float) -> void:
 	var hw := town.lot_half_width
-	var pilot := town.plaza != null and absf(v) >= Layout.SLIP_SPACING
+	var pilot := town.wide_exit() and absf(v) >= Layout.SLIP_SPACING
 	var reach := absf(v) + (9.0 if pilot else 7.5) - hw
 	if reach <= 0.0:
 		return

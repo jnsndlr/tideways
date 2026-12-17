@@ -44,18 +44,62 @@ static func build(
 	mb.box(Vector3(apron.exit, Y + .11, origin + apron.stop), Vector3(5, .025, .42), TRIM)
 	if not apron.central:
 		_divider(mb)
-	var z := origin + apron.canopy
-	for x in apron.posts:
+	_canopy(mb, glows, apron.readers, apron.posts, origin + apron.canopy, apron.central)
+
+
+## The authored kiosks carry one lamp per lane and share a pool of light.
+static func ticket_lights(mb: MeshBuilder, glows: GlowBuilder, plaza_y: float) -> void:
+	var tu := Layout.TICKET_U
+	for v: float in Layout.TICKET_LANES:
+		mb.box(
+			Vector3(v, plaza_y + 6.12, tu),
+			Vector3(1.6, 0.12, 1.2),
+			ModelLights.lamp_glass(GlowBuilder.LED)
+		)
+		glows.glow(
+			Vector3(v, plaza_y + 6.0, tu),
+			GlowBuilder.LED,
+			0.48,
+			4.0,
+			false,
+			0.0,
+			Vector3.ZERO,
+			ModelLights.LAMP_ON_AT
+		)
+	glows.pool(Vector3(-6, plaza_y + 0.15, tu), GlowBuilder.SODIUM, 16.5, 0.3)
+
+
+## The existing ticket fan stays in place. Put the supports beyond both
+## shoulders so the outside reader and the returning trucks have room.
+static func ticket_canopy(glows: GlowBuilder) -> ArrayMesh:
+	var mesh := MeshBuilder.new()
+	var readers := PackedFloat32Array(Layout.TICKET_LANES)
+	# Leave two vehicle slots outside the lane centres for swinging trailers.
+	var swing := Layout.SLOT * 2.
+	var posts := PackedFloat32Array([readers[0] - swing, Layout.EXIT_V + swing])
+	_canopy(mesh, glows, readers, posts, Layout.TICKET_U - 4., false)
+	return mesh.commit()
+
+
+static func _canopy(
+	mb: MeshBuilder,
+	glows: GlowBuilder,
+	readers: PackedFloat32Array,
+	posts: PackedFloat32Array,
+	z: float,
+	central: bool
+) -> void:
+	for x in posts:
 		mb.box(Vector3(x, Y + .35, z), Vector3(FOOT, 1.6, FOOT), Color("a5a59e"))
 		mb.box(Vector3(x, Y + 4, z), Vector3(.86, 6, .86), CEDAR)
-	var span := apron.posts[1] - apron.posts[0]
-	var center := apron.posts[0] + span * .5
+	var span := posts[1] - posts[0]
+	var center := posts[0] + span * .5
 	var bays := 2 * ceili(span / 5.3)
 	var step := span / bays
 	for h in [6.85, 8.4]:
 		mb.box(Vector3(center, Y + h, z), Vector3(span + .2, .4, .65), FIR)
 	for i in bays:
-		var x: float = apron.posts[0] + i * step
+		var x: float = posts[0] + i * step
 		var p := Vector3(x, Y + 6.9, z)
 		if i % 2:
 			p.y += 1.5
@@ -64,15 +108,14 @@ static func build(
 		mb.quad(p, p + Vector3.UP * .28, p + v + Vector3.UP * .28, p + v, CEDAR, Vector3.FORWARD)
 	for side in [-1, 1]:
 		var edge := 0.0
-		for reader in apron.readers:
+		for reader in readers:
 			if reader * side > 0:
 				edge = maxf(edge, absf(reader))
 		if edge > 0:
 			var width := minf(
-				edge + 13.65,
-				absf(apron.posts[0 if side < 0 else 1]) - (3.0 if apron.central else 1.0)
+				edge + 13.65, absf(posts[0 if side < 0 else 1]) - (3.0 if central else 1.0)
 			)
-			var x: float = side * (width * .5 + (2.8 if apron.central else -.25))
+			var x: float = side * (width * .5 + (2.8 if central else -.25))
 			mb.box(Vector3(x, Y + 6.7, z), Vector3(width, .36, 6.6), CEDAR)
 			mb.box(Vector3(x, Y + 6.97, z), Vector3(width + .4, .23, 7), FIR)
 			for i in ceili(width / .78):
@@ -81,7 +124,7 @@ static func build(
 					Vector3(.06, .07, 7),
 					Color("41635a")
 				)
-	for x in apron.readers:
+	for x in readers:
 		mb.box(
 			Vector3(x, Y + SIGN_CENTER, z - 3.55), Vector3(2.4, SIGN_HEIGHT, .21), Color("112f35")
 		)

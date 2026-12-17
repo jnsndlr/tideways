@@ -14,6 +14,7 @@ class Fixture:
 
 
 func _initialize() -> void:
+	_check_fork()
 	_check_freight_turn()
 	_check_future_road()
 	_check_crossing()
@@ -235,3 +236,62 @@ func _check_freight_turn() -> void:
 	# Inside tandem tyre edges at frames 3928 and 3930, excluding shoulder skirts.
 	for wheel: Vector3 in [Vector3(-403.28, 0, 1577.97), Vector3(-398.97, 0, 1573.57)]:
 		check(is_finite(road.height(wheel)), "Gravel under the flatbed at %s" % wheel)
+
+
+func _check_fork() -> void:
+	var trial = Trial.select(7, {"street-grades": true})
+	check(trial.junction == Vector2i(6, 17) and Trial.select(7, {}) == null, "Opt-in Fox Island")
+	var town := MapData.Town.new()
+	town.id = 6
+	var plan := StreetPlan.new()
+	plan.nodes.resize(18)
+	plan.nodes[17] = trial.centre
+	plan.edges.resize(24)
+	for i in plan.edges.size():
+		plan.edges[i] = {a = 0, b = 1}
+	var arms: Array[Vector3] = [
+		Vector3(-.838, 0, -.546), Vector3(.932, 0, -.363), Vector3(.999, 0, .054)
+	]
+	var entry := [Vector3.ZERO, arms, ["9_1", "11_1", "23_0"], []]
+	for i in arms.size():
+		var line := PackedVector3Array()
+		for station in range(0, 61, 2):
+			line.append(arms[i].normalized() * station)
+		if i < 2:
+			line.reverse()
+		var edge := {a = 0 if i < 2 else 17, b = 17 if i < 2 else 0, pts = line}
+		plan.edges[[9, 11, 23][i]] = edge
+		entry[3].append([line, i < 2, RoadMesh.Style.CORE_WALK])
+	var graded: StreetPlan = trial.street_plan(town, plan)
+	for pilot in [false, true]:
+		var source := graded if pilot else plan
+		var mouths := Street.mouths_for(source, entry, town, false)
+		var mesh := MeshBuilder.new()
+		mouths.build(mesh, RoadMesh.ASPHALT_COLOR, -1, null, RoadMesh.SKIRT, pilot)
+		# The future street stays closed. Its turn must fit on the junction alone.
+		for i in 2:
+			var edge := source.edges[[9, 11][i]]
+			RoadMesh.strip(
+				mesh,
+				edge.pts,
+				RoadMesh.ASPHALT_COLOR,
+				RoadMesh.Style.CORE_WALK,
+				func(_s: float) -> float: return 1.,
+				0.,
+				60. - mouths.reach[i],
+				null,
+				Callable(),
+				RoadMesh.SKIRT,
+				pilot,
+				false,
+				edge.get("fork_width", 0.),
+				edge.get("fork_end", false)
+			)
+		var audit := preload("res://tools/road_audit_surface.gd").new()
+		audit.add(mesh.verts, mesh.uvs, mesh.uv2s, true)
+		for mouth in mouths.points:
+			check(audit.classify(mouth) == "road", "Preserve each fork mouth")
+		# Outboard trailer edges from frames 1482, 1561 and 5563.
+		for patch in [Vector3(-.72, 0, -10.04), Vector3(18.86, 0, 7.46), Vector3(-7.08, 0, -12.20)]:
+			check((audit.classify(patch) == "road") == pilot, "Trailer clearance at %s" % patch)
+		check(audit.classify(arms[2] * 28.) == "gap", "Keep the planned street closed")

@@ -18,6 +18,7 @@ func _run() -> void:
 				_paired(side, speed / 30.0, offset)
 	_check_full_queues(2)
 	_check_full_queues(3)
+	_check_full_queues(3, true)
 	_check_staging()
 	_check_merge()
 	_check_queue_entry()
@@ -278,7 +279,7 @@ func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 		var box := part.get_aabb()
 		for i in 8:
 			var a := part.global_transform * box.get_endpoint(i)
-			if a.z > front and not _inside_mouth(sv, a.x, a.z - front, term.town.plaza != null):
+			if a.z > front and not _inside_mouth(sv, a.x, a.z - front, term.town.wide_exit()):
 				return false
 			for bit in [1, 2, 4]:
 				if not i & bit:
@@ -286,7 +287,7 @@ func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 				var b := part.global_transform * box.get_endpoint(i ^ bit)
 				if (a.z - front) * (b.z - front) < 0.0:
 					var x := lerpf(a.x, b.x, (front - a.z) / (b.z - a.z))
-					if not _inside_mouth(sv, x, 0.0, term.town.plaza != null):
+					if not _inside_mouth(sv, x, 0.0, term.town.wide_exit()):
 						return false
 	return true
 
@@ -328,9 +329,12 @@ func _paired(side: float, delta: float, offset: float) -> void:
 
 ## Enter from the span so trailer yaw is established before the turn.
 ## The canopy sweep starts in the lot and cannot see these contacts.
-func _check_full_queues(count: int) -> void:
+func _check_full_queues(count: int, slip_only := false) -> void:
 	var term := _terminal()
-	term.town.plaza = Apron.Plan.new()
+	if slip_only:
+		term.town.trial_slip_flare = true
+	else:
+		term.town.plaza = Apron.Plan.new()
 	for i in range(1, count):
 		term.town.slips.append(MapData.Slip.new())
 	term.town.lot_half_width = 75.0
