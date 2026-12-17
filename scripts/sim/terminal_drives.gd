@@ -150,6 +150,8 @@ static func _outbound_path(site: MapData.Town, branch: PackedVector3Array) -> Pa
 	var path := site.road_main_a.duplicate()
 	path.append_array(branch)
 	var lane := StreetTurn.trim(StreetTurn.keep_right(_simplify(path, ROAD_TOLERANCE)))
+	if site.trial_exit_fold:
+		StreetTurn.trim_exit_spur(lane)
 	if site.trial_ticket_curve:
 		StreetTurn.join_exit(lane)
 	return lane

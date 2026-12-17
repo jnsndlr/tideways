@@ -81,6 +81,7 @@ var front_position: Vector3:
 var _timed_turn := false
 var _queue_following := false
 var _paired_readers := false
+var _gate_yield := false
 var _exit_frame := Transform3D.IDENTITY
 var _exit_guard := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
@@ -220,6 +221,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	_timed_turn = (
 		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
 	)
+	_gate_yield = inbound and site.trial_gate_yield
 	trial_turn_clearance = inbound and site.trial_turn_clearance
 	bend_site = site if not inbound and site.trial_bend_following and site.trial_merge else null
 	trial_opposing_gap = inbound and site.trial_opposing_gap
@@ -241,6 +243,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
+	_gate_yield = false
 	trial_turn_clearance = false
 	trial_opposing_gap = false
 	bend_site = null
@@ -604,9 +607,9 @@ func _returning_nose_room(other: Vehicle) -> float:
 		> FOLLOW_WIDTH * 2.0
 	):
 		return INF
-	if _g_fwd.dot(other._g_tail - _g_front) < 0.0 or not _on_straight():
+	if _g_fwd.dot(other._g_tail - _g_front) < 0.0 or not StreetPriority.on_straight(self, _g_fwd):
 		return INF
-	if other._g_fwd.dot(_g_fwd) < -0.95 and other._on_straight():
+	if other._g_fwd.dot(_g_fwd) < -0.95 and StreetPriority.on_straight(other, other._g_fwd):
 		return INF
 	return _swing_room(other, REACH)
 
@@ -634,23 +637,6 @@ func _swing_room(other: Vehicle, left: float) -> float:
 			break
 		previous = point
 	return maxf(0.0, room - TURN_RADIUS)
-
-
-func _on_straight() -> bool:
-	var last := global_position
-	var distance := 0.0
-	var parent := get_parent_node_3d()
-	var frame := parent.global_transform if parent else Transform3D.IDENTITY
-	for point in path:
-		var target := frame * point
-		var d := target - last
-		if d.normalized().dot(_g_fwd) < 0.95:
-			return false
-		distance += d.length()
-		if distance >= TURN_RADIUS:
-			return true
-		last = target
-	return false
 
 
 ## On a tight bend the car ahead can face back across the approach.
@@ -773,6 +759,27 @@ func _physics_process(_delta: float) -> void:
 		advance_service(FerryServiceClock.step_seconds)
 
 
+## Keep checking the departing stream even during deadlock recovery.
+func _exit_room(nose: Vector3, heading: Vector3) -> float:
+	var room := INF
+	for other in road_traffic.nearby(_g_front, 70. * 70.):
+		if other.is_leaving_terminal():
+			room = minf(
+				room,
+				BoothAisleReservations.exit_room(
+					self,
+					nose,
+					heading,
+					other._g_front,
+					other._g_tail,
+					other._g_fwd,
+					other.speed,
+					_queue_following and other._exit_guard
+				)
+			)
+	return room
+
+
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
@@ -825,24 +832,11 @@ func _booth_aisle_step(step: float) -> float:
 					)
 				)
 	if not plaza and path.size() == 1:
-		# A stream of departing vehicles can take longer than MAX_HOLD.
-		# Keep the crossing gate active during deadlock recovery, too.
-		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
-			if other.is_leaving_terminal():
-				var room := BoothAisleReservations.exit_room(
-					self,
-					_g_front,
-					_g_fwd,
-					other._g_front,
-					other._g_tail,
-					other._g_fwd,
-					other.speed,
-					_queue_following and other._exit_guard
-				)
-				step = minf(step, room)
+		step = minf(step, _exit_room(_g_front, _g_fwd))
 	if trailer:
 		return step
-	return road_traffic.booth_aisle.entry_step(self, step, _queue_following)
+	var exit_check := _exit_room if _gate_yield else Callable()
+	return road_traffic.booth_aisle.entry_step(self, step, _queue_following, exit_check)
 
 
 ## An occupied crossing is its own reservation. Restoring vehicle poses
