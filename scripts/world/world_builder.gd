@@ -1495,7 +1495,7 @@ func _eagle_trees(pines: Array[Transform3D]) -> void:
 
 
 func _gravel_pilot(town: MapData.Town) -> bool:
-	return gravel_streets and town.name == "Lumber Bay"
+	return town.trial_exit_fold or (gravel_streets and town.name == "Lumber Bay")
 
 
 func _open_crossings(town: MapData.Town) -> Rect2i:

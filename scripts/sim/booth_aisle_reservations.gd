@@ -61,7 +61,7 @@ var _next := 0
 
 
 ## Limit a rigid vehicle's last approach to the aisle it is reserving.
-func entry_step(car: Vehicle, step: float, queued: bool) -> float:
+func entry_step(car: Vehicle, step: float, queued: bool, exit_check: Callable) -> float:
 	var turn := car.path[-2] if car.path.size() > 1 else car.position
 	var to_gate := (
 		car.position.distance_to(turn)
@@ -73,10 +73,16 @@ func entry_step(car: Vehicle, step: float, queued: bool) -> float:
 	if to_gate > step:
 		return step
 	var frame := car.get_parent_node_3d()
+	var pivot := frame.to_global(turn)
+	var destination := frame.to_global(car.path[-1])
+	# The last rounded step can put the bumper into the departing stream.
+	if exit_check.is_valid() and car.path.size() > 1 and to_gate >= -.01:
+		if is_finite(exit_check.call(pivot, pivot.direction_to(destination))):
+			step = minf(step, maxf(0., to_gate))
 	var allowed := allows(
 		car.get_instance_id(),
-		frame.to_global(turn),
-		frame.to_global(car.path[-1]),
+		pivot,
+		destination,
 		(
 			car.length * .5 + car.center_offset + Vehicle.FOLLOW_GAP
 			if queued and car.path.size() > 1
@@ -145,7 +151,7 @@ static func exit_room(
 	# bumper. Only a bumper inside the crossing is committed.
 	if (
 		distance < Vehicle.FOLLOW_WIDTH
-		or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[0]))
+		or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[-1]))
 	):
 		return INF
 	var point := nose + heading * distance
