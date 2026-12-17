@@ -9,6 +9,11 @@ var sites := {}
 
 class Site:
 	var waiting := {}
+	# Preserve the raw stall alarm even for a stuck red light. Track how
+	# much time drivers could actually move across all green intervals.
+	var green_age := {}
+	var longest_green := 0
+	var red_frames := 0
 	var peak := 0
 	var longest := 0
 	var entries := 0
@@ -18,6 +23,9 @@ class Site:
 
 	func inspect(term: Terminal) -> void:
 		var current := {}
+		var green := {}
+		var held := term.sim.road_traffic.held_at_signal(term.town.key)
+		red_frames += int(held)
 		timed = 0
 		for lanes: Array in term.lanes.values():
 			for lane: TerminalLane in lanes:
@@ -31,11 +39,15 @@ class Site:
 					if car.delay > 0.:
 						age = 0
 						timed += 1
+					var elapsed := int(green_age.get(id, 0)) + int(not held)
+					green[id] = elapsed if age > 0 else 0
+					longest_green = maxi(longest_green, green[id])
 					current[id] = age
 					longest = maxi(longest, age)
 					if age == LIMIT:
 						stalls += 1
 						print("ENTRY_STALL|", term.town.name, "|", car.model, "|", lane.v)
+		green_age = green
 		waiting = current
 		blocked = waiting.size() - timed
 		peak = maxi(peak, waiting.size())
@@ -56,6 +68,8 @@ func inspect(sim: Simulation) -> void:
 func report() -> void:
 	for key in sites:
 		var site: Site = sites[key]
+		if site.red_frames:
+			print("SIGNAL_WAIT|", key, "|red=", site.red_frames, "|max_green=", site.longest_green)
 		print(
 			"ENTRY|",
 			key,

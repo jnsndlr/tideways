@@ -4,6 +4,8 @@ extends RefCounted
 
 enum Entry { MENU, MAIN_MAP, SANDBOX }
 
+const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
+
 var models: ModelSelection
 var simulation: SimulationLaunchSettings
 var values: Dictionary[String, String] = {}
@@ -108,6 +110,17 @@ func prepare_terminal_pilot(map: MapData) -> void:
 					town.trial_inbound_merge = town.trial_street_entry
 				"Tern Island":
 					town.trial_merge = values.has("tern-merge")
+	if map.map_seed == 777 and values.has("lumber-queue"):
+		for town in map.dock_towns():
+			town.trial_queue_following = town.name == "Lumber Bay"
+			town.trial_signal = town.trial_queue_following and values.has("lumber-signal")
+			if town.trial_signal:
+				town.trial_opposing_gap = true
+				town.trial_inbound_merge = true
+				town.trial_street_entry = true
+				town.trial_paired_readers = values.has("lumber-pair")
+				if town.trial_paired_readers:
+					Admissions.prepare_uphill(town)
 	if map.map_seed == 777 and values.has("madrona-turns"):
 		for town in map.dock_towns():
 			if town.name == "Madrona":
@@ -148,7 +161,7 @@ func prepare_terminal_pilot(map: MapData) -> void:
 	if values.has("uphill-roads"):
 		for town in map.dock_towns():
 			if town.street_plan and town.street_plan.trial_approach:
-				preload("res://scripts/sim/plaza_admissions.gd").prepare_uphill(town)
+				Admissions.prepare_uphill(town)
 	if map.map_seed == 123 and (pair or values.has("northpoint-plaza")):
 		for town in map.terminal_towns():
 			if (
