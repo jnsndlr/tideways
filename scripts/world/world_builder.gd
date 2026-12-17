@@ -1263,7 +1263,7 @@ func _build_trestle(mb: MeshBuilder, isl: MapData.Town, v: float) -> void:
 		if i % 2 == 1 or n == 1:
 			var lu := u + Layout.TRESTLE_BAY * 0.5
 			var foot := Vector3(
-				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0, isl.plaza != null),
+				v + Layout.trestle_edge(v, Layout.TRESTLE_LAMP_V, lu - u0, isl.wide_exit()),
 				isl.road_y(lu) + Layout.TRESTLE_LAMP_Y,
 				lu
 			)
@@ -1293,7 +1293,7 @@ func _lot_edge(mb: MeshBuilder, isl: MapData.Town) -> void:
 		if isl.slips[i].tie_up:
 			gaps.append(Vector2(sv - 1.5, sv + 1.5))
 		else:
-			gaps.append(SlipModel.mouth(sv, isl.plaza != null))
+			gaps.append(SlipModel.mouth(sv, isl.wide_exit()))
 	gaps.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	var runs: Array[Vector2] = []
 	var from := -hw - 1.8

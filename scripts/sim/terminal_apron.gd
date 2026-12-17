@@ -17,7 +17,7 @@ const AISLE_SHIFT := 1.9
 static func ready_for_expansion(term: Terminal, slip: int) -> bool:
 	var town := term.town
 	var offset := town.slip_offset(slip)
-	if not town.plaza or town.slips[slip].tie_up or absf(offset) < Layout.SLIP_SPACING:
+	if not town.wide_exit() or town.slips[slip].tie_up or absf(offset) < Layout.SLIP_SPACING:
 		return true
 	for group in term.lanes.values():
 		for lane: TerminalLane in group:
@@ -33,10 +33,10 @@ static func ready_for_expansion(term: Terminal, slip: int) -> bool:
 
 ## Leave the trailer a turning margin at a paired slip even with all slots sold.
 static func head_margin(term: Terminal, lane: TerminalLane) -> float:
-	if term.town and term.town.plaza:
+	if term.town and term.town.wide_exit():
 		for i in term.town.slips.size():
 			var sv := term.town.slip_offset(i)
-			if term.town.slips[i].tie_up or not Layout.flared_approach(sv, term.town.plaza != null):
+			if term.town.slips[i].tie_up or not Layout.flared_approach(sv, term.town.wide_exit()):
 				continue
 			if absf(lane.v) <= absf(sv) + Layout.LANE_WIDTH * .5:
 				return QUEUE_MARGIN
@@ -48,7 +48,7 @@ static func head_margin(term: Terminal, lane: TerminalLane) -> float:
 static func queue_pitch(term: Terminal, stop: float) -> float:
 	return (
 		Layout.SLOT - .2
-		if term.town and term.town.plaza and is_equal_approx(stop, QUEUE_MARGIN)
+		if term.town and term.town.wide_exit() and is_equal_approx(stop, QUEUE_MARGIN)
 		else Layout.SLOT
 	)
 
@@ -56,7 +56,7 @@ static func queue_pitch(term: Terminal, stop: float) -> float:
 ## Allow the rear axle to follow the cab into the central aisle. Retain
 ## the lane ID, reader alignment and all seven spaces.
 static func queue_lateral(term: Terminal, v: float) -> float:
-	if term.town and term.town.plaza and is_equal_approx(absf(v), Layout.EXIT_CLEAR):
+	if term.town and term.town.wide_exit() and is_equal_approx(absf(v), Layout.EXIT_CLEAR):
 		for i in term.town.slips.size():
 			if (
 				not term.town.slips[i].tie_up
@@ -182,10 +182,11 @@ static func append_exit(
 ## The offloading lane already starts to the right of the slip centre.
 static func exit_turn(term: Terminal, sv: float, trailer: bool) -> PackedVector3Array:
 	var path := PackedVector3Array()
-	if trailer and Layout.flared_approach(sv, term.town.plaza != null):
-		var bend := -signf(sv) * (EXIT_SWING if term.town.plaza else SWING)
-		var run := EXIT_RUN if term.town.plaza else 1.0
-		var turn := EXIT_RUN if term.town.plaza else (2.5 if sv > 0.0 else 3.0)
+	var wide := term.town.wide_exit()
+	if trailer and Layout.flared_approach(sv, wide):
+		var bend := -signf(sv) * (EXIT_SWING if wide else SWING)
+		var run := EXIT_RUN if wide else 1.0
+		var turn := EXIT_RUN if wide else (2.5 if sv > 0.0 else 3.0)
 		if absf(sv) >= Layout.SLIP_SPACING:
 			bend = -signf(sv) * 5.0
 			if absf(sv) > term.town.lot_half_width:
