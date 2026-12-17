@@ -323,6 +323,15 @@ static func _follows_segment(car: Vehicle, ahead: Vehicle) -> bool:
 static func _committed_merge(rig: Vehicle, car: Vehicle) -> float:
 	var axis := rig.transform.basis.z.normalized()
 	var heading := car.transform.basis.z.normalized()
+	if (
+		rig.uphill_queue
+		and car.uphill_queue
+		and 0. < axis.dot(heading)
+		and axis.dot(heading) < Vehicle.SAME_WAY
+	):
+		var clearance := _queued_tail(rig, car, axis, heading)
+		if clearance < INF:
+			return clearance
 	if absf(axis.dot(heading)) >= Vehicle.SAME_WAY:
 		return INF
 	var nose := car.position + heading * (car.length * .5 + car.center_offset)
@@ -363,6 +372,10 @@ static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
 		var front := rig.position + axis * (rig.length * .5 + rig.center_offset)
 		var to_car := car.position - front
 		if to_car.dot(axis) > -rig.length and absf(to_car.y) <= MAX_RISE:
+			if car.uphill_queue and rig.uphill_queue:
+				var limit := _turning_rig_limit(car, rig, axis, front)
+				if limit < INF:
+					return limit
 			var lead := front + axis * Vehicle.TURN_RADIUS
 			var gap := Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
 			var crossing := _path_room(car, lead, gap)
@@ -837,3 +850,45 @@ static func approach_step(site: MapData.Town, at: Vector3, step: float) -> float
 		):
 			return step * .8
 	return step
+
+
+## A long trailer cuts across the inside of a merge before its wheels straighten.
+## Reserve the bend when the cab is turning onto the approaching driver's road.
+static func _turning_rig_limit(car: Vehicle, rig: Vehicle, axis: Vector3, front: Vector3) -> float:
+	var heading := car.basis.z.normalized()
+	if absf(heading.dot(axis)) >= Vehicle.SAME_WAY:
+		return INF
+	var previous := rig.position
+	for point in rig.path:
+		if (previous - front).dot(axis) > LOOK_AHEAD:
+			break
+		if previous.direction_to(point).dot(heading) > .98:
+			var delta := previous - car.position
+			if (
+				delta.dot(heading) > 0.
+				and absf(delta.dot(heading.cross(Vector3.UP))) < Vehicle.FOLLOW_WIDTH
+			):
+				return _path_room(car, previous, Vehicle.TURN_RADIUS + Vehicle.FOLLOW_GAP)
+		previous = point
+	return INF
+
+
+## On the curved approach, check the car's rear bumper against the cab's next
+## turn, even when the current straight tangent misses it.
+static func _queued_tail(rig: Vehicle, car: Vehicle, axis: Vector3, heading: Vector3) -> float:
+	var rear := car.position - heading * (car.length * .5 - car.center_offset)
+	var delta := rear - rig.position
+	if delta.dot(axis) <= 0. or delta.length_squared() > LOOK_AHEAD * LOOK_AHEAD:
+		return INF
+	var previous := rig.position
+	var distance := 0.
+	for point in rig.path:
+		var nearest := Geometry3D.get_closest_point_to_segment(rear, previous, point)
+		if nearest.distance_squared_to(rear) < Vehicle.FOLLOW_WIDTH * Vehicle.FOLLOW_WIDTH:
+			var nose := rig.length * .5 + rig.center_offset
+			return maxf(0., distance + previous.distance_to(nearest) - nose - Vehicle.FOLLOW_GAP)
+		distance += previous.distance_to(point)
+		if distance > LOOK_AHEAD:
+			break
+		previous = point
+	return INF

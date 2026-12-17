@@ -18,6 +18,7 @@ func run() -> void:
 	_uphill_following()
 	_inbound_queue_bend()
 	_check_queue_recovery()
+	_check_trailer_merge()
 	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
@@ -915,6 +916,8 @@ func _inbound_queue_bend() -> void:
 func _check_queue_recovery() -> void:
 	for rate in [30, 60]:
 		var traffic := RoadTraffic.new()
+		var street := Node3D.new()
+		root.add_child(street)
 		var town := MapData.Town.new()
 		town.trial_queue_following = true
 		town.trial_uphill_queue = true
@@ -923,7 +926,7 @@ func _check_queue_recovery() -> void:
 		var route := PackedVector3Array([Vector3.BACK * 80., Vector3.BACK * 100.])
 		for v: Vehicle in [rig, car]:
 			v.road_traffic = traffic
-			root.add_child(v)
+			street.add_child(v)
 			if v == car:
 				car.position.z = rig.tail_position().z - Vehicle.FOLLOW_GAP - car.front_position.z
 			v.drive(route)
@@ -938,4 +941,60 @@ func _check_queue_recovery() -> void:
 		rig.free()
 		car.advance_service(4. / rate)
 		check(car.position.z > start.z, "Queue proceeds once the trailer clears")
-		car.free()
+		street.free()
+
+
+## Seed 777. After the truck moves at frame 1600 a full step puts the sedan inside its turn.
+func _check_trailer_merge() -> void:
+	var traffic := RoadTraffic.new()
+	var street := Node3D.new()
+	root.add_child(street)
+	var port := Terminal.new()
+	port.town = MapData.Town.new()
+	port.town.key = "fork"
+	port.town.dock_dir = Vector3.BACK
+	port.town.trial_signal = true
+	port.town.trial_uphill_queue = true
+	traffic.register_signal(port)
+	var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+	var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	for v: Vehicle in [car, rig]:
+		street.add_child(v)
+		v.road_traffic = traffic
+		v.approach(port.town, true)
+	car.position = Vector3(-1859.969, 9.552, -1518.859)
+	car.rotation.y = atan2(.729733, .683732)
+	rig.position = Vector3(-1869.365, 9.337, -1501.227)
+	rig.rotation.y = atan2(.86458, -.502495)
+	rig.straighten()
+	var joined := Vector3(-1814.09, 3.955, -1475.873)
+	car.path = PackedVector3Array(
+		[Vector3(-1859.862, 9.546, -1518.759), Vector3(-1855.601, 9.216, -1514.766), joined]
+	)
+	rig.path = PackedVector3Array(
+		[
+			Vector3(-1863.906, 9.268, -1504.4),
+			Vector3(-1858.758, 9.206, -1507.228),
+			Vector3(-1852.134, 9.146, -1510.656),
+			Vector3(-1851.054, 8.905, -1510.507),
+			joined
+		]
+	)
+	var room := Vehicle.StreetPriority.trailer_room(car, rig)
+	check(room < 24. * 4. / 30., "Leave room for the trailer before the cab turns")
+	rig.path[-1] = rig.path[-2] + rig.basis.z.normalized() * 50.
+	check(is_inf(Vehicle.StreetPriority.trailer_room(car, rig)), "No turn onto our road")
+	# The same cab then swings toward a stopped rear bumper at frame 1678.
+	rig.position = Vector3(-1779.346, 3.6, -1484.73)
+	rig.rotation.y = atan2(.948309, -.317348)
+	rig.path = PackedVector3Array(
+		[
+			Vector3(-1778.567, 3.6, -1484.927),
+			Vector3(-1776.715, 3.6, -1484.89),
+			Vector3(-1775.846, 3.6, -1484.61)
+		]
+	)
+	car.position = Vector3(-1771.854, 3.6, -1481.11)
+	check(Vehicle.StreetPriority.inbound_room(rig, car) < 20. * 4. / 30., "Cab clears waiting car")
+	street.free()
+	port.free()
