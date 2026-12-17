@@ -276,6 +276,13 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 		# lane for one step, before it clears the merge sideways.
 		if other.length < LONG_RIGID or not _turns_across(other, fwd):
 			return INF
+	# Different reader routes can have different lengths beyond the same bend.
+	# A driver still approaching the leader's segment must stay behind it.
+	if car.uphill_queue and other.uphill_queue and car.road_site == other.road_site:
+		if _follows_segment(other, car):
+			return INF
+		if _follows_segment(car, other):
+			return _path_room(car, other.position, other.length * .5 + Vehicle.FOLLOW_GAP)
 	var mine := _remaining(car)
 	var theirs := _remaining(other)
 	if mine < theirs or (mine == theirs and car.position < other.position):
@@ -304,6 +311,11 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 		# Leave space for the opposing cab to swing across the lane before the truck turns.
 		margin += other.length * .5
 	return _path_room(car, other.position, other.length * .5 + margin)
+
+
+static func _follows_segment(car: Vehicle, ahead: Vehicle) -> bool:
+	var index := car.path.find(ahead.path[0], 1)
+	return index > 0 and index + 1 < car.path.size() and car.path[index + 1] == ahead.path[1]
 
 
 ## A side street driver who already crossed the edge of the lane

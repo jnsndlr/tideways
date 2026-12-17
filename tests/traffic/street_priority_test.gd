@@ -16,6 +16,7 @@ func run() -> void:
 	seed(123)
 	_uphill_connector()
 	_uphill_following()
+	_inbound_queue_bend()
 	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
@@ -877,3 +878,33 @@ func _uphill_following() -> void:
 	suv.advance_service(4. / 30.)
 	check(start.distance_to(suv.position) > 1., "Release the SUV after the camper clears")
 	frame.free()
+
+
+## A longer route after the turn must not reverse the order on the shared approach.
+func _inbound_queue_bend() -> void:
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_tank", 0)
+	car.uphill_queue = true
+	truck.uphill_queue = true
+	car.position = Vector3(-1898.575, 12., -1562.966)
+	car.rotation.y = -.8
+	truck.position = Vector3(-1900.613, 12., -1557.45)
+	truck.rotation.y = .66
+	var turn := Vector3(-1899.558, 12., -1556.089)
+	var road := Vector3(-1898.241, 12., -1554.718)
+	car.path = PackedVector3Array(
+		[Vector3(-1900.658, 12., -1560.683), truck.position, turn, road, road + Vector3.RIGHT]
+	)
+	truck.path = PackedVector3Array(
+		[
+			turn,
+			road,
+			road + Vector3.RIGHT * 40.,
+			road + Vector3.RIGHT * 42.,
+			road + Vector3.RIGHT * 48.
+		]
+	)
+	check(Vehicle.StreetPriority.inbound_room(car, truck) == 0., "Wait behind the turning tanker")
+	check(is_inf(Vehicle.StreetPriority.inbound_room(truck, car)), "The tanker keeps priority")
+	car.free()
+	truck.free()
