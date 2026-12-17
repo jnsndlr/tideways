@@ -584,3 +584,21 @@ static func approaching_shared_bend(
 		and car.path[1].distance_to(other.path[0]) <= Vehicle.TURN_RADIUS
 		and car.path.find(other.path[0], 1) > 0
 	)
+
+
+## Does the route continue straight through the next turn radius?
+static func on_straight(car: Vehicle, heading: Vector3) -> bool:
+	var last := car.global_position
+	var distance := 0.0
+	var parent := car.get_parent_node_3d()
+	var frame := parent.global_transform if parent else Transform3D.IDENTITY
+	for point in car.path:
+		var target := frame * point
+		var d := target - last
+		if d.normalized().dot(heading) < 0.95:
+			return false
+		distance += d.length()
+		if distance >= Vehicle.TURN_RADIUS:
+			return true
+		last = target
+	return false
