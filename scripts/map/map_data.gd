@@ -113,6 +113,9 @@ class Town:
 	var trial_bend_following := false
 	var trial_street_entry := false
 	var trial_queue_following := false
+	var trial_uphill_queue := false
+	var trial_signal := false
+	var trial_paired_readers := false
 	var trial_trim_approach := false
 	var trial_trim_fold := false
 	var trial_ticket_curve := false

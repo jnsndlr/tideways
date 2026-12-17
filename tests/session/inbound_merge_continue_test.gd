@@ -11,6 +11,7 @@ func _network(inbound_only: bool, entry := false, queue := false) -> Simulation:
 	var region := TinyRegion.build()
 	region.map.towns[0].trial_merge = not inbound_only and not queue
 	region.map.towns[0].trial_queue_following = queue
+	region.map.towns[0].trial_uphill_queue = queue and inbound_only
 	region.map.towns[0].trial_inbound_merge = inbound_only
 	region.map.towns[0].trial_street_entry = entry
 	region.map.towns[0].trial_trim_fold = entry

@@ -13,6 +13,9 @@ func run() -> void:
 		for fps in [30, 60]:
 			for reverse in [false, true]:
 				pair(truck, fps, reverse)
+	for fps in [30, 60]:
+		for reverse in [true, false]:
+			parking_pickup(fps, reverse)
 	flatbed_clearance()
 	parking_clearance()
 	finish()
@@ -150,3 +153,42 @@ func parking_clearance() -> void:
 	)
 	truck.free()
 	pickup.free()
+
+
+## Lumber Bay 2526. The pickup can already have advanced when the SUV
+## tests its turn. Clear endpoints still allow the corners to intersect.
+func parking_pickup(fps: int, reverse: bool) -> void:
+	var lot := Node3D.new()
+	root.add_child(lot)
+	var site := MapData.Town.new()
+	site.trial_queue_following = true
+	site.trial_paired_readers = true
+	var traffic := RoadTraffic.new()
+	var car := VehicleFactory.from_parts(false, "suv_threerow", 0)
+	var pickup := VehicleFactory.from_parts(false, "pickup_trail", 0)
+	car.position = Vector3(-32.38611, 0, -75.25244)
+	pickup.position = Vector3(-37.5, 0, -71.6272)
+	car.rotation.y = atan2(-5.11389, .85244)
+	car.path = PackedVector3Array([Vector3(-37.5, 0, -74.4)])
+	pickup.path = PackedVector3Array([Vector3(-37.5, 0, -35)])
+	pickup.resume_parking(0.)
+	car.approach(site, true)
+	car.entering_lot = true
+	for c: Vehicle in [pickup, car]:
+		c.speed = 24.
+		c.road_traffic = traffic
+		lot.add_child(c)
+		c.resume_drive(Callable())
+	var a := car.get_child(0) as MeshInstance3D
+	var b := pickup.get_child(0) as MeshInstance3D
+	for tick in range(fps / 5):
+		var t := a.global_transform
+		var u := b.global_transform
+		for c: Vehicle in [car, pickup] if reverse else [pickup, car]:
+			if not c.path.is_empty():
+				c.advance_service(4. / fps)
+		var m := Sweep.Motion.new(t, a.global_transform, a.mesh)
+		var n := Sweep.Motion.new(u, b.global_transform, b.mesh)
+		check(Sweep.gap(m, n) > 0 or Sweep.first_contact(m, n) <= 0, "Clear pickup through turn")
+	check(car.path.is_empty(), "SUV completes turn")
+	lot.free()

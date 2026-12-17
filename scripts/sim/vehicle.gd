@@ -75,8 +75,12 @@ var trailer_model := ""
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
+var front_position: Vector3:
+	get:
+		return global_transform * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
 var _timed_turn := false
 var _queue_following := false
+var _paired_readers := false
 var _exit_frame := Transform3D.IDENTITY
 var _exit_guard := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
@@ -224,10 +228,12 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	if _exit_guard:
 		_exit_frame = site.lot_xform().affine_inverse()
 	exit_site = site if not inbound and site.trial_exit_bends else null
-	plaza = site.plaza
+	plaza = null if site.trial_paired_readers else site.plaza
 	_queue_following = inbound and site.trial_queue_following
-	uphill_queue = site.trial_queue_following and site.trial_inbound_merge
-	road_site = site.key if plaza or trial_merge or exit_site or _exit_guard else ""
+	uphill_queue = site.trial_uphill_queue
+	_paired_readers = inbound and site.trial_paired_readers
+	var guarded := _exit_guard or site.trial_signal
+	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -241,6 +247,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	trial_merge = false
 	_queue_following = false
 	uphill_queue = false
+	_paired_readers = false
 	_exit_guard = false
 	_timed_turn = false
 	exit_site = null
@@ -348,12 +355,6 @@ func _align_in_lane(weight: float) -> void:
 		_reset_trailer()
 
 
-## The global point at the front of the bumper.
-func _front() -> Vector3:
-	var g := global_transform
-	return g * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
-
-
 ## The global point at the tail (the trailer's, for a rig).
 func tail_position() -> Vector3:
 	var p := get_parent() as Node3D
@@ -366,7 +367,7 @@ func tail_position() -> Vector3:
 
 ## Caches where its bumper, tail and heading lie (globally) for others to follow.
 func _cache_ends() -> void:
-	_g_front = _front()
+	_g_front = front_position
 	_g_tail = tail_position()
 	if _listed:
 		road_traffic.relocate(self, _g_tail)
@@ -452,15 +453,15 @@ func _room_ahead() -> float:
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
 		if (
-			plaza
-			and plaza.trial_bend_following
+			((plaza and plaza.trial_bend_following) or _paired_readers)
 			and entering_lot
 			and path.size() == 1
 			and not is_nan(o._parking_yaw)
 			and not trailer
 			and not o.trailer
 		):
-			room = minf(room, _crossing_room(o._g_tail, o._g_front))
+			var width := FOLLOW_WIDTH + (Layout.SLOT * .5 if _paired_readers else 0.)
+			room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		# Parking clears the rig's approach state before its trailer is clear.
 		if (
 			plaza
@@ -890,7 +891,7 @@ func defer_entry(seconds: float) -> void:
 func _waiting_in_queue() -> bool:
 	if plaza:
 		return plaza.compact and (is_leaving_terminal() or entering_lot)
-	if not entering_lot or path.size() == 1:
+	if not entering_lot or path.size() == 1 or road_traffic.held_at_signal(road_site):
 		return entering_lot
 	var queued := road_traffic.booth_aisle.has_request(get_instance_id())
 	if not queued and not _queue_following:
@@ -910,10 +911,7 @@ func advance_service(delta: float) -> void:
 	# Even a stationary step can claim an aisle or reset the queue timer.
 	if delta <= 0.0:
 		return
-	# At Real time, drive in metres per wall second without the map speed-up.
-	# Apply the same interval to steering, following and the start of a drive.
-	if is_equal_approx(Engine.time_scale, Units.REAL_TIME_SCALE):
-		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
+	delta = RoadTraffic.driving_interval(delta)
 	if delay > 0.0:
 		delay -= delta
 		if delay >= 0. or not _timed_turn:
@@ -945,6 +943,8 @@ func advance_service(delta: float) -> void:
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
+	if _queue_following:
+		step = road_traffic.approach_step(road_site, _g_front, step)
 	step = _booth_aisle_step(step)
 	if plaza and (is_leaving_terminal() or (entering_lot and (trailer or plaza.compact))):
 		step = _plaza_step(step)
