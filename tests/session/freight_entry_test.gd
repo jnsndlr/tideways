@@ -87,6 +87,8 @@ func _occupied_entry() -> void:
 
 
 func _run() -> void:
+	_fork_turn(false)
+	_fork_turn(true)
 	_occupied_entry()
 	_turn_wait()
 	var live := _network()
@@ -116,6 +118,18 @@ func _run() -> void:
 	rig.dest = port.lane_keys()[0]
 	check(port.admissions.request(port, rig, 0), "Accept articulated delivery")
 	check(rig.pending_entry and rig.delay > .5, "Preserve upstream travel time")
+	live.process_mode = Node.PROCESS_MODE_DISABLED
+	var lights := NightLights.new()
+	root.add_child(lights)
+	var cycle := DayCycle.new()
+	var camera := CameraRig.new()
+	var fixed := MeshInstance3D.new()
+	lights.setup(live, camera, cycle, fixed, [])
+	cycle.night = 1.
+	await process_frame
+	await process_frame
+	check(fixed.visible, "Night lights are active")
+	check(lights.get_child_count() == 0, "No floating lights while the rig waits off road")
 	var spawn := rig.position
 	var travel := rig.delay
 	rig.advance_service(.5)
@@ -146,5 +160,94 @@ func _run() -> void:
 			)
 		check(_save(live) == _save(fresh), "Identical release")
 		fresh.free()
+		await process_frame
+		var expected := [
+			RoadVehicleModel.lights(rig.model), RoadVehicleModel.lights(rig.trailer_model)
+		]
+		for lamp: MultiMeshInstance3D in lights.get_children():
+			check(lamp.visible and lamp.multimesh.visible_instance_count == 1, "One lit instance")
+			expected.erase(lamp.multimesh.mesh)
+		check(expected.is_empty(), "Both cab and trailer lights appear on release")
+	lights.free()
+	cycle.free()
+	camera.free()
+	fixed.free()
 	live.free()
 	finish()
+
+
+func _fork_network() -> Simulation:
+	var region := TinyRegion.build()
+	region.map.towns[0].freight_feed = PackedVector3Array([Vector3.ZERO, Vector3.FORWARD * 80.])
+	return region.start(root)
+
+
+func _fork_turn(occupied: bool) -> void:
+	var live := _fork_network()
+	live.process_mode = Node.PROCESS_MODE_DISABLED
+	_empty_queues(live)
+	var port: Terminal = live.terminals[0]
+	var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_container", 0)
+	rig.road_traffic = live.road_traffic
+	live.traffic.add_child(rig)
+	rig.dest = port.lane_keys()[0]
+	var lane: TerminalLane = port.lanes[rig.dest][0]
+	var line := PackedVector3Array(
+		[
+			Vector3.ZERO,
+			Vector3.RIGHT * 12,
+			Vector3.RIGHT * 24,
+			Vector3.RIGHT * 60,
+			port.lot_point(lane.v, Layout.LOT_BACK)
+		]
+	)
+	lane.reserve_arrival(rig.get_instance_id(), rig.slots, false)
+	var blocker: Vehicle
+	if occupied:
+		blocker = VehicleFactory.from_parts(false, "sedan_boxy", 0)
+		blocker.road_traffic = live.road_traffic
+		live.traffic.add_child(blocker)
+		blocker.position = Terminal.Drives.freight_approach(port.town.freight_feed, line)[0]
+		blocker.drive(PackedVector3Array([blocker.position + Vector3.BACK * 50.]))
+	port.depart_for_lot(rig, lane, line)
+	if occupied:
+		check(rig.pending_entry and not rig.visible, "Hold rig until the arm clears")
+		blocker.free()
+		var waiting := _save(live)
+		var resumed := CompanySnapshot.restore(waiting, _fork_network, VehicleFactory.from_parts)
+		check(resumed != null, "Continue at occupied arm")
+		if resumed:
+			check(_save(resumed) == waiting, "Keep one waiting reservation")
+			resumed.free()
+		rig.advance_service(.1)
+	check(
+		(
+			rig.visible
+			and not rig.pending_entry
+			and is_equal_approx(rig.position.z, -20. + (rig.speed * .1 if occupied else 0.))
+		),
+		"Enter on the paved arm"
+	)
+	check(Terminal.Drives.freight_approach(PackedVector3Array(), line) == line, "Ordinary road")
+	var other := line.slice(1)
+	check(
+		Terminal.Drives.freight_approach(port.town.freight_feed, other) == other, "Unrelated origin"
+	)
+	for tick in 12:
+		rig.advance_service(.1)
+	var saved := _save(live)
+	var fresh := CompanySnapshot.restore(saved, _fork_network, VehicleFactory.from_parts)
+	check(fresh != null, "Continue on the paved approach")
+	if fresh:
+		check(_save(fresh) == saved, "Preserve the moving truck and lane")
+		for sim in [live, fresh]:
+			var driver: Vehicle = sim.traffic.get_child(0)
+			for tick in 24:
+				driver.advance_service(.1)
+			check(
+				driver.position.x > 10. and sim.moving_vehicles.count(driver) == 1,
+				"Clear fork once"
+			)
+		check(_save(fresh) == _save(live), "Resume the same truck on the same route")
+		fresh.free()
+	live.free()

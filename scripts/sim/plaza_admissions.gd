@@ -300,6 +300,11 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 func start_arrival(
 	town: MapData.Town, car: Vehicle, path: PackedVector3Array, on_arrive: Callable
 ) -> void:
+	var freight := false
+	if car.trailer and not town.freight_feed.is_empty():
+		var entry := Terminal.Drives.freight_approach(town.freight_feed, path)
+		freight = entry != path
+		path = entry
 	car.position = path[0]
 	if path.size() > 1:
 		var d := path[1] - path[0]
@@ -307,7 +312,7 @@ func start_arrival(
 		car.straighten()
 	car.reset_physics_interpolation()
 	var wait := (
-		town.trial_street_entry
+		(town.trial_street_entry or freight)
 		and path.size() > 1
 		and not car.road_traffic.entry_clear(car, path[0], path[1])
 	)

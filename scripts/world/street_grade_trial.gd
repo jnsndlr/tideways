@@ -3,6 +3,8 @@ extends RefCounted
 const Surface = preload("res://scripts/world/road_surface.gd")
 const LEVEL := 8.0
 const BLEND_END := 24.0
+var level_radius := LEVEL
+var blend_radius := BLEND_END
 var junction: Vector2i
 var centre: Vector3
 var matched := false
@@ -19,6 +21,12 @@ static func select(seed_value: int, flags: Dictionary) -> RefCounted:
 		return null
 	# Pair graph IDs with a location so a changed layout cannot select an unrelated street.
 	match seed_value:
+		777:
+			# The acute arms meet the street strips 26.2 m from the centre.
+			var fork := new(Vector2i(3, 24), MapData.BRAMBLE_FORK)
+			fork.level_radius = 27.
+			fork.blend_radius = 53.
+			return fork
 		123:
 			return new(Vector2i(7, 30), Vector3(-1710.124, 14.934, 31.539))
 		42:
@@ -52,8 +60,8 @@ func street_plan(town: MapData.Town, source: StreetPlan) -> StreetPlan:
 		for k in range(1, line.size() - 1):
 			var distance := Vector2(line[k].x - end.x, line[k].z - end.z).length()
 			# Climbing arms need to recover their height sooner to clear pinned yards.
-			var start := LEVEL * .75 if line[k].y > end.y else LEVEL
-			line[k].y = lerpf(end.y, line[k].y, smoothstep(start, BLEND_END, distance))
+			var start := level_radius * .75 if line[k].y > end.y else level_radius
+			line[k].y = lerpf(end.y, line[k].y, smoothstep(start, blend_radius, distance))
 		plan.edges[i] = edge.duplicate()
 		plan.edges[i].pts = line
 		plan.edges[i].graded_verge = true
@@ -85,7 +93,7 @@ func prepare(
 		var node: Node3D = streets.get(Vector2i(junction.x, index))
 		if node and node.visible:
 			added = _register(node.get_node("Road"), surface) or added
-	return surface.cut_ground(terrain, caps, centre, BLEND_END) if added else Rect2i()
+	return surface.cut_ground(terrain, caps, centre, blend_radius) if added else Rect2i()
 
 
 ## Streets only open. Gravel and paving change the shader on the same mesh.

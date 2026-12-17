@@ -4,6 +4,7 @@ extends SceneTree
 const Patches = preload("res://tools/tyre_samples.gd")
 const Surface = preload("res://scripts/world/road_surface.gd")
 const RADIUS := 7.0
+var sample_radius := RADIUS
 var main: Node
 var frame := 0
 var layers := Layers.new()
@@ -130,7 +131,7 @@ func _process(_delta: float) -> bool:
 				and (square * car.position).length() > 65
 			):
 				continue
-		elif not moving or car.position.distance_squared_to(focus) > 1600:
+		elif not moving or car.position.distance_squared_to(focus) > (sample_radius + 33.) ** 2:
 			continue
 		_sample(car, car.get_child(0), car.model)
 		if car.trailer:
@@ -191,10 +192,15 @@ func _select_site() -> bool:
 			not trial
 			or not trial.matched
 			or buried_site.is_empty()
-			or trial.centre.distance_to(focus) > trial.BLEND_END
+			or trial.centre.distance_to(focus) > trial.blend_radius
 		):
 			push_error("Expected the selected grade pilot at " + label)
 			return false
+	if "--full-approach" in args:
+		if buried_site.is_empty() or uphill:
+			push_error("Full approach requires an inbound site")
+			return false
+		sample_radius = 52.
 	if uphill and not _index_terminal():
 		push_error("Missing uphill terminal pavement for " + label)
 		return false
@@ -291,11 +297,13 @@ static func _matches(a: Color, b: Color) -> bool:
 
 ## The road trial cuts the rendered ground without changing the simulation height grid.
 ## Read the actual indexed triangles near the sample, including tile boundaries.
-static func index_ground(surface: Surface, tile: MeshInstance3D, at: Vector3) -> void:
+static func index_ground(
+	surface: Surface, tile: MeshInstance3D, at: Vector3, radius := RADIUS
+) -> void:
 	var box := tile.global_transform * tile.mesh.get_aabb()
 	if (
-		absf(at.x - box.get_center().x) > box.size.x * .5 + RADIUS
-		or absf(at.z - box.get_center().z) > box.size.z * .5 + RADIUS
+		absf(at.x - box.get_center().x) > box.size.x * .5 + radius
+		or absf(at.z - box.get_center().z) > box.size.z * .5 + radius
 	):
 		return
 	var points := PackedVector3Array()
@@ -304,10 +312,10 @@ static func index_ground(surface: Surface, tile: MeshInstance3D, at: Vector3) ->
 		var lo := faces[i].min(faces[i + 1]).min(faces[i + 2])
 		var hi := faces[i].max(faces[i + 1]).max(faces[i + 2])
 		if (
-			at.x + RADIUS < lo.x
-			or at.x - RADIUS > hi.x
-			or at.z + RADIUS < lo.z
-			or at.z - RADIUS > hi.z
+			at.x + radius < lo.x
+			or at.x - radius > hi.x
+			or at.z + radius < lo.z
+			or at.z - radius > hi.z
 		):
 			continue
 		points.append_array(faces.slice(i, i + 3))
@@ -324,7 +332,7 @@ func _index_roads() -> void:
 				if box.grow(150).has_point(focus):
 					visible_ground.add(node.global_transform * node.mesh.get_faces())
 			else:
-				index_ground(visible_ground, node, focus)
+				index_ground(visible_ground, node, focus, sample_radius)
 			continue
 		var road: MeshInstance3D
 		if (
@@ -354,7 +362,7 @@ func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
 			)
 			if not feeder and world.distance_squared_to(focus) > 1225. and q.length() > 35.:
 				continue
-		elif world.distance_squared_to(focus) > RADIUS * RADIUS:
+		elif world.distance_squared_to(focus) > sample_radius * sample_radius:
 			continue
 		seen[car.get_instance_id()] = true
 		var ground := visible_ground.height(world)
