@@ -1,13 +1,16 @@
 extends "res://tests/support/company_snapshot_case.gd"
 
+var _bramble := false
+
 
 ## Exercise actual scene startup twice, including reader alignment before construction.
 func _initialize() -> void:
+	_bramble = "--seed=123" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
 func _open_company() -> WorldSession:
-	RegionEntryState.prepare_sandbox(42)
+	RegionEntryState.prepare_sandbox(123 if _bramble else 42)
 	var game: WorldSession = load(Scenes.SANDBOX).instantiate()
 	root.add_child(game)
 	game.process_mode = Node.PROCESS_MODE_DISABLED
@@ -15,8 +18,9 @@ func _open_company() -> WorldSession:
 
 
 func _port(sim: Simulation) -> Terminal:
+	var town := "Bramble Bay" if _bramble else "Orca Point"
 	for term: Terminal in sim.terminals.values():
-		if term.town.name == "Orca Point":
+		if term.town.name == town:
 			return term
 	return null
 
@@ -26,10 +30,11 @@ func _run() -> void:
 	var sim := game.sim
 	var port := _port(sim)
 	if not port or not port.town.plaza:
-		check(false, "Orca Point must have the uphill pilot enabled")
+		check(false, "Expected an uphill terminal with the pilot enabled")
 		game.free()
 		finish()
 		return
+	print("Checking uphill Continue at ", port.town.name)
 	var plan = port.town.plaza
 	var readers: PackedFloat32Array = plan.gates.duplicate()
 	var shape: Array = plan.apron.rows.duplicate()

@@ -503,6 +503,11 @@ func _room_ahead() -> float:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		if uphill_queue and _exit_guard and o.trailer and o.uphill_queue and o.entering_lot:
 			room = minf(room, StreetPriority.connector_room(self, o))
+		if entering_lot and trial_merge and o.trailer:
+			if StreetPriority.meets_trailer(self, o, _g_fwd, o._g_fwd):
+				room = minf(room, _trailer_clearance(o))
+		if exit_site and exit_site.trial_exit_fold and o.trial_merge and o.entering_lot:
+			room = minf(room, StreetPriority.rigid_turn_room(self, o, _g_fwd, o._g_fwd))
 		if (bend_site or exit_site) and o.entering_lot and is_leaving_terminal():
 			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:

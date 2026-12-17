@@ -17,6 +17,16 @@ pilot_roads=(
   seed=123 terminal-pair uphill-roads northpoint-merge exit-bends northpoint-turns
   bramble-turns sunset-merge driftwood-merge lumber-merge tern-merge tern-exit freight-approach
 )
+if [[ " $* " == *" tests/session/uphill_continue_test.gd "* ]]; then
+  if [[ " $* " == *" --seed=123 "* ]]; then
+    for option in lumber-gravel "${pilot_roads[@]}"; do
+      [[ " $* " == *" --$option "* ]] || exit 1
+    done
+    echo "Bramble Bay Continue fixture"
+  elif [[ " $* " == *" --uphill-roads "* ]]; then
+    echo "Orca Point Continue fixture"
+  fi
+fi
 for arg in "$@"; do
   case "$arg" in
     tests/*_test.gd) echo "$arg" >> "$TEST_INVENTORY" ;;
@@ -127,6 +137,8 @@ for suite in fast traffic; do
     sed -n 's/^Running //p' "$fixture/control" | LC_ALL=C sort > "$fixture/all-fast"
   fi
   if [[ $suite == traffic ]]; then
+    grep -Fxq 'Bramble Bay Continue fixture' "$fixture/control"
+    grep -Fxq 'Orca Point Continue fixture' "$fixture/control"
     grep -Fq 'Passed combined road pilot in ' "$fixture/control"
     grep -Fxq 'Running plaza-inventory' "$fixture/control"
     grep -Fxq 'Seed 123: 0 moving mesh observations in 530 junction frames' "$fixture/control"

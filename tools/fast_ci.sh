@@ -124,9 +124,11 @@ if [[ $suite == traffic ]]; then
   check rigid-apron test --fixed-fps 30 --script tests/traffic/rigid_apron_test.gd
   check uphill-road test --script tests/traffic/uphill_road_test.gd
   check uphill-continue test --fixed-fps 30 --script tests/session/uphill_continue_test.gd -- --uphill-roads
+  check bramble-continue test --fixed-fps 30 --script tests/session/uphill_continue_test.gd -- "${pilot_roads[@]}" --lumber-gravel
   check street-priority test --fixed-fps 30 --script tests/traffic/street_priority_test.gd
   check gull-exit test --fixed-fps 30 --script tests/traffic/gull_exit_test.gd
   check gull-gate-continue test --fixed-fps 30 --script tests/session/gull_gate_continue_test.gd
+  check gull-bend-continue test --fixed-fps 30 --script tests/session/gull_bend_continue_test.gd
   check inbound-merge-continue test --script tests/session/inbound_merge_continue_test.gd
   check plaza-exit-pavement test --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
   check tern-lots test --script tests/traffic/tern_lots_test.gd

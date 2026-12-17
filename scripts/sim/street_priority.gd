@@ -543,11 +543,14 @@ static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 					and not car.bend_site.road_main_a.is_empty()
 					and car.position.distance_to(car.bend_site.road_main_a[-1]) < LOOK_AHEAD
 				)
-				if at_square or wide:
+				var folded := car.exit_site != null and car.exit_site.trial_exit_fold
+				if folded:
+					gap += Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
+				elif at_square or wide:
 					gap += Vehicle.FOLLOW_GAP
 				if here > car.length * .5 and there <= here + gap:
 					var stop := car.length * .5 + Vehicle.FOLLOW_GAP + Vehicle.FOLLOW_WIDTH
-					if at_square:
+					if at_square or folded:
 						stop += Vehicle.FOLLOW_GAP
 					return maxf(0., here - stop)
 				return INF
@@ -677,6 +680,40 @@ static func _returns_after_bend(path: PackedVector3Array, i: int, forward: Vecto
 		if previous.distance_to(path[j]) > 2. and previous.direction_to(path[j]).dot(forward) > .95:
 			return true
 	return false
+
+
+## A short departure waits outside the swept rear corner of a turning rigid.
+## Release once the lanes run parallel. Trucks use the existing crossing order.
+static func rigid_turn_room(
+	car: Vehicle, truck: Vehicle, forward: Vector3, heading: Vector3
+) -> float:
+	if (
+		car.trailer
+		or truck.trailer
+		or car.road_site != truck.road_site
+		or truck.length < LONG_RIGID
+		or car.length >= LONG_RIGID
+	):
+		return INF
+	var facing := forward.dot(heading)
+	var offset := truck.position - car.position
+	var ahead := offset.dot(forward)
+	if facing <= -.97 or facing >= .5 or ahead <= 0. or offset.length_squared() >= 30. * 30.:
+		return INF
+	# Add 15% of body length for overhang as the truck pivots.
+	return maxf(0., ahead - truck.length * .65 - car.length * .5 - Vehicle.FOLLOW_GAP)
+
+
+## Inbound rigid trucks must leave room for a departing trailer cutting inside.
+static func meets_trailer(car: Vehicle, rig: Vehicle, forward: Vector3, heading: Vector3) -> bool:
+	return (
+		rig.exit_site != null
+		and rig.exit_site.trial_exit_fold
+		and not car.trailer
+		and car.road_site == rig.road_site
+		and car.length >= LONG_RIGID
+		and forward.dot(heading) < -.5
+	)
 
 
 ## A vehicle turning across its follower can leave the forward bumper check.

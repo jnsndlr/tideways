@@ -293,6 +293,8 @@ func refresh(town: MapData.Town, outbound: Array[PackedVector3Array]) -> void:
 		for i in paths.size():
 			var path: PackedVector3Array = rigid.get(i, paths[i])
 			var trimmed := StreetTurn.trim(path)
+			if town.trial_exit_fold and not town.road_main_a.is_empty():
+				StreetTurn.allow_truck_swing(trimmed, town.road_main_a[-1])
 			if trimmed != path:
 				_truck_turns[i] = trimmed
 

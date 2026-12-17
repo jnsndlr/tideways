@@ -136,6 +136,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 		for town in map.dock_towns():
 			if town.name == "Gull Rock":
 				town.trial_gate_yield = values.has("gull-gate")
+				town.trial_trim_fold = values.has("gull-crossings")
+				town.trial_inbound_merge = town.trial_trim_fold
+				town.trial_street_entry = town.trial_trim_fold
 				town.trial_exit_fold = true
 				town.trial_exit_bends = true
 	if map.map_seed == 777 and values.has("tern-entry"):
@@ -150,6 +153,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				town.exit_connector = preload("res://scripts/sim/terminal_drives.gd").plan_exit(
 					town
 				)
+	if map.map_seed == 777 and values.has("lumber-slip"):
+		for town in map.dock_towns():
+			town.trial_slip_flare = town.name == "Lumber Bay"
 	if values.has("store-access"):
 		for town in map.terminal_towns():
 			town.trial_store_access = true
