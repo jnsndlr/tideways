@@ -46,7 +46,9 @@ static func strip(
 	retaining_wall: Callable = Callable(),
 	skirt := SKIRT,
 	graded_verge := false,
-	apron_side := false
+	apron_side := false,
+	fork_width := 0.,
+	reverse := false
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -82,13 +84,17 @@ static func strip(
 	var flare := _approach_widths(points, centres, plaza, style)
 	var side: int = plaza.truck_corner.shoulder_side(points) if plaza and plaza.truck_corner else 0
 	var run := RoadGeometry.length_of(points) if side < 0 else 0.
+	var width := fork_width * (-1. if reverse else 1.)
 	for i in centres.size() - 1:
 		var row0: Array[Vector3] = []
 		var row1: Array[Vector3] = []
 		for k in 4:
 			var v0 := signf(xs[k]) * flare[i] if k == 1 or k == 2 else xs[k]
 			var v1 := signf(xs[k]) * flare[i + 1] if k == 1 or k == 2 else xs[k]
-			if side > 0 and k >= 2:
+			if width != 0. and (k < 2) == (width < 0.):
+				v0 += width * _taper(stop - along[i] if reverse else along[i] - start)
+				v1 += width * _taper(stop - along[i + 1] if reverse else along[i + 1] - start)
+			elif side > 0 and k >= 2:
 				v0 += plaza.truck_corner.shoulder(along[i])
 				v1 += plaza.truck_corner.shoulder(along[i + 1])
 			elif side < 0 and k < 2:
@@ -268,7 +274,8 @@ static func junction(
 	flush := false,
 	pave_both_sides := false,
 	gravel := false,
-	freight_turn := Vector2i(-1, -1)
+	freight_turn := Vector2i(-1, -1),
+	shoulder_widths := PackedFloat32Array()
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -293,6 +300,9 @@ static func junction(
 		var j := order[(oi + 1) % n]
 		var ri := tangents[i].cross(Vector3.UP)
 		var rj := tangents[j].cross(Vector3.UP)
+		var left := minf(0., shoulder_widths[i]) if not shoulder_widths.is_empty() else 0.
+		var right := maxf(0., shoulder_widths[i]) if not shoulder_widths.is_empty() else 0.
+		var next := minf(0., shoulder_widths[j]) if not shoulder_widths.is_empty() else 0.
 		# The junction is visible when any one street opens. Seal the
 		# exposed mouths of raised streets until their neighbours appear.
 		if skirt > SKIRT:
@@ -318,7 +328,7 @@ static func junction(
 			)
 		if (plaza or gravel) and apron_arm < 0:
 			openings[rim.size()] = i + 1
-		rim.append(mouths[i] - ri * asphalt)
+		rim.append(mouths[i] - ri * (asphalt - left))
 		rim.append(mouths[i] + ri * asphalt)
 		# The corner from arm i's high side round to arm j's low side.
 		var walk := _walked(styles[i]) and _walked(styles[j])
@@ -328,6 +338,8 @@ static func junction(
 		var round_kerb := (
 			freight_turn.x >= 0
 			or street_bend
+			or right > 0.
+			or next < 0.
 			or (
 				gravel
 				and n == 4
@@ -341,6 +353,9 @@ static func junction(
 		var outer := _corner(
 			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], round_kerb
 		)
+		if right > 0. or next < 0.:
+			_freight_shoulder(inner, outer, ri * right, rj * next)
+			rim[-1] = inner[0]
 		if (
 			plaza
 			and plaza.truck_corner
@@ -447,6 +462,23 @@ static func junction(
 			col,
 			Vector3.UP
 		)
+
+
+## Taper the extra pavement back to the ordinary street before the next junction.
+static func _taper(distance: float) -> float:
+	return 1. - smoothstep(0., 34., distance)
+
+
+## Carry the same offsets through the junction and its kerbs.
+static func _freight_shoulder(
+	inner: PackedVector3Array, outer: PackedVector3Array, start: Vector3, end: Vector3
+) -> void:
+	var sweep := (start + end).normalized() * 2.5 if not end.is_zero_approx() else Vector3.ZERO
+	for k in inner.size():
+		var t := float(k) / (inner.size() - 1)
+		var offset := start.lerp(end, t) + sweep * sin(PI * t)
+		inner[k] += offset
+		outer[k] += offset
 
 
 static func _walked(style: int) -> bool:

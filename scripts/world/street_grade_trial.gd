@@ -1,5 +1,5 @@
 extends RefCounted
-## Presentation-only trial at a four-way crossing and a long five-arm junction.
+## Presentation-only grading for selected crossings.
 const Surface = preload("res://scripts/world/road_surface.gd")
 const LEVEL := 8.0
 const BLEND_END := 24.0
@@ -23,6 +23,8 @@ static func select(seed_value: int, flags: Dictionary) -> RefCounted:
 			return new(Vector2i(7, 30), Vector3(-1710.124, 14.934, 31.539))
 		42:
 			return new(Vector2i(3, 23), Vector3(-1741.609, 16.046, 1530.136))
+		7:
+			return new(Vector2i(6, 17), Vector3(1955.498, 19.01112, 286.7427))
 	return null
 
 
@@ -55,6 +57,13 @@ func street_plan(town: MapData.Town, source: StreetPlan) -> StreetPlan:
 		plan.edges[i] = edge.duplicate()
 		plan.edges[i].pts = line
 		plan.edges[i].graded_verge = true
+		if junction == Vector2i(6, 17):
+			# Signed widths follow the direction of each street away from the fork.
+			# The unopened arm needs room for the rear of an arriving flatbed.
+			var widths := {9: 5.8, 11: -1.3, 23: 4.5}
+			if widths.has(i):
+				plan.edges[i].fork_width = widths[i]
+				plan.edges[i].fork_end = edge.b == junction.y
 	return plan
 
 
