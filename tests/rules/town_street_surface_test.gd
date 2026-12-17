@@ -78,6 +78,10 @@ func check_shorter_connection() -> void:
 		routes.size() == 1 and routes[0].has(plan.nodes[1]),
 		"Traffic uses the shorter two-edge connection"
 	)
+	town.trial_uphill_queue = true
+	expect(town, [1, 1, 1, 1, -1], "Show the uphill route without exposing the empty spur")
+	town.trial_uphill_queue = false
+	expect(town, [1, -1, -1, 1, -1], "Pilot does not change ordinary development")
 	var shown := TownStreetSurface.stages(town, true)
 	check(
 		shown == PackedInt32Array([1, 1, 1, 1, -1]),
