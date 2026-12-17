@@ -916,6 +916,9 @@ func _terminal_for(isl: MapData.Town) -> void:
 			grounding = Grounding.new()
 		var apron := PlazaView.build_terminal(mb, glows, isl, grounding.surface)
 		_add_mesh(apron, isl.name + " Apron", false)
+	elif _lumber_canopy(isl):
+		var canopy := _add_mesh(PlazaView.ticket_canopy(glows), isl.name + " Ticket Canopy")
+		canopy.transform = mb.xform
 	else:
 		var tu := Layout.TICKET_U
 		var plaza_y := ly
@@ -931,23 +934,7 @@ func _terminal_for(isl: MapData.Town) -> void:
 			preload("res://assets/models/ferry_ticket_plaza.glb"),
 			mb.xform.translated_local(Vector3(0, plaza_y, tu))
 		)
-		for v: float in Layout.TICKET_LANES:
-			mb.box(
-				Vector3(v, plaza_y + 6.12, tu),
-				Vector3(1.6, 0.12, 1.2),
-				ModelLights.lamp_glass(GlowBuilder.LED)
-			)
-			glows.glow(
-				Vector3(v, plaza_y + 6.0, tu),
-				GlowBuilder.LED,
-				0.48,
-				4.0,
-				false,
-				0.0,
-				Vector3.ZERO,
-				ModelLights.LAMP_ON_AT
-			)
-		glows.pool(Vector3(-6, plaza_y + 0.15, tu), GlowBuilder.SODIUM, 16.5, 0.3)
+		PlazaView.ticket_lights(mb, glows, plaza_y)
 
 	# Light poles
 	for v: float in [-hw + 1.2, hw - 1.2]:
@@ -1522,6 +1509,14 @@ func refresh_streets(isl: MapData.Town) -> void:
 			refresh_tiles(changed)
 
 
+func _lumber_canopy(isl: MapData.Town) -> bool:
+	return (
+		map.map_seed == 777
+		and isl.name == "Lumber Bay"
+		and Scenes.launch_options.models.enabled("lumber-canopy")
+	)
+
+
 ## The driveway pilot needs the occupied lots before choosing the visual grade.
 func _build_initial_roads() -> void:
 	if not store_grades:
@@ -1548,7 +1543,7 @@ func _build_roads() -> void:
 		var first := mb.verts.size()
 		lights.connector = isl.exit_connector
 		if not isl.trial_ticket_curve:
-			RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE)
+			RoadMesh.ticket_approach(aprons, mb, isl, LINE_WHITE, null, _lumber_canopy(isl))
 		var plan := StreetJunctionPlan.visible_plan(isl)
 		if grade_trial:
 			plan = grade_trial.street_plan(isl, plan)

@@ -508,7 +508,12 @@ static func cap_ticket_edge(
 
 
 static func ticket_approach(
-	mb: MeshBuilder, road: MeshBuilder, isl: MapData.Town, white: Color, mouths: RefCounted = null
+	mb: MeshBuilder,
+	road: MeshBuilder,
+	isl: MapData.Town,
+	white: Color,
+	mouths: RefCounted = null,
+	lumber := false
 ) -> void:
 	if isl.plaza:
 		return
@@ -518,47 +523,152 @@ static func ticket_approach(
 	var lateral := isl.lateral()
 	var entrance := isl.road_main_a[0]
 	var length := (entrance - isl.road_main_a[-1]).dot(isl.dock_dir)
-	var edge := TownGround.ticket_edge(isl)
+	if lumber:
+		for side in [-1.0, 1.0]:
+			_ticket_side(road, isl, length, side, _lumber_edge(isl, side))
+		_lumber_taper(road, isl)
+	elif mouths:
+		_ticket_curve(road, isl, length, mouths)
+	else:
+		_ticket_side(road, isl, length, -1.0, TownGround.ticket_edge(isl))
+	# Broken white dividers lead from the road into the booth lanes.
+	for i in range(1, isl.road_main_a.size()):
+		var a := isl.road_main_a[i - 1]
+		var b := isl.road_main_a[i]
+		var sa := Layout.ticket_spread((entrance - a).dot(isl.dock_dir), length)
+		var sb := Layout.ticket_spread((entrance - b).dot(isl.dock_dir), length)
+		if sa <= 0.0:
+			break
+		if sa > 0.4 and (entrance - b).dot(isl.dock_dir) > 10.0:
+			for index in Layout.TICKET_LANES.size() - 1:
+				var divider: float = (
+					(Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
+				)
+				var p := a + lateral * lerpf(-Layout.EXIT_V, divider, sa) + Vector3.UP * 0.04
+				var q := b + lateral * lerpf(-Layout.EXIT_V, divider, sb) + Vector3.UP * 0.04
+				var tip := p.lerp(q, 0.55)
+				mb.quad(
+					p - lateral * 0.10,
+					p + lateral * 0.10,
+					tip + lateral * 0.10,
+					tip - lateral * 0.10,
+					white,
+					Vector3.UP
+				)
+
+
+## Lateral limits of the seed 777 trailer sweep, in metres from the road
+## centre. Sample both edges at equal intervals to match the inner kerb.
+static func _lumber_edge(isl: MapData.Town, side: float) -> PackedVector3Array:
+	const PROFILE := [
+		Vector3(0, 58, 44),
+		Vector3(4, 49, 35),
+		Vector3(5, 33, 17),
+		Vector3(6, 25, 10),
+		Vector3(8, 21, 7),
+		Vector3(10, 19, 4.5),
+		Vector3(16, 16, PILOT_HALF),
+		Vector3(20, 12.5, PILOT_HALF),
+		Vector3(26, 10.5, PILOT_HALF)
+	]
+	var edge := PackedVector3Array()
+	var row := 1
+	for depth in range(27):
+		if depth > PROFILE[row].x:
+			row += 1
+		var a: Vector3 = PROFILE[row - 1]
+		var b: Vector3 = PROFILE[row]
+		var widths := a.lerp(b, inverse_lerp(a.x, b.x, depth))
+		var centre := isl.road_main_a[0].lerp(isl.road_main_a[-1], depth / 26.0)
+		edge.append(
+			centre + isl.lateral() * (-widths.y if side < 0 else widths.z) + Vector3.UP * 0.015
+		)
+	return edge
+
+
+## Follow the uphill feeder grade. The inboard trailer wheels take another
+## ten metres to straighten after crossing the end of the flat apron.
+static func _lumber_taper(road: MeshBuilder, isl: MapData.Town) -> void:
+	for line in isl.road_lanes:
+		if line.size() < 2 or not line[0].is_equal_approx(isl.road_main_a[-1]):
+			continue
+		for side in [-1.0, 1.0]:
+			var inner := PackedVector3Array()
+			var outer := PackedVector3Array()
+			var offset := isl.lateral() * float(side)
+			for point in line:
+				var run := (line[0] - point).dot(isl.dock_dir)
+				var width := maxf(5.9, 10.5 - run * .5) if side < 0 else PILOT_HALF
+				width = lerpf(width, ASPHALT_HALF, smoothstep(25., 37., run))
+				var centre := point + Vector3.UP * .015
+				inner.append(centre + offset * ASPHALT_HALF)
+				outer.append(centre + offset * width)
+				if run >= 37.:
+					break
+			_pave_side(road, inner, outer, RoadGeometry.length_of(inner))
+		return
+
+
+static func _ticket_curve(
+	road: MeshBuilder, isl: MapData.Town, length: float, mouths: RefCounted
+) -> void:
 	const STEPS := TownGround.STEPS
-	var kerb0 := entrance - lateral * ASPHALT_HALF
-	var kerb1 := isl.road_main_a[-1] - lateral * ASPHALT_HALF
-	var lift := Vector3.UP * 0.015
+	var entrance := isl.road_main_a[0]
+	var edge := TownGround.ticket_edge(isl)
 	var seam := PackedVector3Array()
-	if mouths:
-		# Follow the actual shoulder around the bend instead of ending at the square.
-		var heading: Vector3 = mouths.tangents[1]
-		var lot: Vector3 = mouths.tangents[0]
-		var start: Vector3 = mouths.points[0] + lot.cross(Vector3.UP) * HALF
-		var finish: Vector3 = mouths.points[1] - heading.cross(Vector3.UP) * HALF
-		var bend := _corner(start, lot, finish, heading, false)
-		var corner := edge[0]
-		var control := corner - isl.dock_dir * (length * .88)
-		# Stay parallel to the incoming street for the longest rigid wheelbase.
-		var throat := finish - heading * (2.0 * HALF)
-		throat.y = entrance.y
-		var turn := throat - heading * (1.65 * HALF)
-		turn.y = entrance.y
-		kerb0 = entrance - lateral * HALF - Vector3.UP * SHOULDER_DROP
-		var straight := STEPS + 1 - bend.size()
-		const SPLIT := STEPS - 4
-		for k in edge.size():
-			if k <= SPLIT:
-				edge[k] = corner.bezier_interpolate(control, turn, throat, float(k) / SPLIT)
-			else:
-				edge[k] = throat.lerp(finish, float(k - SPLIT) / (STEPS - SPLIT))
-			if k < straight:
-				seam.append(kerb0.lerp(start - Vector3.UP * SHOULDER_DROP, float(k) / straight))
-			else:
-				seam.append(bend[k - straight] + Vector3.UP * (.03 - SHOULDER_DROP))
-		edge[-1] = seam[-1]
+	# Follow the actual shoulder around the bend instead of ending at the square.
+	var heading: Vector3 = mouths.tangents[1]
+	var lot: Vector3 = mouths.tangents[0]
+	var start: Vector3 = mouths.points[0] + lot.cross(Vector3.UP) * HALF
+	var finish: Vector3 = mouths.points[1] - heading.cross(Vector3.UP) * HALF
+	var bend := _corner(start, lot, finish, heading, false)
+	var corner := edge[0]
+	var control := corner - isl.dock_dir * (length * .88)
+	# Stay parallel to the incoming street for the longest rigid wheelbase.
+	var throat := finish - heading * (2.0 * HALF)
+	throat.y = entrance.y
+	var turn := throat - heading * (1.65 * HALF)
+	turn.y = entrance.y
+	var kerb0 := entrance - isl.lateral() * HALF - Vector3.UP * SHOULDER_DROP
+	var straight := STEPS + 1 - bend.size()
+	const SPLIT := STEPS - 4
+	for k in edge.size():
+		if k <= SPLIT:
+			edge[k] = corner.bezier_interpolate(control, turn, throat, float(k) / SPLIT)
+		else:
+			edge[k] = throat.lerp(finish, float(k - SPLIT) / (STEPS - SPLIT))
+		if k < straight:
+			seam.append(kerb0.lerp(start - Vector3.UP * SHOULDER_DROP, float(k) / straight))
+		else:
+			seam.append(bend[k - straight] + Vector3.UP * (.03 - SHOULDER_DROP))
+	edge[-1] = seam[-1]
+	_pave_side(road, seam, edge, length)
+
+
+static func _ticket_side(
+	road: MeshBuilder, isl: MapData.Town, length: float, side: float, edge: PackedVector3Array
+) -> void:
+	var offset := isl.lateral() * (side * ASPHALT_HALF)
+	var kerb0 := isl.road_main_a[0] + offset
+	var kerb1 := isl.road_main_a[-1] + offset
+	var lift := Vector3.UP * 0.015
+	var inner := PackedVector3Array()
+	for k in edge.size():
+		inner.append(kerb0.lerp(kerb1, float(k) / (edge.size() - 1)) + lift)
+	_pave_side(road, inner, edge, length)
+
+
+static func _pave_side(
+	road: MeshBuilder, inner: PackedVector3Array, edge: PackedVector3Array, length: float
+) -> void:
 	var plain := Vector2(0.0, Style.NONE)
 	var prev_o := edge[0]
-	var prev_i := seam[0] if mouths else kerb0 + lift
-	for k in range(1, STEPS + 1):
-		var t := float(k) / STEPS
+	var prev_i := inner[0]
+	for k in range(1, edge.size()):
+		var t := float(k) / (edge.size() - 1)
 		var o := edge[k]
-		var i := seam[k] if mouths else kerb0.lerp(kerb1, t) + lift
-		var ua := Vector2(0.0, (t - 1.0 / STEPS) * length)
+		var i := inner[k]
+		var ua := Vector2(0.0, (t - 1.0 / (edge.size() - 1)) * length)
 		var ub := Vector2(0.0, t * length)
 		_quad(
 			road,
@@ -599,30 +709,6 @@ static func ticket_approach(
 		)
 		prev_o = o
 		prev_i = i
-	# Broken white dividers lead from the road into the booth lanes.
-	for i in range(1, isl.road_main_a.size()):
-		var a := isl.road_main_a[i - 1]
-		var b := isl.road_main_a[i]
-		var sa := Layout.ticket_spread((entrance - a).dot(isl.dock_dir), length)
-		var sb := Layout.ticket_spread((entrance - b).dot(isl.dock_dir), length)
-		if sa <= 0.0:
-			break
-		if sa > 0.4 and (entrance - b).dot(isl.dock_dir) > 10.0:
-			for index in Layout.TICKET_LANES.size() - 1:
-				var divider: float = (
-					(Layout.TICKET_LANES[index] + Layout.TICKET_LANES[index + 1]) * 0.5
-				)
-				var p := a + lateral * lerpf(-Layout.EXIT_V, divider, sa) + Vector3.UP * 0.04
-				var q := b + lateral * lerpf(-Layout.EXIT_V, divider, sb) + Vector3.UP * 0.04
-				var tip := p.lerp(q, 0.55)
-				mb.quad(
-					p - lateral * 0.10,
-					p + lateral * 0.10,
-					tip + lateral * 0.10,
-					tip - lateral * 0.10,
-					white,
-					Vector3.UP
-				)
 
 
 ## Widen pilot gravel bends and approaches to the square. Allow one
