@@ -18,9 +18,13 @@ func _run() -> void:
 				_paired(side, speed / 30.0, offset)
 	_check_full_queues(2)
 	_check_full_queues(3)
+	_check_full_queues(3, true)
 	_check_staging()
 	_check_merge()
 	_check_queue_entry()
+	for rate in [30, 60]:
+		for side in [-1., 1.]:
+			_check_last_truck(side, rate)
 	_check_parked_pickup()
 	for side in [-1.0, 1.0]:
 		for speed in [1.0, 4.0, 8.0]:
@@ -278,7 +282,7 @@ func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 		var box := part.get_aabb()
 		for i in 8:
 			var a := part.global_transform * box.get_endpoint(i)
-			if a.z > front and not _inside_mouth(sv, a.x, a.z - front, term.town.plaza != null):
+			if a.z > front and not _inside_mouth(sv, a.x, a.z - front, term.town.wide_exit()):
 				return false
 			for bit in [1, 2, 4]:
 				if not i & bit:
@@ -286,7 +290,7 @@ func _inside_rail(term: Terminal, car: Vehicle, sv := 0.0) -> bool:
 				var b := part.global_transform * box.get_endpoint(i ^ bit)
 				if (a.z - front) * (b.z - front) < 0.0:
 					var x := lerpf(a.x, b.x, (front - a.z) / (b.z - a.z))
-					if not _inside_mouth(sv, x, 0.0, term.town.plaza != null):
+					if not _inside_mouth(sv, x, 0.0, term.town.wide_exit()):
 						return false
 	return true
 
@@ -328,9 +332,12 @@ func _paired(side: float, delta: float, offset: float) -> void:
 
 ## Enter from the span so trailer yaw is established before the turn.
 ## The canopy sweep starts in the lot and cannot see these contacts.
-func _check_full_queues(count: int) -> void:
+func _check_full_queues(count: int, slip_only := false) -> void:
 	var term := _terminal()
-	term.town.plaza = Apron.Plan.new()
+	if slip_only:
+		term.town.trial_slip_flare = true
+	else:
+		term.town.plaza = Apron.Plan.new()
 	for i in range(1, count):
 		term.town.slips.append(MapData.Slip.new())
 	term.town.lot_half_width = 75.0
@@ -383,3 +390,45 @@ func _exit_conflict(term: Terminal, rig: Vehicle, sv: float, parked: Array[Vehic
 			if Contacts.surfaces_intersect(rig, car):
 				return "hit parked car in lane %s at tick %d" % [car.lane_v, tick]
 	return "exit stalled"
+
+
+## Lumber Bay 5186. A box truck fills the last two slots while five parked
+## vehicles still leave a trailer's turning margin at the head of the lane.
+func _check_last_truck(side: float, rate: int) -> void:
+	var term := _terminal()
+	term.town.trial_paired_readers = true
+	var lane := TerminalLane.new(side * 37.5)
+	term.lanes = {1: [lane]}
+	lane.stop_line = TerminalLane.MAX_STOP_LINE
+	for i in 4:
+		_park(term, lane, "sedan_compact")
+	var suv := _park(term, lane, "suv_crossover")
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	truck.dest = 1
+	truck.road_traffic = term.sim.road_traffic
+	term.sim.traffic.add_child(truck)
+	var reader := side * 30.3
+	var choice := preload("res://scripts/sim/plaza_attendant.gd").new(PackedFloat32Array([reader]))
+	choice.fill_in_order = true
+	choice.lane = lane
+	choice.gate = 0
+	var path := PackedVector3Array(
+		[term.lot_point(reader, Layout.TICKET_U - 20.), term.lot_point(reader, Layout.TICKET_U)]
+	)
+	choice.finish_path(path, term, true)
+	lane.reserve_arrival(truck.get_instance_id(), truck.slots, false)
+	term.depart_for_lot(truck, lane, path)
+	var clear := true
+	for tick in rate * 2:
+		if not truck.path.is_empty():
+			truck.advance_service(4. / rate)
+		clear = clear and not Contacts.surfaces_intersect(truck, suv)
+		for waiting in lane.queue:
+			var car := instance_from_id(waiting.vehicle_id) as Vehicle
+			if car != truck and not car.path.is_empty():
+				car.advance_service(4. / rate)
+	_expect(clear, "Box truck clears the last parked SUV at %d FPS on side %s" % [rate, side])
+	_expect(
+		truck.path.is_empty() and lane.queued_slots() == 7 and lane.enroute == 0, "All slots filled"
+	)
+	term.sim.free()

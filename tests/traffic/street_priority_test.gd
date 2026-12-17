@@ -14,6 +14,11 @@ func _initialize() -> void:
 
 func run() -> void:
 	seed(123)
+	_uphill_connector()
+	_uphill_following()
+	_inbound_queue_bend()
+	_check_queue_recovery()
+	_check_trailer_merge()
 	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
@@ -705,6 +710,45 @@ func _lumber_crossings(
 		frame.free()
 
 
+## The two opposing bends on seed 777, translated to the origin.
+func _uphill_connector() -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var tanker := VehicleFactory.from_parts(true, "truck_tank", 0)
+	var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_flatbed", 0)
+	frame.add_child(tanker)
+	frame.add_child(rig)
+	tanker.position = Vector3(-3, 0, -11)
+	tanker.rotation.y = -PI * .5
+	tanker.path = PackedVector3Array(
+		[
+			Vector3(-17, 0, -10),
+			Vector3(4, 0, 16),
+			Vector3(-8, 0, 17),
+			Vector3(-24, 0, 18),
+			Vector3(-38, 0, 19)
+		]
+	)
+	rig.position = Vector3(-4, 0, 22)
+	rig.rotation.y = PI * .5
+	rig.straighten()
+	rig.path = PackedVector3Array(
+		[Vector3(12, 0, 18), Vector3(-13, 0, -8), Vector3(-14, 0, -6), Vector3(35, 0, -8)]
+	)
+	check(
+		Vehicle.StreetPriority.connector_room(tanker, rig) == 0.,
+		"Hold tanker outside the first bend"
+	)
+	tanker.position = tanker.path[0]
+	tanker.path.remove_at(0)
+	tanker.rotation.y = atan2(21., 26.)
+	check(
+		is_inf(Vehicle.StreetPriority.connector_room(tanker, rig)),
+		"Let a committed driver clear the connector"
+	)
+	frame.free()
+
+
 ## The uphill sedan used to double back between two sub-metre street links.
 func _folded_bend(town: MapData.Town) -> void:
 	const Turn = preload("res://scripts/sim/street_turn.gd")
@@ -765,3 +809,192 @@ func _parking_clearance(town: MapData.Town, reverse: bool) -> void:
 		"SUV clears the rear between ticks and proceeds"
 	)
 	frame.free()
+
+
+## Seed 777, frames 787 and 804. Keep the sampled paths after rounding.
+func _uphill_following() -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var town := MapData.Town.new()
+	town.key = "uphill"
+	town.trial_queue_following = true
+	town.trial_uphill_queue = true
+	var camper := VehicleFactory.from_parts(false, "van_camper", 0)
+	var tanker := VehicleFactory.from_parts(true, "truck_tank", 0)
+	var suv := VehicleFactory.from_parts(false, "suv_offroad", 0)
+	tanker.position = Vector3(-2063.856, 16.610, -1451.704)
+	tanker.rotation.y = .754
+	tanker.path = PackedVector3Array(
+		[
+			Vector3(-2063.309, 16.522, -1451.121),
+			Vector3(-2058.357, 15.670, -1446.411),
+			Vector3(-2054.016, 15.022, -1442.281)
+		]
+	)
+	camper.position = Vector3(-2065.782, 17.221, -1459.553)
+	camper.rotation.y = -1.339
+	camper.path = PackedVector3Array(
+		[
+			Vector3(-2066.063, 17.232, -1459.486),
+			Vector3(-2067.977, 17.211, -1457.601),
+			Vector3(-2065.460, 16.865, -1453.412)
+		]
+	)
+	camper.path.append_array(tanker.path)
+	camper.leader = tanker
+	for car: Vehicle in [tanker, camper]:
+		car.road_traffic = traffic
+		car.approach(town)
+		frame.add_child(car)
+	var start := camper.position
+	camper.advance_service(4. / 30.)
+	check(start.distance_to(camper.position) < 1., "Wait for the tanker on the shared bend")
+	frame.remove_child(camper)
+	camper.leader = null
+	tanker.free()
+
+	# The next bend splits into different exits. The SUV has no assigned leader.
+	camper.position = Vector3(-2052.430, 13.886, -1433.332)
+	camper.rotation.y = -1.527
+	camper.path = PackedVector3Array(
+		[Vector3(-2079, 16, -1432), Vector3(-2091, 17, -1431), Vector3(-2095, 17, -1431)]
+	)
+	suv.position = Vector3(-2050.269, 14.415, -1438.716)
+	suv.rotation.y = .810
+	suv.path = PackedVector3Array(
+		[
+			Vector3(-2045.816, 13.694, -1434.480),
+			Vector3(-2045, 14, -1434),
+			Vector3(-2042, 14, -1433)
+		]
+	)
+	suv.road_traffic = traffic
+	suv.approach(town)
+	frame.add_child(camper)
+	frame.add_child(suv)
+	start = suv.position
+	suv.advance_service(4. / 30.)
+	check(start.is_equal_approx(suv.position), "Wait while the camper tail crosses the other exit")
+	camper.free()
+	suv.advance_service(4. / 30.)
+	check(start.distance_to(suv.position) > 1., "Release the SUV after the camper clears")
+	frame.free()
+
+
+## A longer route after the turn must not reverse the order on the shared approach.
+func _inbound_queue_bend() -> void:
+	var car := VehicleFactory.from_parts(false, "sedan_compact", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_tank", 0)
+	car.uphill_queue = true
+	truck.uphill_queue = true
+	car.position = Vector3(-1898.575, 12., -1562.966)
+	car.rotation.y = -.8
+	truck.position = Vector3(-1900.613, 12., -1557.45)
+	truck.rotation.y = .66
+	var turn := Vector3(-1899.558, 12., -1556.089)
+	var road := Vector3(-1898.241, 12., -1554.718)
+	car.path = PackedVector3Array(
+		[Vector3(-1900.658, 12., -1560.683), truck.position, turn, road, road + Vector3.RIGHT]
+	)
+	truck.path = PackedVector3Array(
+		[
+			turn,
+			road,
+			road + Vector3.RIGHT * 40.,
+			road + Vector3.RIGHT * 42.,
+			road + Vector3.RIGHT * 48.
+		]
+	)
+	check(Vehicle.StreetPriority.inbound_room(car, truck) == 0., "Wait behind the turning tanker")
+	check(is_inf(Vehicle.StreetPriority.inbound_room(truck, car)), "The tanker keeps priority")
+	car.free()
+	truck.free()
+
+
+## Lumber Bay 1658. The queue closes during a recovery step after a long wait.
+func _check_queue_recovery() -> void:
+	for rate in [30, 60]:
+		var traffic := RoadTraffic.new()
+		var street := Node3D.new()
+		root.add_child(street)
+		var town := MapData.Town.new()
+		town.trial_queue_following = true
+		town.trial_uphill_queue = true
+		var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+		var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+		var route := PackedVector3Array([Vector3.BACK * 80., Vector3.BACK * 100.])
+		for v: Vehicle in [rig, car]:
+			v.road_traffic = traffic
+			street.add_child(v)
+			if v == car:
+				car.position.z = rig.tail_position().z - Vehicle.FOLLOW_GAP - car.front_position.z
+			v.drive(route)
+			v.approach(town, true)
+			v.entering_lot = true
+		var motion := car.drive_motion()
+		motion.creep = .6
+		car.restore_drive_motion(motion)
+		var start := car.position
+		car.advance_service(4. / rate)
+		check(car.position.is_equal_approx(start), "Recovery respects a stopped trailer")
+		rig.free()
+		car.advance_service(4. / rate)
+		check(car.position.z > start.z, "Queue proceeds once the trailer clears")
+		street.free()
+
+
+## Seed 777. After the truck moves at frame 1600 a full step puts the sedan inside its turn.
+func _check_trailer_merge() -> void:
+	var traffic := RoadTraffic.new()
+	var street := Node3D.new()
+	root.add_child(street)
+	var port := Terminal.new()
+	port.town = MapData.Town.new()
+	port.town.key = "fork"
+	port.town.dock_dir = Vector3.BACK
+	port.town.trial_signal = true
+	port.town.trial_uphill_queue = true
+	traffic.register_signal(port)
+	var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+	var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+	for v: Vehicle in [car, rig]:
+		street.add_child(v)
+		v.road_traffic = traffic
+		v.approach(port.town, true)
+	car.position = Vector3(-1859.969, 9.552, -1518.859)
+	car.rotation.y = atan2(.729733, .683732)
+	rig.position = Vector3(-1869.365, 9.337, -1501.227)
+	rig.rotation.y = atan2(.86458, -.502495)
+	rig.straighten()
+	var joined := Vector3(-1814.09, 3.955, -1475.873)
+	car.path = PackedVector3Array(
+		[Vector3(-1859.862, 9.546, -1518.759), Vector3(-1855.601, 9.216, -1514.766), joined]
+	)
+	rig.path = PackedVector3Array(
+		[
+			Vector3(-1863.906, 9.268, -1504.4),
+			Vector3(-1858.758, 9.206, -1507.228),
+			Vector3(-1852.134, 9.146, -1510.656),
+			Vector3(-1851.054, 8.905, -1510.507),
+			joined
+		]
+	)
+	var room := Vehicle.StreetPriority.trailer_room(car, rig)
+	check(room < 24. * 4. / 30., "Leave room for the trailer before the cab turns")
+	rig.path[-1] = rig.path[-2] + rig.basis.z.normalized() * 50.
+	check(is_inf(Vehicle.StreetPriority.trailer_room(car, rig)), "No turn onto our road")
+	# The same cab then swings toward a stopped rear bumper at frame 1678.
+	rig.position = Vector3(-1779.346, 3.6, -1484.73)
+	rig.rotation.y = atan2(.948309, -.317348)
+	rig.path = PackedVector3Array(
+		[
+			Vector3(-1778.567, 3.6, -1484.927),
+			Vector3(-1776.715, 3.6, -1484.89),
+			Vector3(-1775.846, 3.6, -1484.61)
+		]
+	)
+	car.position = Vector3(-1771.854, 3.6, -1481.11)
+	check(Vehicle.StreetPriority.inbound_room(rig, car) < 20. * 4. / 30., "Cab clears waiting car")
+	street.free()
+	port.free()

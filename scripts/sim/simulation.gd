@@ -214,6 +214,8 @@ func _add_terminal(town: MapData.Town) -> Terminal:
 	add_child(term)
 	term.queue_changed.connect(queues_changed.emit)
 	term.setup(self, town)
+	if town.trial_signal:
+		road_traffic.register_signal(term)
 	terminals[town.id] = term
 	return term
 

@@ -107,6 +107,7 @@ class Town:
 	var trial_merge := false
 	var trial_ramp_order := false
 	var trial_local_exits := false
+	var trial_slip_flare := false
 	var trial_exit_bends := false
 	var trial_gate_yield := false
 	var trial_exit_fold := false
@@ -115,6 +116,10 @@ class Town:
 	var trial_opposing_gap := false
 	var trial_bend_following := false
 	var trial_street_entry := false
+	var trial_queue_following := false
+	var trial_uphill_queue := false
+	var trial_signal := false
+	var trial_paired_readers := false
 	var trial_trim_approach := false
 	var trial_trim_fold := false
 	var trial_ticket_curve := false
@@ -131,6 +136,9 @@ class Town:
 	var street_built := {}  # plan edge → buildings standing along it (reveals and paves it)
 	var street_pinned := {}  # plan edge → true: shown paved from the start (the airport road joins it)
 	var label_pos := Vector3.ZERO
+
+	func wide_exit() -> bool:
+		return plaza != null or trial_slip_flare
 
 	func lateral() -> Vector3:
 		return Vector3.UP.cross(dock_dir)

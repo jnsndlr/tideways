@@ -7,6 +7,7 @@ extends Node3D
 
 signal road_pose_cleared
 
+const StreetTurn = preload("res://scripts/sim/street_turn.gd")
 const StreetPriority = preload("res://scripts/sim/street_priority.gd")
 const Crossing = preload("res://scripts/sim/plaza_priority.gd")
 
@@ -29,6 +30,7 @@ const SAME_WAY := 0.7
 
 var plaza: RefCounted
 var trial_merge := false
+var uphill_queue := false
 var trial_turn_clearance := false
 var trial_opposing_gap := false
 var ramp_site: MapData.Town
@@ -74,8 +76,15 @@ var trailer_model := ""
 ## The vehicle it follows (the one sent off just before it, or the one ahead in its
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
+var front_position: Vector3:
+	get:
+		return global_transform * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
 var _timed_turn := false
+var _queue_following := false
 var _gate_yield := false
+var _paired_readers := false
+var _exit_frame := Transform3D.IDENTITY
+var _exit_guard := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
@@ -218,10 +227,17 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	bend_site = site if not inbound and site.trial_bend_following and site.trial_merge else null
 	trial_opposing_gap = inbound and site.trial_opposing_gap
 	trial_merge = site.trial_merge or (inbound and site.trial_inbound_merge)
+	_exit_guard = not inbound and site.trial_queue_following
+	if _exit_guard:
+		_exit_frame = site.lot_xform().affine_inverse()
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	ramp_site = site if not inbound and site.trial_ramp_order else null
-	plaza = site.plaza
-	road_site = site.key if plaza or trial_merge or exit_site or ramp_site else ""
+	plaza = null if site.trial_paired_readers else site.plaza
+	_queue_following = inbound and site.trial_queue_following
+	uphill_queue = site.trial_uphill_queue
+	_paired_readers = inbound and site.trial_paired_readers
+	var guarded := _exit_guard or site.trial_signal or ramp_site != null
+	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
 
 
 func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0.0) -> void:
@@ -234,14 +250,16 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	trial_opposing_gap = false
 	bend_site = null
 	trial_merge = false
+	_queue_following = false
+	uphill_queue = false
+	_paired_readers = false
+	_exit_guard = false
 	_timed_turn = false
 	ramp_site = null
 	exit_site = null
 	plaza = null
 	road_site = ""
-	path = preload("res://scripts/sim/street_turn.gd").rounded(
-		position, points, maxf(TURN_RADIUS, length * .5)
-	)
+	path = StreetTurn.rounded(position, points, maxf(TURN_RADIUS, length * .5))
 	_on_arrive = on_arrive
 	delay = start_delay
 	if trailer:
@@ -343,12 +361,6 @@ func _align_in_lane(weight: float) -> void:
 		_reset_trailer()
 
 
-## The global point at the front of the bumper.
-func _front() -> Vector3:
-	var g := global_transform
-	return g * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
-
-
 ## The global point at the tail (the trailer's, for a rig).
 func tail_position() -> Vector3:
 	var p := get_parent() as Node3D
@@ -361,7 +373,7 @@ func tail_position() -> Vector3:
 
 ## Caches where its bumper, tail and heading lie (globally) for others to follow.
 func _cache_ends() -> void:
-	_g_front = _front()
+	_g_front = front_position
 	_g_tail = tail_position()
 	if _listed:
 		road_traffic.relocate(self, _g_tail)
@@ -397,28 +409,10 @@ func _trailer_clearance(rig: Vehicle) -> float:
 	return _crossing_room(rig._g_tail, hitch, FOLLOW_WIDTH + rig.scale.x * size.x * .5)
 
 
-## Clip a crossing vehicle or trailer segment to the strip ahead of our bumper.
 func _crossing_room(tail_world: Vector3, nose_world: Vector3, half_width := FOLLOW_WIDTH) -> float:
-	var tail := tail_world - _g_front
-	var nose := nose_world - _g_front
-	if absf(tail.y) > FOLLOW_WIDTH:
-		return INF
-	var right := _g_fwd.cross(Vector3.UP)
-	var x0 := tail.dot(right)
-	var x1 := nose.dot(right)
-	if minf(x0, x1) > half_width or maxf(x0, x1) < -half_width:
-		return INF
-	var z0 := tail.dot(_g_fwd)
-	var z1 := nose.dot(_g_fwd)
-	if not is_equal_approx(x0, x1):
-		var t0 := (-half_width - x0) / (x1 - x0)
-		var t1 := (half_width - x0) / (x1 - x0)
-		var near_z := lerpf(z0, z1, clampf(minf(t0, t1), 0.0, 1.0))
-		z1 = lerpf(z0, z1, clampf(maxf(t0, t1), 0.0, 1.0))
-		z0 = near_z
-	if maxf(z0, z1) <= 0.0:
-		return INF
-	return maxf(0.0, minf(z0, z1) - FOLLOW_GAP)
+	return BoothAisleReservations.crossing_room(
+		_g_front, _g_fwd, tail_world, nose_world, half_width
+	)
 
 
 ## Keep clear of the assigned leader, traffic moving the same way and vehicles
@@ -432,13 +426,8 @@ func _room_ahead() -> float:
 				room = minf(room, StreetPriority.ramp_room(ramp_site, _g_front, leader._g_tail))
 			if bend_site and leader.bend_site == bend_site:
 				room = minf(room, StreetPriority.bend_gap(self, leader, _g_fwd, leader._g_fwd))
-			# At the aisle exit the nose still points sideways. Reserve the
-			# bumper gap along the lane before turning into the queue.
 			if not is_nan(_parking_yaw) and lane_v == leader.lane_v:
-				var axis := Vector3(sin(_parking_yaw), 0, cos(_parking_yaw))
-				var tail := get_parent_node_3d().to_local(leader.tail_position())
-				var gap := (tail - position).dot(axis)
-				room = minf(room, maxf(0.0, gap - length * 0.5 - center_offset - FOLLOW_GAP))
+				room = minf(room, BoothAisleReservations.parking_gap(self, leader, _parking_yaw))
 			if leader.trailer and lane_v != leader.lane_v:
 				room = minf(room, _trailer_clearance(leader))
 			elif (
@@ -454,21 +443,31 @@ func _room_ahead() -> float:
 	var reach := room if room < INF else 60.0
 	var squared_range := reach * reach + 900.0
 	for o in road_traffic.nearby(_g_front, squared_range):
+		# A leader can already be facing back across the road on a shared hairpin.
+		if uphill_queue and _exit_guard and o._exit_guard and o != self:
+			room = minf(room, StreetPriority.follow_room(self, o, true))
+		if uphill_queue and entering_lot and not trailer and o.trailer and not o.path.is_empty():
+			room = minf(
+				room,
+				StreetPriority.parking_sweep(
+					self, o, _g_front, _g_fwd, o._g_tail, not is_nan(o._parking_yaw)
+				)
+			)
 		if o == self or o == leader:
 			continue
 		var d := o._g_tail - _g_front
 		if d.x * d.x + d.z * d.z > squared_range:
 			continue
 		if (
-			plaza
-			and plaza.trial_bend_following
+			((plaza and plaza.trial_bend_following) or _paired_readers)
 			and entering_lot
 			and path.size() == 1
 			and not is_nan(o._parking_yaw)
 			and not trailer
 			and not o.trailer
 		):
-			room = minf(room, _crossing_room(o._g_tail, o._g_front))
+			var width := FOLLOW_WIDTH + (Layout.SLOT * .5 if _paired_readers else 0.)
+			room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
 		# Parking clears the rig's approach state before its trailer is clear.
 		if (
 			plaza
@@ -480,10 +479,7 @@ func _room_ahead() -> float:
 			# The cab can still be approaching its reader while its trailer
 			# spans the final leg from a neighbouring compact booth.
 			if plaza.compact and path.size() == 1 and not trailer and o.entering_lot:
-				var hitch := o.global_transform * o._hitch
-				var size: Vector3 = VehicleData.VARIANTS[o.trailer_model].size
-				var width := FOLLOW_WIDTH + o.scale.x * size.x * .5
-				room = minf(room, _crossing_room(o._g_tail, hitch, width))
+				room = minf(room, _trailer_clearance(o))
 		if (
 			plaza
 			and plaza.compact
@@ -496,13 +492,22 @@ func _room_ahead() -> float:
 				(o.entering_lot and o.plaza == plaza and o.path.size() == 1)
 				or not is_nan(o._parking_yaw)
 			):
-				room = minf(room, _parking_room(o))
+				room = minf(
+					room, StreetPriority.parking_room(plaza, o, _g_front, _g_fwd, o._g_tail)
+				)
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
 			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
 				room = minf(room, _trailer_clearance(o))
 			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
+		if entering_lot and trial_merge and o.trailer:
+			if StreetPriority.meets_trailer(self, o, _g_fwd, o._g_fwd):
+				room = minf(room, _trailer_clearance(o))
+		if exit_site and exit_site.trial_exit_fold and o.trial_merge and o.entering_lot:
+			room = minf(room, StreetPriority.rigid_turn_room(self, o, _g_fwd, o._g_fwd))
+		if uphill_queue and _exit_guard and o.trailer and o.uphill_queue and o.entering_lot:
+			room = minf(room, StreetPriority.connector_room(self, o))
 		if (bend_site or exit_site) and o.entering_lot and is_leaving_terminal():
 			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:
@@ -555,7 +560,14 @@ func _room_ahead() -> float:
 			var approaching := entering_lot and path.size() > 1 and o.entering_lot
 			var at_booths := approaching and o.path.size() == 1
 			if o.trailer and (at_booths or not is_nan(o._parking_yaw)):
+				if _queue_following and not trailer and at_booths:
+					room = minf(room, _trailer_clearance(o))
 				room = minf(room, _crossing_room(o._g_tail, o.global_transform * o._hitch))
+			elif (
+				_queue_following and entering_lot and path.size() > 1 and not is_nan(o._parking_yaw)
+			):
+				# The aisle request ends one step before the body straightens.
+				room = minf(room, _crossing_room(o._g_tail, o._g_front))
 			elif at_booths:
 				room = minf(room, _booth_room(o))
 			elif approaching and trailer and o.trailer and plaza and o.plaza == plaza:
@@ -571,21 +583,6 @@ func _room_ahead() -> float:
 	return room
 
 
-## At a compact reader the next driver can reach the swinging rear bumper
-## before the parking callback. Reserve the turn on both sides of that callback.
-func _parking_room(other: Vehicle) -> float:
-	var pivot := (
-		other.get_parent_node_3d().to_global(other.path[0])
-		if other.entering_lot
-		else other.global_position
-	)
-	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
-	var room := _crossing_room(back, pivot, FOLLOW_WIDTH + 1.5)
-	if other.global_position.distance_squared_to(pivot) <= FOLLOW_WIDTH * FOLLOW_WIDTH:
-		room = minf(room, _crossing_room(other._g_tail, back, FOLLOW_WIDTH + 1.5))
-	return room
-
-
 ## A cab turning into a reader can still have its trailer across
 ## the next rig's approach. Only the cab farther from the readers waits.
 func _turning_trailer_room(other: Vehicle) -> float:
@@ -595,9 +592,7 @@ func _turning_trailer_room(other: Vehicle) -> float:
 		return INF
 	if absf(nose.x) > plaza.SETBACK + FOLLOW_GAP or nose.z < -plaza.SETBACK:
 		return INF
-	var size: Vector3 = VehicleData.VARIANTS[other.trailer_model].size
-	var width := FOLLOW_WIDTH + size.x * other.scale.x * .5
-	return _crossing_room(other._g_tail, other.global_transform * other._hitch, width)
+	return _trailer_clearance(other)
 
 
 ## Only a rigid follower on the straight reserves room for a returning nose.
@@ -723,8 +718,6 @@ func _booth_room(crossing: Vehicle) -> float:
 	var opposing := (path[-1] - path[-2]).dot(remaining) < 0.0
 	if opposing and not _at_turn():
 		end += crossing._g_fwd * minf(crossing.length, remaining.length())
-	# Only the component of the rear bumper across the approach
-	# can still block the opposing turn after its centre clears.
 	var width := FOLLOW_WIDTH
 	if (
 		not plaza
@@ -733,9 +726,14 @@ func _booth_room(crossing: Vehicle) -> float:
 		and crossing.length > StreetPriority.LONG_RIGID
 	):
 		width += 1.
-	if plaza and crossing.plaza == plaza and opposing and not crossing.model.is_empty():
+	if opposing and not crossing.model.is_empty():
 		var size: Vector3 = VehicleData.VARIANTS[crossing.model].size
-		width += size.x * crossing.scale.x * .5 * absf(_g_fwd.dot(crossing._g_fwd))
+		var half_width := size.x * crossing.scale.x * .5
+		if plaza and crossing.plaza == plaza:
+			width += half_width * absf(_g_fwd.dot(crossing._g_fwd))
+		# A cab swings back toward the whole bumper while turning out.
+		if _queue_following and trailer and not _at_turn():
+			width += half_width
 	return _crossing_room(crossing._g_tail, end, width)
 
 
@@ -777,7 +775,14 @@ func _exit_room(nose: Vector3, heading: Vector3) -> float:
 			room = minf(
 				room,
 				BoothAisleReservations.exit_room(
-					self, nose, heading, other._g_front, other._g_tail, other._g_fwd, other.speed
+					self,
+					nose,
+					heading,
+					other._g_front,
+					other._g_tail,
+					other._g_fwd,
+					other.speed,
+					_queue_following and other._exit_guard
 				)
 			)
 	return room
@@ -786,32 +791,60 @@ func _exit_room(nose: Vector3, heading: Vector3) -> float:
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
+	if _exit_guard and is_leaving_terminal():
+		if is_instance_valid(leader) and leader.is_leaving_terminal():
+			step = minf(
+				step,
+				BoothAisleReservations.follower_room(
+					self,
+					leader,
+					_exit_frame,
+					_g_front,
+					_g_fwd,
+					leader._g_front,
+					leader._g_tail,
+					leader._g_fwd
+				)
+			)
+		for other in road_traffic.nearby(_g_front, 60.0 * 60.0):
+			if not other._queue_following or not other.entering_lot or other.path.is_empty():
+				continue
+			if not other.trailer:
+				if other.path.size() == 1 or other._at_turn():
+					var room := BoothAisleReservations.committed_car(
+						_g_front, _g_fwd, other._g_front, other._g_tail, other._g_fwd
+					)
+					step = minf(step, room)
+				continue
+			var pin := other.global_transform * other._hitch
+			step = minf(
+				step,
+				BoothAisleReservations.committed_turn(
+					_g_front, _g_fwd, other._g_front, other._g_fwd, pin, _trailer_clearance(other)
+				)
+			)
 	if not entering_lot or path.is_empty():
 		return step
+	if _queue_following and path.size() > 1 and position.distance_to(path[-2]) <= 2. * TURN_RADIUS:
+		var requested := step
+		for other in road_traffic.nearby(_g_front, 60. * 60.):
+			if not trailer and other != self and not other.trailer:
+				var crossing := other.entering_lot and other.path.size() == 1
+				if crossing or not is_nan(other._parking_yaw):
+					step = minf(step, BoothAisleReservations.reader_limit(self, other, requested))
+			if other._exit_guard and other.is_leaving_terminal():
+				step = minf(
+					step,
+					BoothAisleReservations.before_turn(
+						self, other._g_front, other._g_tail, other._g_fwd
+					)
+				)
 	if not plaza and path.size() == 1:
 		step = minf(step, _exit_room(_g_front, _g_fwd))
 	if trailer:
 		return step
-	var turn := path[-2] if path.size() > 1 else position
-	var to_gate := (
-		position.distance_to(turn) - length * 0.5 - center_offset - FOLLOW_WIDTH - FOLLOW_GAP
-	)
-	if to_gate > step:
-		return step
-	var frame := get_parent_node_3d()
-	# The last rounded step can carry the bumper into the crossing.
-	if _gate_yield and path.size() > 1 and to_gate >= -.01:
-		var pivot := frame.to_global(turn)
-		if is_finite(_exit_room(pivot, pivot.direction_to(frame.to_global(path[-1])))):
-			step = minf(step, maxf(0., to_gate))
-	var allowed := road_traffic.booth_aisle.allows(
-		get_instance_id(), frame.to_global(turn), frame.to_global(path[-1])
-	)
-	# A vehicle already inside must clear the aisle. Allow a centimetre of
-	# roundoff when a waiting car stops on the line at world coordinates.
-	if allowed or to_gate < -0.01:
-		return step
-	return minf(step, maxf(0.0, to_gate))
+	var exit_check := _exit_room if _gate_yield else Callable()
+	return road_traffic.booth_aisle.entry_step(self, step, _queue_following, exit_check)
 
 
 ## An occupied crossing is its own reservation. Restoring vehicle poses
@@ -858,22 +891,23 @@ func defer_entry(seconds: float) -> void:
 	_list(false)
 
 
-## A reservation can outlast the crossing it protected. In that case
-## the normal recovery must still be able to clear the booth queue.
-func _waiting_at_exit() -> bool:
-	if not entering_lot or plaza:
+## Protect the queue before it reaches the reader. An old reservation alone
+## must not prevent recovery once crossing traffic has cleared.
+func _waiting_in_queue() -> bool:
+	if plaza:
+		return plaza.compact and (is_leaving_terminal() or entering_lot)
+	if not entering_lot or path.size() == 1 or road_traffic.held_at_signal(road_site):
+		return entering_lot
+	var queued := road_traffic.booth_aisle.has_request(get_instance_id())
+	if not queued and not _queue_following:
 		return false
-	if path.size() == 1:
-		return true
-	if not road_traffic.booth_aisle.has_request(get_instance_id()):
-		return false
-	const QUEUE_RANGE_SQUARED := 30.0 * 30.0
-	for other in road_traffic.nearby(_g_front, QUEUE_RANGE_SQUARED):
-		if (
-			other.entering_lot
-			and other.path.size() == 1
-			and _g_front.distance_squared_to(other._g_tail) < QUEUE_RANGE_SQUARED
-		):
+	const RANGE_SQ := 30.0 * 30.0
+	for car in road_traffic.nearby(_g_front, RANGE_SQ):
+		if car == self or not car.entering_lot:
+			continue
+		if _queue_following and _g_fwd.dot(car._g_fwd) >= SAME_WAY and _room_to(car) < 0.5:
+			return true
+		if queued and car.path.size() == 1 and _g_front.distance_squared_to(car._g_tail) < RANGE_SQ:
 			return true
 	return false
 
@@ -882,10 +916,7 @@ func advance_service(delta: float) -> void:
 	# Even a stationary step can claim an aisle or reset the queue timer.
 	if delta <= 0.0:
 		return
-	# At Real time, drive in metres per wall second without the map speed-up.
-	# Apply the same interval to steering, following and the start of a drive.
-	if is_equal_approx(Engine.time_scale, Units.REAL_TIME_SCALE):
-		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
+	delta = RoadTraffic.driving_interval(delta)
 	if delay > 0.0:
 		delay -= delta
 		if delay >= 0. or not _timed_turn:
@@ -898,27 +929,25 @@ func advance_service(delta: float) -> void:
 		pending_entry = false
 		visible = true
 		_list(true)
-	var step := speed * delta
-	# The smoother apron shortens the drive. Ease through the junction
-	# rather than taking the full street speed into the uphill queue.
-	if bend_site and bend_site.trial_ticket_curve and not bend_site.road_main_a.is_empty():
-		if position.distance_squared_to(bend_site.road_main_a[-1]) < 4. * TURN_RADIUS * TURN_RADIUS:
-			step *= .8
+	var step := StreetPriority.approach_step(bend_site, position, speed * delta)
+	# A recovery step can close the gap to a trailer before the timer expires.
+	if _creep > 0.0 and uphill_queue and _queue_following and _waiting_in_queue():
+		_creep = 0.0
 	if _creep > 0.0:
 		_creep -= delta
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		# Either stream can queue while the shared aisle is occupied.
-		# Never apply deadlock recovery through the car stopped ahead.
 		if (
 			_held > MAX_HOLD
-			and not _waiting_at_exit()
-			and not (plaza and plaza.compact and (is_leaving_terminal() or entering_lot))
+			and not _waiting_in_queue()
+			and not (uphill_queue and _exit_guard and path.size() > 3)
 		):
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)
+	if _queue_following:
+		step = road_traffic.approach_step(road_site, _g_front, step)
 	step = _booth_aisle_step(step)
 	if plaza and (is_leaving_terminal() or (entering_lot and (trailer or plaza.compact))):
 		step = _plaza_step(step)

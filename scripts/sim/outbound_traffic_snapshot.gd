@@ -103,7 +103,11 @@ static func _valid(row: Variant, sim: Simulation, previous: int, moving: int, in
 		if (
 			site == null
 			or not (
-				site.plaza or site.trial_merge or site.trial_exit_bends or site.trial_ramp_order
+				site.plaza
+				or site.trial_merge
+				or site.trial_queue_following
+				or site.trial_exit_bends
+				or site.trial_ramp_order
 			)
 		):
 			return false

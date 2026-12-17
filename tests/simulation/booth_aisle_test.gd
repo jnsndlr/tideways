@@ -22,8 +22,19 @@ func _run() -> void:
 	_check_split_bend()
 	_check_pickup_turn()
 	_check_reader_departure()
+	_check_lumber_reader()
+	_check_reader_swing()
+	_check_short_turn_order()
+	_check_adjacent_readers()
+	_check_parking_handoff()
 	_check_lumber_exit()
 	_check_gull_gate()
+	_check_lumber_trailer()
+	_check_committed_crossover()
+	_check_short_reader_curve()
+	_check_second_reader(false)
+	_check_second_reader(true)
+	_check_hitch_swing()
 	_check_long_exit()
 	_check_straightening_exit()
 	_check_exit_followers()
@@ -112,6 +123,67 @@ func _check_same_direction() -> void:
 	_expect(suv.path.is_empty() and pickup.path.is_empty(), "Both right turns finish")
 	suv.free()
 	pickup.free()
+
+
+## Seed 777, frame 1290. A van turns into the short space behind a waiting SUV.
+func _check_lumber_reader() -> void:
+	var traffic := RoadTraffic.new()
+	var town := MapData.Town.new()
+	town.trial_queue_following = true
+	var suv := VehicleFactory.from_parts(false, "suv_crossover", 0)
+	var van := VehicleFactory.from_parts(false, "van_overland", 0)
+	for car: Vehicle in [suv, van]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	suv.position = Vector3(6.660, 0, -6.030)
+	suv.rotation.y = atan2(.755479, -.655172)
+	suv.drive(PackedVector3Array([Vector3(16.84, 0, -14.858)]))
+	van.position = Vector3(-7.33, 0, -5.849)
+	van.rotation.y = atan2(.729732, .683734)
+	van.drive(PackedVector3Array([Vector3(4.944, 0, -2.161)]))
+	van.path = PackedVector3Array(
+		[
+			Vector3(-2.659, 0, -1.474),
+			Vector3.ZERO,
+			Vector3(.197, 0, -.051),
+			Vector3(.391, 0, -.131),
+			Vector3(4.944, 0, -2.161)
+		]
+	)
+	for car: Vehicle in [suv, van]:
+		car.approach(town, true)
+		car.entering_lot = true
+	traffic.booth_aisle.allows(suv.get_instance_id(), suv.position, suv.path[-1])
+	var clear := true
+	for tick in 60:
+		if tick >= 42 and not suv.path.is_empty():
+			suv.advance_service(STEP)
+		if not van.path.is_empty():
+			van.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(suv, van)
+	_expect(clear, "Van clears SUV when its last turn and exit share a step")
+	_expect(suv.path.is_empty() and van.path.is_empty(), "Both reach their lanes")
+	suv.free()
+	van.free()
+
+
+## The first turn ends beside the reader, outside the earlier path's
+## centreline but inside its clearance. Restoring in reverse keeps priority.
+func _check_short_turn_order() -> void:
+	var aisle := BoothAisleReservations.new()
+	var turn := Vector3.RIGHT * 10.
+	var end := Vector3.RIGHT * 30.
+	var start := Vector3.BACK * 6.
+	var short := Vector3(7., 0., 6.)
+	_expect(aisle.allows(1, turn, end), "First reader gets the crossing")
+	_expect(not aisle.allows(2, start, short, 5.), "Leave room for the earlier vehicle's side")
+	_expect(aisle.allows(3, start, short), "Default reader rules stay unchanged")
+	var copy := BoothAisleReservations.new()
+	for id in [2, 1]:
+		copy.restore(id, aisle.capture(id))
+	_expect(not copy.allows(2, start, short, 5.), "Continue keeps the short turn waiting")
+	_expect(copy.allows(1, end - Vector3.RIGHT, end), "Earlier vehicle proceeds")
+	_expect(copy.allows(2, start, short, 5.), "Release when the earlier vehicle clears")
 
 
 func _check_pause() -> void:
@@ -547,6 +619,55 @@ func _check_straightening_exit() -> void:
 	truck.free()
 
 
+## Lumber Bay, seed 777. The cab swings toward the stopped step van
+## as it turns out of the adjacent reader, even after its nose clears.
+func _check_reader_swing() -> void:
+	var town := MapData.Town.new()
+	town.trial_queue_following = true
+	var traffic := RoadTraffic.new()
+	var van := VehicleFactory.from_parts(true, "truck_step", 0)
+	var rig := VehicleFactory.from_parts(true, "tractor_day", 0, "trailer_reefer", 0)
+	for car: Vehicle in [van, rig]:
+		car.road_traffic = traffic
+		lot.add_child(car)
+	van.position = Vector3(6.150, 0, -6.656)
+	van.rotation.y = 2.356614
+	van.drive(PackedVector3Array([Vector3(57.654, 0, -58.204)]))
+	rig.position = Vector3(-6.617, 0, -7.835)
+	rig.rotation.y = .817929
+	rig.straighten()
+	rig.drive(PackedVector3Array([Vector3(-13.317, 0, 17.542)]))
+	rig.path = PackedVector3Array(
+		[
+			Vector3(-1.025, 0, -2.596),
+			Vector3(-0.150, 0, -1.776),
+			Vector3(0.044, 0, -1.569),
+			Vector3(0.188, 0, -1.357),
+			Vector3(0.282, 0, -1.142),
+			Vector3(0.326, 0, -0.922),
+			Vector3(0.319, 0, -0.697),
+			Vector3(0.263, 0, -0.469),
+			Vector3(0.157, 0, -0.236),
+			Vector3(0.000, 0, 0.000),
+			Vector3(-13.317, 0, 17.542)
+		]
+	)
+	for car: Vehicle in [van, rig]:
+		car.approach(town, true)
+		car.entering_lot = true
+	var clear := true
+	for tick in 60:
+		if tick >= 12 and not van.path.is_empty():
+			van.advance_service(STEP)
+		if not rig.path.is_empty():
+			rig.advance_service(STEP)
+		clear = clear and not Contacts.surfaces_intersect(rig, van)
+	_expect(clear, "The turning cab clears the waiting step van")
+	_expect(rig.path.is_empty() and van.path.is_empty(), "Both trucks reach their lanes")
+	rig.free()
+	van.free()
+
+
 ## Gull Rock, seed 777. The incoming sedan reaches the exit lane in the
 ## same tick it finishes the rounded part of its turn.
 func _check_gull_gate() -> void:
@@ -589,3 +710,270 @@ func _check_gull_gate() -> void:
 			_expect(sedan.path.is_empty() and truck.path.is_empty(), "Both streams finish")
 			for car in cars:
 				car.free()
+
+
+## Seed 777, frame 888. The cab turns right across a departing box truck.
+func _check_lumber_trailer() -> void:
+	for reverse in [false, true]:
+		for rate in [30, 60]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+			var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+			var cars := [rig, truck] if reverse else [truck, rig]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			rig.position = Vector3(-2.4, 0, -80.725)
+			rig.straighten()
+			rig.drive(
+				PackedVector3Array(
+					[Vector3(-2.4, 0, -78), Vector3(-2.4, 0, -75.6), Vector3(44.7, 0, -73.2)]
+				)
+			)
+			rig.approach(town, true)
+			rig.entering_lot = true
+			truck.position = Vector3(2.4, 0, -56.667)
+			truck.rotation.y = PI
+			truck.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), truck.finish_road_exit)
+			truck.approach(town)
+			var clear := true
+			for tick in rate:
+				for car in cars:
+					car.advance_service(4.0 / rate)
+					clear = clear and not Contacts.surfaces_intersect(rig, truck)
+			_expect(clear, "Box truck clears trailer %s %s" % [reverse, rate])
+			_expect(rig.path.is_empty() and truck.position.z < -95, "Both streams resume")
+			truck.free()
+			rig.free()
+
+
+## Frame 1078. The turning crossover has passed the centre of the outbound lane.
+func _check_committed_crossover() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var suv := VehicleFactory.from_parts(false, "suv_crossover", 0)
+			var sedan := VehicleFactory.from_parts(false, "sedan_ev", 0)
+			var cars := [suv, sedan] if reverse else [sedan, suv]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			suv.position = Vector3(.4785, 0, -75.4995)
+			suv.rotation.y = atan2(.9994, .0349)
+			suv.drive(PackedVector3Array([Vector3(66.3, 0, -73.2)]))
+			suv.approach(town, true)
+			suv.entering_lot = true
+			sedan.position = Vector3(2.4, 0, -68.2246)
+			sedan.rotation.y = PI
+			sedan.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), sedan.finish_road_exit)
+			sedan.approach(town)
+			var clear := true
+			for tick in int(rate * .4):
+				for car in cars:
+					car.advance_service(4. / rate)
+					clear = clear and not Contacts.surfaces_intersect(suv, sedan)
+			_expect(clear, "Crossover clears the sedan at %s FPS, reverse %s" % [rate, reverse])
+			_expect(sedan.position.z < -90 and suv.position.x > 25, "Both cars leave the crossing")
+			suv.free()
+			sedan.free()
+
+
+## Frame 612. A single tick spans the final curve beside a departing van.
+func _check_short_reader_curve() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var car_in := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+			var van := VehicleFactory.from_parts(false, "van_hightop", 0)
+			var cars := [car_in, van] if reverse else [van, car_in]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			car_in.position = Vector3(-2.4, 0, -77.863)
+			car_in.rotation.y = 0.
+			car_in.drive(PackedVector3Array([Vector3(66.3, 0, -73.2)]))
+			car_in.path = PackedVector3Array(
+				[Vector3(-2.4, 0, -76.8), Vector3(-1.20056, 0, -75.558), Vector3(66.3, 0, -73.2)]
+			)
+			car_in.approach(town, true)
+			car_in.entering_lot = true
+			van.position = Vector3(2.4, 0, -75.77856)
+			van.rotation.y = PI
+			van.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), van.finish_road_exit)
+			van.approach(town)
+			var clear := true
+			for tick in int(rate * .4):
+				for car in cars:
+					car.advance_service(4. / rate)
+					clear = clear and not Contacts.surfaces_intersect(car_in, van)
+			_expect(clear, "Sedan waits for departing van at %s FPS, reverse %s" % [rate, reverse])
+			_expect(
+				van.position.z < -90 and car_in.position.x > 15,
+				"Both vehicles clear the short turn"
+			)
+			car_in.free()
+			van.free()
+
+
+## Frame 1347. The front of a long box truck reaches the exit from the second reader.
+func _check_second_reader(sedan: bool) -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var box := VehicleFactory.from_parts(true, "truck_box", 0)
+			var outbound := VehicleFactory.from_parts(
+				not sedan, "sedan_nineties" if sedan else "truck_reefer", 0
+			)
+			var cars := [box, outbound] if reverse else [outbound, box]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			box.position = Vector3(-8.4, 0, -78.496 if sedan else -81.045)
+			box.rotation.y = 0.
+			box.drive(PackedVector3Array([Vector3(15.9, 0, -73.2)]))
+			box.path = PackedVector3Array(
+				[
+					Vector3(-8.4, 0, -78),
+					Vector3(-8.4, 0, -76.8),
+					Vector3(-8.0334, 0, -75.81),
+					Vector3(-7.20569, 0, -75.482),
+					Vector3(15.9, 0, -73.2)
+				]
+			)
+			if sedan:
+				# Combined pilot frame 3862. The sedan arrives during the turn.
+				box.path = PackedVector3Array(
+					[
+						Vector3(-8.4, 0, -78),
+						Vector3(-8.4, 0, -76.8),
+						Vector3(-7.413, 0, -75.569),
+						Vector3(-7.201, 0, -75.546),
+						Vector3(44.7, 0, -73.2)
+					]
+				)
+			box.approach(town, true)
+			box.entering_lot = true
+			outbound.position = Vector3(2.4, 0, -66.458 if sedan else -71.741)
+			outbound.rotation.y = PI
+			outbound.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), outbound.finish_road_exit)
+			outbound.approach(town)
+			var clear := true
+			for tick in int(rate * .6):
+				for car in cars:
+					car.advance_service(4. / rate)
+					clear = clear and not Contacts.surfaces_intersect(box, outbound)
+			_expect(
+				clear,
+				"Box truck waits for %s at %s FPS, reverse %s" % [outbound.model, rate, reverse]
+			)
+			_expect(
+				outbound.position.z < -90 and box.position.x > 10,
+				"Both drivers clear the second reader"
+			)
+			box.free()
+			outbound.free()
+
+
+## Frame 995. The tractor turns away but its hitch swings toward a passing sedan.
+func _check_hitch_swing() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			town.dock_dir = Vector3.BACK
+			var rig := VehicleFactory.from_parts(true, "tractor_aero", 0, "trailer_flatbed", 0)
+			var sedan := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+			var cars := [rig, sedan] if reverse else [sedan, rig]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			rig.position = Vector3(-2.4, 0, -77.951)
+			rig.straighten()
+			rig.drive(PackedVector3Array([Vector3(-23.1, 0, -73.2)]))
+			rig.path = PackedVector3Array(
+				[
+					Vector3(-2.4, 0, -76.8),
+					Vector3(-3.119, 0, -75.58),
+					Vector3(-3.5918, 0, -75.462),
+					Vector3(-23.1, 0, -73.2)
+				]
+			)
+			rig.approach(town, true)
+			rig.entering_lot = true
+			sedan.position = Vector3(2.4, 0, -76.656)
+			sedan.rotation.y = PI
+			sedan.drive(PackedVector3Array([Vector3(2.4, 0, -180)]), sedan.finish_road_exit)
+			sedan.approach(town)
+			var clear := true
+			for tick in int(rate * .6):
+				for car in cars:
+					car.advance_service(4. / rate)
+					clear = clear and not Contacts.surfaces_intersect(rig, sedan)
+			_expect(clear, "Hitch swings clear of sedan at %s FPS, reverse %s" % [rate, reverse])
+			_expect(sedan.position.z < -90 and rig.position.x < -20, "Both drivers leave the aisle")
+			rig.free()
+			sedan.free()
+
+
+## Frame 1105. The earlier sedan must clear the adjacent pickup's turning path.
+func _check_adjacent_readers() -> void:
+	var aisle := BoothAisleReservations.new()
+	var first := Vector3(-1.2, 0, -75.558)
+	var second := Vector3(-7.2, 0, -75.558)
+	var lane := Vector3(59.1, 0, -73.2)
+	var next := Vector3(66.3, 0, -73.2)
+	_expect(aisle.allows(1, first, next, 5.05), "First sedan takes the aisle")
+	_expect(not aisle.allows(2, second, lane, 5.7), "Adjacent pickup holds")
+	_expect(aisle.allows(2, second, lane), "Default roads keep the prior rule")
+	_expect(aisle.allows(1, first + Vector3.RIGHT * 3., next), "The first sedan proceeds")
+	_expect(aisle.allows(2, second, lane, 5.7), "The pickup can follow once clear")
+
+
+## Combined slip pilot, frame 1285. The van has released its aisle request
+## but is still sideways across the approaching sedan's lane.
+func _check_parking_handoff() -> void:
+	for rate in [30, 60]:
+		for reverse in [false, true]:
+			var traffic := RoadTraffic.new()
+			var town := MapData.Town.new()
+			town.trial_queue_following = true
+			var van := VehicleFactory.from_parts(false, "van_overland", 0)
+			var sedan := VehicleFactory.from_parts(false, "sedan_compact", 0)
+			var cars := [van, sedan] if reverse else [sedan, van]
+			for car: Vehicle in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			van.position = Vector3(-8.7, 0, -73.2)
+			van.rotation.y = atan2(3.223, 1.357)
+			van.park_in_lane(Vector3(-8.7, 0, -59.9), 0.)
+			sedan.position = Vector3(-8.4, 0, -80.513)
+			sedan.drive(
+				PackedVector3Array(
+					[Vector3(-8.4, 0, -78), Vector3(-8.4, 0, -75.6), Vector3(37.5, 0, -73.2)]
+				)
+			)
+			sedan.approach(town, true)
+			sedan.entering_lot = true
+			var clear := true
+			for tick in int(rate * .4):
+				for car: Vehicle in cars:
+					if not car.path.is_empty():
+						car.advance_service(4. / rate)
+						clear = clear and not Contacts.surfaces_intersect(sedan, van)
+			_expect(clear, "Parking van clears sedan at %s FPS, reverse %s" % [rate, reverse])
+			_expect(van.path.is_empty() and sedan.position.x > 5, "Both clear the handoff")
+			sedan.free()
+			van.free()
