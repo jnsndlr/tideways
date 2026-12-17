@@ -276,6 +276,13 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 		# lane for one step, before it clears the merge sideways.
 		if other.length < LONG_RIGID or not _turns_across(other, fwd):
 			return INF
+	# Different reader routes can have different lengths beyond the same bend.
+	# A driver still approaching the leader's segment must stay behind it.
+	if car.uphill_queue and other.uphill_queue and car.road_site == other.road_site:
+		if _follows_segment(other, car):
+			return INF
+		if _follows_segment(car, other):
+			return _path_room(car, other.position, other.length * .5 + Vehicle.FOLLOW_GAP)
 	var mine := _remaining(car)
 	var theirs := _remaining(other)
 	if mine < theirs or (mine == theirs and car.position < other.position):
@@ -306,11 +313,25 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	return _path_room(car, other.position, other.length * .5 + margin)
 
 
+static func _follows_segment(car: Vehicle, ahead: Vehicle) -> bool:
+	var index := car.path.find(ahead.path[0], 1)
+	return index > 0 and index + 1 < car.path.size() and car.path[index + 1] == ahead.path[1]
+
+
 ## A side street driver who already crossed the edge of the lane
 ## must finish the turn before the approaching tractor passes.
 static func _committed_merge(rig: Vehicle, car: Vehicle) -> float:
 	var axis := rig.transform.basis.z.normalized()
 	var heading := car.transform.basis.z.normalized()
+	if (
+		rig.uphill_queue
+		and car.uphill_queue
+		and 0. < axis.dot(heading)
+		and axis.dot(heading) < Vehicle.SAME_WAY
+	):
+		var clearance := _queued_tail(rig, car, axis, heading)
+		if clearance < INF:
+			return clearance
 	if absf(axis.dot(heading)) >= Vehicle.SAME_WAY:
 		return INF
 	var nose := car.position + heading * (car.length * .5 + car.center_offset)
@@ -330,7 +351,11 @@ static func _committed_merge(rig: Vehicle, car: Vehicle) -> float:
 ## After the trailer clears the current heading its tail can still
 ## occupy the street the following truck is about to turn onto.
 static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
-	if car.length < LONG_RIGID and not car.road_traffic.signals.has(car.road_site):
+	if (
+		car.length < LONG_RIGID
+		and not car.uphill_queue
+		and not car.road_traffic.signals.has(car.road_site)
+	):
 		return INF
 	if car.path.size() < 3 or rig.path.size() < 3:
 		return INF
@@ -347,6 +372,10 @@ static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
 		var front := rig.position + axis * (rig.length * .5 + rig.center_offset)
 		var to_car := car.position - front
 		if to_car.dot(axis) > -rig.length and absf(to_car.y) <= MAX_RISE:
+			if car.uphill_queue and rig.uphill_queue:
+				var limit := _turning_rig_limit(car, rig, axis, front)
+				if limit < INF:
+					return limit
 			var lead := front + axis * Vehicle.TURN_RADIUS
 			var gap := Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
 			var crossing := _path_room(car, lead, gap)
@@ -410,17 +439,36 @@ static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
 
 ## A turn can hide the leading vehicle from straight-line following.
 ## Locate it on the same approach before the paths split at the booths.
-static func follow_room(car: Vehicle, other: Vehicle) -> float:
-	if car.trailer and not other.trailer and car.road_traffic.signals.has(car.road_site):
+static func follow_room(car: Vehicle, other: Vehicle, departing := false) -> float:
+	if departing and car.road_site != other.road_site:
+		return INF
+	if (
+		not departing
+		and car.trailer
+		and not other.trailer
+		and car.road_traffic.signals.has(car.road_site)
+	):
 		return _committed_merge(car, other)
 	if car.trailer or other.trailer or car.path.size() < 3 or other.path.size() < 3:
 		return INF
 	if car.position.distance_squared_to(other.position) > 24. * 24.:
 		return INF
-	if not car.plaza.street_center(other.global_position).is_finite():
+	if not departing and not car.plaza.street_center(other.global_position).is_finite():
 		return INF
-	if car.basis.z.normalized().dot(other.basis.z.normalized()) > .95:
+	var axis := other.basis.z.normalized()
+	var alignment := car.basis.z.normalized().dot(axis)
+	if alignment > .95:
 		return INF
+	# Different exits can split just after a common street. Leave room for the
+	# rear corner while the leading car turns back across the follower's path.
+	if departing and alignment < 0.:
+		var passed := other.position - car.path[0]
+		if (
+			passed.dot(axis) > 0.
+			and passed.length() < other.length + Vehicle.FOLLOW_GAP
+			and passed.cross(axis).length() < Vehicle.FOLLOW_WIDTH
+		):
+			return _path_room(car, other.position, other.length * .5)
 	var from := car.position
 	var distance := 0.
 	for point in car.path:
@@ -545,6 +593,116 @@ static func crossing_room(car: Vehicle, other: Vehicle) -> float:
 static func _near_crossing(plan: StreetPlan, pos: Vector3) -> bool:
 	for center in plan.nodes:
 		if center.distance_squared_to(pos) <= LOOK_AHEAD * LOOK_AHEAD:
+			return true
+	return false
+
+
+## At a compact reader the next driver can reach the swinging rear bumper
+## before the parking callback. Reserve the turn on both sides of that callback.
+static func parking_room(
+	plaza: RefCounted, other: Vehicle, front: Vector3, heading: Vector3, tail: Vector3
+) -> float:
+	var pivot := (
+		other.get_parent_node_3d().to_global(other.path[0])
+		if other.entering_lot
+		else other.global_position
+	)
+	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
+	var room := BoothAisleReservations.crossing_room(
+		front, heading, back, pivot, Vehicle.FOLLOW_WIDTH + 1.5
+	)
+	if (
+		other.global_position.distance_squared_to(pivot)
+		<= Vehicle.FOLLOW_WIDTH * Vehicle.FOLLOW_WIDTH
+	):
+		room = minf(
+			room,
+			BoothAisleReservations.crossing_room(
+				front, heading, tail, back, Vehicle.FOLLOW_WIDTH + 1.5
+			)
+		)
+	return room
+
+
+## Extend the rear edge along the reader aisle as the trailer straightens.
+static func parking_sweep(
+	car: Vehicle, rig: Vehicle, front: Vector3, heading: Vector3, tail: Vector3, parking: bool
+) -> float:
+	if not parking and not (rig.entering_lot and rig.path.size() == 1):
+		return INF
+	var axis := heading
+	if car.path.size() > 1:
+		axis = (car.get_parent_node_3d().global_basis * (car.path[-1] - car.path[-2])).normalized()
+	var pivot := (
+		rig.get_parent_node_3d().to_global(rig.path[0]) if rig.entering_lot else rig.global_position
+	)
+	var sweep := tail + axis * (pivot - tail).dot(axis)
+	return maxf(
+		0., BoothAisleReservations.crossing_room(front, heading, tail, sweep) - Vehicle.FOLLOW_WIDTH
+	)
+
+
+## Only hold before the first of two reversing bends. A driver inside
+## the narrow connector must be free to finish the second turn.
+static func connector_room(car: Vehicle, rig: Vehicle) -> float:
+	if (
+		car.path.size() < 4
+		or rig.path.size() < 4
+		or car.position.distance_squared_to(rig.position) > 60. * 60.
+	):
+		return INF
+	var forward := car.basis.z.normalized()
+	var previous := car.position
+	var travel := 0.
+	for i in car.path.size():
+		var point := car.path[i]
+		var span := previous.distance_to(point)
+		if travel > 2. * LOOK_AHEAD:
+			break
+		var direction := previous.direction_to(point)
+		if (
+			span > .1
+			and direction.dot(forward) < -.45
+			and _returns_after_bend(car.path, i, forward)
+		):
+			if _shares_connector(rig, previous, direction):
+				return maxf(
+					0., travel - car.length * .5 - 2. * Vehicle.TURN_RADIUS - Vehicle.FOLLOW_GAP
+				)
+		travel += span
+		previous = point
+	return INF
+
+
+static func _shares_connector(rig: Vehicle, start: Vector3, direction: Vector3) -> bool:
+	var end := start + direction * (LOOK_AHEAD + Vehicle.TURN_RADIUS)
+	var tail := rig.get_parent_node_3d().to_local(rig.tail_position())
+	var overlap := Geometry3D.get_closest_points_between_segments(start, end, tail, rig.position)
+	if overlap[0].distance_to(overlap[1]) < 7.:
+		return true
+	var from := rig.position
+	var distance := 0.
+	for to in rig.path:
+		if distance > 60.:
+			break
+		if from.distance_to(to) > 2. and from.direction_to(to).dot(direction) < -.94:
+			var pair := Geometry3D.get_closest_points_between_segments(start, end, from, to)
+			if pair[0].distance_to(pair[1]) < Vehicle.TURN_RADIUS:
+				return true
+		distance += from.distance_to(to)
+		from = to
+	return false
+
+
+static func _returns_after_bend(path: PackedVector3Array, i: int, forward: Vector3) -> bool:
+	if i == 0:
+		return false
+	var start := path[i - 1]
+	for j in range(i, path.size()):
+		var previous := path[j - 1]
+		if previous.distance_squared_to(start) > 40. * 40.:
+			break
+		if previous.distance_to(path[j]) > 2. and previous.direction_to(path[j]).dot(forward) > .95:
 			return true
 	return false
 
@@ -681,3 +839,56 @@ static func on_straight(car: Vehicle, heading: Vector3) -> bool:
 			return true
 		last = target
 	return false
+
+
+## Ease through the shortened apron before joining the uphill queue.
+static func approach_step(site: MapData.Town, at: Vector3, step: float) -> float:
+	if site and site.trial_ticket_curve and not site.road_main_a.is_empty():
+		if (
+			at.distance_squared_to(site.road_main_a[-1])
+			< 4. * Vehicle.TURN_RADIUS * Vehicle.TURN_RADIUS
+		):
+			return step * .8
+	return step
+
+
+## A long trailer cuts across the inside of a merge before its wheels straighten.
+## Reserve the bend when the cab is turning onto the approaching driver's road.
+static func _turning_rig_limit(car: Vehicle, rig: Vehicle, axis: Vector3, front: Vector3) -> float:
+	var heading := car.basis.z.normalized()
+	if absf(heading.dot(axis)) >= Vehicle.SAME_WAY:
+		return INF
+	var previous := rig.position
+	for point in rig.path:
+		if (previous - front).dot(axis) > LOOK_AHEAD:
+			break
+		if previous.direction_to(point).dot(heading) > .98:
+			var delta := previous - car.position
+			if (
+				delta.dot(heading) > 0.
+				and absf(delta.dot(heading.cross(Vector3.UP))) < Vehicle.FOLLOW_WIDTH
+			):
+				return _path_room(car, previous, Vehicle.TURN_RADIUS + Vehicle.FOLLOW_GAP)
+		previous = point
+	return INF
+
+
+## On the curved approach, check the car's rear bumper against the cab's next
+## turn, even when the current straight tangent misses it.
+static func _queued_tail(rig: Vehicle, car: Vehicle, axis: Vector3, heading: Vector3) -> float:
+	var rear := car.position - heading * (car.length * .5 - car.center_offset)
+	var delta := rear - rig.position
+	if delta.dot(axis) <= 0. or delta.length_squared() > LOOK_AHEAD * LOOK_AHEAD:
+		return INF
+	var previous := rig.position
+	var distance := 0.
+	for point in rig.path:
+		var nearest := Geometry3D.get_closest_point_to_segment(rear, previous, point)
+		if nearest.distance_squared_to(rear) < Vehicle.FOLLOW_WIDTH * Vehicle.FOLLOW_WIDTH:
+			var nose := rig.length * .5 + rig.center_offset
+			return maxf(0., distance + previous.distance_to(nearest) - nose - Vehicle.FOLLOW_GAP)
+		distance += previous.distance_to(point)
+		if distance > LOOK_AHEAD:
+			break
+		previous = point
+	return INF

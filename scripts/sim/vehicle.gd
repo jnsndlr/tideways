@@ -30,6 +30,7 @@ const SAME_WAY := 0.7
 
 var plaza: RefCounted
 var trial_merge := false
+var uphill_queue := false
 var trial_turn_clearance := false
 var trial_opposing_gap := false
 var bend_site: MapData.Town
@@ -231,6 +232,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	exit_site = site if not inbound and site.trial_exit_bends else null
 	plaza = null if site.trial_paired_readers else site.plaza
 	_queue_following = inbound and site.trial_queue_following
+	uphill_queue = site.trial_uphill_queue
 	_paired_readers = inbound and site.trial_paired_readers
 	var guarded := _exit_guard or site.trial_signal
 	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
@@ -247,6 +249,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	bend_site = null
 	trial_merge = false
 	_queue_following = false
+	uphill_queue = false
 	_paired_readers = false
 	_exit_guard = false
 	_timed_turn = false
@@ -440,6 +443,16 @@ func _room_ahead() -> float:
 	var reach := room if room < INF else 60.0
 	var squared_range := reach * reach + 900.0
 	for o in road_traffic.nearby(_g_front, squared_range):
+		# A leader can already be facing back across the road on a shared hairpin.
+		if uphill_queue and _exit_guard and o._exit_guard and o != self:
+			room = minf(room, StreetPriority.follow_room(self, o, true))
+		if uphill_queue and entering_lot and not trailer and o.trailer and not o.path.is_empty():
+			room = minf(
+				room,
+				StreetPriority.parking_sweep(
+					self, o, _g_front, _g_fwd, o._g_tail, not is_nan(o._parking_yaw)
+				)
+			)
 		if o == self or o == leader:
 			continue
 		var d := o._g_tail - _g_front
@@ -479,13 +492,17 @@ func _room_ahead() -> float:
 				(o.entering_lot and o.plaza == plaza and o.path.size() == 1)
 				or not is_nan(o._parking_yaw)
 			):
-				room = minf(room, _parking_room(o))
+				room = minf(
+					room, StreetPriority.parking_room(plaza, o, _g_front, _g_fwd, o._g_tail)
+				)
 		if (trial_merge or exit_site) and is_leaving_terminal() and o.is_leaving_terminal():
 			if exit_site and exit_site == o.exit_site and not trailer and o.trailer:
 				room = minf(room, _trailer_clearance(o))
 			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
+		if uphill_queue and _exit_guard and o.trailer and o.uphill_queue and o.entering_lot:
+			room = minf(room, StreetPriority.connector_room(self, o))
 		if entering_lot and trial_merge and o.trailer:
 			if StreetPriority.meets_trailer(self, o, _g_fwd, o._g_fwd):
 				room = minf(room, _trailer_clearance(o))
@@ -563,21 +580,6 @@ func _room_ahead() -> float:
 				room = minf(room, _crossing_room(pin, o._g_front))
 			elif approaching and not trailer and not o.trailer and o.path.size() > 1:
 				room = minf(room, _street_turn_room(o))
-	return room
-
-
-## At a compact reader the next driver can reach the swinging rear bumper
-## before the parking callback. Reserve the turn on both sides of that callback.
-func _parking_room(other: Vehicle) -> float:
-	var pivot := (
-		other.get_parent_node_3d().to_global(other.path[0])
-		if other.entering_lot
-		else other.global_position
-	)
-	var back: Vector3 = pivot - plaza.square_frame.basis.transposed().z * (other.length * .5)
-	var room := _crossing_room(back, pivot, FOLLOW_WIDTH + 1.5)
-	if other.global_position.distance_squared_to(pivot) <= FOLLOW_WIDTH * FOLLOW_WIDTH:
-		room = minf(room, _crossing_room(other._g_tail, back, FOLLOW_WIDTH + 1.5))
 	return room
 
 
@@ -924,18 +926,20 @@ func advance_service(delta: float) -> void:
 		pending_entry = false
 		visible = true
 		_list(true)
-	var step := speed * delta
-	# The smoother apron shortens the drive. Ease through the junction
-	# rather than taking the full street speed into the uphill queue.
-	if bend_site and bend_site.trial_ticket_curve and not bend_site.road_main_a.is_empty():
-		if position.distance_squared_to(bend_site.road_main_a[-1]) < 4. * TURN_RADIUS * TURN_RADIUS:
-			step *= .8
+	var step := StreetPriority.approach_step(bend_site, position, speed * delta)
+	# A recovery step can close the gap to a trailer before the timer expires.
+	if _creep > 0.0 and uphill_queue and _queue_following and _waiting_in_queue():
+		_creep = 0.0
 	if _creep > 0.0:
 		_creep -= delta
 	else:
 		var room := _room_ahead()
 		_held = _held + delta if room < step * 0.25 else 0.0
-		if _held > MAX_HOLD and not _waiting_in_queue():
+		if (
+			_held > MAX_HOLD
+			and not _waiting_in_queue()
+			and not (uphill_queue and _exit_guard and path.size() > 3)
+		):
 			_held = 0.0
 			_creep = 1.0
 		step = minf(step, room)

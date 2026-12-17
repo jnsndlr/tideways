@@ -22,6 +22,9 @@ func _run() -> void:
 	_check_staging()
 	_check_merge()
 	_check_queue_entry()
+	for rate in [30, 60]:
+		for side in [-1., 1.]:
+			_check_last_truck(side, rate)
 	_check_parked_pickup()
 	for side in [-1.0, 1.0]:
 		for speed in [1.0, 4.0, 8.0]:
@@ -387,3 +390,45 @@ func _exit_conflict(term: Terminal, rig: Vehicle, sv: float, parked: Array[Vehic
 			if Contacts.surfaces_intersect(rig, car):
 				return "hit parked car in lane %s at tick %d" % [car.lane_v, tick]
 	return "exit stalled"
+
+
+## Lumber Bay 5186. A box truck fills the last two slots while five parked
+## vehicles still leave a trailer's turning margin at the head of the lane.
+func _check_last_truck(side: float, rate: int) -> void:
+	var term := _terminal()
+	term.town.trial_paired_readers = true
+	var lane := TerminalLane.new(side * 37.5)
+	term.lanes = {1: [lane]}
+	lane.stop_line = TerminalLane.MAX_STOP_LINE
+	for i in 4:
+		_park(term, lane, "sedan_compact")
+	var suv := _park(term, lane, "suv_crossover")
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	truck.dest = 1
+	truck.road_traffic = term.sim.road_traffic
+	term.sim.traffic.add_child(truck)
+	var reader := side * 30.3
+	var choice := preload("res://scripts/sim/plaza_attendant.gd").new(PackedFloat32Array([reader]))
+	choice.fill_in_order = true
+	choice.lane = lane
+	choice.gate = 0
+	var path := PackedVector3Array(
+		[term.lot_point(reader, Layout.TICKET_U - 20.), term.lot_point(reader, Layout.TICKET_U)]
+	)
+	choice.finish_path(path, term, true)
+	lane.reserve_arrival(truck.get_instance_id(), truck.slots, false)
+	term.depart_for_lot(truck, lane, path)
+	var clear := true
+	for tick in rate * 2:
+		if not truck.path.is_empty():
+			truck.advance_service(4. / rate)
+		clear = clear and not Contacts.surfaces_intersect(truck, suv)
+		for waiting in lane.queue:
+			var car := instance_from_id(waiting.vehicle_id) as Vehicle
+			if car != truck and not car.path.is_empty():
+				car.advance_service(4. / rate)
+	_expect(clear, "Box truck clears the last parked SUV at %d FPS on side %s" % [rate, side])
+	_expect(
+		truck.path.is_empty() and lane.queued_slots() == 7 and lane.enroute == 0, "All slots filled"
+	)
+	term.sim.free()

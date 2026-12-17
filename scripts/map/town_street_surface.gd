@@ -56,7 +56,7 @@ static func stages(town: MapData.Town, show_routes := false) -> PackedInt32Array
 		var parent := parents[edge]
 		if parent >= 0:
 			result[parent] = maxi(result[parent], result[edge])
-	if show_routes:
+	if show_routes or town.trial_uphill_queue:
 		_reveal_approaches(town, result)
 	return result
 

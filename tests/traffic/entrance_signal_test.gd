@@ -7,7 +7,28 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _check_uphill_selection() -> void:
+	for signal_on in [false, true]:
+		for uphill in [false, true]:
+			var map := MapData.new()
+			map.map_seed = 777
+			var town := MapData.Town.new()
+			town.has_dock = true
+			town.name = "Lumber Bay"
+			map.towns.append(town)
+			var flags := PackedStringArray(["--lumber-queue"])
+			if signal_on:
+				flags.append("--lumber-signal")
+			if uphill:
+				flags.append("--lumber-uphill")
+			SessionLaunchOptions.new(flags).prepare_terminal_pilot(map)
+			check(town.trial_signal == signal_on, "Signal requires its own flag")
+			check(town.trial_uphill_queue == uphill, "Uphill requires its own flag")
+			check(town.trial_inbound_merge == (uphill or signal_on), "Both pilots reserve entry")
+
+
 func _run() -> void:
+	_check_uphill_selection()
 	var sim := Simulation.new(Callable())
 	var port := Terminal.new()
 	port.sim = sim

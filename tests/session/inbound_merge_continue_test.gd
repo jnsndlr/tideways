@@ -11,6 +11,7 @@ func _network(inbound_only: bool, entry := false, queue := false) -> Simulation:
 	var region := TinyRegion.build()
 	region.map.towns[0].trial_merge = not inbound_only and not queue
 	region.map.towns[0].trial_queue_following = queue
+	region.map.towns[0].trial_uphill_queue = queue and inbound_only
 	region.map.towns[0].trial_inbound_merge = inbound_only
 	region.map.towns[0].trial_street_entry = entry
 	region.map.towns[0].trial_trim_fold = entry
@@ -26,7 +27,8 @@ func _run() -> void:
 	for fps in [30, 60]:
 		_occupied_entry(fps)
 		_reader_queue(fps)
-		_crossing_trailer(fps)
+		_crossing_trailer(fps, false)
+		_crossing_trailer(fps, true)
 		_folded_entry(fps)
 		for reverse in [false, true]:
 			for inbound_only in [false, true]:
@@ -226,8 +228,8 @@ func _check_entry_scan() -> void:
 	live.free()
 
 
-func _crossing_trailer(fps: int) -> void:
-	var build := _network.bind(false, false, true)
+func _crossing_trailer(fps: int, uphill: bool) -> void:
+	var build := _network.bind(uphill, uphill, true)
 	var live: Simulation = build.call()
 	_empty_queues(live)
 	var port: Terminal = live.terminals[0]
@@ -266,6 +268,11 @@ func _crossing_trailer(fps: int) -> void:
 		var restored := copy.traffic.get_children()
 		check(restored.size() == 2, "Both crossing vehicles reopen")
 		if restored.size() == 2:
+			for car: Vehicle in restored:
+				check(
+					car.uphill_queue == uphill,
+					"Continue restores both directions of the uphill pilot"
+				)
 			for tick in int(fps * .8):
 				_step_pair(pair, false, dt)
 				_step_pair(restored, false, dt)
