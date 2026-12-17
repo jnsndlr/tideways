@@ -348,11 +348,13 @@ static func junction(
 			and tangents[i].dot(plaza.truck_corner.outward) > .95
 			and tangents[j].dot(plaza.truck_corner.inbound) > .95
 		):
-			for k in inner.size():
-				var u := float(k) / (inner.size() - 1)
-				var delta: Vector3 = plaza.truck_corner.flare(u, tangents[i])
-				inner[k] += delta
-				outer[k] += delta
+			for edge: PackedVector3Array in [inner, outer]:
+				var first: Vector3 = edge[0]
+				for k in edge.size():
+					var u := float(k) / (edge.size() - 1)
+					edge[k] = plaza.truck_corner.rounded_edge(
+						first, tangents[i], edge[-1], tangents[j], u
+					)
 			rim[-1] = inner[0]
 		if freight_turn == Vector2i(i, j):
 			for edge: PackedVector3Array in [inner, outer]:

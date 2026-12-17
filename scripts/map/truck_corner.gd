@@ -66,10 +66,11 @@ func shoulder(distance: float) -> float:
 	return WIDTH * (1. - smoothstep(REACH, 43., distance))
 
 
-func flare(t: float, heading: Vector3) -> Vector3:
-	var side := heading.cross(Vector3.UP)
-	var bisector := (inbound + outward).normalized()
-	return side * WIDTH * (1. - t) + bisector * 3.64 * sin(PI * t)
+func rounded_edge(a: Vector3, heading: Vector3, b: Vector3, approach: Vector3, t: float) -> Vector3:
+	var start := a + heading.cross(Vector3.UP) * WIDTH
+	var p := start.bezier_interpolate(start - heading * 5., b - approach * 5., b, t)
+	p.y = lerpf(a.y, b.y, t)
+	return p
 
 
 ## The road strip's positive side flips when its stations run into the junction.
