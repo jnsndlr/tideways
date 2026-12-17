@@ -101,7 +101,7 @@ static func exit_room(
 	# bumper. Only a bumper inside the crossing is committed.
 	if (
 		distance < Vehicle.FOLLOW_WIDTH
-		or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[0]))
+		or distance > nose.distance_to(car.get_parent_node_3d().to_global(car.path[-1]))
 	):
 		return INF
 	var point := nose + heading * distance

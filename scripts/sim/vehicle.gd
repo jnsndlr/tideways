@@ -75,6 +75,7 @@ var trailer_model := ""
 var leader: Vehicle
 var _timed_turn := false
 var _queue_following := false
+var _gate_yield := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
 var _trailer_reach := 0.0  # fifth wheel to that, in the parent's space
@@ -212,6 +213,7 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	_timed_turn = (
 		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
 	)
+	_gate_yield = inbound and site.trial_gate_yield
 	trial_turn_clearance = inbound and site.trial_turn_clearance
 	bend_site = site if not inbound and site.trial_bend_following and site.trial_merge else null
 	trial_opposing_gap = inbound and site.trial_opposing_gap
@@ -227,6 +229,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 		road_traffic.booth_aisle.release(get_instance_id())
 	entering_lot = false
 	_parking_yaw = NAN
+	_gate_yield = false
 	trial_turn_clearance = false
 	trial_opposing_gap = false
 	bend_site = null
@@ -776,28 +779,27 @@ func _physics_process(_delta: float) -> void:
 		advance_service(FerryServiceClock.step_seconds)
 
 
+## Keep checking the departing stream even during deadlock recovery.
+func _exit_room(nose: Vector3, heading: Vector3) -> float:
+	var room := INF
+	for other in road_traffic.nearby(_g_front, 70. * 70.):
+		if other.is_leaving_terminal():
+			room = minf(
+				room,
+				BoothAisleReservations.exit_room(
+					self, nose, heading, other._g_front, other._g_tail, other._g_fwd, other.speed
+				)
+			)
+	return room
+
+
 ## Stop with our nose outside the curved aisle until earlier conflicting
 ## requests clear. The holder keeps its place through the final turn.
 func _booth_aisle_step(step: float) -> float:
 	if not entering_lot or path.is_empty():
 		return step
 	if not plaza and path.size() == 1:
-		# A stream of departing vehicles can take longer than MAX_HOLD.
-		# Keep the crossing gate active during deadlock recovery, too.
-		for other in road_traffic.nearby(_g_front, 70.0 * 70.0):
-			if other.is_leaving_terminal():
-				step = minf(
-					step,
-					BoothAisleReservations.exit_room(
-						self,
-						_g_front,
-						_g_fwd,
-						other._g_front,
-						other._g_tail,
-						other._g_fwd,
-						other.speed
-					)
-				)
+		step = minf(step, _exit_room(_g_front, _g_fwd))
 	if trailer:
 		return step
 	var turn := path[-2] if path.size() > 1 else position
@@ -807,6 +809,11 @@ func _booth_aisle_step(step: float) -> float:
 	if to_gate > step:
 		return step
 	var frame := get_parent_node_3d()
+	# The last rounded step can carry the bumper into the crossing.
+	if _gate_yield and path.size() > 1 and to_gate >= -.01:
+		var pivot := frame.to_global(turn)
+		if is_finite(_exit_room(pivot, pivot.direction_to(frame.to_global(path[-1])))):
+			step = minf(step, maxf(0., to_gate))
 	var allowed := road_traffic.booth_aisle.allows(
 		get_instance_id(),
 		frame.to_global(turn),

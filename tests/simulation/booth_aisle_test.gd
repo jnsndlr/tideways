@@ -26,6 +26,7 @@ func _run() -> void:
 	_check_reader_swing()
 	_check_short_turn_order()
 	_check_lumber_exit()
+	_check_gull_gate()
 	_check_long_exit()
 	_check_straightening_exit()
 	_check_exit_followers()
@@ -657,3 +658,47 @@ func _check_reader_swing() -> void:
 	_expect(rig.path.is_empty() and van.path.is_empty(), "Both trucks reach their lanes")
 	rig.free()
 	van.free()
+
+
+## Gull Rock, seed 777. The incoming sedan reaches the exit lane in the
+## same tick it finishes the rounded part of its turn.
+func _check_gull_gate() -> void:
+	for reverse in [false, true]:
+		for fps in [30, 60]:
+			var traffic := RoadTraffic.new()
+			var site := MapData.Town.new()
+			site.trial_exit_bends = true
+			site.trial_gate_yield = true
+			var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+			var sedan := VehicleFactory.from_parts(false, "sedan_boxy", 0)
+			var cars := [truck, sedan] if reverse else [sedan, truck]
+			for car in cars:
+				car.road_traffic = traffic
+				lot.add_child(car)
+			truck.position = Vector3(.56343, 3.6, -154.3115)
+			truck.rotation.y = atan2(.425, .905)
+			truck.speed = 20.
+			truck.drive(PackedVector3Array([Vector3(33, 3.6, -85.24)]), truck.finish_road_exit)
+			truck.approach(site)
+			sedan.position = Vector3(24.4586, 3.6, -114.7159)
+			sedan.rotation.y = atan2(-.425, -.905)
+			sedan.drive(
+				PackedVector3Array(
+					[
+						Vector3(15.10712, 3.6, -134.6315),
+						Vector3(14.08704, 3.6, -136.8039),
+						Vector3(-23.05, 3.6, -122.02)
+					]
+				)
+			)
+			sedan.approach(site, true)
+			sedan.entering_lot = true
+			var clear := true
+			for tick in fps:
+				for car in cars:
+					car.advance_service(4. / fps)
+					clear = clear and not Contacts.surfaces_intersect(sedan, truck)
+			_expect(clear, "Hold before the rounded exit turn at Gull Rock")
+			_expect(sedan.path.is_empty() and truck.path.is_empty(), "Both streams finish")
+			for car in cars:
+				car.free()
