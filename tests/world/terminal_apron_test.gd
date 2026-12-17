@@ -147,5 +147,15 @@ func _check_gravel() -> void:
 				lane.visible == (stage >= 0) and crossing.visible == lane.visible,
 				"Respect closed roads"
 			)
+	for stage in [STAGE.DIRT, STAGE.PAVED, STAGE.HIDDEN]:
+		Street.set_stage(lane, stage, true, true)
+		Street.refresh_junctions(
+			0, joins, PackedInt32Array([stage, STAGE.HIDDEN]), true, null, true
+		)
+		for part: MeshInstance3D in [road, crossing]:
+			check(
+				part.get_instance_shader_parameter("two_way_gravel") == (stage == STAGE.DIRT),
+				"Wide dirt clears on paving or closure"
+			)
 	lane.free()
 	crossing.free()
