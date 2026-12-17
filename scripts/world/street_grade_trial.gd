@@ -57,6 +57,13 @@ func street_plan(town: MapData.Town, source: StreetPlan) -> StreetPlan:
 		plan.edges[i] = edge.duplicate()
 		plan.edges[i].pts = line
 		plan.edges[i].graded_verge = true
+		if junction == Vector2i(6, 17):
+			# Signed widths follow the direction of each street away from the fork.
+			# The unopened arm needs room for the rear of an arriving flatbed.
+			var widths := {9: 5.8, 11: -1.3, 23: 4.5}
+			if widths.has(i):
+				plan.edges[i].fork_width = widths[i]
+				plan.edges[i].fork_end = edge.b == junction.y
 	return plan
 
 

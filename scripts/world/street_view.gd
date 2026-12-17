@@ -253,7 +253,10 @@ func build_lanes(
 			isl.plaza,
 			retain,
 			RoadMesh.SKIRT + rise,
-			by_plan and plan.edges[li].get("graded_verge", false)
+			by_plan and plan.edges[li].get("graded_verge", false),
+			false,
+			plan.edges[li].get("fork_width", 0.) if by_plan else 0.,
+			plan.edges[li].get("fork_end", false) if by_plan else false
 		)
 		if uphill:
 			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
@@ -437,7 +440,19 @@ static func mouths_for(plan: StreetPlan, entry: Array, town: MapData.Town, grave
 	var turn := Vector2i(-1, -1)
 	if town and town.trial_ticket_curve and not entry[2].has("lot"):
 		turn = freight_turn(plan, entry, reach)
+	var widths := PackedFloat32Array()
+	for i in entry[2].size():
+		var key: String = entry[2][i]
+		var width := 0.
+		if key != "lot" and key.get_slice("_", 0).is_valid_int():
+			var edge := plan.edges[int(key.get_slice("_", 0))]
+			if edge.has("fork_end") and edge.fork_end == key.ends_with("_1"):
+				width = edge.fork_width
+				if not edge.fork_end:
+					reach[i] = maxf(reach[i], minf(21., RoadGeometry.length_of(edge.pts) * .4))
+		widths.append(width)
 	var mouths := Mouths.new(entry, reach)
+	mouths.shoulder_widths = widths
 	mouths.freight_turn = turn
 	return mouths
 
@@ -480,6 +495,7 @@ static func add_junction(
 ## Sample each street where its strip ends. The tangent can differ from
 ## the heading at the centre of a curved approach.
 class Mouths:
+	var shoulder_widths := PackedFloat32Array()
 	var reach: PackedFloat32Array
 	var freight_turn := Vector2i(-1, -1)
 	var centre: Vector3
@@ -524,7 +540,8 @@ class Mouths:
 			flush,
 			connector,
 			gravel,
-			freight_turn
+			freight_turn,
+			shoulder_widths
 		)
 
 	func build_square(
