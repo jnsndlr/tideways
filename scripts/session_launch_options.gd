@@ -121,6 +121,9 @@ func prepare_terminal_pilot(map: MapData) -> void:
 		for town in map.dock_towns():
 			if town.name == "Gull Rock":
 				town.trial_gate_yield = values.has("gull-gate")
+				town.trial_trim_fold = values.has("gull-crossings")
+				town.trial_inbound_merge = town.trial_trim_fold
+				town.trial_street_entry = town.trial_trim_fold
 				town.trial_exit_fold = true
 				town.trial_exit_bends = true
 	if map.map_seed == 777 and values.has("tern-entry"):
