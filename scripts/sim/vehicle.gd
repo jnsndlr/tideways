@@ -926,12 +926,10 @@ func advance_service(delta: float) -> void:
 		pending_entry = false
 		visible = true
 		_list(true)
-	var step := speed * delta
-	# The smoother apron shortens the drive. Ease through the junction
-	# rather than taking the full street speed into the uphill queue.
-	if bend_site and bend_site.trial_ticket_curve and not bend_site.road_main_a.is_empty():
-		if position.distance_squared_to(bend_site.road_main_a[-1]) < 4. * TURN_RADIUS * TURN_RADIUS:
-			step *= .8
+	var step := StreetPriority.approach_step(bend_site, position, speed * delta)
+	# A recovery step can close the gap to a trailer before the timer expires.
+	if _creep > 0.0 and uphill_queue and _queue_following and _waiting_in_queue():
+		_creep = 0.0
 	if _creep > 0.0:
 		_creep -= delta
 	else:

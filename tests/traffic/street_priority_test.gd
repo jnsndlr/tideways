@@ -17,6 +17,7 @@ func run() -> void:
 	_uphill_connector()
 	_uphill_following()
 	_inbound_queue_bend()
+	_check_queue_recovery()
 	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
@@ -908,3 +909,33 @@ func _inbound_queue_bend() -> void:
 	check(is_inf(Vehicle.StreetPriority.inbound_room(truck, car)), "The tanker keeps priority")
 	car.free()
 	truck.free()
+
+
+## Lumber Bay 1658. The queue closes during a recovery step after a long wait.
+func _check_queue_recovery() -> void:
+	for rate in [30, 60]:
+		var traffic := RoadTraffic.new()
+		var town := MapData.Town.new()
+		town.trial_queue_following = true
+		town.trial_uphill_queue = true
+		var rig := VehicleFactory.from_parts(true, "tractor_classic", 0, "trailer_van", 0)
+		var car := VehicleFactory.from_parts(false, "sedan_nineties", 0)
+		var route := PackedVector3Array([Vector3.BACK * 80., Vector3.BACK * 100.])
+		for v: Vehicle in [rig, car]:
+			v.road_traffic = traffic
+			root.add_child(v)
+			if v == car:
+				car.position.z = rig.tail_position().z - Vehicle.FOLLOW_GAP - car.front_position.z
+			v.drive(route)
+			v.approach(town, true)
+			v.entering_lot = true
+		var motion := car.drive_motion()
+		motion.creep = .6
+		car.restore_drive_motion(motion)
+		var start := car.position
+		car.advance_service(4. / rate)
+		check(car.position.is_equal_approx(start), "Recovery respects a stopped trailer")
+		rig.free()
+		car.advance_service(4. / rate)
+		check(car.position.z > start.z, "Queue proceeds once the trailer clears")
+		car.free()

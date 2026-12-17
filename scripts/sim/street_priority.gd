@@ -826,3 +826,14 @@ static func on_straight(car: Vehicle, heading: Vector3) -> bool:
 			return true
 		last = target
 	return false
+
+
+## Ease through the shortened apron before joining the uphill queue.
+static func approach_step(site: MapData.Town, at: Vector3, step: float) -> float:
+	if site and site.trial_ticket_curve and not site.road_main_a.is_empty():
+		if (
+			at.distance_squared_to(site.road_main_a[-1])
+			< 4. * Vehicle.TURN_RADIUS * Vehicle.TURN_RADIUS
+		):
+			return step * .8
+	return step
