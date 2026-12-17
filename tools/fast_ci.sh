@@ -257,6 +257,7 @@ check plaza-schedule test --script tests/session/plaza_schedule_test.gd
 check terminal-holding-restore test --script tests/session/terminal_holding_snapshot_test.gd
 check terminal-walking-queue-restore test --script tests/session/terminal_walking_queue_snapshot_test.gd
 check unloading-restore test --script tests/session/ferry_unloading_snapshot_test.gd
+check ramp-order test --fixed-fps 30 --script tests/session/ramp_order_test.gd
 check landing-restore test --script tests/session/ferry_landing_snapshot_test.gd
 check crossing-restore test --script tests/session/ferry_crossing_snapshot_test.gd
 check company-network test --script tests/session/company_network_test.gd

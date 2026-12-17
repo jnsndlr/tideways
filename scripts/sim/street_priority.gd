@@ -597,6 +597,43 @@ static func _near_crossing(plan: StreetPlan, pos: Vector3) -> bool:
 	return false
 
 
+## A short departure waits outside the swept rear corner of a turning rigid.
+## Release once the lanes run parallel. Trucks use the existing crossing order.
+static func rigid_turn_room(
+	car: Vehicle, truck: Vehicle, forward: Vector3, heading: Vector3
+) -> float:
+	if (
+		car.trailer
+		or truck.trailer
+		or car.road_site != truck.road_site
+		or truck.length < LONG_RIGID
+		or car.length >= LONG_RIGID
+	):
+		return INF
+	var facing := forward.dot(heading)
+	var offset := truck.position - car.position
+	var ahead := offset.dot(forward)
+	# Include the distance to the approaching bumper before the two centres
+	# enter the bend. One more full tick can put a stopped SUV in its sweep.
+	var reach := 30. + truck.length * .5
+	if facing <= -.97 or facing >= .5 or ahead <= 0. or offset.length_squared() >= reach * reach:
+		return INF
+	# Add 15% of body length for overhang as the truck pivots.
+	return maxf(0., ahead - truck.length * .65 - car.length * .5 - Vehicle.FOLLOW_GAP)
+
+
+## Inbound rigid trucks must leave room for a departing trailer cutting inside.
+static func meets_trailer(car: Vehicle, rig: Vehicle, forward: Vector3, heading: Vector3) -> bool:
+	return (
+		rig.exit_site != null
+		and rig.exit_site.trial_exit_fold
+		and not car.trailer
+		and car.road_site == rig.road_site
+		and car.length >= LONG_RIGID
+		and forward.dot(heading) < -.5
+	)
+
+
 ## At a compact reader the next driver can reach the swinging rear bumper
 ## before the parking callback. Reserve the turn on both sides of that callback.
 static func parking_room(
@@ -707,40 +744,6 @@ static func _returns_after_bend(path: PackedVector3Array, i: int, forward: Vecto
 	return false
 
 
-## A short departure waits outside the swept rear corner of a turning rigid.
-## Release once the lanes run parallel. Trucks use the existing crossing order.
-static func rigid_turn_room(
-	car: Vehicle, truck: Vehicle, forward: Vector3, heading: Vector3
-) -> float:
-	if (
-		car.trailer
-		or truck.trailer
-		or car.road_site != truck.road_site
-		or truck.length < LONG_RIGID
-		or car.length >= LONG_RIGID
-	):
-		return INF
-	var facing := forward.dot(heading)
-	var offset := truck.position - car.position
-	var ahead := offset.dot(forward)
-	if facing <= -.97 or facing >= .5 or ahead <= 0. or offset.length_squared() >= 30. * 30.:
-		return INF
-	# Add 15% of body length for overhang as the truck pivots.
-	return maxf(0., ahead - truck.length * .65 - car.length * .5 - Vehicle.FOLLOW_GAP)
-
-
-## Inbound rigid trucks must leave room for a departing trailer cutting inside.
-static func meets_trailer(car: Vehicle, rig: Vehicle, forward: Vector3, heading: Vector3) -> bool:
-	return (
-		rig.exit_site != null
-		and rig.exit_site.trial_exit_fold
-		and not car.trailer
-		and car.road_site == rig.road_site
-		and car.length >= LONG_RIGID
-		and forward.dot(heading) < -.5
-	)
-
-
 ## A vehicle turning across its follower can leave the forward bumper check.
 ## Prevent body overlap without increasing the usual straight-road gap.
 static func bend_gap(car: Vehicle, ahead: Vehicle, forward: Vector3, heading: Vector3) -> float:
@@ -823,8 +826,37 @@ static func approaching_shared_bend(
 	)
 
 
-## Does the route continue straight through the next turn radius?
-static func on_straight(car: Vehicle, heading: Vector3) -> bool:
+## A tractor leaving the span must wait for the full width of a turning leader.
+static func on_span_exit(
+	site: MapData.Town, other: MapData.Town, front: Vector3, heading: Vector3
+) -> bool:
+	if not site or other != site:
+		return false
+	var along := (front - site.shore).dot(site.dock_dir)
+	return (
+		absf(along - Layout.RAMP_HINGE_U) <= 2. * Vehicle.TURN_RADIUS
+		and heading.dot(site.dock_dir) < -.95
+	)
+
+
+## The lanes converge at the transfer span. Keep the dispatch gap along
+## the slip axis even while the next driver is still pointing diagonally.
+static func ramp_room(site: MapData.Town, front: Vector3, tail: Vector3) -> float:
+	var along := (front - site.shore).dot(site.dock_dir)
+	if along < SlipRamp.TIP_U or along > SlipRamp.TOE_U + 2. * Vehicle.TURN_RADIUS:
+		return INF
+	# Trial only the outer slip whose deck lanes converge here.
+	var across := (front - site.shore).dot(site.lateral())
+	if absf(across + Layout.SLIP_SPACING) >= Layout.SLIP_SPACING * .5:
+		return INF
+	var gap := front - tail
+	if absf(gap.dot(site.lateral())) >= Layout.SLIP_SPACING * .5:
+		return INF
+	return maxf(0., gap.dot(site.dock_dir) - Vehicle.FOLLOW_GAP)
+
+
+## Check the next turn radius along the road in the same frame as the bumpers.
+static func straight_ahead(car: Vehicle, forward: Vector3) -> bool:
 	var last := car.global_position
 	var distance := 0.0
 	var parent := car.get_parent_node_3d()
@@ -832,7 +864,7 @@ static func on_straight(car: Vehicle, heading: Vector3) -> bool:
 	for point in car.path:
 		var target := frame * point
 		var d := target - last
-		if d.normalized().dot(heading) < 0.95:
+		if d.normalized().dot(forward) < 0.95:
 			return false
 		distance += d.length()
 		if distance >= Vehicle.TURN_RADIUS:

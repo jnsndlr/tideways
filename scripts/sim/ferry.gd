@@ -812,14 +812,13 @@ func _drive_off(car: Vehicle) -> void:
 	var exit_z := -fc.end_z if voyage.minus_end_at_port() else fc.end_z
 	var path := PackedVector3Array()
 	var x := car.position.x
+	var merge_early := fc.jumbo and here().town.trial_ramp_order
 	if fc.is_upper(car.position.y):
 		# Off a tween deck: along its lane to the ramp's top, down it, and in to the end.
 		path.append_array(_ramp_path(x, signf(exit_z), true))
-		x = clampf(x, -fc.throat_x, fc.throat_x)
 	elif fc.uses_wing_passage(x):
 		# Out of a wing under a tween deck: along it, then in past the ramp's foot.
 		path.append_array(_wing_path(x, signf(exit_z), true))
-		x = clampf(x, -fc.throat_x, fc.throat_x)
 	elif fc.arcs(x):
 		# Out of a wing: ahead to the car's nose, then round the hull's curve to the end.
 		var lane: float = fc.cols[0]
@@ -831,10 +830,10 @@ func _drive_off(car: Vehicle) -> void:
 		path.append(to_global(_arc_point(lane, nose.z)))
 		path.append_array(_arc_path(lane, nose.z, exit_z))
 		x = fc.arc_x(lane, exit_z)
-	elif absf(x) > fc.throat_x:
-		if fc.needs_wing_turn(car.position, signf(exit_z)):
-			path.append(to_global(Vector3(x, Layout.DECK_Y, signf(exit_z) * fc.turn_z)))
-		x = clampf(x, -fc.throat_x, fc.throat_x)
+	elif not merge_early and fc.needs_wing_turn(car.position, signf(exit_z)):
+		path.append(to_global(Vector3(x, Layout.DECK_Y, signf(exit_z) * fc.turn_z)))
+	if not fc.arcs(car.position.x):
+		x = FerryUnloading.bow_lane(fc, x) if merge_early else clampf(x, -fc.throat_x, fc.throat_x)
 	path.append(_over_apron(Vector3(x, Layout.DECK_Y, exit_z)))
 	car.reparent(sim.traffic)
 	car.reset_physics_interpolation()

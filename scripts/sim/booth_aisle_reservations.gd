@@ -396,3 +396,12 @@ static func reader_limit(car: Vehicle, other: Vehicle, step: float) -> float:
 		if rear > 0. or swing < Vehicle.FOLLOW_WIDTH * .25:
 			return step
 	return step * .5
+
+
+## At the aisle exit the nose still points sideways. Reserve the bumper
+## gap along the lane before turning into the queue.
+static func parking_gap(car: Vehicle, leader: Vehicle, yaw: float) -> float:
+	var axis := Vector3(sin(yaw), 0, cos(yaw))
+	var tail := car.get_parent_node_3d().to_local(leader.tail_position())
+	var gap := (tail - car.position).dot(axis)
+	return maxf(0., gap - car.length * .5 - car.center_offset - Vehicle.FOLLOW_GAP)

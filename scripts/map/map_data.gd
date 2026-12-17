@@ -105,6 +105,7 @@ class Town:
 	var plaza: RefCounted
 	var freight_entry: RefCounted
 	var trial_merge := false
+	var trial_ramp_order := false
 	var trial_local_exits := false
 	var trial_slip_flare := false
 	var trial_exit_bends := false

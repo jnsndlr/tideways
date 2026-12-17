@@ -33,6 +33,7 @@ var trial_merge := false
 var uphill_queue := false
 var trial_turn_clearance := false
 var trial_opposing_gap := false
+var ramp_site: MapData.Town
 var bend_site: MapData.Town
 var exit_site: MapData.Town
 var road_site := ""
@@ -80,8 +81,8 @@ var front_position: Vector3:
 		return global_transform * Vector3(0.0, 0.0, (center_offset + length * 0.5) / scale.z)
 var _timed_turn := false
 var _queue_following := false
-var _paired_readers := false
 var _gate_yield := false
+var _paired_readers := false
 var _exit_frame := Transform3D.IDENTITY
 var _exit_guard := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
@@ -230,11 +231,12 @@ func approach(site: MapData.Town, inbound := false) -> void:
 	if _exit_guard:
 		_exit_frame = site.lot_xform().affine_inverse()
 	exit_site = site if not inbound and site.trial_exit_bends else null
+	ramp_site = site if not inbound and site.trial_ramp_order else null
 	plaza = null if site.trial_paired_readers else site.plaza
 	_queue_following = inbound and site.trial_queue_following
 	uphill_queue = site.trial_uphill_queue
 	_paired_readers = inbound and site.trial_paired_readers
-	var guarded := _exit_guard or site.trial_signal
+	var guarded := _exit_guard or site.trial_signal or ramp_site != null
 	road_site = site.key if plaza or trial_merge or exit_site or guarded else ""
 
 
@@ -253,6 +255,7 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	_paired_readers = false
 	_exit_guard = false
 	_timed_turn = false
+	ramp_site = null
 	exit_site = null
 	plaza = null
 	road_site = ""
@@ -419,15 +422,12 @@ func _room_ahead() -> float:
 	if leader != null:
 		if is_instance_valid(leader) and leader.is_physics_processing() and leader.is_inside_tree():
 			room = _room_to(leader)
+			if ramp_site and leader.ramp_site == ramp_site:
+				room = minf(room, StreetPriority.ramp_room(ramp_site, _g_front, leader._g_tail))
 			if bend_site and leader.bend_site == bend_site:
 				room = minf(room, StreetPriority.bend_gap(self, leader, _g_fwd, leader._g_fwd))
-			# At the aisle exit the nose still points sideways. Reserve the
-			# bumper gap along the lane before turning into the queue.
 			if not is_nan(_parking_yaw) and lane_v == leader.lane_v:
-				var axis := Vector3(sin(_parking_yaw), 0, cos(_parking_yaw))
-				var tail := get_parent_node_3d().to_local(leader.tail_position())
-				var gap := (tail - position).dot(axis)
-				room = minf(room, maxf(0.0, gap - length * 0.5 - center_offset - FOLLOW_GAP))
+				room = minf(room, BoothAisleReservations.parking_gap(self, leader, _parking_yaw))
 			if leader.trailer and lane_v != leader.lane_v:
 				room = minf(room, _trailer_clearance(leader))
 			elif (
@@ -501,13 +501,13 @@ func _room_ahead() -> float:
 			var width := StreetPriority.exit_width(self, o, _g_fwd, o._g_fwd)
 			if width > 0.:
 				room = minf(room, _crossing_room(o._g_tail, o._g_front, width))
-		if uphill_queue and _exit_guard and o.trailer and o.uphill_queue and o.entering_lot:
-			room = minf(room, StreetPriority.connector_room(self, o))
 		if entering_lot and trial_merge and o.trailer:
 			if StreetPriority.meets_trailer(self, o, _g_fwd, o._g_fwd):
 				room = minf(room, _trailer_clearance(o))
 		if exit_site and exit_site.trial_exit_fold and o.trial_merge and o.entering_lot:
 			room = minf(room, StreetPriority.rigid_turn_room(self, o, _g_fwd, o._g_fwd))
+		if uphill_queue and _exit_guard and o.trailer and o.uphill_queue and o.entering_lot:
+			room = minf(room, StreetPriority.connector_room(self, o))
 		if (bend_site or exit_site) and o.entering_lot and is_leaving_terminal():
 			room = minf(room, StreetPriority.crossing_room(self, o))
 		if entering_lot and o.entering_lot:
@@ -612,9 +612,12 @@ func _returning_nose_room(other: Vehicle) -> float:
 		> FOLLOW_WIDTH * 2.0
 	):
 		return INF
-	if _g_fwd.dot(other._g_tail - _g_front) < 0.0 or not StreetPriority.on_straight(self, _g_fwd):
+	if (
+		_g_fwd.dot(other._g_tail - _g_front) < 0.0
+		or not StreetPriority.straight_ahead(self, _g_fwd)
+	):
 		return INF
-	if other._g_fwd.dot(_g_fwd) < -0.95 and StreetPriority.on_straight(other, other._g_fwd):
+	if other._g_fwd.dot(_g_fwd) < -0.95 and StreetPriority.straight_ahead(other, other._g_fwd):
 		return INF
 	return _swing_room(other, REACH)
 
@@ -674,6 +677,8 @@ func _street_turn_room(other: Vehicle) -> float:
 
 ## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
+	if trailer and StreetPriority.on_span_exit(ramp_site, leader.ramp_site, _g_front, _g_fwd):
+		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if (bend_site or (exit_site and exit_site == leader.exit_site)) and is_leaving_terminal():
 		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:

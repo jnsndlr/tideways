@@ -40,6 +40,7 @@ func run() -> void:
 				break
 		check(exits[i] == expected, "Only remove the overshoot")
 	check(corrected == 4, "Exercise all four uphill exits")
+	_box_truck_turn()
 	finish()
 
 
@@ -71,3 +72,27 @@ func _continue_turn(route: PackedVector3Array, fps: int) -> void:
 		check(farthest < 153. and copy.position.x < 97., "Clear the turn without backing up")
 	fresh.free()
 	live.free()
+
+
+## Combined seed 777 frame 5652. The box truck turns across the SUV's
+## bumper between frames 5661 and 5662. Hold before the next full step.
+func _box_truck_turn() -> void:
+	var car := VehicleFactory.from_parts(false, "suv_threerow", 0)
+	var truck := VehicleFactory.from_parts(true, "truck_box", 0)
+	car.position = Vector3(20.23475, 7.573975, -69.37819)
+	truck.position = Vector3(51.45622, 9.196469, -56.51893)
+	var forward := Vector3(-.033102, 0, .999452)
+	var heading := Vector3(-.954245, 0, -.299027)
+	var room := Vehicle.StreetPriority.rigid_turn_room(car, truck, forward, heading)
+	check(room >= 0. and room < 3.2, "Brake before a full step sweeps the bumper")
+	check(
+		is_inf(Vehicle.StreetPriority.rigid_turn_room(car, truck, forward, -forward)),
+		"Release once parallel"
+	)
+	truck.position += Vector3.RIGHT * 20.
+	check(
+		is_inf(Vehicle.StreetPriority.rigid_turn_room(car, truck, forward, heading)),
+		"Distant approach"
+	)
+	car.free()
+	truck.free()

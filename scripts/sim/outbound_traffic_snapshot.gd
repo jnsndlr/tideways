@@ -107,6 +107,7 @@ static func _valid(row: Variant, sim: Simulation, previous: int, moving: int, in
 				or site.trial_merge
 				or site.trial_queue_following
 				or site.trial_exit_bends
+				or site.trial_ramp_order
 			)
 		):
 			return false

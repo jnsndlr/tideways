@@ -10,6 +10,13 @@ var clear_wait := 0.0
 var walkers: Array[Passenger] = []  # walk-ons still crossing the destination pier
 
 
+## The Jumbo narrows before its end. Aim for the two inner through lanes
+## instead of driving to the wing turning point alongside the bow wall.
+static func bow_lane(hull: FerryClass, x: float) -> float:
+	var middle := hull.lanes >> 1
+	return clampf(x, hull.cols[middle - 1], hull.cols[middle])
+
+
 ## Preserve departure order except where a trailer has to swing inward
 ## beside an occupied through lane at the exit.
 func order_for_exit(hull: FerryClass, exit_sign: float) -> void:
