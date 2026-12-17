@@ -440,6 +440,9 @@ func _room_ahead() -> float:
 	var reach := room if room < INF else 60.0
 	var squared_range := reach * reach + 900.0
 	for o in road_traffic.nearby(_g_front, squared_range):
+		# A leader can already be facing back across the road on a shared hairpin.
+		if uphill_queue and _exit_guard and o._exit_guard and o != self:
+			room = minf(room, StreetPriority.follow_room(self, o, true))
 		if uphill_queue and entering_lot and not trailer and o.trailer and not o.path.is_empty():
 			room = minf(
 				room,

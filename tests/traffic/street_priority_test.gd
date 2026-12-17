@@ -15,6 +15,7 @@ func _initialize() -> void:
 func run() -> void:
 	seed(123)
 	_uphill_connector()
+	_uphill_following()
 	_check_shared_approach()
 	var gen := MapGenerator.new()
 	var region := gen.generate(123)
@@ -804,4 +805,75 @@ func _parking_clearance(town: MapData.Town, reverse: bool) -> void:
 		sweep.contacts == 0 and suv.path.is_empty(),
 		"SUV clears the rear between ticks and proceeds"
 	)
+	frame.free()
+
+
+## Seed 777, frames 787 and 804. Keep the sampled paths after rounding.
+func _uphill_following() -> void:
+	var frame := Node3D.new()
+	root.add_child(frame)
+	var traffic := RoadTraffic.new()
+	var town := MapData.Town.new()
+	town.key = "uphill"
+	town.trial_queue_following = true
+	town.trial_uphill_queue = true
+	var camper := VehicleFactory.from_parts(false, "van_camper", 0)
+	var tanker := VehicleFactory.from_parts(true, "truck_tank", 0)
+	var suv := VehicleFactory.from_parts(false, "suv_offroad", 0)
+	tanker.position = Vector3(-2063.856, 16.610, -1451.704)
+	tanker.rotation.y = .754
+	tanker.path = PackedVector3Array(
+		[
+			Vector3(-2063.309, 16.522, -1451.121),
+			Vector3(-2058.357, 15.670, -1446.411),
+			Vector3(-2054.016, 15.022, -1442.281)
+		]
+	)
+	camper.position = Vector3(-2065.782, 17.221, -1459.553)
+	camper.rotation.y = -1.339
+	camper.path = PackedVector3Array(
+		[
+			Vector3(-2066.063, 17.232, -1459.486),
+			Vector3(-2067.977, 17.211, -1457.601),
+			Vector3(-2065.460, 16.865, -1453.412)
+		]
+	)
+	camper.path.append_array(tanker.path)
+	camper.leader = tanker
+	for car: Vehicle in [tanker, camper]:
+		car.road_traffic = traffic
+		car.approach(town)
+		frame.add_child(car)
+	var start := camper.position
+	camper.advance_service(4. / 30.)
+	check(start.distance_to(camper.position) < 1., "Wait for the tanker on the shared bend")
+	frame.remove_child(camper)
+	camper.leader = null
+	tanker.free()
+
+	# The next bend splits into different exits. The SUV has no assigned leader.
+	camper.position = Vector3(-2052.430, 13.886, -1433.332)
+	camper.rotation.y = -1.527
+	camper.path = PackedVector3Array(
+		[Vector3(-2079, 16, -1432), Vector3(-2091, 17, -1431), Vector3(-2095, 17, -1431)]
+	)
+	suv.position = Vector3(-2050.269, 14.415, -1438.716)
+	suv.rotation.y = .810
+	suv.path = PackedVector3Array(
+		[
+			Vector3(-2045.816, 13.694, -1434.480),
+			Vector3(-2045, 14, -1434),
+			Vector3(-2042, 14, -1433)
+		]
+	)
+	suv.road_traffic = traffic
+	suv.approach(town)
+	frame.add_child(camper)
+	frame.add_child(suv)
+	start = suv.position
+	suv.advance_service(4. / 30.)
+	check(start.is_equal_approx(suv.position), "Wait while the camper tail crosses the other exit")
+	camper.free()
+	suv.advance_service(4. / 30.)
+	check(start.distance_to(suv.position) > 1., "Release the SUV after the camper clears")
 	frame.free()

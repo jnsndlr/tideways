@@ -414,17 +414,36 @@ static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
 
 ## A turn can hide the leading vehicle from straight-line following.
 ## Locate it on the same approach before the paths split at the booths.
-static func follow_room(car: Vehicle, other: Vehicle) -> float:
-	if car.trailer and not other.trailer and car.road_traffic.signals.has(car.road_site):
+static func follow_room(car: Vehicle, other: Vehicle, departing := false) -> float:
+	if departing and car.road_site != other.road_site:
+		return INF
+	if (
+		not departing
+		and car.trailer
+		and not other.trailer
+		and car.road_traffic.signals.has(car.road_site)
+	):
 		return _committed_merge(car, other)
 	if car.trailer or other.trailer or car.path.size() < 3 or other.path.size() < 3:
 		return INF
 	if car.position.distance_squared_to(other.position) > 24. * 24.:
 		return INF
-	if not car.plaza.street_center(other.global_position).is_finite():
+	if not departing and not car.plaza.street_center(other.global_position).is_finite():
 		return INF
-	if car.basis.z.normalized().dot(other.basis.z.normalized()) > .95:
+	var axis := other.basis.z.normalized()
+	var alignment := car.basis.z.normalized().dot(axis)
+	if alignment > .95:
 		return INF
+	# Different exits can split just after a common street. Leave room for the
+	# rear corner while the leading car turns back across the follower's path.
+	if departing and alignment < 0.:
+		var passed := other.position - car.path[0]
+		if (
+			passed.dot(axis) > 0.
+			and passed.length() < other.length + Vehicle.FOLLOW_GAP
+			and passed.cross(axis).length() < Vehicle.FOLLOW_WIDTH
+		):
+			return _path_room(car, other.position, other.length * .5)
 	var from := car.position
 	var distance := 0.
 	for point in car.path:
