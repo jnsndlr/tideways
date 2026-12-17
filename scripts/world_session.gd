@@ -806,6 +806,8 @@ func _dress_terminal(terminal: Terminal, frames: BuildFrameBudget = null) -> voi
 		var extension := HoldingLaneView.new()
 		terminal.add_child(extension)
 		extension.setup(terminal)
+	if terminal.town.trial_signal:
+		terminal.add_child(preload("res://scripts/world/entrance_signal_view.gd").new(terminal))
 	terminal.slip_built.connect(_on_slip_built.bind(terminal))
 	_watch_dredging(terminal)
 
