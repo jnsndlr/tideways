@@ -74,7 +74,6 @@ var trailer_model := ""
 ## queue): while that is on the move it holds back behind its tail.
 var leader: Vehicle
 var _timed_turn := false
-var _timed_freight := false
 var _gate_yield := false
 var _hitch := Vector3.ZERO  # the fifth wheel, in the tractor's frame (model units)
 var _trailer_axle := Vector3.ZERO  # the trailer's axle centre, in the parent's space
@@ -210,7 +209,6 @@ func _ready() -> void:
 
 ## The road owner differs from the ticket destination for turned-away traffic.
 func approach(site: MapData.Town, inbound := false) -> void:
-	_timed_freight = inbound and trailer != null and site.freight_origin.is_finite()
 	_timed_turn = (
 		inbound and ((site.trial_trim_approach and site.plaza != null) or site.trial_trim_fold)
 	)
@@ -235,7 +233,6 @@ func drive(points: PackedVector3Array, on_arrive := Callable(), start_delay := 0
 	bend_site = null
 	trial_merge = false
 	_timed_turn = false
-	_timed_freight = false
 	exit_site = null
 	plaza = null
 	road_site = ""
@@ -905,7 +902,7 @@ func advance_service(delta: float) -> void:
 		delta /= Units.REAL_TIME_SCALE * Units.SPEED_UP
 	if delay > 0.0:
 		delay -= delta
-		if delay >= 0. or not (_timed_turn or (_timed_freight and pending_entry)):
+		if delay >= 0. or not _timed_turn:
 			return
 		delta = -delay
 		delay = 0.

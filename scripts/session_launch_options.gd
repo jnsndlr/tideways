@@ -85,10 +85,13 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				town.id == 3
 				and town.name == "Bramble Bay"
 				and town.street_plan
-				and town.street_plan.nodes.size() > 24
+				and town.street_plan.nodes.size() > 43
 				and town.street_plan.nodes[24].distance_to(MapData.BRAMBLE_FORK) < .1
 			):
-				town.freight_origin = MapData.BRAMBLE_FORK
+				for edge in town.street_plan.edges:
+					if edge.a == 24 and edge.b == 43 and RoadGeometry.length_of(edge.pts) >= 45.:
+						town.freight_feed = edge.pts
+						break
 	if values.has("local-exits"):
 		for town in map.dock_towns():
 			town.trial_local_exits = true

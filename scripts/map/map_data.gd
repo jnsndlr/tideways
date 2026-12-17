@@ -121,7 +121,7 @@ class Town:
 	var trial_trim_fold := false
 	var trial_ticket_curve := false
 	var trial_store_access := false
-	var freight_origin := Vector3.INF
+	var freight_feed := PackedVector3Array()
 	var exit_connector: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre
 	var road_main_b := PackedVector3Array()  # town centre → inland end

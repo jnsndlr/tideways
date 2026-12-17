@@ -252,3 +252,21 @@ static func _simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array
 		if keep[i]:
 			out.append(pts[i])
 	return out
+
+
+## Start one articulated rig length upstream so the trailer begins on the
+## cross street. Keep the selected approach and its lane after the junction.
+static func freight_approach(
+	feed: PackedVector3Array, path: PackedVector3Array
+) -> PackedVector3Array:
+	if feed.is_empty() or path.size() < 2 or path[0].distance_to(feed[0]) >= 3.:
+		return path
+	var points := PackedVector3Array()
+	for distance in [20., 12., 6.]:
+		points.append(RoadGeometry.point_along(feed, false, distance))
+	points.append(feed[0])
+	points.append(path[1])
+	var entry := StreetTurn.keep_right(points)
+	entry.resize(entry.size() - 1)
+	entry.append_array(path.slice(1))
+	return entry
