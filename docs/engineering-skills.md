@@ -76,3 +76,15 @@ On 426b75e3, Claude Code 2.1.345 bundled with Claude Desktop listed all five pro
 ```
 
 Discovery does not establish automatic model selection. That remains unverified in both clients, as do full motion, lifecycle and device exercises.
+
+## Second paired exercise
+
+Two independent reviewers received the same three cases. One read the motion, lifecycle and performance instructions from fd590843. The other received only the cases. Both reviewed the image locally. No client was configured to load these automatically.
+
+| Input | Outcome |
+| --- | --- |
+| Bramble Bay f134a5bb, rendered frames 13–18 of the approach clip at 30 FPS | Both withheld clearance when the SUV disappeared. The guided review requested the car’s reappearance. An actor trace subsequently confirmed its route ended at the junction. |
+| Synthetic 60 Hz release comparison, 120 frames each. CPU/GPU 12/15 ms versus 9/13 ms. A presented every frame in 16.7 ms. B hid distant boats and presented eight frames in 33.3 ms. | Both caught the workload mismatch and missed refreshes. The guided review additionally quantified p95 and p99. |
+| Synthetic worker awaiting a deferred scene acknowledgement while the main thread joins it. Normal load and later menu return passed. Quit during loading hit a ten-second watchdog with exit zero. | Both identified the deadlock and rejected the exit code as proof. The guided review specified the interruption window and retry check. |
+
+Each reviewer used one tool call. The guided call also read the three instructions. Neither missed a seeded problem or claimed a collision from the stills. There was no clean control in this second exercise. This measures reasoning on supplied evidence. It does not certify game behavior, actual hardware performance or automatic routing. Use explicit invocation for the pilot. The historical image is local only. To repeat the reasoning check without it, substitute six consecutive frames where an oncoming road user disappears before clearance can be observed.
