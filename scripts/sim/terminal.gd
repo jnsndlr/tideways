@@ -636,11 +636,6 @@ func queue_position(v: float, ahead: int, car: Vehicle, stop_line := 0.0) -> Vec
 	return _local(Apron.parking_center(v, ahead), u - car.center_offset - stop_line)
 
 
-func _park_in_queue(car: Vehicle, lane: Lane, ahead: int) -> void:
-	var spot := queue_position(lane.parking_v, ahead, car, lane.stop_line)
-	car.park_in_lane(spot, atan2(town.dock_dir.x, town.dock_dir.z))
-
-
 ## The vehicle a lane's waiting record stands for.
 static func _car(waiting: Lane.WaitingVehicle) -> Vehicle:
 	return instance_from_id(waiting.vehicle_id) as Vehicle
@@ -653,7 +648,7 @@ func _close_up(lane: Lane, departed: Vehicle = null) -> void:
 	Apron.advance_line(self, lane, departed)
 	for waiting in lane.queue:
 		var c := _car(waiting)
-		_park_in_queue(c, lane, k)
+		Apron.park(self, c, lane, k)
 		c.leader = ahead
 		ahead = c
 		k += c.slots
@@ -760,6 +755,8 @@ func _spawn_car(source := sim.rng, minute := sim.abs_minutes()) -> void:
 func depart_for_lot(car: Vehicle, lane: Lane, path: PackedVector3Array) -> void:
 	if lane == extra_lane:
 		_queue_changed()
+	if Apron.needs_entry_space(self, lane) and lane.stop_line > Apron.head_margin(self, lane):
+		_close_up(lane)
 	admissions.start_arrival(town, car, path, arrive_at_lot.bind(lane))
 
 
@@ -788,7 +785,7 @@ func arrive_at_lot(car: Vehicle, lane: Lane, changing_lanes := false) -> void:
 	if lane.queued_slots() >= slots_per_lane and lane.stop_line > 0.0:
 		_close_up(lane)
 	else:
-		_park_in_queue(car, lane, ahead)
+		Apron.park(self, car, lane, ahead)
 	_queue_changed()
 
 

@@ -78,6 +78,11 @@ static func queue_center(term: Terminal, ahead: int, slots: int, stop: float) ->
 	return Layout.LANE_HEAD - (ahead + (slots - 1) * 0.5) * queue_pitch(term, stop)
 
 
+static func park(term: Terminal, car: Vehicle, lane: TerminalLane, ahead: int) -> void:
+	var spot := term.queue_position(lane.parking_v, ahead, car, lane.stop_line)
+	car.park_in_lane(spot, atan2(term.town.dock_dir.x, term.town.dock_dir.z))
+
+
 static func start_line(term: Terminal, lane: TerminalLane, prefill := false) -> void:
 	lane.stop_line = head_margin(term, lane) if prefill else stop_line(term, lane)
 	lane.parking_v = queue_lateral(term, lane.v)
@@ -92,9 +97,20 @@ static func advance_line(term: Terminal, lane: TerminalLane, departed: Vehicle) 
 	lane.stop_line = minf(stop_line(term, lane), room)
 
 
+## When the last slots are reserved, clear the back of the lane before
+## the turn. Waiting for the parking callback leaves the last car in its path.
+static func needs_entry_space(term: Terminal, lane: TerminalLane) -> bool:
+	return (
+		term.town != null
+		and term.town.trial_paired_readers
+		and lane.enroute > 0
+		and lane.queued_slots() + lane.enroute >= term.slots_per_lane
+	)
+
+
 static func stop_line(term: Terminal, lane: TerminalLane) -> float:
 	var margin := head_margin(term, lane)
-	if lane.queued_slots() >= term.slots_per_lane:
+	if lane.queued_slots() >= term.slots_per_lane or needs_entry_space(term, lane):
 		return margin
 	for group in term.lanes.values():
 		for outer: TerminalLane in group:

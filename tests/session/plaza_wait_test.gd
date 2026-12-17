@@ -88,6 +88,7 @@ func _run() -> void:
 	_competing_arrivals()
 	_check_waiting_save()
 	_paired = true
+	_check_last_reservation()
 	_check_stages()
 	_check_waiting_save()
 	finish()
@@ -455,3 +456,41 @@ func _finish_wait(port: Terminal) -> void:
 		lane.approaching.has(box.get_instance_id()) and lane.enroute == box.slots,
 		"Reserve the next opening once"
 	)
+
+
+## Continue between reserving the final two spaces and reaching the reader.
+func _check_last_reservation() -> void:
+	var sim := _network()
+	_empty_queues(sim)
+	var port: Terminal = sim.terminals[0]
+	var dest := port.lane_keys()[0]
+	var lane: TerminalLane = port.lanes[dest][0]
+	lane.stop_line = TerminalLane.MAX_STOP_LINE
+	for i in 5:
+		var car := _enqueue(port, 0)
+		car.position = port.queue_position(lane.v, i, car, lane.stop_line)
+	var box := VehicleFactory.from_parts(true, "truck_box", 0)
+	box.dest = dest
+	box.road_traffic = sim.road_traffic
+	sim.traffic.add_child(box)
+	var path := PackedVector3Array()
+	for u in [-135., -95., -83., -73.]:
+		path.append(port.lot_point(lane.v, u))
+	lane.reserve_arrival(box.get_instance_id(), box.slots, false)
+	port.depart_for_lot(box, lane, path)
+	check(lane.stop_line < TerminalLane.MAX_STOP_LINE, "Queue advances before truck arrives")
+	var saved := _save(sim)
+	var copy := CompanySnapshot.restore(saved, _network, VehicleFactory.from_parts)
+	check(copy != null, "Continue with the last spaces reserved")
+	if copy:
+		var restored: TerminalLane = copy.terminals[0].lanes[dest][0]
+		check(restored.queued_slots() == 5 and restored.enroute == 2, "Count reservation once")
+		for world: Simulation in [sim, copy]:
+			for tick in 240:
+				for car: Vehicle in world.traffic.get_children():
+					if not car.path.is_empty():
+						car.advance_service(1. / 30.)
+		check(restored.queued_slots() == 7 and restored.enroute == 0, "Truck joins once")
+		check(_save(sim) == _save(copy), "Same parked company after Continue")
+		copy.free()
+	sim.free()
