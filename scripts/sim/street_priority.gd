@@ -823,6 +823,19 @@ static func approaching_shared_bend(
 	)
 
 
+## A tractor leaving the span must wait for the full width of a turning leader.
+static func on_span_exit(
+	site: MapData.Town, other: MapData.Town, front: Vector3, heading: Vector3
+) -> bool:
+	if not site or other != site:
+		return false
+	var along := (front - site.shore).dot(site.dock_dir)
+	return (
+		absf(along - Layout.RAMP_HINGE_U) <= 2. * Vehicle.TURN_RADIUS
+		and heading.dot(site.dock_dir) < -.95
+	)
+
+
 ## The lanes converge at the transfer span. Keep the dispatch gap along
 ## the slip axis even while the next driver is still pointing diagonally.
 static func ramp_room(site: MapData.Town, front: Vector3, tail: Vector3) -> float:

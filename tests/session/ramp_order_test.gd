@@ -30,6 +30,17 @@ func run() -> void:
 	check(
 		is_inf(Vehicle.StreetPriority.ramp_room(site, Vector3.ZERO, rear)), "Release after the ramp"
 	)
+	var jumbo := FerryClass.new(5, true)
+	for side: float in [-1., 1.]:
+		var inner := side * absf(jumbo.cols[5])
+		check(FerryUnloading.bow_lane(jumbo, side * 9.) == inner, "Merge inside bow rail")
+		check(FerryUnloading.bow_lane(jumbo, inner) == inner, "Keep inner lane")
+	var hinge := site.dock_dir * Layout.RAMP_HINGE_U
+	check(Vehicle.StreetPriority.on_span_exit(site, site, hinge, -site.dock_dir), "Guard exit")
+	check(not Vehicle.StreetPriority.on_span_exit(site, site, hinge, site.dock_dir), "Inbound")
+	check(
+		not Vehicle.StreetPriority.on_span_exit(site, site, front, -site.dock_dir), "Beyond hinge"
+	)
 	for fps in [30, 60]:
 		for reverse in [true, false]:
 			replay(fps, reverse)

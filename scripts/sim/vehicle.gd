@@ -677,6 +677,8 @@ func _street_turn_room(other: Vehicle) -> float:
 
 ## Even a short leader can swing across its follower on a sharp exit bend.
 func _following_wide_turn() -> bool:
+	if trailer and StreetPriority.on_span_exit(ramp_site, leader.ramp_site, _g_front, _g_fwd):
+		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if (bend_site or (exit_site and exit_site == leader.exit_site)) and is_leaving_terminal():
 		return _g_fwd.dot(leader._g_fwd) < SAME_WAY
 	if trial_merge and not is_leaving_terminal() and leader.length > TURN_RADIUS:
