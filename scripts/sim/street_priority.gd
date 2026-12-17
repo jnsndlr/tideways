@@ -613,7 +613,10 @@ static func rigid_turn_room(
 	var facing := forward.dot(heading)
 	var offset := truck.position - car.position
 	var ahead := offset.dot(forward)
-	if facing <= -.97 or facing >= .5 or ahead <= 0. or offset.length_squared() >= 30. * 30.:
+	# Include the distance to the approaching bumper before the two centres
+	# enter the bend. One more full tick can put a stopped SUV in its sweep.
+	var reach := 30. + truck.length * .5
+	if facing <= -.97 or facing >= .5 or ahead <= 0. or offset.length_squared() >= reach * reach:
 		return INF
 	# Add 15% of body length for overhang as the truck pivots.
 	return maxf(0., ahead - truck.length * .65 - car.length * .5 - Vehicle.FOLLOW_GAP)
