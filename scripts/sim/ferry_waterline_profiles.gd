@@ -88,8 +88,12 @@ const MEASUREMENTS := {
 }
 
 
-static func profile(size: int, half_length: float) -> PackedFloat32Array:
+static func profile(size: int, half_length: float, wide_jumbo := false) -> PackedFloat32Array:
 	var row := PackedFloat32Array(MEASUREMENTS[size])
+	# Only the first two stations at each end change on the wider bow.
+	if wide_jumbo and size == 5:
+		row[1] = 0.21332073
+		row[2] = 7.377762
 	var half := row[0] * FerryHullDimensions.MID_SCALE
 	var result := PackedFloat32Array([half_length - half, 2.0 * half])
 	for i in HullWaterline.STATIONS:

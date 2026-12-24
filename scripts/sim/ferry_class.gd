@@ -151,6 +151,7 @@ var evergreen := false  # the mid-poly Evergreen State (size 3)
 var guemes := false  # the mid-poly M/V Guemes (size 1)
 var hiyu := false  # the mid-poly M/V Hiyu (size 2)
 var issaquah := false  # the mid-poly Issaquah class (size 4)
+var wide_jumbo := false  # opt-in authored bow and ramp clearance pilot
 var jumbo := false  # the mid-poly Jumbo Mk II class (size 5)
 var ribs: Array = []  # her rescue boats ([model-metre origin, yaw], see MID_RIBS)
 # Slots no car may take (index row * lanes + lane): the Guemes' engine room box.
@@ -263,7 +264,7 @@ static func sizes_by_demand(demand: Array[float]) -> Array[int]:
 	return out
 
 
-func _init(s: int, authored: bool) -> void:
+func _init(s: int, authored: bool, wide_bow := false) -> void:
 	size = s
 	var t: Array = TABLE[s]
 	lanes = t[0]
@@ -284,6 +285,7 @@ func _init(s: int, authored: bool) -> void:
 	evergreen = s == 3 and authored_hull
 	issaquah = s == 4 and authored_hull
 	jumbo = s == 5 and authored_hull
+	wide_jumbo = jumbo and wide_bow
 	if jumbo:
 		lanes = 12
 		rows = 25
@@ -439,7 +441,7 @@ func waterline() -> PackedFloat32Array:
 	if _waterline.is_empty():
 		var n := HullWaterline.STATIONS
 		if guemes or hiyu or evergreen or issaquah or jumbo:
-			_waterline = FerryWaterlineProfiles.profile(size, half_length)
+			_waterline = FerryWaterlineProfiles.profile(size, half_length, wide_jumbo)
 		else:
 			_waterline = PackedFloat32Array([0.0, 2.0 * half_length])
 			for i in n:
@@ -760,6 +762,9 @@ func _lay_out_jumbo() -> void:
 	_two_level_lanes(10.3, 13.3, 5.65, [-5.1, -1.7, 1.7, 5.1])
 	ramp_top = Vector2(10.85, 38.5) * k
 	ramp_foot = Vector2(6.35, 59.0) * k
+	if wide_jumbo:
+		ramp_top.x = 14.3
+		ramp_foot = Vector2(11.05, 55.5 * k)
 	wing_out_z = 32.2 * k
 	wing_via = PackedVector2Array(
 		[Vector2(9.0, 35.6) * k, Vector2(5.4, 42.0) * k, Vector2(4.2, 50.0) * k]

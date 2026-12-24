@@ -50,3 +50,24 @@ func _fits(slot: int, length_in_slots: int, from_a: bool) -> bool:
 		if occupants[cell] != 0 or layout.blocked.has(cell):
 			return false
 	return true
+
+
+## Ferry-local waypoints between a tween lane and the apron at either end.
+## The wide Jumbo’s inner rail curves out by the rescue-boat bay, then back in.
+func ramp_path(x: float, end: float, down: bool) -> PackedVector3Array:
+	var top := layout.ramp_top
+	var foot := layout.ramp_foot
+	var stations := PackedVector2Array([top])
+	if layout.wide_jumbo:
+		stations.append_array([Vector2(14.6, 62.0), Vector2(13.9, 68.0), Vector2(12.4, 74.0)])
+	stations.append(foot)
+	var points := PackedVector3Array([Vector3(x, layout.upper_y, end * (top.y - 5.0))])
+	for station in stations:
+		var t := inverse_lerp(top.y, foot.y, station.y)
+		var y := lerpf(layout.upper_y, Layout.DECK_Y, t)
+		points.append(Vector3(signf(x) * station.x, y, end * station.y))
+	if not layout.wide_jumbo:
+		points.append(Vector3(signf(x) * foot.x, Layout.DECK_Y, end * (foot.y + 2.5)))
+	if not down:
+		points.reverse()
+	return points

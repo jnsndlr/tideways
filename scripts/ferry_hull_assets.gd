@@ -16,4 +16,4 @@ static func select(models: ModelSelection) -> FerryHullCatalog:
 	for size in range(1, BY_SIZE.size()):
 		if models.uses_asset("ferry", BY_SIZE[size]):
 			mask |= 1 << (size - 1)
-	return FerryHullCatalog.new(mask)
+	return FerryHullCatalog.new(mask, models.enabled("jumbo-clearance"))
