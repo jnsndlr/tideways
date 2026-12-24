@@ -88,8 +88,10 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				and town.street_plan.nodes.size() > 43
 				and town.street_plan.nodes[24].distance_to(MapData.BRAMBLE_FORK) < .1
 			):
-				for edge in town.street_plan.edges:
+				for i in town.street_plan.edges.size():
+					var edge := town.street_plan.edges[i]
 					if edge.a == 24 and edge.b == 43 and RoadGeometry.length_of(edge.pts) >= 45.:
+						town.street_fork = MapData.Town.Fork.new(town.street_plan, edge.a, i)
 						town.freight_feed = edge.pts
 						break
 	if values.has("local-exits"):

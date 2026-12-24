@@ -87,6 +87,7 @@ func _occupied_entry() -> void:
 
 
 func _run() -> void:
+	_fork_departure()
 	_fork_turn(false)
 	_fork_turn(true)
 	_occupied_entry()
@@ -178,7 +179,7 @@ func _run() -> void:
 
 func _fork_network() -> Simulation:
 	var region := TinyRegion.build()
-	region.map.towns[0].freight_feed = PackedVector3Array([Vector3.ZERO, Vector3.FORWARD * 80.])
+	region.map.towns[0].freight_feed = PackedVector3Array([Vector3.ZERO, Vector3.FORWARD * 64.])
 	return region.start(root)
 
 
@@ -224,7 +225,7 @@ func _fork_turn(occupied: bool) -> void:
 		(
 			rig.visible
 			and not rig.pending_entry
-			and is_equal_approx(rig.position.z, -20. + (rig.speed * .1 if occupied else 0.))
+			and is_equal_approx(rig.position.z, -32. + (rig.speed * .1 if occupied else 0.))
 		),
 		"Enter on the paved arm"
 	)
@@ -251,3 +252,30 @@ func _fork_turn(occupied: bool) -> void:
 		check(_save(fresh) == _save(live), "Resume the same truck on the same route")
 		fresh.free()
 	live.free()
+
+
+func _fork_departure() -> void:
+	var town := MapData.Town.new()
+	town.road_main_a = PackedVector3Array([Vector3.LEFT * 80., Vector3.LEFT * 60.])
+	town.road_main_b = PackedVector3Array([Vector3.LEFT * 60., Vector3.ZERO])
+	var exits: Array[PackedVector3Array] = []
+	var arrivals: Array[PackedVector3Array] = []
+	var drives := Terminal.Drives.new()
+	drives.rebuild(town, arrivals, exits)
+	var original := exits[0]
+	check(original[-1].length() < 3., "Control road ends at the fork")
+	town.freight_feed = PackedVector3Array([Vector3.ZERO, Vector3.BACK * 80.])
+	drives.rebuild(town, arrivals, exits)
+	check(
+		exits[0][-1].distance_to(town.freight_feed[-1]) < 3.,
+		"Keep the outbound vehicle through the entire pass"
+	)
+	var junction := exits[0][1]
+	check(junction.x < -3. and junction.z > 3., "Right turn hugs both lanes")
+	var delivery := Terminal.Drives.freight_approach(
+		town.freight_feed, PackedVector3Array([Vector3.ZERO, Vector3.LEFT * 60.])
+	)
+	check(is_equal_approx(delivery[0].z, 48.), "Leave trailer room at the far end")
+	town.freight_feed[0] = Vector3.RIGHT * 20.
+	drives.rebuild(town, arrivals, exits)
+	check(exits[0] == original, "Do not extend an unrelated route")

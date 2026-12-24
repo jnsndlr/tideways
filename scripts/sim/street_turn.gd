@@ -2,6 +2,7 @@ extends RefCounted
 ## A sharp turn at the square can make the right lane cross itself.
 ## Splice out only a short loop at street level, keeping both endpoints.
 
+const LANE_OFFSET := MapData.Town.Fork.LANE_OFFSET
 const MAX_LOOP := 30.0
 const HEIGHT_TOLERANCE := 1.0
 
@@ -15,7 +16,7 @@ static func keep_right(pts: PackedVector3Array) -> PackedVector3Array:
 		d.y = 0.0
 		if d.length_squared() > 0.0001:
 			last_dir = d.normalized()
-		out.append(pts[i] + last_dir.cross(Vector3.UP) * 2.4)
+		out.append(pts[i] + last_dir.cross(Vector3.UP) * LANE_OFFSET)
 	return out
 
 

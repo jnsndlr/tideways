@@ -4,9 +4,25 @@ extends RefCounted
 const CLEARANCE := .16
 const CELL := 6.0
 var cells: Dictionary[Vector2i,Array] = {}
+var _owners := {}
 
 
-func add(vertices: PackedVector3Array, first := 0) -> void:
+## A changed junction replaces its old triangles without disturbing other
+## roads in the same cell. Fixed geometry needs no owner or extra index.
+func replace(owner: int, vertices: PackedVector3Array) -> void:
+	if _owners.has(owner):
+		for key: Vector2i in _owners[owner]:
+			var bucket: Array = cells[key]
+			for i in range(bucket.size() - 1, -1, -1):
+				if bucket[i].size() == 4 and bucket[i][3] == owner:
+					bucket.remove_at(i)
+			if bucket.is_empty():
+				cells.erase(key)
+	_owners[owner] = {}
+	add(vertices, 0, owner)
+
+
+func add(vertices: PackedVector3Array, first := 0, owner := 0) -> void:
 	for i in range(first, vertices.size(), 3):
 		var a := vertices[i]
 		var b := vertices[i + 1]
@@ -17,6 +33,8 @@ func add(vertices: PackedVector3Array, first := 0) -> void:
 		if absf(det) < .0001:
 			continue
 		var tri := [a, Vector3(v.z / det, -v.x / det, u.y), Vector3(-u.z / det, u.x / det, v.y)]
+		if owner:
+			tri.append(owner)
 		var lo := a.min(b).min(c) / CELL
 		var hi := a.max(b).max(c) / CELL
 		for x in range(floori(lo.x), floori(hi.x) + 1):
@@ -25,6 +43,8 @@ func add(vertices: PackedVector3Array, first := 0) -> void:
 				if not cells.has(k):
 					cells[k] = []
 				cells[k].append(tri)
+				if owner:
+					_owners[owner][k] = true
 
 
 func height(p: Vector3) -> float:

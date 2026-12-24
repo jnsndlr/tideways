@@ -177,3 +177,83 @@ static func landing(lot: MapData.TownLot, mesh: MeshBuilder, ground: RefCounted)
 		Vector3.UP
 	)
 	ground.surface.add(mesh.verts, first)
+
+
+static func needs_lots(map: MapData, store_grades: bool) -> bool:
+	return store_grades or map.towns.any(func(t): return t.street_fork != null)
+
+
+static func open_aisle(town: MapData.Town, lot: MapData.TownLot, store_grades: bool) -> bool:
+	return fork_drive(town, lot) or (store_grades and accepts(lot))
+
+
+static func fork_drive(town: MapData.Town, lot: MapData.TownLot) -> bool:
+	return (
+		town.street_fork != null
+		and lot.street == town.street_fork.feed_edge
+		and lot.model == "tideline_builders_supply"
+		and lot.completed
+		and lot.store_drive.size() >= 3
+		and (lot.store_drive[-3] - lot.pos).dot(Vector3(cos(lot.yaw), 0, -sin(lot.yaw))) > 0
+	)
+
+
+## Extend the outside of the right-hand aisle for the wide pickup tyres. Join
+## the verge to the same edge before building skirts, normals and road contacts.
+static func drive_verge(lot: MapData.TownLot, surface: RefCounted, root: Node3D) -> Callable:
+	var xf := Transform3D(Basis(Vector3.UP, lot.yaw), Vector3(lot.pos.x, lot.lot_y, lot.pos.z))
+	var inv := xf.affine_inverse()
+	var at: Vector3 = TownFootprints.PARKING[lot.model]
+	var half_width := (
+		BigBoxes.LANE + BigBoxes.PITCH * int(BigBoxes.PARKING["parking_medium"][0]) / 2.
+	)
+	var lip: float = TownFootprints.STORES[lot.model].end.y
+	var back := 2. * at.z - lip
+	var edge := at.x + half_width
+	var left := at.x - half_width
+	var right := edge + 1.
+	var shoulder := MeshBuilder.new()
+	shoulder.xform = xf
+	var a := Vector3(right, DECK, back)
+	var b := Vector3(right, DECK, lip)
+	var low := Vector3.DOWN * RoadMesh.SKIRT
+	shoulder.quad(
+		a,
+		b,
+		Vector3(edge, DECK, lip),
+		Vector3(edge, DECK, back),
+		RoadMesh.ASPHALT_COLOR,
+		Vector3.UP
+	)
+	shoulder.quad(a, b, b + low, a + low, Models.KIT_FOUNDATION, Vector3.RIGHT)
+	var join := MeshInstance3D.new()
+	join.name = "DriveShoulder"
+	join.mesh = shoulder.commit()
+	root.add_child(join)
+	surface.add(
+		(
+			xf
+			* PackedVector3Array(
+				[
+					Vector3(left, DECK, lip),
+					b,
+					a,
+					a,
+					Vector3(left, DECK, back),
+					Vector3(left, DECK, lip)
+				]
+			)
+		)
+	)
+	return func(row: Array[Vector3]) -> void:
+		var verge: Vector3 = inv * row[3]
+		var outside := maxf(left - verge.x, verge.x - right)
+		var weight := 1. - smoothstep(2., 14., outside)
+		if weight <= 0.:
+			return
+		for k in row.size():
+			var p: Vector3 = inv * row[k]
+			if k == 3:
+				p.z = lerpf(p.z, lip, 1. - smoothstep(2., 6., outside))
+			p.y = lerpf(p.y, DECK, weight)
+			row[k] = xf * p

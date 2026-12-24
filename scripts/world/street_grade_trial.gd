@@ -9,6 +9,9 @@ var junction: Vector2i
 var centre: Vector3
 var matched := false
 var pad_diagonals: Dictionary[int,bool] = {}
+var fork: MapData.Town.Fork
+var _mouths := {}
+var _active := {}
 var _registered := {}
 var _opened: Dictionary[Vector2i, int] = {}
 
@@ -47,24 +50,46 @@ func street_plan(town: MapData.Town, source: StreetPlan) -> StreetPlan:
 	if junction.y >= source.nodes.size() or source.nodes[junction.y].distance_to(centre) > .1:
 		return source
 	matched = true
+	fork = town.street_fork
 	var plan := StreetPlan.new()
 	plan.node_zone = source.node_zone
 	plan.nodes = source.nodes
 	plan.edges = source.edges.duplicate()
 	for i in plan.edges.size():
 		var edge := plan.edges[i]
-		if junction.y not in [edge.a, edge.b]:
+		var lower := -1
+		if fork:
+			for end_id: int in [edge.a, edge.b]:
+				if end_id in fork.approaches:
+					lower = end_id
+		if junction.y not in [edge.a, edge.b] and lower < 0:
 			continue
 		var line: PackedVector3Array = edge.pts.duplicate()
 		var end := line[0] if edge.a == junction.y else line[-1]
+		if lower >= 0 and junction.y not in [edge.a, edge.b]:
+			end = source.nodes[lower]
 		for k in range(1, line.size() - 1):
 			var distance := Vector2(line[k].x - end.x, line[k].z - end.z).length()
 			# Climbing arms need to recover their height sooner to clear pinned yards.
 			var start := level_radius * .75 if line[k].y > end.y else level_radius
-			line[k].y = lerpf(end.y, line[k].y, smoothstep(start, blend_radius, distance))
+			if lower >= 0 and junction.y not in [edge.a, edge.b]:
+				line[k].y = lerpf(
+					end.y, line[k].y, smoothstep(fork.GRADE_BLEND, fork.GRADE_BLEND * 2., distance)
+				)
+			else:
+				line[k].y = lerpf(end.y, line[k].y, smoothstep(start, blend_radius, distance))
+		if lower >= 0 and junction.y in [edge.a, edge.b]:
+			# Ease the grade at the lower end of the same hill as well.
+			for k in range(1, line.size() - 1):
+				var run := line[k].distance_to(source.nodes[lower])
+				line[k].y = lerpf(source.nodes[lower].y, line[k].y, smoothstep(0., 10., run))
 		plan.edges[i] = edge.duplicate()
 		plan.edges[i].pts = line
 		plan.edges[i].graded_verge = true
+		if fork and i == fork.feed_edge:
+			# Room for the inside rear wheels as freight turns off the cross street.
+			plan.edges[i].fork_width = -fork.FREIGHT_SHOULDER
+			plan.edges[i].fork_end = false
 		if junction == Vector2i(6, 17):
 			# Signed widths follow the direction of each street away from the fork.
 			# The unopened arm needs room for the rear of an arriving flatbed.
@@ -73,6 +98,79 @@ func street_plan(town: MapData.Town, source: StreetPlan) -> StreetPlan:
 				plan.edges[i].fork_width = widths[i]
 				plan.edges[i].fork_end = edge.b == junction.y
 	return plan
+
+
+func is_fork(key: Vector2i) -> bool:
+	return fork != null and key.x == junction.x and (key == junction or key.y in fork.neighbours)
+
+
+func capture(key: Vector2i, mouths: RefCounted) -> void:
+	_mouths[key] = mouths
+
+
+## StreetView calls this only when development changes. Keep the original
+## strip ends so lot frontage and the road on either side do not move.
+func refresh(key: Vector2i, entry: Array, stages: PackedInt32Array) -> void:
+	if not _mouths.has(key):
+		return
+	var active := MapData.Town.Fork.open_arms(entry[1], stages)
+	entry[0].set_instance_shader_parameter("hidden_arms", 0)
+	var profile := PackedInt32Array()
+	for index: int in entry[1]:
+		profile.append(
+			(
+				stages[index]
+				if stages[index] < 0
+				else int(stages[index] == TownStreetSurface.Stage.PAVED)
+			)
+		)
+	if _active.get(key) == profile or active.is_empty():
+		return
+	_active[key] = profile
+	var mouths: RefCounted = _mouths[key]
+	var node: MeshInstance3D = entry[0]
+	var points := PackedVector3Array()
+	var directions := PackedVector3Array()
+	var styles: Array[int] = []
+	var widths := PackedFloat32Array()
+	for i in active:
+		points.append(mouths.points[i])
+		directions.append(mouths.tangents[i])
+		var paved := stages[entry[1][i]] == TownStreetSurface.Stage.PAVED
+		styles.append(mouths.styles[i] if paved else RoadMesh.Style.DASHED)
+		widths.append(mouths.shoulder_widths[i])
+	var mb := MeshBuilder.new()
+	var pair := Vector2i(-1, -1)
+	if key.y in fork.approaches:
+		pair = fork.freight_corner(entry[1], active, directions, stages)
+	if active.size() == 1:
+		RoadMesh.strip(
+			mb,
+			PackedVector3Array([points[0], mouths.centre]),
+			RoadMesh.ASPHALT_COLOR,
+			RoadMesh.Style.NONE,
+			func(_s: float) -> float: return 0.
+		)
+	else:
+		RoadMesh.junction(
+			mb,
+			mouths.centre,
+			points,
+			directions,
+			styles,
+			RoadMesh.ASPHALT_COLOR,
+			-1,
+			null,
+			RoadMesh.SKIRT,
+			true,
+			false,
+			true,
+			pair,
+			widths,
+			true
+		)
+	node.mesh = mb.commit(node.mesh.surface_get_material(0))
+	_registered.erase(node.get_instance_id())
 
 
 func prepare(
@@ -93,6 +191,23 @@ func prepare(
 		var node: Node3D = streets.get(Vector2i(junction.x, index))
 		if node and node.visible:
 			added = _register(node.get_node("Road"), surface) or added
+	# The connecting street ends on a second junction. Keep fitting the
+	# trailer while the cab crosses that seam onto the next street.
+	if fork:
+		for key: Vector2i in _mouths:
+			if not joins.has(key) or not joins[key][0].visible:
+				continue
+			var edge_set: Array = joins[key]
+			added = _register(edge_set[0], surface) or added
+			for idx: int in edge_set[1]:
+				var arm: Node3D = streets.get(Vector2i(key.x, idx))
+				if arm and arm.visible:
+					added = _register(arm.get_node("Road"), surface) or added
+		return (
+			surface.cut_ground(terrain, caps, centre, maxf(blend_radius, fork.reach))
+			if added
+			else Rect2i()
+		)
 	return surface.cut_ground(terrain, caps, centre, blend_radius) if added else Rect2i()
 
 
@@ -101,7 +216,11 @@ func _register(road: MeshInstance3D, surface: Surface) -> bool:
 	var id := road.get_instance_id()
 	if _registered.has(id) or not road.mesh or not road.mesh.get_surface_count():
 		return false
-	surface.add(road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	var vertices: PackedVector3Array = road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if fork:
+		surface.replace(id, vertices)
+	else:
+		surface.add(vertices)
 	_registered[id] = true
 	return true
 

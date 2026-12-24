@@ -149,7 +149,19 @@ func _add_drive(b: PackedVector3Array) -> void:
 static func _outbound_path(site: MapData.Town, branch: PackedVector3Array) -> PackedVector3Array:
 	var path := site.road_main_a.duplicate()
 	path.append_array(branch)
-	var lane := StreetTurn.trim(StreetTurn.keep_right(_simplify(path, ROAD_TOLERANCE)))
+	# Continue past the fork on the same paved arm as arriving freight.
+	# Ending the trip here removed departing cars in the middle of a turn.
+	var feed := site.freight_feed
+	var through := (
+		not feed.is_empty() and not path.is_empty() and path[-1].distance_to(feed[0]) < .1
+	)
+	if through:
+		path.append_array(feed.slice(1))
+	var centre := _simplify(path, ROAD_TOLERANCE)
+	var lane := StreetTurn.keep_right(centre)
+	if through:
+		MapData.Town.Fork.align_turn(centre, lane, feed[0])
+	lane = StreetTurn.trim(lane)
 	if site.trial_exit_fold:
 		StreetTurn.trim_exit_spur(lane)
 	if site.trial_ticket_curve:
@@ -254,15 +266,19 @@ static func _simplify(pts: PackedVector3Array, tol: float) -> PackedVector3Array
 	return out
 
 
-## Start one articulated rig length upstream so the trailer begins on the
-## cross street. Keep the selected approach and its lane after the junction.
+## Bring freight from the far side of the cross street, leaving room for the
+## trailer behind the cab. Short feeds use the existing near approach.
 static func freight_approach(
 	feed: PackedVector3Array, path: PackedVector3Array
 ) -> PackedVector3Array:
 	if feed.is_empty() or path.size() < 2 or path[0].distance_to(feed[0]) >= 3.:
 		return path
 	var points := PackedVector3Array()
-	for distance in [20., 12., 6.]:
+	var start := RoadGeometry.length_of(feed) - 32.
+	while start > 36.:
+		points.append(RoadGeometry.point_along(feed, false, start))
+		start -= 6.
+	for distance in [32., 26., 20., 12., 6.]:
 		points.append(RoadGeometry.point_along(feed, false, distance))
 	points.append(feed[0])
 	points.append(path[1])

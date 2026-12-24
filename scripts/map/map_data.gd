@@ -67,6 +67,7 @@ class Island:
 ## builds it in place: `built` turns on when it opens. A town with no dock
 ## site (`has_dock` false) is just houses.
 class Town:
+	const Fork = preload("res://scripts/map/street_fork.gd")
 	const PURCHASED_SITE_LANES := 2
 
 	var key := ""  # "<island key>/<n>": n is its dock site (or 0)
@@ -121,6 +122,7 @@ class Town:
 	var trial_trim_fold := false
 	var trial_ticket_curve := false
 	var trial_store_access := false
+	var street_fork: Fork
 	var freight_feed := PackedVector3Array()
 	var exit_connector: RefCounted
 	var road_main_a := PackedVector3Array()  # lot entrance → town centre
