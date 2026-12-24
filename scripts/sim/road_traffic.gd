@@ -2,14 +2,35 @@ class_name RoadTraffic
 extends RefCounted
 ## Moving cars in one simulation. Index their cached tail positions, which are
 ## the same positions used by the bumper and trailer clearance checks.
+const Gate = preload("res://scripts/sim/entrance_signal.gd")
 const CELL_SIZE := 128.0
 const MIN_INDEXED_FLEET := 16
 
+var signals: Dictionary[String, Gate] = {}
 var fit_wheels: Callable
 var booth_aisle := BoothAisleReservations.new()
 var moving: Array[Vehicle] = []
 var _cells: Dictionary[Vector2i, Array] = {}
 var _locations: Dictionary[Vehicle, Vector2i] = {}
+
+
+## At real time the map speed-up no longer applies to driving or following.
+static func driving_interval(delta: float) -> float:
+	if is_equal_approx(Engine.time_scale, Units.REAL_TIME_SCALE):
+		return delta / (Units.REAL_TIME_SCALE * Units.SPEED_UP)
+	return delta
+
+
+func register_signal(port: Terminal) -> void:
+	signals[port.town.key] = Gate.new(port)
+
+
+func held_at_signal(site: String) -> bool:
+	return signals.has(site) and signals[site].red()
+
+
+func approach_step(site: String, nose: Vector3, step: float) -> float:
+	return signals[site].limit(nose, step) if signals.has(site) else step
 
 
 func add(car: Vehicle, tail: Vector3) -> void:
@@ -66,7 +87,10 @@ func nearby(bumper: Vector3, squared_range: float) -> Array[Vehicle]:
 
 
 ## A turn becoming available does not imply that the feeder street is clear.
-func entry_clear(car: Vehicle, start: Vector3, next: Vector3) -> bool:
+func entry_clear(car: Vehicle, start: Vector3, next: Vector3, site := "") -> bool:
+	var key := site if site != "" else car.road_site
+	if signals.has(key) and not signals[key].can_enter(car):
+		return false
 	var axis := (next - start).normalized()
 	var nose := start + axis * (car.length * .5 + car.center_offset)
 	var tail := nose - axis * car.length

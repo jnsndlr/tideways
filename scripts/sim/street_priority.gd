@@ -263,6 +263,8 @@ static func tail_room(
 ## A car already rounding a short bend can be across the follower's route
 ## before their headings align. Trace the route instead of the current tangent.
 static func inbound_room(car: Vehicle, other: Vehicle) -> float:
+	if car.trailer and not other.trailer and car.road_traffic.signals.has(car.road_site):
+		return _committed_merge(car, other)
 	if car.trailer or other.trailer or car.path.size() < 3 or other.path.size() < 3:
 		return INF
 	if car.position.distance_squared_to(other.position) > 24. * 24.:
@@ -304,10 +306,33 @@ static func inbound_room(car: Vehicle, other: Vehicle) -> float:
 	return _path_room(car, other.position, other.length * .5 + margin)
 
 
+## A side street driver who already crossed the edge of the lane
+## must finish the turn before the approaching tractor passes.
+static func _committed_merge(rig: Vehicle, car: Vehicle) -> float:
+	var axis := rig.transform.basis.z.normalized()
+	var heading := car.transform.basis.z.normalized()
+	if absf(axis.dot(heading)) >= Vehicle.SAME_WAY:
+		return INF
+	var nose := car.position + heading * (car.length * .5 + car.center_offset)
+	var front := rig.position + axis * (rig.length * .5 + rig.center_offset)
+	var delta := nose - front
+	var along := delta.dot(axis)
+	if along <= 0. or along > 2. * LOOK_AHEAD or absf(delta.y) > MAX_RISE:
+		return INF
+	var right := axis.cross(Vector3.UP)
+	var a := delta.dot(right)
+	var b := (delta - heading * car.length).dot(right)
+	if minf(a, b) > Vehicle.FOLLOW_WIDTH or maxf(a, b) < -Vehicle.FOLLOW_WIDTH:
+		return INF
+	return maxf(0., along - Vehicle.TURN_RADIUS)
+
+
 ## After the trailer clears the current heading its tail can still
 ## occupy the street the following truck is about to turn onto.
 static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
-	if car.length < LONG_RIGID or car.path.size() < 3 or rig.path.size() < 3:
+	if car.length < LONG_RIGID and not car.road_traffic.signals.has(car.road_site):
+		return INF
+	if car.path.size() < 3 or rig.path.size() < 3:
 		return INF
 	var tail := car.get_parent_node_3d().to_local(rig.tail_position())
 	if (
@@ -315,6 +340,21 @@ static func trailer_room(car: Vehicle, rig: Vehicle) -> float:
 		> 4 * LOOK_AHEAD * LOOK_AHEAD
 	):
 		return INF
+	if car.road_traffic.signals.has(car.road_site):
+		if _committed_merge(rig, car) < INF:
+			return INF
+		var axis := rig.transform.basis.z.normalized()
+		var front := rig.position + axis * (rig.length * .5 + rig.center_offset)
+		var to_car := car.position - front
+		if to_car.dot(axis) > -rig.length and absf(to_car.y) <= MAX_RISE:
+			var lead := front + axis * Vehicle.TURN_RADIUS
+			var gap := Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
+			var crossing := _path_room(car, lead, gap)
+			if (
+				crossing < INF
+				and absf(axis.dot(car.transform.basis.z.normalized())) < Vehicle.SAME_WAY
+			):
+				return minf(crossing, _path_room(car, front, gap))
 	if _remaining(car) <= _remaining(rig):
 		return INF
 	var margin := Vehicle.FOLLOW_WIDTH + Vehicle.FOLLOW_GAP
@@ -371,6 +411,8 @@ static func _turns_across(truck: Vehicle, forward: Vector3) -> bool:
 ## A turn can hide the leading vehicle from straight-line following.
 ## Locate it on the same approach before the paths split at the booths.
 static func follow_room(car: Vehicle, other: Vehicle) -> float:
+	if car.trailer and not other.trailer and car.road_traffic.signals.has(car.road_site):
+		return _committed_merge(car, other)
 	if car.trailer or other.trailer or car.path.size() < 3 or other.path.size() < 3:
 		return INF
 	if car.position.distance_squared_to(other.position) > 24. * 24.:
@@ -621,3 +663,21 @@ static func approaching_shared_bend(
 		and car.path[1].distance_to(other.path[0]) <= Vehicle.TURN_RADIUS
 		and car.path.find(other.path[0], 1) > 0
 	)
+
+
+## Does the route continue straight through the next turn radius?
+static func on_straight(car: Vehicle, heading: Vector3) -> bool:
+	var last := car.global_position
+	var distance := 0.0
+	var parent := car.get_parent_node_3d()
+	var frame := parent.global_transform if parent else Transform3D.IDENTITY
+	for point in car.path:
+		var target := frame * point
+		var d := target - last
+		if d.normalized().dot(heading) < 0.95:
+			return false
+		distance += d.length()
+		if distance >= Vehicle.TURN_RADIUS:
+			return true
+		last = target
+	return false

@@ -1,6 +1,7 @@
 extends "res://tests/support/company_snapshot_case.gd"
 ## Use real demand and a fixed vehicle factory to exercise a blocked articulated arrival.
 const Plan = preload("res://scripts/map/terminal_junction.gd")
+var _paired := false
 
 
 func _initialize() -> void:
@@ -19,6 +20,10 @@ func _build_network(open_lanes: int) -> Simulation:
 	var region := TinyRegion.build(3)
 	var town := region.map.towns[0]
 	town.open_lanes = open_lanes
+	town.trial_signal = _paired
+	town.trial_paired_readers = _paired
+	town.trial_queue_following = _paired
+	town.trial_street_entry = _paired
 	town.construction_staging_lanes = 1
 	town.lane_extension_price = 2500
 	town.plaza = Plan.new()
@@ -81,6 +86,14 @@ func _run() -> void:
 	_check_stages()
 	_street_queue()
 	_competing_arrivals()
+	_check_waiting_save()
+	_paired = true
+	_check_stages()
+	_check_waiting_save()
+	finish()
+
+
+func _check_waiting_save() -> void:
 	var sim := _network()
 	_empty_queues(sim)
 	var port: Terminal = sim.terminals[0]
@@ -109,7 +122,6 @@ func _run() -> void:
 	if port.admissions.waiting.is_empty():
 		check(false, "A truck should wait")
 		sim.free()
-		finish()
 		return
 	var truck: Vehicle = port.admissions.waiting.keys()[0]
 	check(truck.trailer != null and not truck.is_queued_for_deletion(), "Keep the blocked rig")
@@ -166,7 +178,6 @@ func _run() -> void:
 			)
 		copy.free()
 	sim.free()
-	finish()
 
 
 func _release(port: Terminal, truck: Vehicle, tick: int) -> void:
