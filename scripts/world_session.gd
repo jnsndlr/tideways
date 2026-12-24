@@ -143,6 +143,8 @@ func _start_region(gen: MapGenerator, generate: Callable, scenery: OpeningScener
 	builder.gravel_streets = (
 		Scenes.launch_options.values.has("lumber-gravel") and map.map_seed == 123
 	)
+	if not builder.grade_trial and not builder.store_grades:
+		builder.active_town = Scenes.launch_options.values.get("active-junctions", "")
 	builder.show_routes = Scenes.launch_options.values.has("street-approaches")
 	builder.scenery = scenery
 	if async_build:

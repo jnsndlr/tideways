@@ -94,6 +94,7 @@ var scenery: OpeningScenery
 var map: MapData
 var grade_trial: GradeTrial
 var store_grades := false
+var active_town := ""
 var gravel_streets := false
 var show_routes := false
 var grounding: RefCounted
@@ -467,6 +468,8 @@ static func _hash(x: float, z: float) -> float:
 
 func _build_terrain() -> void:
 	_apron_caps.assign(_streets.ticket_caps)
+	if grounding:
+		_streets.grade_open(grounding.surface, terrain, _apron_caps)
 	if grade_trial:
 		grounding = grounding if grounding != null else Grounding.new()
 		grade_trial.prepare(street_nodes, junction_nodes, terrain, _apron_caps, grounding.surface)
@@ -1486,6 +1489,8 @@ func _gravel_pilot(town: MapData.Town) -> bool:
 
 
 func _open_crossings(town: MapData.Town) -> Rect2i:
+	if _streets.selected(town):
+		return _streets.grade_open(grounding.surface, terrain, _apron_caps)
 	var support = grounding.surface if town.trial_ticket_curve or _gravel_pilot(town) else null
 	return _crossings.open_crossings(
 		town, street_nodes, junction_nodes, terrain, _apron_caps, support
@@ -1497,7 +1502,10 @@ func refresh_streets(isl: MapData.Town) -> void:
 	if isl.street_plan == null:
 		return
 	_streets.refresh(isl, street_nodes, junction_nodes, grounding, show_routes, _gravel_pilot(isl))
-	if (isl.plaza or isl.trial_ticket_curve or _gravel_pilot(isl)) and terrain_material:
+	if (
+		terrain_material
+		and (_streets.selected(isl) or isl.plaza or isl.trial_ticket_curve or _gravel_pilot(isl))
+	):
 		var area := _open_crossings(isl)
 		if area.has_area():
 			refresh_tiles(area)
@@ -1525,11 +1533,12 @@ func _build_initial_roads() -> void:
 
 func _build_roads() -> void:
 	_streets.grade_trial = grade_trial
+	_streets.active_town = active_town
 	var road_mat := RoadMesh.material(map.towns.any(func(t): return t.plaza != null))
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
 	var collect := gravel_streets or store_grades or map.towns.any(StreetView.needs_surface)
-	if grounding == null and collect:
+	if grounding == null and (collect or not _streets.active_town.is_empty()):
 		grounding = Grounding.new()
 	var lights := StreetLights.new(grounding, _perch)
 	var aprons := MeshBuilder.new()
@@ -1582,18 +1591,8 @@ func _build_roads() -> void:
 			mb = _streets.clip_exit(mb, grounding.surface, first)
 		if isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(mb.verts, first)
-		# Build lamps after indexing all streets, including future approaches.
-		if grade_trial:
-			lights.exclusion = grade_trial.lamp_exclusion(isl.id, street_nodes, junction_nodes)
-		for li in isl.road_lanes.size():
-			var node: Node3D = street_nodes.get(Vector2i(isl.id, li))
-			if node:
-				var line: PackedVector3Array = plan.edges[li].pts if plan else isl.road_lanes[li]
-				var glow := lights.add_lane(node, line, isl.road_main_a[-1], isl.plaza)
-				if glow:
-					_lane_glows.append(glow)
-		for line in lines:
-			lights.build(lamps, glows, line, isl.road_main_a[-1], isl.plaza)
+		lights.exclusion = _streets.lamp_exclusion(isl, street_nodes, junction_nodes)
+		lights.add_town(isl, plan, street_nodes, lines, lamps, glows, _lane_glows)
 	_add_mesh(mb.commit(road_mat), "Roads", false)
 	_add_mesh(lamps.commit(), "StreetLamps", false)
 	_add_mesh(aprons.commit(), "TicketApproaches", false)

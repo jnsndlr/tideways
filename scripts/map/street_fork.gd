@@ -32,15 +32,6 @@ func _init(plan: StreetPlan, origin: int, feed: int) -> void:
 			approaches.append(other)
 
 
-## Keep arm positions in the original order so growth cannot renumber a road.
-static func open_arms(indices: Array, stages: PackedInt32Array) -> PackedInt32Array:
-	var result := PackedInt32Array()
-	for i in indices.size():
-		if stages[indices[i]] >= 0:
-			result.append(i)
-	return result
-
-
 ## Intersect the offset lanes before rounding. The inside of a right turn
 ## needs extra room for the bumper while the long axis rotates.
 static func align_turn(centre: PackedVector3Array, lane: PackedVector3Array, fork: Vector3) -> void:
@@ -55,20 +46,3 @@ static func align_turn(centre: PackedVector3Array, lane: PackedVector3Array, for
 			var offset := (incoming + outgoing).cross(Vector3.UP)
 			lane[i] = fork + offset * (LANE_OFFSET + inset) / (1. + alignment)
 		return
-
-
-## Match the paved inside corner of the turn off the hill, independent of
-## the order in which the other (often dirt) approaches were constructed.
-static func freight_corner(
-	edges: Array, active: PackedInt32Array, directions: PackedVector3Array, stages: PackedInt32Array
-) -> Vector2i:
-	var turn := Vector2i(-1, -1)
-	for i in active.size():
-		if stages[edges[active[i]]] != TownStreetSurface.Stage.PAVED:
-			continue
-		for j in active.size():
-			if i == j or stages[edges[active[j]]] != TownStreetSurface.Stage.PAVED:
-				continue
-			if directions[i].cross(Vector3.UP).dot(directions[j]) > .4:
-				turn = Vector2i(i, j)
-	return turn
