@@ -74,7 +74,9 @@ func prepare_roads(generator: MapGenerator, seed_value: int, authored := false) 
 
 ## The opt-in replay must use the same pilot selection as a playable launch.
 func prepare_terminal_pilot(map: MapData) -> void:
-	if values.has("old-right-of-way"):
+	# The joined-up junction pilots jam solid with the general rules.
+	var junctions := values.has("terminal-pair") or values.has("northpoint-plaza")
+	if junctions or values.has("uphill-roads") or values.has("old-right-of-way"):
 		_use_old_right_of_way(map)
 	if values.has("local-exits"):
 		for town in map.dock_towns():
