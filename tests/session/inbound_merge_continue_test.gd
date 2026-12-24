@@ -226,12 +226,12 @@ func _tern_turn_clearance() -> void:
 	town.has_dock = true
 	town.name = "Tern Island"
 	map.towns.append(town)
-	var launch := SessionLaunchOptions.new(["--tern-entry"])
+	var launch := SessionLaunchOptions.new(["--old-right-of-way", "--tern-entry"])
 	map.map_seed = 123
 	launch.prepare_terminal_pilot(map)
 	check(not town.trial_turn_clearance, "Do not change seed 123")
 	map.map_seed = 777
-	SessionLaunchOptions.new([]).prepare_terminal_pilot(map)
+	SessionLaunchOptions.new(["--old-right-of-way"]).prepare_terminal_pilot(map)
 	check(not town.trial_turn_clearance, "Default roads unchanged")
 	launch.prepare_terminal_pilot(map)
 	check(town.trial_street_entry and town.trial_inbound_merge, "Reserve entry and yield")
@@ -262,12 +262,12 @@ func _madrona_entry() -> void:
 	town.has_dock = true
 	town.name = "Madrona"
 	map.towns.append(town)
-	var launch := SessionLaunchOptions.new(["--madrona-turns"])
+	var launch := SessionLaunchOptions.new(["--old-right-of-way", "--madrona-turns"])
 	map.map_seed = 123
 	launch.prepare_terminal_pilot(map)
 	check(not town.trial_opposing_gap, "No change on seed 123")
 	map.map_seed = 777
-	SessionLaunchOptions.new([]).prepare_terminal_pilot(map)
+	SessionLaunchOptions.new(["--old-right-of-way"]).prepare_terminal_pilot(map)
 	check(not town.trial_street_entry and not town.trial_merge, "Default streets unchanged")
 	launch.prepare_terminal_pilot(map)
 	check(town.trial_street_entry and town.trial_merge, "Reserve the street before entering")

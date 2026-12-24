@@ -111,7 +111,8 @@ not the object struck.
 
 Run the wider diagnostic before accepting a relocated entrance. Compare the
 same seed and flags with the proposed fix. For example, repeat this run
-with `--tern-exit --tern-merge --freight-approach` appended.
+with `--tern-exit --tern-merge --freight-approach` appended. Add `--old-right-of-way`
+to compare with the traffic rules used before TID-573.
 
 ```sh
 python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 \

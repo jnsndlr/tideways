@@ -1,12 +1,3 @@
-CONTACT|123|1510|Northpoint square|(-2013.907, 3.59755, 275.9631)|sedan_nineties,in,offset=0.00,remaining=59|sedan_boxy,in,offset=0.00,remaining=37
-CONTACT|123|1511|Northpoint square|(-2013.137, 3.59866, 277.4956)|sedan_nineties,in,offset=0.00,remaining=59|sedan_boxy,in,offset=0.00,remaining=28
-CONTACT|123|1550|Northpoint square|(-2012.757, 3.598528, 279.4458)|sedan_modern,in,offset=0.00,remaining=59|pickup_fullsize,in,offset=0.00,remaining=11
-CONTACT|123|1552|Northpoint square|(-2014.026, 3.597525, 276.1172)|pickup_midsize,in,offset=0.00,remaining=39|sedan_modern,in,offset=0.00,remaining=34
-CONTACT|123|1553|Northpoint square|(-2012.955, 3.598634, 277.8041)|pickup_midsize,in,offset=0.00,remaining=39|sedan_modern,in,offset=0.00,remaining=28
-CONTACT|123|1554|Northpoint square|(-2012.166, 3.599802, 279.2709)|pickup_midsize,in,offset=0.00,remaining=33|sedan_modern,in,offset=0.00,remaining=24
-CONTACT|123|1561|Northpoint square|(-2013.295, 3.598022, 276.6095)|suv_threerow,in,offset=0.00,remaining=58|van_compact,in,offset=0.00,remaining=12
-CONTACT|123|1562|Northpoint square|(-2011.813, 3.599132, 278.3839)|suv_threerow,in,offset=0.00,remaining=58|van_compact,in,offset=0.00,remaining=11
-CONTACT|123|4518|Northpoint square|(-2013.279, 3.598376, 277.659)|sedan_compact,in,offset=0.00,remaining=58|truck_step,in,offset=0.00,remaining=28
-CONTACT|123|4519|Northpoint square|(-2012.326, 3.599487, 279.005)|sedan_compact,in,offset=0.00,remaining=57|truck_step,in,offset=0.00,remaining=24
-CONTACT|123|4522|Northpoint square|(-2015.237, 3.597524, 277.8332)|suv_threerow,in,offset=0.00,remaining=59|sedan_compact,in,offset=0.00,remaining=27
-CONTACT|123|5200|Bramble Bay uphill|(-373.8575, 19.21284, -297.3478)|pickup_fullsize,in,offset=0.00,remaining=116|sedan_sport,out,offset=8.70,remaining=24
+CONTACT|123|5192|Bramble Bay uphill|(-370.8717, 18.73714, -293.4924)|truck_tank,in,offset=0.00,remaining=111|sedan_sport,out,offset=23.10,remaining=24
+CONTACT|123|5193|Bramble Bay uphill|(-370.0799, 18.80296, -294.4853)|truck_tank,in,offset=0.00,remaining=111|sedan_sport,out,offset=23.10,remaining=21
+CONTACT|123|5194|Bramble Bay uphill|(-369.2886, 18.82874, -295.5764)|truck_tank,in,offset=0.00,remaining=110|sedan_sport,out,offset=23.10,remaining=20

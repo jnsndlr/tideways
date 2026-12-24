@@ -104,19 +104,21 @@ class Town:
 	var town_axis := Vector3.RIGHT
 	var plaza: RefCounted
 	var freight_entry: RefCounted
+	# Right-of-way rules in every town. --old-right-of-way turns them off for comparison.
+	var trial_inbound_merge := true
+	var trial_turn_clearance := true
+	var trial_opposing_gap := true
+	var trial_street_entry := true
+	var trial_trim_approach := true
+	var trial_trim_fold := true
+	# Opt-in experiments.
 	var trial_merge := false
 	var trial_local_exits := false
 	var trial_slip_flare := false
 	var trial_exit_bends := false
 	var trial_gate_yield := false
 	var trial_exit_fold := false
-	var trial_inbound_merge := false
-	var trial_turn_clearance := false
-	var trial_opposing_gap := false
 	var trial_bend_following := false
-	var trial_street_entry := false
-	var trial_trim_approach := false
-	var trial_trim_fold := false
 	var trial_ticket_curve := false
 	var trial_store_access := false
 	var exit_connector: RefCounted

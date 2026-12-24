@@ -221,6 +221,12 @@ func _check_shifted_exit(hull: Ferry) -> void:
 	var car := hull.dock_service.dispatch_leader
 	var start := car.global_position
 	var site := car.road_site
+	# Only this driver's position decides the check.
+	var others := {}
+	for other: Vehicle in term.sim.moving_vehicles:
+		if other != car:
+			others[other] = other.road_site
+			other.road_site = ""
 	town.approach_bays = 8
 	town.plaza = preload("res://scripts/map/terminal_junction.gd").new()
 	car.road_site = town.key
@@ -235,6 +241,8 @@ func _check_shifted_exit(hull: Ferry) -> void:
 		not hull.boarding.forecourt_busy(term), "Release when the rear passes the actual lane heads"
 	)
 	car.road_site = site
+	for other: Vehicle in others:
+		other.road_site = others[other]
 	car.global_position = start
 	town.approach_bays = bays
 	town.plaza = plan

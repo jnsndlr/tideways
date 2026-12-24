@@ -14,7 +14,7 @@ func _run() -> void:
 		for reverse in [true, false]:
 			_check_corner(yaw, reverse)
 	var plain := SessionLaunchOptions.new([])
-	var trial := SessionLaunchOptions.new(["--uphill-roads"])
+	var trial := SessionLaunchOptions.new(["--old-right-of-way", "--uphill-roads"])
 	var generator := MapGenerator.new()
 	plain.prepare_roads(generator, 123)
 	check(generator.approach_site.is_empty(), "ordinary seed 123 untouched")
@@ -58,7 +58,9 @@ func _run() -> void:
 			last = row.x
 	check(count == 1, "pilot remains isolated")
 	_check_bramble_turn(region)
-	var pair := SessionLaunchOptions.new(["--terminal-pair", "--uphill-roads"])
+	var pair := SessionLaunchOptions.new(
+		["--old-right-of-way", "--terminal-pair", "--uphill-roads"]
+	)
 	pair.prepare_terminal_pilot(region)
 	var checked := 0
 	for town in region.terminal_towns():
@@ -494,8 +496,10 @@ func _check_bramble_turn(region: MapData) -> void:
 		var before := Admissions.new()
 		var old_exits: Array[PackedVector3Array] = []
 		before.refresh(town, old_exits)
-		SessionLaunchOptions.new(["--uphill-roads", "--bramble-turns"]).prepare_terminal_pilot(
-			region
+		(
+			SessionLaunchOptions
+			. new(["--old-right-of-way", "--uphill-roads", "--bramble-turns"])
+			. prepare_terminal_pilot(region)
 		)
 		var after := Admissions.new()
 		var exits: Array[PackedVector3Array] = []
