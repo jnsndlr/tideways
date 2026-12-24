@@ -204,7 +204,11 @@ func _prepare_busy_opening(map: MapData, terrain: Terrain) -> String:
 			continue
 		if town.growth_lots.is_empty() or town.street_built.is_empty():
 			return "Opening is missing initial lots or streets at " + town.key
-	if harbor_seed == 777 and layouts != TERN_LAYOUT:
+	var expected_layout := TERN_LAYOUT.duplicate()
+	# The exit reserves three future lots in the rendered Sandbox.
+	if "--tern-bypass" in OS.get_cmdline_user_args():
+		expected_layout["Tern Island"] = Vector2i(308, 26)
+	if harbor_seed == 777 and layouts != expected_layout:
 		return "Seed 777 terminal layouts differ from Sandbox: %s" % layouts
 	return ""
 

@@ -684,3 +684,20 @@ so repeated observations of the same turn are included.
 Only the second Squak Harbor site had layered samples (60, up to 25 cm
 apart). Check the turn against the street edges before cutting terrain.
 Removing soil alone cannot support tyres beyond the pavement.
+
+## Tern Island uphill exit on seed 777
+
+Compare the inbound pilot alone (`--tern-entry`) with the same opening plus
+`--tern-bypass`. The bypass keeps the four destinations and uses three
+potential growth lots. Inspect the uphill merge near (1805, 5, -657).
+
+```sh
+godot --headless --audio-driver Dummy --script tests/traffic/tern_lots_test.gd -- --verify
+godot --headless --audio-driver Dummy --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --verify --seed=777 --tern-entry --tern-bypass
+python3 tools/check_road_traffic.py -- --seed=777 --tern-entry --tern-bypass --frames=6000 --road-scan --road-sweep --booth-contacts
+```
+
+The sweep reports all towns and fails while any between-frame contacts
+remain. Require zero Tern Island hits both on and between frames, compare
+other towns' ordered records and rerun the busy harbor cadence at 8× with
+the same flags at 30 and 60 FPS.

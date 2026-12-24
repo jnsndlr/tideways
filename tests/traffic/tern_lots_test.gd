@@ -9,17 +9,25 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var standard := await _layout(false)
-	var pilot := await _layout(true)
-	check(standard == pilot, "Keep opening buildings, arrivals and other towns' lots")
+	for region_seed in [123, 777]:
+		var standard := await _layout(region_seed, false)
+		var pilot := await _layout(region_seed, true)
+		check(
+			standard == pilot,
+			"Seed %d keeps buildings, arrivals and other towns' lots" % region_seed
+		)
 	finish()
 
 
-func _layout(pilot: bool) -> Dictionary:
+func _layout(region_seed: int, pilot: bool) -> Dictionary:
 	var gen := MapGenerator.new()
-	var region := gen.generate(123)
+	var region := gen.generate(region_seed)
 	if pilot:
-		SessionLaunchOptions.new(["--tern-exit"]).prepare_terminal_pilot(region)
+		(
+			SessionLaunchOptions
+			. new(["--tern-exit" if region_seed == 123 else "--tern-bypass"])
+			. prepare_terminal_pilot(region)
+		)
 	var frames := BuildFrameBudget.new()
 	var ground := TownGround.new(gen.terrain)
 	await ground.prepare(region, frames)

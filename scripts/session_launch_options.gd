@@ -132,9 +132,14 @@ func prepare_terminal_pilot(map: MapData) -> void:
 				town.trial_inbound_merge = true
 				town.trial_turn_clearance = true
 				town.trial_street_entry = true
-	if values.has("tern-exit") and map.map_seed == 123:
+	if (
+		(values.has("tern-exit") and map.map_seed == 123)
+		or (values.has("tern-bypass") and map.map_seed == 777)
+	):
 		for town in map.dock_towns():
 			if town.name == "Tern Island" and not town.plaza:
+				if map.map_seed == 777:
+					town.trial_exit_bends = true
 				town.exit_connector = preload("res://scripts/sim/terminal_drives.gd").plan_exit(
 					town
 				)
