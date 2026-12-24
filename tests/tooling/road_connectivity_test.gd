@@ -1,9 +1,11 @@
 extends "res://tests/rule_test_case.gd"
 
+const Street = preload("res://scripts/world/street_view.gd")
 const Audit = preload("res://tools/road_audit.gd")
 
 
 func _initialize() -> void:
+	_check_trims()
 	var plan := StreetPlan.new()
 	for i in 4:
 		plan.nodes.append(Vector3.RIGHT * i * 20)
@@ -27,3 +29,19 @@ func _add(plan: StreetPlan, a: int, b: int) -> void:
 	var start := plan.nodes[a]
 	var end := plan.nodes[b] if b >= 0 else start + Vector3.BACK * 10
 	plan.edges.append({a = a, b = b, pts = PackedVector3Array([start, end])})
+
+
+func _check_trims() -> void:
+	var plan := StreetPlan.new()
+	plan.nodes = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 20, Vector3.BACK * 20])
+	for end in [1, 2]:
+		plan.edges.append(
+			{a = 0, b = end, pts = PackedVector3Array([plan.nodes[0], plan.nodes[end]]), zone = 0}
+		)
+	var arms := Street.junction_arms(plan, [], RoadMesh.Style.DASHED_EDGES, Street.ZONE_STYLES)
+	var trims := {}
+	var shapes := Street.plan_mouths(plan, arms, trims)
+	check(shapes.keys() == [0], "Only the bend needs a junction")
+	for i in 2:
+		check(trims["%d_1" % i] == 0., "Dead end keeps the full street")
+		check(trims["%d_0" % i] == shapes[0].reach[i], "Audit trim meets the rendered bend")

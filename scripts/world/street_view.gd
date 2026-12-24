@@ -398,13 +398,9 @@ func build_junctions(
 ) -> Dictionary:
 	var at := junction_arms(plan, town.road_main_a, lot_style, ZONE_STYLES)
 	var trims := {}
-	for n: int in at:
-		var arms: Array[Vector3] = at[n][1]
-		if arms.size() < 2 or (arms.size() == 2 and arms[0].dot(arms[1]) < -0.9):
-			for k: String in at[n][2]:
-				trims[k] = 0.0  # a dead end or a street running straight on
-			continue
-		var mouths := mouths_for(plan, at[n], town, gravel)
+	var shapes := plan_mouths(plan, at, trims, town, gravel)
+	for n: int in shapes:
+		var mouths: Mouths = shapes[n]
 		var keys: Array = at[n][2]
 		if keys.has("lot"):
 			mouths.build_square(mb, keys, trims, town)
@@ -422,9 +418,25 @@ func build_junctions(
 			add_junction(root, junction_nodes, id, jmb.commit(mat), keys)
 			if fork:
 				grade_trial.capture(id, mouths)
+	return trims
+
+
+## Use the same cut points for the geometry audit without creating scene nodes.
+static func plan_mouths(
+	plan: StreetPlan, at: Dictionary, trims: Dictionary, town: MapData.Town = null, gravel := false
+) -> Dictionary:
+	var shapes := {}
+	for n: int in at:
+		var arms: Array[Vector3] = at[n][1]
+		if arms.size() < 2 or (arms.size() == 2 and arms[0].dot(arms[1]) < -0.9):
+			for k: String in at[n][2]:
+				trims[k] = 0.0  # a dead end or a street running straight on
+			continue
+		var mouths := mouths_for(plan, at[n], town, gravel)
+		shapes[n] = mouths
 		for i in arms.size():
 			trims[at[n][2][i]] = mouths.reach[i]
-	return trims
+	return shapes
 
 
 static func junction_arms(
