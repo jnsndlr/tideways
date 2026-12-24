@@ -20,7 +20,19 @@ func _initialize() -> void:
 		"Removed join and dead ends cannot bridge streets"
 	)
 	check(Audit.disconnected(plan, Vector3.UP) == [0, 1, 2, 3], "Missing square leaves no root")
+	_check_driven_path()
 	finish()
+
+
+func _check_driven_path() -> void:
+	var car := Vehicle.new()
+	var route := PackedVector3Array([Vector3.RIGHT * 12, Vector3.ZERO, Vector3.BACK * 12])
+	var path := Audit.driven_path(car, route)
+	check(path.size() > route.size(), "Audit the rounded vehicle path")
+	check(path[0] == route[0] and path[-1] == route[-1], "Keep both endpoints")
+	check(not path.has(route[1]), "Skip the sharp corner")
+	check(path.slice(1) == car.path, "Sample every leg of the production drive")
+	car.free()
 
 
 func _add(plan: StreetPlan, a: int, b: int) -> void:
