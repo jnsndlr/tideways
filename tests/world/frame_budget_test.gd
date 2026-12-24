@@ -1,21 +1,19 @@
 extends SceneTree
-## Fails when the game's own per-frame work on seed 123 grows past a budget.
+## Times the game's own per-frame work on seed 123.
 ##
 ## Headless, so nothing is drawn: this watches scripts and scene updates only,
 ## which is the part a code change can slow down without anyone seeing it on a
 ## fast desk machine. Rendering cost is measured on a device (tools/perf_probe.gd).
 ##
-## Machines differ, so the frame time is divided by how long this machine takes
-## to run a fixed piece of script (the yardstick). The budget is that ratio with
-## headroom over the measured baseline; raise it on purpose, in the PR that adds
-## the work, rather than to quieten a failure. tools/frame_cost.gd shows which
-## system the time went to.
+## Machines differ, so this reading alone cannot pass or fail a change.
+## tools/compare_frame_cost.py runs it on a change and its base on one machine and
+## fails if the change is slower. The yardstick, a fixed piece of script, gives a
+## rough idea of how fast this machine is. tools/frame_cost.gd shows which system
+## the time went to.
 ##
 ##   godot --headless --path . --fixed-fps 30 \
 ##     --script tests/world/frame_budget_test.gd -- --seed=123
 
-# Median game-frame time divided by the fastest interleaved calibration sample.
-const BUDGET := 2.3
 const WARM_FRAMES := 300
 const MEASURED_FRAMES := 900
 const YARDSTICK_EVERY := 90
@@ -46,7 +44,7 @@ func _yardstick() -> float:
 func _process(_delta: float) -> bool:
 	frame += 1
 	if frame == WARM_FRAMES and main.get("built") != true:
-		push_error("The opening failed to start before the CPU budget measurement.")
+		push_error("The opening failed to start before the frame cost measurement.")
 		quit(1)
 		return true
 	if frame <= WARM_FRAMES:
@@ -69,12 +67,16 @@ func _process(_delta: float) -> bool:
 	calibration_us.sort()
 	var yardstick_us := calibration_us[0]
 	var ratio := median / yardstick_us
-	print("Game code per frame: median %.2f ms, p95 %.2f ms; yardstick %.2f ms; ratio %.2f (budget %.2f)" % [
-		median / 1000.0, p95 / 1000.0, yardstick_us / 1000.0, ratio, BUDGET])
+	print(
+		(
+			"Game code per frame: median %.2f ms, p95 %.2f ms; yardstick %.2f ms; ratio %.2f"
+			% [median / 1000.0, p95 / 1000.0, yardstick_us / 1000.0, ratio]
+		)
+	)
 	var sim: Simulation = main.sim
 	print(
 		(
-			"Frame budget context: %s; %d sailboats, %d motor yachts; %d measured frames"
+			"Frame cost context: %s; %d sailboats, %d motor yachts; %d measured frames"
 			% [
 				OS.get_processor_name(),
 				sim.marine.sailboats.size(),
@@ -84,10 +86,6 @@ func _process(_delta: float) -> bool:
 		)
 	)
 	print("Calibration samples in microseconds (ascending): ", calibration_us)
-	if ratio > BUDGET:
-		push_error("Game code per frame is %.2f times the yardstick, over the budget of %.2f. Run tools/frame_cost.gd to see which system grew." % [ratio, BUDGET])
-		quit(1)
-		return true
 	print("TEST PASSED")
 	quit(0)
 	return true
