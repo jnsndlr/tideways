@@ -203,6 +203,9 @@ func _check_roads() -> void:
 	trailer.position.x = 83.
 	scan.inspect(traffic)
 	check(scan.between == 1 and not scan.report(7), "Cross cells between two clear endpoints")
+	scan.inventory = true
+	check(scan.report(7) and not scan.report(8), "Inventory retains hits and requires coverage")
+	scan.inventory = false
 	trailer.hide()
 	scan.inspect(traffic)
 	trailer.position.x = 30.

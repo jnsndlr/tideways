@@ -6,6 +6,7 @@ const Sweep = preload("res://tests/traffic/junction_sweep.gd")
 const CELL := 32.
 var seed_id := 0
 var sweep := false
+var inventory := false
 var between := 0
 var intervals := 0
 var samples := Samples.new()
@@ -183,7 +184,7 @@ func report(expected: int) -> bool:
 	)
 	if sweep:
 		print("Road pair intervals ", intervals, ", between-frame contacts ", between)
-		if intervals == 0 or between > 0:
+		if intervals == 0 or (between > 0 and not inventory):
 			return false
 	return frames == expected and arrivals > 0 and departures > 0 and candidates > 0
 

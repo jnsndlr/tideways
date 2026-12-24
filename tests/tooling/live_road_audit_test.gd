@@ -95,6 +95,18 @@ func _check_ground() -> void:
 	check(ground.height(Vector3(61, 0, 21)) == 4.5, "Include adjacent transformed tile")
 	check(ground.height(Vector3(63, 0, 23)) == 5.5, "Use second indexed face")
 	check(not is_finite(ground.height(Vector3(65, 0, 23))), "Missing terrain is unknown")
+	# The road builder emits triangle lists while terrain uses indexed faces.
+	arrays[Mesh.ARRAY_VERTEX] = mesh.get_faces()
+	arrays[Mesh.ARRAY_INDEX] = null
+	mesh.clear_surfaces()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	tile.name = "TicketApproaches"
+	var layers := Probe.Layers.new()
+	Probe.add_road(layers, tile, false)
+	check(layers.top.cells.is_empty(), "Divider paint alone cannot support a tyre")
+	tile.name = "Roads"
+	Probe.add_road(layers, tile, false)
+	check(not layers.top.cells.is_empty(), "Collect the road under the stripe")
 	tile.free()
 
 
