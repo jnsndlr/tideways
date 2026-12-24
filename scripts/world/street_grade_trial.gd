@@ -11,7 +11,6 @@ var matched := false
 var pad_diagonals: Dictionary[int,bool] = {}
 var fork: MapData.Town.Fork
 var _mouths := {}
-var _active := {}
 var _registered := {}
 var _opened: Dictionary[Vector2i, int] = {}
 
@@ -108,69 +107,9 @@ func capture(key: Vector2i, mouths: RefCounted) -> void:
 	_mouths[key] = mouths
 
 
-## StreetView calls this only when development changes. Keep the original
-## strip ends so lot frontage and the road on either side do not move.
 func refresh(key: Vector2i, entry: Array, stages: PackedInt32Array) -> void:
-	if not _mouths.has(key):
-		return
-	var active := MapData.Town.Fork.open_arms(entry[1], stages)
-	entry[0].set_instance_shader_parameter("hidden_arms", 0)
-	var profile := PackedInt32Array()
-	for index: int in entry[1]:
-		profile.append(
-			(
-				stages[index]
-				if stages[index] < 0
-				else int(stages[index] == TownStreetSurface.Stage.PAVED)
-			)
-		)
-	if _active.get(key) == profile or active.is_empty():
-		return
-	_active[key] = profile
-	var mouths: RefCounted = _mouths[key]
-	var node: MeshInstance3D = entry[0]
-	var points := PackedVector3Array()
-	var directions := PackedVector3Array()
-	var styles: Array[int] = []
-	var widths := PackedFloat32Array()
-	for i in active:
-		points.append(mouths.points[i])
-		directions.append(mouths.tangents[i])
-		var paved := stages[entry[1][i]] == TownStreetSurface.Stage.PAVED
-		styles.append(mouths.styles[i] if paved else RoadMesh.Style.DASHED)
-		widths.append(mouths.shoulder_widths[i])
-	var mb := MeshBuilder.new()
-	var pair := Vector2i(-1, -1)
-	if key.y in fork.approaches:
-		pair = fork.freight_corner(entry[1], active, directions, stages)
-	if active.size() == 1:
-		RoadMesh.strip(
-			mb,
-			PackedVector3Array([points[0], mouths.centre]),
-			RoadMesh.ASPHALT_COLOR,
-			RoadMesh.Style.NONE,
-			func(_s: float) -> float: return 0.
-		)
-	else:
-		RoadMesh.junction(
-			mb,
-			mouths.centre,
-			points,
-			directions,
-			styles,
-			RoadMesh.ASPHALT_COLOR,
-			-1,
-			null,
-			RoadMesh.SKIRT,
-			true,
-			false,
-			true,
-			pair,
-			widths,
-			true
-		)
-	node.mesh = mb.commit(node.mesh.surface_get_material(0))
-	_registered.erase(node.get_instance_id())
+	if _mouths.has(key) and _mouths[key].refresh(entry, stages, key.y in fork.approaches, false):
+		_registered.erase(entry[0].get_instance_id())
 
 
 func prepare(

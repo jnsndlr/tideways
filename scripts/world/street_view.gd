@@ -1,6 +1,7 @@
 extends RefCounted
 ## A street and its lamps appear in stages. A junction inherits the most
 ## advanced surface among the connected streets.
+const Mouths = preload("res://scripts/world/street_mouths.gd")
 const Frontage = preload("res://scripts/world/store_frontage.gd")
 # road_lanes holds the plan's edges in order: each street's zone picks its look.
 const ZONE_STYLES := [
@@ -10,8 +11,13 @@ const ZONE_STYLES := [
 	RoadMesh.Style.CORE_WALK
 ]
 var grade_trial: RefCounted
+var active_town := ""
 var ticket_caps: Dictionary[int,float] = {}
 var exit_outline := PackedVector2Array()
+var _junctions: Dictionary[Vector2i, Mouths] = {}
+var _changed: Dictionary[Vector2i, float] = {}
+var _streets_open := {}
+var _reserve: RefCounted
 var _frontages: Dictionary[Vector2i, Frontage] = {}
 
 
@@ -113,6 +119,11 @@ func refresh(
 		if node == null:
 			continue
 		set_stage(node, stages[li], gravel or isl.plaza != null, isl.trial_exit_fold)
+		if selected(isl) and node.visible != _streets_open.get(node.get_instance_id(), false):
+			_streets_open[node.get_instance_id()] = node.visible
+			var road: MeshInstance3D = node.get_node("Road")
+			var faces := road.mesh.get_faces() if node.visible else PackedVector3Array()
+			grounding.surface.replace(road.get_instance_id(), faces)
 	refresh_junctions(
 		isl.id,
 		junction_nodes,
@@ -121,6 +132,17 @@ func refresh(
 		isl.street_plan if gravel else null,
 		isl.trial_exit_fold
 	)
+	if selected(isl):
+		for key: Vector2i in _junctions:
+			if key.x != isl.id:
+				continue
+			var entry: Array = junction_nodes[key]
+			var mouths := _junctions[key]
+			if mouths.refresh(entry, stages):
+				var crossing: MeshInstance3D = entry[0]
+				var faces := crossing.mesh.get_faces() if crossing.visible else PackedVector3Array()
+				grounding.surface.replace(crossing.get_instance_id(), faces)
+				_changed[key] = mouths.extent()
 	if grade_trial and grade_trial.fork and grade_trial.junction.x == isl.id:
 		for key: Vector2i in junction_nodes:
 			if grade_trial.is_fork(key):
@@ -283,7 +305,9 @@ func build_lanes(
 			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
 		if isl.exit_connector:
 			lane_mb = clip_exit(lane_mb, grounding.surface)
-		if isl.plaza or store_grades or isl.exit_connector:
+		if selected(isl):
+			_reserve.add(lane_mb.verts)
+		elif isl.plaza or store_grades or isl.exit_connector:
 			grounding.surface.add(lane_mb.verts)
 		var node := create(isl.id, li, lane_mb.commit(road_mat))
 		if wall and not wall.verts.is_empty():
@@ -396,6 +420,8 @@ func build_junctions(
 	store_grades: bool,
 	gravel: bool
 ) -> Dictionary:
+	if selected(town):
+		_reserve = preload("res://scripts/world/road_surface.gd").new()
 	var at := junction_arms(plan, town.road_main_a, lot_style, ZONE_STYLES)
 	var trims := {}
 	var shapes := plan_mouths(plan, at, trims, town, gravel)
@@ -413,7 +439,10 @@ func build_junctions(
 			)
 			var fork: bool = grade_trial != null and grade_trial.is_fork(id)
 			var jmb := mouths.street_mesh(plan, keys, plaza, store_grades, flush, gravel or fork)
-			if plaza or store_grades:
+			if selected(town):
+				_reserve.add(jmb.verts)
+				_junctions[id] = mouths
+			elif plaza or store_grades:
 				grounding.surface.add(jmb.verts)
 			add_junction(root, junction_nodes, id, jmb.commit(mat), keys)
 			if fork:
@@ -574,84 +603,23 @@ static func add_junction(
 	nodes[id] = [jmi, lanes]
 
 
-## Sample each street where its strip ends. The tangent can differ from
-## the heading at the centre of a curved approach.
-class Mouths:
-	var shoulder_widths := PackedFloat32Array()
-	var reach: PackedFloat32Array
-	var freight_turn := Vector2i(-1, -1)
-	var centre: Vector3
-	var points := PackedVector3Array()
-	var tangents := PackedVector3Array()
-	var styles: Array[int] = []
+func selected(town: MapData.Town) -> bool:
+	return not active_town.is_empty() and town.name == active_town
 
-	func _init(entry: Array, distances: PackedFloat32Array) -> void:
-		reach = distances
-		centre = entry[0]
-		var arms: Array[Vector3] = entry[1]
-		for i in arms.size():
-			styles.append(entry[3][i][2])
-			var pts: PackedVector3Array = entry[3][i][0]
-			var from_end: bool = entry[3][i][1]
-			var m := RoadGeometry.point_along(pts, from_end, reach[i])
-			points.append(m)
-			var t := RoadGeometry.point_along(pts, from_end, reach[i] + 1.0) - m
-			t.y = 0.0
-			tangents.append(t.normalized() if t.length() > 0.01 else arms[i])
 
-	func build(
-		mesh: MeshBuilder,
-		color: Color,
-		lot: int,
-		plaza: RefCounted,
-		skirt := RoadMesh.SKIRT,
-		flush := false,
-		connector := false,
-		gravel := false
-	) -> void:
-		RoadMesh.junction(
-			mesh,
-			centre,
-			points,
-			tangents,
-			styles,
-			color,
-			lot,
-			plaza,
-			skirt,
-			flush,
-			connector,
-			gravel,
-			freight_turn,
-			shoulder_widths
-		)
+func lamp_exclusion(town: MapData.Town, streets: Dictionary, joins: Dictionary) -> RefCounted:
+	if grade_trial:
+		return grade_trial.lamp_exclusion(town.id, streets, joins)
+	var reserve := _reserve
+	_reserve = null
+	return reserve
 
-	func build_square(
-		mesh: MeshBuilder, keys: Array, trims: Dictionary, town: MapData.Town
-	) -> void:
-		var plaza = town.plaza if town else null
-		# The uphill apron already spans the square. Retain its trims.
-		if plaza and plaza.trial_approach:
-			return
-		if town and town.trial_ticket_curve and keys[0] == "lot" and keys.size() == 2:
-			trims["apron"] = self
-		var connector := town != null and town.exit_connector != null
-		build(
-			mesh, RoadMesh.ASPHALT_COLOR, keys.find("lot"), plaza, RoadMesh.SKIRT, false, connector
-		)
 
-	func street_mesh(
-		plan: StreetPlan,
-		keys: Array,
-		plaza: RefCounted,
-		store_grades: bool,
-		flush: bool,
-		gravel: bool
-	) -> MeshBuilder:
-		var rise := 0.
-		if store_grades:
-			for key: String in keys:
-				rise = maxf(rise, plan.edges[int(key.get_slice("_", 0))].get("raise_by", 0.0))
-		var mesh := MeshBuilder.new()
-		build(mesh, RoadMesh.ASPHALT_COLOR, -1, plaza, RoadMesh.SKIRT + rise, flush, false, gravel)
-		return mesh
+func grade_open(surface: RefCounted, terrain: Terrain, caps: Dictionary[int, float]) -> Rect2i:
+	var area := Rect2i()
+	for key: Vector2i in _changed:
+		var cut: Rect2i = surface.cut_ground(terrain, caps, _junctions[key].centre, _changed[key])
+		if cut.has_area():
+			area = area.merge(cut) if area.has_area() else cut
+	_changed.clear()
+	return area

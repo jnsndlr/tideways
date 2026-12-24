@@ -232,6 +232,7 @@ check route-memo test --script tests/world/route_memo_test.gd
 check region-contract test --script tests/world/region_contract_test.gd
 check junction-plan test --fixed-fps 30 --script tests/world/junction_plan_test.gd
 check madrona-apron test --fixed-fps 30 --script tests/traffic/madrona_apron_test.gd
+check active-junction test --fixed-fps 30 --script tests/world/active_junction_test.gd
 check street-grade-growth test --fixed-fps 30 --script tests/world/street_grade_growth_test.gd
 check road-turn-audit test --script tests/tooling/road_turn_audit_test.gd
 check road-connectivity test --script tests/tooling/road_connectivity_test.gd

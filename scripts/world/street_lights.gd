@@ -84,3 +84,24 @@ func build(
 		)
 		var cap := xf * Vector3(1.55, 5.4, 0.0)
 		_perch.call(cap, cap, 0.0, Seagulls.Kind.LAMP)
+
+
+## Index future roads before placing lamps, then attach each glow to its lane.
+func add_town(
+	town: MapData.Town,
+	plan: StreetPlan,
+	nodes: Dictionary,
+	lines: Array[PackedVector3Array],
+	lamps: MeshBuilder,
+	glows: GlowBuilder,
+	lane_glows: Array[MeshInstance3D]
+) -> void:
+	for li in town.road_lanes.size():
+		var node: Node3D = nodes.get(Vector2i(town.id, li))
+		if node:
+			var line: PackedVector3Array = plan.edges[li].pts if plan else town.road_lanes[li]
+			var glow := add_lane(node, line, town.road_main_a[-1], town.plaza)
+			if glow:
+				lane_glows.append(glow)
+	for line in lines:
+		build(lamps, glows, line, town.road_main_a[-1], town.plaza)
