@@ -152,18 +152,43 @@ on box clearance in metres, travel of each part origin and a camera flag.
 The bound is not penetration depth. Inspect large displacements for pose
 resets or placement jumps before treating them as driving conflicts.
 A sampled intersection does not prove a rendered crash, and even 63 samples
-can miss shorter contacts. Use the existing nightly baseline separately.
+can miss shorter contacts. The nightly inventory records these separately.
 
 After import, run `bash tools/check_live_contacts.sh /tmp/live-roads` or
 dispatch the roads suite. The nightly job scans the opening and six seeds
 at 30 FPS for 6,000 frames each, switching to 4× at frame 5. Allow about
-nine minutes on the development Mac. Inspect each layout log for the full
-frame history. Compare against `tests/fixtures/live_contacts.txt` by layout,
+25 minutes on the development Mac including controlled approaches. Inspect
+each layout log in the road-contacts artifact for the full frame history. Compare against `tests/fixtures/live_contacts.txt` by layout,
 nearest terminal, rounded metre cell, unordered vehicle details and frame.
 The last field lists frame numbers in order. A repeated number represents
 multiple matching pairs in that frame. Any new pair at a given frame fails
 even if the total falls. Review the affected clips before manually updating
 the fixture. Keep default and opt-in observations separate.
+
+Use `--road-inventory` only with these default replay settings. Run all three
+comparators via the shell script. The sweep comparison reads
+`tests/fixtures/road_sweeps.txt` and fails on a new interval, interior
+fraction, terminal, vehicle pair, rounded XZ metre cell or extra occurrence.
+The fixture retains the camera, travel and clearance estimate for diagnosis.
+Strict `--road-sweep` and combined pilots still fail on **any** hit.
+
+To isolate terrain, run
+`python3 tools/check_road_traffic.py --script tools/road_approaches.gd -- --seed=777`.
+Each `approach-<layout>.log` covers every default inbound path flagged
+as buried in `road_layouts.txt`, including quiet terminals. The probe drives
+a compact sedan and tractor with van trailer separately at 4× from spawn
+through the reader. It compares tyre patches every step with rendered
+terrain and road triangles, excluding painted dividers. A missing road,
+terrain cover above 5 cm or overlapping road layers more than 5 cm apart
+is recorded by six-metre cell. Tyres over 20 cm above or below pavement
+are recorded per model and drive. Review these as leads, since a tyre
+can be on a lot or verge. The probe does not test live yielding.
+
+`TYRE` details give first and last tick, sample count, peak metres,
+peak tick and XZ. The comparator checks drive duration and sample coverage
+against `tests/fixtures/road_approaches.txt`. New findings, increased sample
+counts or higher peaks rounded to centimetres fail. Inspect missing terrain
+or changed coverage before accepting any new reference.
 
 The overlap replay checks reserved arrivals every frame, including vehicles
 waiting offscreen. Each `ENTRY` row lists terminal key, pending episodes,

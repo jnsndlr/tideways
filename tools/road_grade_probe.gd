@@ -326,20 +326,26 @@ func _index_roads() -> void:
 			else:
 				index_ground(visible_ground, node, focus)
 			continue
-		var road: MeshInstance3D
-		if (
-			node.name == "Roads"
-			or node.name.begins_with("Junction_")
-			or node.name == "TicketApproaches"
-		):
-			road = node
-		elif node.name.begins_with("Street_"):
-			road = node.get_node("Road")
-		if road and road.mesh and road.mesh.get_surface_count():
-			var vertices: PackedVector3Array = (
-				road.global_transform * road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-			)
-			layers.add(vertices)
+		add_road(layers, node)
+
+
+## TicketApproaches contains the painted dividers. Keep those only for the
+## original point probe. A painted stripe alone cannot support a wheel.
+static func add_road(target: Layers, node: Node3D, paint := true) -> void:
+	var road: MeshInstance3D
+	if (
+		node.name == "Roads"
+		or node.name.begins_with("Junction_")
+		or (paint and node.name == "TicketApproaches")
+	):
+		road = node
+	elif node.name.begins_with("Street_"):
+		road = node.get_node("Road")
+	if road and road.mesh and road.mesh.get_surface_count():
+		var vertices: PackedVector3Array = (
+			road.global_transform * road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		)
+		target.add(vertices)
 
 
 func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:

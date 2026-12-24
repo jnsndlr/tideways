@@ -6,6 +6,7 @@ extends SceneTree
 ## With --seed=123 use --junction-windows for selected intervals or --junction-all for all frames.
 ## Add --junction-sweep --interpolated-contacts to sample moving meshes inside each interval.
 ## Use --road-sweep for a strict check of additional contacts between clear endpoints.
+## Use --road-inventory to compare known default sweep hits in check_road_sweeps.py.
 ## Add --road-scan to report every-frame contacts outside and inside terminal approaches.
 ## Add --boarding-contacts to require clear boarding turns against moving and parked traffic.
 ## Add --deck-contacts to check moving vehicles against parked bodies on every service tick.
@@ -44,10 +45,17 @@ var stalls := 0
 
 
 func _initialize() -> void:
-	var sweep := "--road-sweep" in OS.get_cmdline_user_args()
-	if sweep or "--road-scan" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	var inventory := "--road-inventory" in args
+	var sweep := "--road-sweep" in args
+	if inventory and not _default_inventory(args):
+		push_error("Use inventory only on default roads, separate from strict sweeps")
+		quit(1)
+		return
+	if sweep or inventory or "--road-scan" in args:
 		roads = RoadScan.new()
-		roads.sweep = sweep
+		roads.sweep = sweep or inventory
+		roads.inventory = inventory
 	check_boarding = "--boarding-contacts" in OS.get_cmdline_user_args()
 	check_booths = "--booth-contacts" in OS.get_cmdline_user_args()
 	check_surfaces = "--mesh-contacts" in OS.get_cmdline_user_args()
@@ -86,6 +94,16 @@ func _initialize() -> void:
 	root.add_child(main)
 	if "--deck-contacts" in OS.get_cmdline_user_args():
 		physics_frame.connect(_check_decks)
+
+
+static func _default_inventory(args: PackedStringArray) -> bool:
+	for arg in args:
+		if (
+			arg not in ["--verify", "--road-inventory", "--opening", "--frames=6000"]
+			and not arg.begins_with("--seed=")
+		):
+			return false
+	return true
 
 
 func _collect(n: Node, out: Array) -> void:

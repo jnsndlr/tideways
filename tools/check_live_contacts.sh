@@ -10,11 +10,20 @@ for layout in opening 7 42 123 777 4242 32395; do
   flag="--seed=$layout"
   if [[ $layout == opening ]]; then flag=--opening; fi
   log="$logs/$layout.log"
-  if ! python3 -B tools/check_road_traffic.py -- "$flag" --frames=6000 --road-scan >"$log" 2>&1; then
+  if ! python3 -B tools/check_road_traffic.py -- "$flag" --frames=6000 --road-inventory >"$log" 2>&1; then
     tail -30 "$log"
     result=1
   fi
   echo "Layout $layout took $((SECONDS-start))s"
+  start=$SECONDS
+  log="$logs/approach-$layout.log"
+  if ! python3 -B tools/check_road_traffic.py --script tools/road_approaches.gd -- "$flag" >"$log" 2>&1; then
+    tail -30 "$log"
+    result=1
+  fi
+  echo "Approaches $layout took $((SECONDS-start))s"
 done
-python3 -B tools/check_live_contacts.py "$logs"
+for check in live_contacts road_sweeps road_approaches; do
+  python3 -B "tools/check_$check.py" "$logs" || result=1
+done
 exit "$result"

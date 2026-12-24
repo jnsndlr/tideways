@@ -1,0 +1,500 @@
+ROAD_BETWEEN|6839|437-438|9/64|Port Rosario|tractor_day,trailer_tank,in,0.00|tractor_day,trailer_reefer,in,0.00|box_lower_bound=-0.293|travel=0.00,1.96|--cam=2356.79,-151.14,58,0,65
+ROAD_BETWEEN|6839|920-921|12/64|Thursday Cove|suv_nineties,,out,-8.70|truck_step,,out,-8.70|box_lower_bound=-0.564|travel=3.20,2.67|--cam=1007.62,-249.35,58,0,65
+ROAD_BETWEEN|6839|954-955|21/64|Thursday Cove|suv_nineties,,out,-8.70|truck_step,,out,-8.70|box_lower_bound=-0.760|travel=2.89,2.66|--cam=959.13,-323.00,58,0,65
+ROAD_BETWEEN|6839|2242-2243|29/64|Port Rosario|truck_box,,in,0.00|tractor_midroof,trailer_reefer,lot,8.70|box_lower_bound=-0.662|travel=2.47,2.63|--cam=2336.43,-143.05,58,0,65
+ROAD_BETWEEN|6839|3007-3008|13/64|Thursday Cove|sedan_ev,,out,8.70|suv_crossover,,out,8.70|box_lower_bound=-0.523|travel=3.19,2.45|--cam=960.51,-321.53,58,0,65
+ROAD_BETWEEN|6839|3011-3012|20/64|Thursday Cove|sedan_boxy,,out,-8.70|suv_threerow,,out,-8.70|box_lower_bound=-0.595|travel=3.20,3.20|--cam=1006.71,-249.26,58,0,65
+ROAD_BETWEEN|6839|4996-4997|18/64|Thursday Cove|suv_threerow,,out,-8.70|sedan_luxury,,out,-8.70|box_lower_bound=-0.549|travel=3.20,3.20|--cam=1007.04,-249.49,58,0,65
+ROAD_BETWEEN|7|459-460|43/64|Bramble Bay|van_hightop,,out,0.00|tractor_day,trailer_logs,in,0.00|box_lower_bound=-0.493|travel=3.20,2.67|--cam=-593.78,-440.12,58,0,65
+ROAD_BETWEEN|7|500-501|12/64|Heron Key|suv_threerow,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.660|travel=3.20,2.67|--cam=514.25,1721.23,58,0,65
+ROAD_BETWEEN|7|630-631|18/64|Heron Key|pickup_fullsize,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.787|travel=3.19,2.66|--cam=545.31,1732.16,58,0,65
+ROAD_BETWEEN|7|633-634|16/64|Kelp Harbor|suv_crossover,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.669|travel=3.20,2.67|--cam=1271.53,-1023.21,58,0,65
+ROAD_BETWEEN|7|639-640|32/64|Kelp Harbor|pickup_midsize,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.367|travel=3.20,2.67|--cam=1270.68,-1023.55,58,0,65
+ROAD_BETWEEN|7|640-641|24/64|Kelp Harbor|pickup_midsize,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.252|travel=2.83,2.67|--cam=1268.67,-1024.50,58,0,65
+ROAD_BETWEEN|7|877-878|5/64|Kelp Harbor|van_overland,,in,0.00|truck_box,,lot,23.10|box_lower_bound=-1.112|travel=3.20,2.67|--cam=1204.68,-1056.21,58,0,65
+ROAD_BETWEEN|7|933-934|12/64|Kelp Harbor|sedan_boxy,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.433|travel=3.20,2.67|--cam=1192.77,-1073.59,58,0,65
+ROAD_BETWEEN|7|978-979|2/64|Tern Island|minivan_modern,,in,0.00|suv_nineties,,in,0.00|box_lower_bound=-0.376|travel=3.20,3.20|--cam=-1061.65,1714.87,58,0,65
+ROAD_BETWEEN|7|1122-1123|8/64|Heron Key|pickup_squarebody,,out,-37.50|pickup_fullsize,,out,-37.50|box_lower_bound=-1.091|travel=3.20,3.20|--cam=539.71,1736.50,58,0,65
+ROAD_BETWEEN|7|1129-1130|20/64|Pinehurst|suv_offroad,,out,-30.30|sedan_modern,,out,-30.30|box_lower_bound=-0.274|travel=3.20,3.19|--cam=-81.18,-1430.75,58,0,65
+ROAD_BETWEEN|7|1138-1139|25/64|Fox Island|truck_box,,in,0.00|suv_crossover,,out,37.50|box_lower_bound=-0.907|travel=2.13,3.20|--cam=1949.37,283.39,58,0,65
+ROAD_BETWEEN|7|1140-1141|20/64|Heron Key|sedan_luxury,,out,-23.10|truck_reefer,,out,-23.10|box_lower_bound=-0.364|travel=0.00,2.67|--cam=539.32,1736.05,58,0,65
+ROAD_BETWEEN|7|1153-1154|19/64|Heron Key|pickup_squarebody,,out,-37.50|pickup_fullsize,,out,-37.50|box_lower_bound=-0.308|travel=3.20,2.95|--cam=536.23,1822.78,58,0,65
+ROAD_BETWEEN|7|1204-1205|25/64|Pinehurst|truck_reefer,,out,-44.70|suv_luxury,,in,0.00|box_lower_bound=-0.870|travel=2.25,3.20|--cam=-166.41,-1396.83,58,0,65
+ROAD_BETWEEN|7|1207-1208|11/64|Pinehurst|suv_offroad,,out,-44.70|truck_reefer,,out,-44.70|box_lower_bound=-0.494|travel=3.20,2.67|--cam=-161.27,-1399.20,58,0,65
+ROAD_BETWEEN|7|1240-1241|44/64|Pinehurst|suv_offroad,,out,-44.70|truck_reefer,,out,-44.70|box_lower_bound=-0.693|travel=3.20,2.66|--cam=-80.57,-1430.85,58,0,65
+ROAD_BETWEEN|7|1243-1244|7/64|Heron Key|suv_luxury,,out,-30.30|truck_box,,out,-15.90|box_lower_bound=-1.089|travel=3.19,2.67|--cam=625.81,1643.62,58,0,65
+ROAD_BETWEEN|7|1247-1248|19/64|Heron Key|sedan_nineties,,in,0.00|sedan_luxury,,out,-23.10|box_lower_bound=-0.450|travel=3.03,2.68|--cam=582.86,2003.63,58,0,65
+ROAD_BETWEEN|7|1258-1259|15/64|Bramble Bay|suv_threerow,,in,0.00|truck_reefer,,in,0.00|box_lower_bound=-0.409|travel=1.57,2.67|--cam=-576.72,-419.18,58,0,65
+ROAD_BETWEEN|7|1310-1311|11/64|Lumber Bay|suv_crossover,,in,0.00|truck_box,,lot,23.10|box_lower_bound=-0.891|travel=3.20,2.67|--cam=-1810.50,594.63,58,0,65
+ROAD_BETWEEN|7|1341-1342|5/64|Pinehurst|sedan_modern,,out,-59.10|truck_reefer,,out,-44.70|box_lower_bound=-0.700|travel=3.20,2.67|--cam=-340.68,-1447.35,58,0,65
+ROAD_BETWEEN|7|1562-1563|8/64|Bramble Bay|minivan_boxy,,in,0.00|pickup_dually,,out,8.70|box_lower_bound=-1.004|travel=3.20,2.46|--cam=-489.09,-441.99,58,0,65
+ROAD_BETWEEN|7|1576-1577|17/64|Bramble Bay|sedan_sport,,out,15.90|sedan_exec,,out,37.50|box_lower_bound=-0.519|travel=3.20,3.20|--cam=-508.11,-436.29,58,0,65
+ROAD_BETWEEN|7|1642-1643|10/64|Tern Island|pickup_fullsize,,in,0.00|truck_box,,lot,-8.70|box_lower_bound=-0.667|travel=3.20,2.67|--cam=-1051.75,1688.37,58,0,65
+ROAD_BETWEEN|7|1649-1650|12/64|Bramble Bay|sedan_compact,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-1.117|travel=3.20,3.20|--cam=-573.14,-419.01,58,0,65
+ROAD_BETWEEN|7|1840-1841|23/64|Tern Island|sedan_compact,,in,0.00|minivan_bold,,in,0.00|box_lower_bound=-0.964|travel=3.19,3.20|--cam=-1060.14,1715.72,58,0,65
+ROAD_BETWEEN|7|1895-1896|10/64|Tern Island|pickup_fullsize,,in,0.00|truck_box,,lot,-23.10|box_lower_bound=-0.576|travel=3.20,2.24|--cam=-1044.23,1692.67,58,0,65
+ROAD_BETWEEN|7|2086-2087|10/64|Pinehurst|suv_cherokee,,out,-15.90|truck_box,,in,0.00|box_lower_bound=-2.147|travel=3.20,1.68|--cam=-81.63,-1428.70,58,0,65
+ROAD_BETWEEN|7|2089-2090|12/64|Pinehurst|pickup_fullsize,,in,0.00|sedan_modern,,out,-15.90|box_lower_bound=-0.249|travel=0.00,3.16|--cam=-89.60,-1427.67,58,0,65
+ROAD_BETWEEN|7|2090-2091|7/64|Pinehurst|pickup_fullsize,,in,0.00|sedan_modern,,out,-15.90|box_lower_bound=-0.248|travel=0.00,3.20|--cam=-88.23,-1428.16,58,0,65
+ROAD_BETWEEN|7|2091-2092|8/64|Pinehurst|suv_nineties,,out,-23.10|truck_box,,in,0.00|box_lower_bound=-1.281|travel=3.15,2.67|--cam=-76.97,-1432.23,58,0,65
+ROAD_BETWEEN|7|2095-2096|37/64|Pinehurst|sedan_modern,,out,-15.90|truck_box,,in,0.00|box_lower_bound=-0.231|travel=3.18,2.67|--cam=-86.91,-1432.70,58,0,65
+ROAD_BETWEEN|7|2145-2146|13/64|Pinehurst|suv_offroad,,out,-23.10|suv_crossover,,out,-23.10|box_lower_bound=-0.340|travel=3.20,3.19|--cam=-81.05,-1430.66,58,0,65
+ROAD_BETWEEN|7|2286-2287|14/64|Bramble Bay|suv_threerow,,out,-30.30|sedan_compact,,out,-30.30|box_lower_bound=-0.857|travel=3.20,3.20|--cam=-432.19,-507.28,58,0,65
+ROAD_BETWEEN|7|2422-2423|9/64|Kelp Harbor|sedan_modern,,out,-30.30|sedan_luxury,,out,-30.30|box_lower_bound=-0.482|travel=3.20,3.20|--cam=1210.29,-1086.38,58,0,65
+ROAD_BETWEEN|7|2523-2524|3/64|Kelp Harbor|suv_threerow,,out,8.70|suv_threerow,,out,8.70|box_lower_bound=-0.394|travel=3.20,3.20|--cam=1210.41,-1086.35,58,0,65
+ROAD_BETWEEN|7|2556-2557|4/64|Kelp Harbor|sedan_nineties,,out,15.90|suv_threerow,,out,-8.70|box_lower_bound=-0.532|travel=3.20,3.20|--cam=1311.85,-1073.80,58,0,65
+ROAD_BETWEEN|7|2581-2582|2/64|Kelp Harbor|sedan_modern,,out,15.90|suv_crossover,,out,-23.10|box_lower_bound=-0.544|travel=3.20,3.20|--cam=1311.67,-1073.85,58,0,65
+ROAD_BETWEEN|7|2591-2592|7/64|Kelp Harbor|sedan_modern,,out,-8.70|sedan_boxy,,out,-15.90|box_lower_bound=-0.400|travel=3.20,3.20|--cam=1311.76,-1074.04,58,0,65
+ROAD_BETWEEN|7|2600-2601|12/64|Kelp Harbor|minivan_nineties,,out,-8.70|sedan_nineties,,out,15.90|box_lower_bound=-1.167|travel=3.20,3.20|--cam=1247.01,-1139.13,58,0,65
+ROAD_BETWEEN|7|2603-2604|39/64|Tern Island|sedan_luxury,,out,-15.90|minivan_family,,out,-15.90|box_lower_bound=-0.339|travel=3.20,3.19|--cam=-995.81,1766.27,58,0,65
+ROAD_BETWEEN|7|2613-2614|12/64|Kelp Harbor|suv_cherokee,,out,-8.70|minivan_modern,,out,30.30|box_lower_bound=-0.291|travel=3.20,3.20|--cam=1312.19,-1074.17,58,0,65
+ROAD_BETWEEN|7|2635-2636|14/64|Kelp Harbor|suv_cherokee,,out,23.10|sedan_modern,,out,-8.70|box_lower_bound=-1.128|travel=3.20,3.20|--cam=1247.08,-1139.10,58,0,65
+ROAD_BETWEEN|7|2643-2644|43/64|Tern Island|minivan_family,,out,30.30|sedan_compact,,out,-8.70|box_lower_bound=-0.335|travel=3.20,3.20|--cam=-1029.20,1747.25,58,0,65
+ROAD_BETWEEN|7|2651-2652|47/64|Kelp Harbor|sedan_ev,,out,15.90|suv_threerow,,out,8.70|box_lower_bound=-0.345|travel=0.00,3.20|--cam=1310.34,-1073.10,58,0,65
+ROAD_BETWEEN|7|2662-2663|1/64|Tern Island|sedan_ev,,out,23.10|pickup_fullsize,,out,23.10|box_lower_bound=-0.584|travel=3.20,3.20|--cam=-1028.56,1746.83,58,0,65
+ROAD_BETWEEN|7|2671-2672|9/64|Kelp Harbor|pickup_trail,,out,-30.30|suv_nineties,,out,-23.10|box_lower_bound=-1.121|travel=3.20,3.20|--cam=1311.30,-1073.50,58,0,65
+ROAD_BETWEEN|7|2783-2784|2/64|Kelp Harbor|suv_ev,,out,59.10|sedan_compact,,out,44.70|box_lower_bound=-0.375|travel=3.20,3.20|--cam=1311.74,-1074.13,58,0,65
+ROAD_BETWEEN|7|2806-2807|8/64|Kelp Harbor|sedan_nineties,,out,37.50|pickup_midsize,,out,44.70|box_lower_bound=-0.668|travel=3.20,3.20|--cam=1311.87,-1073.70,58,0,65
+ROAD_BETWEEN|7|2815-2816|13/64|Kelp Harbor|pickup_squarebody,,out,59.10|minivan_family,,out,59.10|box_lower_bound=-0.613|travel=3.19,3.20|--cam=1412.33,-1085.88,58,0,65
+ROAD_BETWEEN|7|2816-2817|43/64|Kelp Harbor|pickup_squarebody,,out,59.10|minivan_family,,out,59.10|box_lower_bound=-0.216|travel=2.81,2.87|--cam=1409.08,-1086.23,58,0,65
+ROAD_BETWEEN|7|2827-2828|14/64|Kelp Harbor|pickup_midsize,,out,44.70|suv_ev,,out,59.10|box_lower_bound=-1.234|travel=3.20,3.20|--cam=1247.15,-1139.04,58,0,65
+ROAD_BETWEEN|7|2840-2841|5/64|Kelp Harbor|suv_threerow,,out,59.10|van_compact,,out,44.70|box_lower_bound=-0.877|travel=3.17,3.20|--cam=1247.03,-1138.90,58,0,65
+ROAD_BETWEEN|7|2850-2851|56/64|Kelp Harbor|sedan_modern,,out,37.50|truck_box,,out,44.70|box_lower_bound=-0.595|travel=2.58,2.67|--cam=1313.65,-1073.18,58,0,65
+ROAD_BETWEEN|7|2923-2924|5/64|Kelp Harbor|pickup_trail,,in,0.00|tractor_classic,trailer_van,out,66.30|box_lower_bound=-0.276|travel=1.87,2.52|--cam=1320.43,-1101.09,58,0,65
+ROAD_BETWEEN|7|2979-2980|26/64|Kelp Harbor|suv_ev,,in,0.00|tractor_classic,trailer_van,out,66.30|box_lower_bound=-0.488|travel=1.32,2.67|--cam=1161.26,-1171.49,58,0,65
+ROAD_BETWEEN|7|3410-3411|20/64|Pinehurst|pickup_trail,,out,-44.70|sedan_modern,,in,0.00|box_lower_bound=-0.415|travel=3.20,2.39|--cam=-82.94,-1428.47,58,0,65
+ROAD_BETWEEN|7|3885-3886|2/64|Heron Key|pickup_princess,,out,-23.10|minivan_bold,,out,-23.10|box_lower_bound=-0.806|travel=3.20,3.20|--cam=539.75,1736.90,58,0,65
+ROAD_BETWEEN|7|3918-3919|30/64|Fox Island|sedan_boxy,,out,37.50|van_cargo,,out,8.70|box_lower_bound=-0.337|travel=2.39,2.87|--cam=1871.07,239.20,58,0,65
+ROAD_BETWEEN|7|3945-3946|30/64|Fox Island|pickup_squarebody,,out,30.30|pickup_dually,,out,30.30|box_lower_bound=-0.517|travel=3.20,2.11|--cam=1871.06,239.50,58,0,65
+ROAD_BETWEEN|7|3947-3948|12/64|Fox Island|pickup_squarebody,,out,30.30|pickup_dually,,out,30.30|box_lower_bound=-0.575|travel=3.20,3.20|--cam=1873.53,239.24,58,0,65
+ROAD_BETWEEN|7|3953-3954|31/64|Fox Island|pickup_fullsize,,out,15.90|pickup_dually,,out,23.10|box_lower_bound=-0.347|travel=3.02,2.11|--cam=1871.03,239.52,58,0,65
+ROAD_BETWEEN|7|3958-3959|32/64|Fox Island|suv_cherokee,,out,8.70|pickup_fullsize,,out,15.90|box_lower_bound=-0.298|travel=3.08,2.06|--cam=1871.01,239.41,58,0,65
+ROAD_BETWEEN|7|3964-3965|2/64|Heron Key|suv_cherokee,,out,-37.50|minivan_family,,out,-37.50|box_lower_bound=-0.614|travel=3.20,3.20|--cam=539.77,1736.63,58,0,65
+ROAD_BETWEEN|7|4019-4020|39/64|Heron Key|suv_cherokee,,out,-37.50|minivan_family,,out,-37.50|box_lower_bound=-0.112|travel=3.12,2.68|--cam=609.13,1819.25,58,0,65
+ROAD_BETWEEN|7|4107-4108|36/64|Pinehurst|suv_threerow,,out,-30.30|suv_ev,,out,-30.30|box_lower_bound=-0.444|travel=3.20,3.20|--cam=-81.27,-1430.44,58,0,65
+ROAD_BETWEEN|7|4472-4473|11/64|Pinehurst|suv_threerow,,out,23.10|sedan_nineties,,out,23.10|box_lower_bound=-1.006|travel=3.20,3.19|--cam=-80.51,-1430.17,58,0,65
+ROAD_BETWEEN|7|4473-4474|48/64|Pinehurst|suv_threerow,,out,23.10|sedan_nineties,,out,23.10|box_lower_bound=-0.244|travel=2.36,3.18|--cam=-81.28,-1433.43,58,0,65
+ROAD_BETWEEN|7|4511-4512|5/64|Heron Key|van_hightop,,in,0.00|minivan_bold,,in,0.00|box_lower_bound=-1.569|travel=3.20,3.20|--cam=541.27,1820.09,58,0,65
+ROAD_BETWEEN|7|4733-4734|7/64|Bramble Bay|suv_luxury,,out,30.30|truck_reefer,,in,0.00|box_lower_bound=-0.455|travel=3.20,1.55|--cam=-581.65,-419.98,58,0,65
+ROAD_BETWEEN|7|4781-4782|1/64|Heron Key|sedan_sport,,in,0.00|truck_reefer,,lot,8.70|box_lower_bound=-0.650|travel=3.20,2.67|--cam=514.61,1743.86,58,0,65
+ROAD_BETWEEN|7|4862-4863|8/64|Heron Key|van_cargo,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.899|travel=3.13,2.67|--cam=545.05,1732.47,58,0,65
+ROAD_BETWEEN|7|5218-5219|10/64|Kelp Harbor|tractor_aero,trailer_container,out,-30.30|pickup_fullsize,,lot,30.30|box_lower_bound=-0.465|travel=2.49,0.00|--cam=1173.63,-1003.02,58,0,65
+ROAD_BETWEEN|7|5260-5261|10/64|Kelp Harbor|truck_box,,out,15.90|suv_crossover,,in,0.00|box_lower_bound=-2.393|travel=1.90,3.20|--cam=1206.41,-1090.72,58,0,65
+ROAD_BETWEEN|7|5357-5358|18/64|Kelp Harbor|pickup_squarebody,,in,0.00|truck_box,,out,30.30|box_lower_bound=-0.816|travel=2.62,2.67|--cam=1409.07,-1085.02,58,0,65
+ROAD_BETWEEN|7|5420-5421|16/64|Tern Island|sedan_boxy,,out,-30.30|pickup_fullsize,,in,0.00|box_lower_bound=-0.834|travel=2.80,1.11|--cam=-1062.74,1719.09,58,0,65
+ROAD_BETWEEN|7|5440-5441|9/64|Tern Island|pickup_compact,,out,30.30|truck_box,,out,-23.10|box_lower_bound=-0.434|travel=3.20,2.67|--cam=-1010.16,1756.72,58,0,65
+ROAD_BETWEEN|7|5440-5441|53/64|Tern Island|sedan_boxy,,out,-30.30|truck_box,,out,8.70|box_lower_bound=-0.708|travel=3.20,2.67|--cam=-1029.00,1745.98,58,0,65
+ROAD_BETWEEN|7|5446-5447|25/64|Tern Island|sedan_compact,,out,-30.30|truck_box,,out,-23.10|box_lower_bound=-0.960|travel=3.20,2.67|--cam=-1029.15,1745.82,58,0,65
+ROAD_BETWEEN|7|5447-5448|15/64|Tern Island|sedan_compact,,out,-30.30|truck_box,,out,-23.10|box_lower_bound=-0.953|travel=2.02,2.67|--cam=-1028.10,1746.24,58,0,65
+ROAD_BETWEEN|7|5463-5464|4/64|Kelp Harbor|minivan_suvish,,out,-23.10|minivan_suvish,,out,-8.70|box_lower_bound=-0.660|travel=3.20,3.20|--cam=1312.08,-1073.94,58,0,65
+ROAD_BETWEEN|7|5468-5469|4/64|Kelp Harbor|suv_crossover,,out,23.10|minivan_suvish,,out,-23.10|box_lower_bound=-0.622|travel=3.20,3.20|--cam=1312.00,-1073.80,58,0,65
+ROAD_BETWEEN|7|5471-5472|21/64|Tern Island|suv_crossover,,out,30.30|sedan_boxy,,out,-30.30|box_lower_bound=-0.345|travel=3.20,3.20|--cam=-1028.69,1747.22,58,0,65
+ROAD_BETWEEN|7|5478-5479|4/64|Kelp Harbor|pickup_fullsize,,out,-8.70|suv_crossover,,out,-23.10|box_lower_bound=-0.458|travel=3.20,3.20|--cam=1311.97,-1074.30,58,0,65
+ROAD_BETWEEN|7|5486-5487|9/64|Kelp Harbor|suv_offroad,,out,30.30|van_passenger,,out,30.30|box_lower_bound=-0.864|travel=3.20,3.20|--cam=1210.07,-1086.23,58,0,65
+ROAD_BETWEEN|7|5489-5490|10/64|Kelp Harbor|sedan_boxy,,out,23.10|sedan_exec,,out,8.70|box_lower_bound=-0.250|travel=3.20,3.20|--cam=1311.95,-1074.16,58,0,65
+ROAD_BETWEEN|7|5504-5505|10/64|Kelp Harbor|suv_crossover,,out,15.90|sedan_modern,,out,30.30|box_lower_bound=-0.299|travel=3.20,3.20|--cam=1311.96,-1074.16,58,0,65
+ROAD_BETWEEN|7|5514-5515|9/64|Kelp Harbor|sedan_exec,,out,-8.70|sedan_boxy,,out,-30.30|box_lower_bound=-0.290|travel=3.20,3.20|--cam=1311.85,-1074.16,58,0,65
+ROAD_BETWEEN|7|5524-5525|7/64|Kelp Harbor|pickup_midsize,,out,23.10|sedan_modern,,out,15.90|box_lower_bound=-0.470|travel=3.20,3.20|--cam=1311.89,-1074.12,58,0,65
+ROAD_BETWEEN|7|5529-5530|8/64|Kelp Harbor|minivan_family,,out,30.30|pickup_midsize,,out,23.10|box_lower_bound=-0.726|travel=3.20,3.20|--cam=1312.01,-1073.89,58,0,65
+ROAD_BETWEEN|7|5534-5535|9/64|Kelp Harbor|sedan_compact,,out,-30.30|minivan_family,,out,30.30|box_lower_bound=-0.472|travel=3.20,3.20|--cam=1311.96,-1073.87,58,0,65
+ROAD_BETWEEN|7|5588-5589|46/64|Kelp Harbor|sedan_modern,,out,37.50|truck_box,,out,51.90|box_lower_bound=-0.662|travel=0.00,2.67|--cam=1313.51,-1073.93,58,0,65
+ROAD_BETWEEN|7|5597-5598|10/64|Kelp Harbor|pickup_fullsize,,out,59.10|sedan_modern,,out,37.50|box_lower_bound=-0.319|travel=3.20,3.20|--cam=1312.12,-1074.45,58,0,65
+ROAD_BETWEEN|7|5619-5620|9/64|Kelp Harbor|sedan_nineties,,out,59.10|sedan_modern,,out,44.70|box_lower_bound=-0.313|travel=3.20,3.20|--cam=1311.90,-1074.07,58,0,65
+ROAD_BETWEEN|7|5624-5625|6/64|Kelp Harbor|van_passenger,,out,30.30|sedan_nineties,,out,59.10|box_lower_bound=-0.495|travel=3.20,3.20|--cam=1311.93,-1074.30,58,0,65
+ROAD_BETWEEN|7|5633-5634|3/64|Kelp Harbor|sedan_compact,,out,66.30|suv_offroad,,out,30.30|box_lower_bound=-0.632|travel=3.20,3.20|--cam=1311.83,-1073.67,58,0,65
+ROAD_BETWEEN|7|5671-5672|22/64|Kelp Harbor|minivan_bold,,in,0.00|suv_offroad,,out,30.30|box_lower_bound=-0.407|travel=2.97,3.20|--cam=1241.22,-1139.36,58,0,65
+ROAD_BETWEEN|7|5687-5688|19/64|Kelp Harbor|minivan_boxy,,out,30.30|suv_threerow,,out,51.90|box_lower_bound=-1.167|travel=3.20,3.20|--cam=1247.17,-1139.10,58,0,65
+ROAD_BETWEEN|7|5745-5746|15/64|Kelp Harbor|sedan_modern,,in,0.00|suv_nineties,,in,0.00|box_lower_bound=-0.609|travel=3.20,3.20|--cam=1318.36,-1100.37,58,0,65
+ROAD_BETWEEN|7|5789-5790|7/64|Kelp Harbor|sedan_modern,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.174|travel=3.20,2.67|--cam=1403.04,-1080.16,58,0,65
+ROAD_BETWEEN|7|5892-5893|22/64|Kelp Harbor|pickup_dually,,in,0.00|tractor_midroof,trailer_flatbed,in,0.00|box_lower_bound=-0.355|travel=3.20,2.23|--cam=1310.32,-1080.15,58,0,65
+ROAD_BETWEEN|42|169-170|23/64|Orca Point|truck_tank,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.505|travel=2.67,2.56|--cam=-1694.66,489.29,58,0,65
+ROAD_BETWEEN|42|413-414|4/64|Orca Point|minivan_modern,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-1.677|travel=3.20,1.81|--cam=-1643.13,426.46,58,0,65
+ROAD_BETWEEN|42|642-643|7/64|Bramble Bay|sedan_modern,,in,0.00|minivan_nineties,,in,0.00|box_lower_bound=-0.290|travel=3.20,3.20|--cam=-1831.09,1535.54,58,0,65
+ROAD_BETWEEN|42|800-801|26/64|Orca Point|van_cargo,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.342|travel=3.19,2.66|--cam=-1546.37,430.56,58,0,65
+ROAD_BETWEEN|42|838-839|24/64|Orca Point|minivan_bold,,in,0.00|van_cargo,,out,0.00|box_lower_bound=-0.641|travel=1.22,1.40|--cam=-1639.38,420.99,58,0,65
+ROAD_BETWEEN|42|870-871|12/64|Orca Point|van_cargo,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.579|travel=3.20,2.67|--cam=-1698.42,483.18,58,0,65
+ROAD_BETWEEN|42|902-903|23/64|Orca Point|suv_coupe,,in,0.00|suv_threerow,,out,0.00|box_lower_bound=-0.396|travel=3.20,2.76|--cam=-1694.88,485.22,58,0,65
+ROAD_BETWEEN|42|907-908|19/64|Orca Point|minivan_bold,,out,0.00|sedan_luxury,,out,0.00|box_lower_bound=-0.440|travel=3.20,3.20|--cam=-1542.82,457.62,58,0,65
+ROAD_BETWEEN|42|943-944|21/64|Orca Point|tractor_longnose,trailer_van,out,0.00|pickup_squarebody,,out,0.00|box_lower_bound=-0.552|travel=2.67,3.20|--cam=-1658.13,433.94,58,0,65
+ROAD_BETWEEN|42|962-963|11/64|Orca Point|sedan_luxury,,out,0.00|suv_threerow,,out,0.00|box_lower_bound=-0.530|travel=2.67,3.20|--cam=-1661.05,439.34,58,0,65
+ROAD_BETWEEN|42|988-989|17/64|Orca Point|minivan_bold,,out,0.00|sedan_luxury,,out,0.00|box_lower_bound=-0.512|travel=3.20,3.20|--cam=-1698.87,483.90,58,0,65
+ROAD_BETWEEN|42|990-991|33/64|Orca Point|sedan_modern,,out,0.00|tractor_longnose,trailer_van,out,0.00|box_lower_bound=-0.684|travel=1.93,2.67|--cam=-1658.34,437.57,58,0,65
+ROAD_BETWEEN|42|1001-1002|11/64|Heron Key|suv_threerow,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.341|travel=3.20,1.98|--cam=1678.16,1579.34,58,0,65
+ROAD_BETWEEN|42|1040-1041|6/64|Orca Point|pickup_midsize,,out,0.00|suv_cherokee,,out,0.00|box_lower_bound=-0.343|travel=3.20,3.20|--cam=-1661.08,439.04,58,0,65
+ROAD_BETWEEN|42|1041-1042|19/64|Orca Point|sedan_ev,,in,0.00|pickup_trail,,out,0.00|box_lower_bound=-0.456|travel=3.01,3.20|--cam=-1792.43,428.74,58,0,65
+ROAD_BETWEEN|42|1053-1054|18/64|Orca Point|minivan_nineties,,out,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.470|travel=3.20,3.20|--cam=-1698.94,484.18,58,0,65
+ROAD_BETWEEN|42|1053-1054|11/64|Orca Point|suv_nineties,,out,0.00|sedan_sport,,in,0.00|box_lower_bound=-0.343|travel=3.17,1.12|--cam=-1637.95,419.30,58,0,65
+ROAD_BETWEEN|42|1058-1059|17/64|Orca Point|sedan_luxury,,out,0.00|pickup_fullsize,,out,0.00|box_lower_bound=-0.291|travel=3.20,2.67|--cam=-1542.80,457.44,58,0,65
+ROAD_BETWEEN|42|1058-1059|13/64|Orca Point|truck_step,,in,0.00|pickup_fullsize,,out,0.00|box_lower_bound=-0.715|travel=2.55,3.20|--cam=-1748.88,456.58,58,0,65
+ROAD_BETWEEN|42|1061-1062|19/64|Orca Point|suv_threerow,,out,0.00|sedan_luxury,,out,0.00|box_lower_bound=-0.518|travel=3.20,3.09|--cam=-1542.80,457.74,58,0,65
+ROAD_BETWEEN|42|1074-1075|2/64|Orca Point|suv_threerow,,out,0.00|minivan_bold,,in,0.00|box_lower_bound=-0.727|travel=3.09,3.20|--cam=-1696.46,486.85,58,0,65
+ROAD_BETWEEN|42|1079-1080|50/64|Orca Point|truck_step,,out,0.00|sedan_sport,,in,0.00|box_lower_bound=-0.502|travel=2.67,3.20|--cam=-1607.88,420.06,58,0,65
+ROAD_BETWEEN|42|1097-1098|5/64|Orca Point|truck_box,,out,0.00|tractor_day,trailer_container,in,0.00|box_lower_bound=-1.861|travel=2.65,2.03|--cam=-1639.53,419.68,58,0,65
+ROAD_BETWEEN|42|1098-1099|17/64|Stillwater|sedan_nineties,,out,30.30|truck_tank,,out,8.70|box_lower_bound=-0.974|travel=3.19,2.66|--cam=-705.98,-1023.98,58,0,65
+ROAD_BETWEEN|42|1108-1109|20/64|Orca Point|suv_threerow,,out,0.00|minivan_bold,,in,0.00|box_lower_bound=-0.481|travel=3.18,1.38|--cam=-1637.38,419.47,58,0,65
+ROAD_BETWEEN|42|1113-1114|13/64|Orca Point|pickup_fullsize,,out,0.00|pickup_squarebody,,out,0.00|box_lower_bound=-0.466|travel=2.67,3.20|--cam=-1659.68,437.62,58,0,65
+ROAD_BETWEEN|42|1140-1141|3/64|Stillwater|sedan_nineties,,out,30.30|truck_tank,,out,8.70|box_lower_bound=-1.266|travel=3.20,2.67|--cam=-640.57,-1108.76,58,0,65
+ROAD_BETWEEN|42|1150-1151|22/64|Orca Point|pickup_midsize,,out,0.00|sedan_nineties,,out,0.00|box_lower_bound=-0.494|travel=3.20,3.20|--cam=-1542.98,457.68,58,0,65
+ROAD_BETWEEN|42|1158-1159|46/64|Orca Point|sedan_compact,,out,0.00|pickup_fullsize,,out,0.00|box_lower_bound=-0.740|travel=3.20,3.20|--cam=-1662.71,442.11,58,0,65
+ROAD_BETWEEN|42|1160-1161|36/64|Orca Point|pickup_sport,,out,0.00|pickup_fullsize,,out,0.00|box_lower_bound=-0.603|travel=3.19,3.20|--cam=-1660.27,438.95,58,0,65
+ROAD_BETWEEN|42|1161-1162|10/64|Orca Point|pickup_sport,,out,0.00|pickup_fullsize,,out,0.00|box_lower_bound=-0.517|travel=3.20,3.20|--cam=-1660.38,438.87,58,0,65
+ROAD_BETWEEN|42|1172-1173|16/64|Orca Point|pickup_fullsize,,out,0.00|sedan_luxury,,out,0.00|box_lower_bound=-0.356|travel=3.20,3.20|--cam=-1698.76,484.00,58,0,65
+ROAD_BETWEEN|42|1186-1187|25/64|Orca Point|tractor_day,trailer_reefer,out,0.00|sedan_compact,,in,0.00|box_lower_bound=-0.776|travel=2.57,3.20|--cam=-1641.22,425.75,58,0,65
+ROAD_BETWEEN|42|1198-1199|14/64|Orca Point|pickup_fullsize,,out,0.00|sedan_compact,,out,0.00|box_lower_bound=-0.377|travel=2.67,3.20|--cam=-1660.95,438.86,58,0,65
+ROAD_BETWEEN|42|1214-1215|8/64|Orca Point|pickup_compact,,in,0.00|tractor_day,trailer_reefer,out,0.00|box_lower_bound=-0.714|travel=3.17,2.61|--cam=-1700.09,488.91,58,0,65
+ROAD_BETWEEN|42|1233-1234|47/64|Heron Key|sedan_exec,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.285|travel=3.20,2.67|--cam=1740.62,1517.26,58,0,65
+ROAD_BETWEEN|42|1243-1244|31/64|Orca Point|sedan_nineties,,out,0.00|pickup_compact,,in,0.00|box_lower_bound=-0.436|travel=0.42,2.55|--cam=-1639.56,420.43,58,0,65
+ROAD_BETWEEN|42|1245-1246|7/64|Orca Point|pickup_princess,,out,0.00|pickup_compact,,in,0.00|box_lower_bound=-0.766|travel=3.20,1.46|--cam=-1636.98,419.78,58,0,65
+ROAD_BETWEEN|42|1254-1255|16/64|Orca Point|suv_crossover,,out,0.00|van_camper,,out,0.00|box_lower_bound=-0.479|travel=3.20,3.20|--cam=-1698.80,483.80,58,0,65
+ROAD_BETWEEN|42|1282-1283|48/64|Orca Point|sedan_modern,,out,0.00|pickup_princess,,out,0.00|box_lower_bound=-0.698|travel=2.64,3.20|--cam=-1699.44,484.51,58,0,65
+ROAD_BETWEEN|42|1400-1401|19/64|Heron Key|suv_crossover,,in,0.00|truck_step,,lot,-8.70|box_lower_bound=-0.363|travel=3.20,2.59|--cam=1658.42,1568.02,58,0,65
+ROAD_BETWEEN|42|1478-1479|4/64|Heron Key|minivan_suvish,,in,0.00|sedan_modern,,out,-15.90|box_lower_bound=-1.271|travel=1.39,3.20|--cam=1727.24,1630.65,58,0,65
+ROAD_BETWEEN|42|1491-1492|37/64|Heron Key|sedan_sport,,in,0.00|truck_step,,lot,15.90|box_lower_bound=-0.624|travel=3.20,2.67|--cam=1645.41,1579.26,58,0,65
+ROAD_BETWEEN|42|1517-1518|18/64|Heron Key|minivan_suvish,,in,0.00|truck_reefer,,out,-30.30|box_lower_bound=-0.936|travel=3.20,1.47|--cam=1825.41,1609.89,58,0,65
+ROAD_BETWEEN|42|1620-1621|5/64|Orca Point|suv_crossover,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.404|travel=3.20,1.70|--cam=-1643.45,426.84,58,0,65
+ROAD_BETWEEN|42|2256-2257|9/64|Fox Island|sedan_sport,,in,0.00|truck_tank,,out,15.90|box_lower_bound=-1.137|travel=3.20,1.98|--cam=221.10,1162.20,58,0,65
+ROAD_BETWEEN|42|2351-2352|6/64|Orca Point|suv_threerow,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.591|travel=3.20,1.81|--cam=-1643.40,426.87,58,0,65
+ROAD_BETWEEN|42|2457-2458|55/64|Orca Point|sedan_nineties,,out,-8.70|suv_crossover,,out,-30.30|box_lower_bound=-0.483|travel=3.20,3.20|--cam=-1661.88,440.71,58,0,65
+ROAD_BETWEEN|42|2484-2485|22/64|Orca Point|sedan_exec,,in,0.00|minivan_suvish,,out,-30.30|box_lower_bound=-0.485|travel=3.20,1.93|--cam=-1695.00,485.70,58,0,65
+ROAD_BETWEEN|42|2507-2508|4/64|Orca Point|pickup_dually,,out,-15.90|minivan_suvish,,out,-30.30|box_lower_bound=-0.285|travel=3.20,3.20|--cam=-1659.84,437.89,58,0,65
+ROAD_BETWEEN|42|2511-2512|2/64|Orca Point|suv_threerow,,out,-15.90|sedan_exec,,in,0.00|box_lower_bound=-0.256|travel=3.20,0.88|--cam=-1636.84,419.54,58,0,65
+ROAD_BETWEEN|42|2534-2535|14/64|Bramble Bay|suv_threerow,,out,-37.50|pickup_rock,,out,-8.70|box_lower_bound=-0.589|travel=2.74,3.20|--cam=-1771.81,1536.42,58,0,65
+ROAD_BETWEEN|42|2593-2594|6/64|Bramble Bay|pickup_fullsize,,out,-8.70|truck_step,,out,-8.70|box_lower_bound=-0.760|travel=3.05,2.66|--cam=-1746.21,1531.52,58,0,65
+ROAD_BETWEEN|42|3574-3575|19/64|Heron Key|suv_crossover,,out,-15.90|sedan_nineties,,out,-30.30|box_lower_bound=-0.208|travel=3.09,2.78|--cam=1976.79,1508.73,58,0,65
+ROAD_BETWEEN|42|3587-3588|48/64|Heron Key|suv_threerow,,out,-23.10|truck_step,,out,-23.10|box_lower_bound=-0.191|travel=2.61,2.67|--cam=1942.97,1464.85,58,0,65
+ROAD_BETWEEN|42|3939-3940|8/64|Orca Point|minivan_modern,,out,15.90|sedan_boxy,,out,-30.30|box_lower_bound=-0.404|travel=3.18,3.20|--cam=-1661.10,439.43,58,0,65
+ROAD_BETWEEN|42|4026-4027|20/64|Orca Point|truck_step,,out,8.70|sedan_nineties,,in,0.00|box_lower_bound=-0.963|travel=2.65,2.55|--cam=-1639.59,421.33,58,0,65
+ROAD_BETWEEN|42|4233-4234|14/64|Heron Key|sedan_boxy,,out,8.70|sedan_sport,,out,8.70|box_lower_bound=-0.519|travel=3.20,3.20|--cam=1740.20,1525.54,58,0,65
+ROAD_BETWEEN|42|4236-4237|17/64|Heron Key|sedan_modern,,out,8.70|sedan_boxy,,out,8.70|box_lower_bound=-0.367|travel=3.20,3.20|--cam=1740.38,1525.71,58,0,65
+ROAD_BETWEEN|42|4301-4302|11/64|Heron Key|sedan_modern,,out,8.70|truck_step,,out,-15.90|box_lower_bound=-0.900|travel=3.17,2.67|--cam=1976.04,1510.21,58,0,65
+ROAD_BETWEEN|42|4527-4528|15/64|Stillwater|sedan_modern,,in,0.00|sedan_nineties,,in,0.00|box_lower_bound=-1.088|travel=3.20,3.20|--cam=-705.37,-1029.58,58,0,65
+ROAD_BETWEEN|42|4528-4529|27/64|Fox Island|suv_ev,,out,8.70|minivan_suvish,,out,8.70|box_lower_bound=-0.284|travel=3.20,3.12|--cam=243.48,1211.93,58,0,65
+ROAD_BETWEEN|42|4528-4529|15/64|Stillwater|sedan_modern,,in,0.00|sedan_nineties,,in,0.00|box_lower_bound=-0.240|travel=1.98,3.20|--cam=-707.77,-1029.43,58,0,65
+ROAD_BETWEEN|42|5200-5201|10/64|Bramble Bay|suv_offroad,,out,-30.30|sedan_ev,,out,-15.90|box_lower_bound=-0.583|travel=3.20,3.20|--cam=-1749.42,1532.08,58,0,65
+ROAD_BETWEEN|42|5203-5204|12/64|Orca Point|tractor_aero,trailer_flatbed,out,-23.10|truck_step,,in,0.00|box_lower_bound=-2.554|travel=1.80,2.67|--cam=-1694.94,486.32,58,0,65
+ROAD_BETWEEN|42|5231-5232|6/64|Bramble Bay|sedan_exec,,out,-30.30|suv_threerow,,out,-37.50|box_lower_bound=-0.832|travel=3.20,3.20|--cam=-1769.58,1536.06,58,0,65
+ROAD_BETWEEN|42|5236-5237|1/64|Orca Point|pickup_midsize,,out,23.10|truck_step,,in,0.00|box_lower_bound=-0.660|travel=3.17,2.66|--cam=-1639.25,420.30,58,0,65
+ROAD_BETWEEN|42|5252-5253|20/64|Orca Point|sedan_sport,,out,-15.90|minivan_modern,,in,0.00|box_lower_bound=-0.608|travel=3.20,2.55|--cam=-1640.01,421.36,58,0,65
+ROAD_BETWEEN|42|5255-5256|10/64|Orca Point|minivan_family,,out,-23.10|minivan_modern,,in,0.00|box_lower_bound=-0.917|travel=3.16,0.79|--cam=-1638.69,419.68,58,0,65
+ROAD_BETWEEN|42|5261-5262|28/64|Bramble Bay|sedan_exec,,out,-15.90|pickup_trail,,out,-8.70|box_lower_bound=-0.915|travel=2.68,3.20|--cam=-1768.53,1535.50,58,0,65
+ROAD_BETWEEN|42|5287-5288|57/64|Orca Point|sedan_ev,,out,-15.90|pickup_midsize,,out,23.10|box_lower_bound=-0.583|travel=3.20,3.20|--cam=-1662.54,441.82,58,0,65
+ROAD_BETWEEN|42|5312-5313|7/64|Orca Point|suv_crossover,,out,-15.90|van_passenger,,out,23.10|box_lower_bound=-0.597|travel=3.20,3.20|--cam=-1884.92,365.85,58,0,65
+ROAD_BETWEEN|42|5338-5339|60/64|Orca Point|sedan_compact,,out,-30.30|truck_box,,in,0.00|box_lower_bound=-0.452|travel=3.20,0.00|--cam=-1686.11,470.88,58,0,65
+ROAD_BETWEEN|42|5753-5754|31/64|Heron Key|sedan_nineties,,out,30.30|sedan_luxury,,out,30.30|box_lower_bound=-0.526|travel=3.20,3.20|--cam=1822.23,1614.78,58,0,65
+ROAD_BETWEEN|42|5757-5758|35/64|Heron Key|pickup_trail,,out,-8.70|suv_ev,,in,0.00|box_lower_bound=-0.181|travel=2.46,3.20|--cam=1738.99,1521.15,58,0,65
+ROAD_BETWEEN|123|417-418|33/64|Northpoint|sedan_ev,,in,0.00|sedan_ev,,in,0.00|box_lower_bound=-0.447|travel=0.00,2.50|--cam=-2014.76,276.54,58,0,65
+ROAD_BETWEEN|123|419-420|13/64|Northpoint|sedan_ev,,in,0.00|sedan_ev,,in,0.00|box_lower_bound=-0.523|travel=3.20,3.20|--cam=-2016.19,277.68,58,0,65
+ROAD_BETWEEN|123|422-423|37/64|Northpoint|suv_crossover,,in,0.00|sedan_ev,,in,0.00|box_lower_bound=-0.309|travel=0.00,2.57|--cam=-2014.97,276.44,58,0,65
+ROAD_BETWEEN|123|500-501|19/64|Northpoint|sedan_nineties,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.909|travel=3.06,1.77|--cam=-2016.82,276.25,58,0,65
+ROAD_BETWEEN|123|504-505|18/64|Sunset Point|sedan_luxury,,in,0.00|sedan_luxury,,in,0.00|box_lower_bound=-0.485|travel=3.20,3.20|--cam=-1515.59,-1348.85,58,0,65
+ROAD_BETWEEN|123|542-543|16/64|Northpoint|sedan_luxury,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.699|travel=3.19,2.67|--cam=-2099.97,265.12,58,0,65
+ROAD_BETWEEN|123|551-552|13/64|Northpoint|suv_threerow,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.424|travel=3.19,2.67|--cam=-2086.76,151.48,58,0,65
+ROAD_BETWEEN|123|620-621|21/64|Sunset Point|van_cargo,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.135|travel=3.20,2.67|--cam=-1514.12,-1355.88,58,0,65
+ROAD_BETWEEN|123|627-628|9/64|Northpoint|suv_threerow,,in,0.00|truck_box,,in,0.00|box_lower_bound=-2.407|travel=2.59,2.07|--cam=-2016.69,276.31,58,0,65
+ROAD_BETWEEN|123|1044-1045|16/64|Bramble Bay|sedan_compact,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.314|travel=3.20,2.67|--cam=-463.79,-282.02,58,0,65
+ROAD_BETWEEN|123|1155-1156|17/64|Bramble Bay|suv_crossover,,out,23.10|sedan_boxy,,out,15.90|box_lower_bound=-0.848|travel=3.20,3.20|--cam=-404.21,-333.96,58,0,65
+ROAD_BETWEEN|123|1166-1167|45/64|Bramble Bay|truck_box,,in,0.00|sedan_compact,,out,-30.30|box_lower_bound=-0.878|travel=2.67,0.00|--cam=-402.86,-333.63,58,0,65
+ROAD_BETWEEN|123|1167-1168|30/64|Bramble Bay|truck_box,,in,0.00|sedan_compact,,out,-30.30|box_lower_bound=-0.960|travel=2.66,0.00|--cam=-402.86,-334.48,58,0,65
+ROAD_BETWEEN|123|1167-1168|6/64|Bramble Bay|truck_box,,in,0.00|sedan_nineties,,out,-8.70|box_lower_bound=-2.272|travel=2.40,3.20|--cam=-333.72,-240.58,58,0,65
+ROAD_BETWEEN|123|1168-1169|11/64|Bramble Bay|sedan_compact,,out,-30.30|suv_coupe,,out,-23.10|box_lower_bound=-0.860|travel=0.00,3.20|--cam=-403.86,-333.54,58,0,65
+ROAD_BETWEEN|123|1170-1171|28/64|Bramble Bay|suv_ev,,out,-8.70|suv_coupe,,out,-23.10|box_lower_bound=-0.659|travel=3.20,3.20|--cam=-402.23,-329.11,58,0,65
+ROAD_BETWEEN|123|1229-1230|44/64|Northpoint|pickup_midsize,,in,0.00|sedan_boxy,,out,-30.30|box_lower_bound=-0.545|travel=2.72,3.20|--cam=-1809.16,114.15,58,0,65
+ROAD_BETWEEN|123|1238-1239|6/64|Northpoint|sedan_ev,,in,0.00|truck_reefer,,out,-8.70|box_lower_bound=-0.714|travel=3.20,2.56|--cam=-1805.07,57.93,58,0,65
+ROAD_BETWEEN|123|1245-1246|17/64|Northpoint|suv_crossover,,in,0.00|suv_crossover,,out,-37.50|box_lower_bound=-1.145|travel=1.71,3.16|--cam=-1807.03,57.63,58,0,65
+ROAD_BETWEEN|123|1247-1248|1/64|Northpoint|suv_crossover,,in,0.00|sedan_boxy,,out,-30.30|box_lower_bound=-0.413|travel=2.34,3.18|--cam=-1802.96,59.30,58,0,65
+ROAD_BETWEEN|123|1283-1284|3/64|Northpoint|sedan_boxy,,out,-30.30|suv_crossover,,out,-37.50|box_lower_bound=-0.467|travel=3.20,3.20|--cam=-1894.28,92.25,58,0,65
+ROAD_BETWEEN|123|1440-1441|44/64|Northpoint|sedan_boxy,,in,0.00|van_compact,,in,0.00|box_lower_bound=-0.268|travel=2.02,3.20|--cam=-2014.59,276.48,58,0,65
+ROAD_BETWEEN|123|1512-1513|1/64|Northpoint|sedan_nineties,,in,0.00|sedan_boxy,,in,0.00|box_lower_bound=-0.141|travel=1.97,3.20|--cam=-2012.50,278.85,58,0,65
+ROAD_BETWEEN|123|1518-1519|39/64|Northpoint|sedan_luxury,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-0.231|travel=1.87,1.71|--cam=-2015.06,276.37,58,0,65
+ROAD_BETWEEN|123|1520-1521|16/64|Northpoint|sedan_luxury,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-1.131|travel=3.20,3.20|--cam=-2015.01,277.30,58,0,65
+ROAD_BETWEEN|123|1545-1546|18/64|Northpoint|pickup_fullsize,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.937|travel=3.20,3.20|--cam=-2012.92,277.56,58,0,65
+ROAD_BETWEEN|123|1593-1594|39/64|Tern Island|sedan_modern,,in,0.00|van_passenger,,in,0.00|box_lower_bound=-0.591|travel=3.20,3.20|--cam=359.35,-1377.78,58,0,65
+ROAD_BETWEEN|123|1652-1653|38/64|Tern Island|suv_crossover,,in,0.00|suv_ev,,in,0.00|box_lower_bound=-0.464|travel=3.20,3.20|--cam=359.31,-1378.08,58,0,65
+ROAD_BETWEEN|123|1668-1669|30/64|Northpoint|suv_crossover,,in,0.00|pickup_midsize,,in,0.00|box_lower_bound=-0.320|travel=0.07,1.98|--cam=-2014.74,276.46,58,0,65
+ROAD_BETWEEN|123|1670-1671|29/64|Northpoint|suv_crossover,,in,0.00|pickup_midsize,,in,0.00|box_lower_bound=-0.350|travel=3.20,3.20|--cam=-2015.15,277.97,58,0,65
+ROAD_BETWEEN|123|1674-1675|3/64|Northpoint|suv_crossover,,in,0.00|pickup_dually,,in,0.00|box_lower_bound=-1.544|travel=3.20,3.20|--cam=-2012.89,277.07,58,0,65
+ROAD_BETWEEN|123|1685-1686|30/64|Northpoint|suv_crossover,,lot,-8.70|pickup_dually,,in,0.00|box_lower_bound=-0.228|travel=3.20,3.20|--cam=-2019.17,303.76,58,0,65
+ROAD_BETWEEN|123|1702-1703|46/64|Northpoint|pickup_fullsize,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.339|travel=2.19,2.87|--cam=-2015.69,276.35,58,0,65
+ROAD_BETWEEN|123|1709-1710|17/64|Northpoint|suv_cherokee,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-1.210|travel=3.20,3.20|--cam=-2012.90,277.08,58,0,65
+ROAD_BETWEEN|123|2421-2422|34/64|Bramble Bay|tractor_aero,trailer_container,out,-30.30|pickup_fullsize,,lot,-23.10|box_lower_bound=-0.345|travel=2.53,0.00|--cam=-486.35,-356.96,58,0,65
+ROAD_BETWEEN|123|2466-2467|24/64|Bramble Bay|suv_crossover,,out,8.70|sedan_exec,,out,-8.70|box_lower_bound=-0.828|travel=3.12,3.20|--cam=-404.60,-334.42,58,0,65
+ROAD_BETWEEN|123|2467-2468|2/64|Bramble Bay|sedan_sport,,out,-15.90|sedan_exec,,out,-8.70|box_lower_bound=-0.459|travel=0.97,3.20|--cam=-402.58,-331.04,58,0,65
+ROAD_BETWEEN|123|2473-2474|33/64|Bramble Bay|minivan_nineties,,out,23.10|sedan_sport,,out,-15.90|box_lower_bound=-0.660|travel=3.20,3.20|--cam=-404.44,-334.11,58,0,65
+ROAD_BETWEEN|123|2476-2477|22/64|Bramble Bay|sedan_modern,,out,23.10|minivan_nineties,,out,23.10|box_lower_bound=-0.685|travel=3.19,3.11|--cam=-405.75,-336.35,58,0,65
+ROAD_BETWEEN|123|2477-2478|17/64|Bramble Bay|sedan_modern,,out,23.10|minivan_nineties,,out,23.10|box_lower_bound=-1.445|travel=2.14,3.20|--cam=-404.82,-336.24,58,0,65
+ROAD_BETWEEN|123|2496-2497|12/64|Bramble Bay|tractor_aero,trailer_container,out,-30.30|suv_threerow,,out,-23.10|box_lower_bound=-2.407|travel=2.67,3.20|--cam=-400.75,-324.75,58,0,65
+ROAD_BETWEEN|123|2537-2538|22/64|Bramble Bay|suv_crossover,,out,-23.10|sedan_nineties,,out,-30.30|box_lower_bound=-0.821|travel=3.15,3.20|--cam=-404.54,-334.38,58,0,65
+ROAD_BETWEEN|123|2544-2545|34/64|Bramble Bay|suv_threerow,,out,23.10|suv_crossover,,out,8.70|box_lower_bound=-0.701|travel=3.20,3.20|--cam=-404.38,-334.12,58,0,65
+ROAD_BETWEEN|123|2552-2553|34/64|Bramble Bay|suv_crossover,,out,-23.10|minivan_suvish,,out,23.10|box_lower_bound=-0.592|travel=3.20,3.20|--cam=-402.09,-329.51,58,0,65
+ROAD_BETWEEN|123|2553-2554|6/64|Bramble Bay|suv_crossover,,out,-23.10|minivan_suvish,,out,23.10|box_lower_bound=-0.790|travel=2.92,3.20|--cam=-402.29,-329.91,58,0,65
+ROAD_BETWEEN|123|2588-2589|18/64|Lumber Bay|suv_luxury,,out,-8.70|truck_step,,out,-23.10|box_lower_bound=-0.707|travel=3.20,2.67|--cam=-440.28,1953.85,58,0,65
+ROAD_BETWEEN|123|2589-2590|9/64|Lumber Bay|suv_luxury,,out,-8.70|truck_step,,out,-23.10|box_lower_bound=-0.604|travel=3.11,2.67|--cam=-440.64,1955.92,58,0,65
+ROAD_BETWEEN|123|3296-3297|41/64|Bramble Bay|suv_crossover,,out,30.30|suv_crossover,,out,23.10|box_lower_bound=-0.616|travel=3.20,3.20|--cam=-404.26,-334.24,58,0,65
+ROAD_BETWEEN|123|3302-3303|52/64|Bramble Bay|suv_crossover,,out,8.70|suv_crossover,,out,30.30|box_lower_bound=-0.485|travel=3.15,3.20|--cam=-402.18,-328.73,58,0,65
+ROAD_BETWEEN|123|3365-3366|10/64|Bramble Bay|suv_coupe,,out,-30.30|sedan_boxy,,out,23.10|box_lower_bound=-0.956|travel=3.20,3.20|--cam=-404.32,-334.08,58,0,65
+ROAD_BETWEEN|123|3378-3379|39/64|Bramble Bay|minivan_nineties,,out,-8.70|minivan_modern,,out,-23.10|box_lower_bound=-0.561|travel=3.20,3.19|--cam=-404.44,-334.52,58,0,65
+ROAD_BETWEEN|123|3382-3383|9/64|Bramble Bay|suv_threerow,,out,-23.10|minivan_nineties,,out,-8.70|box_lower_bound=-1.010|travel=3.20,3.20|--cam=-404.30,-334.12,58,0,65
+ROAD_BETWEEN|123|3402-3403|14/64|Bramble Bay|sedan_modern,,out,8.70|suv_cherokee,,out,8.70|box_lower_bound=-0.734|travel=3.19,3.11|--cam=-405.81,-336.81,58,0,65
+ROAD_BETWEEN|123|3403-3404|17/64|Bramble Bay|sedan_modern,,out,8.70|suv_cherokee,,out,8.70|box_lower_bound=-0.809|travel=1.80,3.20|--cam=-404.84,-336.13,58,0,65
+ROAD_BETWEEN|123|3688-3689|18/64|Tern Island|suv_threerow,,out,-15.90|pickup_midsize,,out,-23.10|box_lower_bound=-0.408|travel=3.20,3.20|--cam=374.76,-1367.60,58,0,65
+ROAD_BETWEEN|123|3696-3697|12/64|Tern Island|sedan_boxy,,out,-37.50|pickup_trail,,out,-8.70|box_lower_bound=-0.451|travel=3.20,3.20|--cam=374.39,-1367.67,58,0,65
+ROAD_BETWEEN|123|3701-3702|2/64|Tern Island|sedan_nineties,,out,-30.30|sedan_boxy,,out,-37.50|box_lower_bound=-0.492|travel=3.20,3.20|--cam=374.08,-1368.49,58,0,65
+ROAD_BETWEEN|123|3740-3741|14/64|Tern Island|suv_crossover,,out,-8.70|sedan_luxury,,out,-37.50|box_lower_bound=-0.451|travel=3.20,3.20|--cam=374.49,-1367.66,58,0,65
+ROAD_BETWEEN|123|3763-3764|33/64|Tern Island|pickup_fullsize,,out,-23.10|truck_box,,out,-30.30|box_lower_bound=-0.425|travel=3.20,2.67|--cam=546.54,-1190.21,58,0,65
+ROAD_BETWEEN|123|3783-3784|14/64|Tern Island|van_hightop,,out,-15.90|truck_box,,out,-8.70|box_lower_bound=-0.824|travel=3.20,2.67|--cam=651.74,-1169.74,58,0,65
+ROAD_BETWEEN|123|3875-3876|41/64|Northpoint|truck_box,,out,-37.50|truck_box,,out,-37.50|box_lower_bound=-0.494|travel=2.66,2.67|--cam=-2090.07,266.73,58,0,65
+ROAD_BETWEEN|123|3900-3901|30/64|Tern Island|pickup_midsize,,out,-23.10|truck_box,,out,-30.30|box_lower_bound=-0.395|travel=3.19,2.67|--cam=856.84,-1151.65,58,0,65
+ROAD_BETWEEN|123|4140-4141|12/64|Northpoint|sedan_modern,,in,0.00|pickup_squarebody,,out,-15.90|box_lower_bound=-1.516|travel=1.71,3.20|--cam=-1805.97,57.15,58,0,65
+ROAD_BETWEEN|123|4283-4284|25/64|Tern Island|suv_offroad,,in,0.00|suv_ev,,in,0.00|box_lower_bound=-0.379|travel=3.20,3.20|--cam=401.01,-1306.94,58,0,65
+ROAD_BETWEEN|123|4396-4397|6/64|Lumber Bay|truck_tank,,in,0.00|tractor_day,trailer_logs,in,0.00|box_lower_bound=-0.447|travel=0.00,2.63|--cam=-560.08,1519.80,58,0,65
+ROAD_BETWEEN|123|4404-4405|34/64|Lumber Bay|truck_tank,,in,0.00|tractor_day,trailer_logs,in,0.00|box_lower_bound=-0.945|travel=2.67,2.56|--cam=-563.40,1520.38,58,0,65
+ROAD_BETWEEN|123|4463-4464|3/64|Tern Island|suv_nineties,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-1.266|travel=3.20,3.20|--cam=400.96,-1307.69,58,0,65
+ROAD_BETWEEN|123|4483-4484|18/64|Northpoint|sedan_compact,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.590|travel=3.19,2.67|--cam=-2100.10,265.13,58,0,65
+ROAD_BETWEEN|123|4516-4517|17/64|Northpoint|sedan_compact,,in,0.00|truck_step,,in,0.00|box_lower_bound=-1.189|travel=1.12,1.77|--cam=-2015.22,276.43,58,0,65
+ROAD_BETWEEN|123|4591-4592|11/64|Northpoint|truck_step,,in,0.00|pickup_midsize,,in,0.00|box_lower_bound=-0.262|travel=2.62,0.00|--cam=-2016.39,276.22,58,0,65
+ROAD_BETWEEN|123|4743-4744|16/64|Sunset Point|pickup_fullsize,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-1.272|travel=3.20,2.67|--cam=-1514.07,-1355.97,58,0,65
+ROAD_BETWEEN|123|4763-4764|44/64|Sunset Point|pickup_fullsize,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.240|travel=3.05,2.67|--cam=-1487.05,-1312.86,58,0,65
+ROAD_BETWEEN|123|4784-4785|12/64|Northpoint|sedan_sport,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.539|travel=3.18,2.67|--cam=-2099.86,265.67,58,0,65
+ROAD_BETWEEN|123|4816-4817|19/64|Northpoint|sedan_sport,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.940|travel=3.06,1.77|--cam=-2016.82,276.27,58,0,65
+ROAD_BETWEEN|123|4826-4827|28/64|Northpoint|suv_offroad,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.367|travel=0.62,1.67|--cam=-2013.94,276.73,58,0,65
+ROAD_BETWEEN|123|4837-4838|13/64|Northpoint|sedan_sport,,in,0.00|truck_box,,lot,8.70|box_lower_bound=-0.703|travel=3.20,2.67|--cam=-2004.25,306.06,58,0,65
+ROAD_BETWEEN|123|4853-4854|40/64|Bramble Bay|suv_crossover,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.842|travel=3.18,2.66|--cam=-407.31,-340.57,58,0,65
+ROAD_BETWEEN|123|5011-5012|44/64|Tern Island|suv_luxury,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.163|travel=0.68,1.79|--cam=402.00,-1308.51,58,0,65
+ROAD_BETWEEN|123|5012-5013|21/64|Bramble Bay|truck_step,,out,30.30|sedan_modern,,in,0.00|box_lower_bound=-1.413|travel=2.67,2.71|--cam=-469.38,-276.71,58,0,65
+ROAD_BETWEEN|123|5015-5016|30/64|Bramble Bay|minivan_modern,,in,0.00|pickup_rock,,out,-30.30|box_lower_bound=-0.542|travel=3.20,1.98|--cam=-407.03,-336.82,58,0,65
+ROAD_BETWEEN|123|5068-5069|11/64|Bramble Bay|sedan_modern,,out,-23.10|suv_threerow,,out,-15.90|box_lower_bound=-1.006|travel=3.20,3.20|--cam=-403.88,-333.47,58,0,65
+ROAD_BETWEEN|123|5082-5083|34/64|Bramble Bay|suv_nineties,,out,-8.70|suv_ev,,out,-23.10|box_lower_bound=-0.508|travel=3.20,3.20|--cam=-404.31,-334.37,58,0,65
+ROAD_BETWEEN|123|5086-5087|31/64|Bramble Bay|minivan_family,,out,15.90|suv_nineties,,out,-8.70|box_lower_bound=-0.719|travel=3.20,3.20|--cam=-404.43,-334.07,58,0,65
+ROAD_BETWEEN|123|5090-5091|37/64|Bramble Bay|suv_nineties,,out,-30.30|minivan_family,,out,15.90|box_lower_bound=-0.507|travel=3.20,3.20|--cam=-404.26,-334.42,58,0,65
+ROAD_BETWEEN|123|5094-5095|18/64|Bramble Bay|minivan_family,,out,8.70|suv_nineties,,out,-30.30|box_lower_bound=-0.891|travel=3.20,3.20|--cam=-404.43,-334.44,58,0,65
+ROAD_BETWEEN|123|5095-5096|37/64|Bramble Bay|suv_coupe,,out,-30.30|suv_nineties,,out,-30.30|box_lower_bound=-0.623|travel=3.20,3.20|--cam=-402.50,-330.60,58,0,65
+ROAD_BETWEEN|123|5096-5097|3/64|Bramble Bay|suv_coupe,,out,-30.30|suv_nineties,,out,-30.30|box_lower_bound=-0.793|travel=2.40,3.20|--cam=-402.38,-330.33,58,0,65
+ROAD_BETWEEN|123|5103-5104|20/64|Bramble Bay|sedan_luxury,,in,0.00|sedan_modern,,out,-8.70|box_lower_bound=-0.870|travel=2.42,3.20|--cam=-468.85,-275.96,58,0,65
+ROAD_BETWEEN|123|5111-5112|43/64|Bramble Bay|sedan_boxy,,out,-8.70|pickup_midsize,,out,8.70|box_lower_bound=-0.747|travel=0.00,3.19|--cam=-403.79,-333.34,58,0,65
+ROAD_BETWEEN|123|5134-5135|24/64|Bramble Bay|suv_crossover,,out,-30.30|pickup_compact,,out,-8.70|box_lower_bound=-0.645|travel=3.20,3.20|--cam=-404.29,-334.42,58,0,65
+ROAD_BETWEEN|123|5159-5160|7/64|Bramble Bay|sedan_modern,,out,-23.10|sedan_modern,,out,-8.70|box_lower_bound=-0.531|travel=1.44,3.20|--cam=-402.58,-330.96,58,0,65
+ROAD_BETWEEN|123|5165-5166|26/64|Bramble Bay|suv_crossover,,out,-30.30|sedan_modern,,out,-23.10|box_lower_bound=-0.597|travel=3.20,3.20|--cam=-404.33,-334.27,58,0,65
+ROAD_BETWEEN|123|5171-5172|2/64|Bramble Bay|sedan_compact,,out,23.10|suv_crossover,,out,-30.30|box_lower_bound=-0.525|travel=1.65,3.20|--cam=-402.53,-330.90,58,0,65
+ROAD_BETWEEN|123|5188-5189|22/64|Bramble Bay|minivan_compact,,out,-15.90|suv_cherokee,,out,-8.70|box_lower_bound=-0.764|travel=3.20,3.20|--cam=-404.22,-333.97,58,0,65
+ROAD_BETWEEN|123|5188-5189|5/64|Bramble Bay|minivan_family,,in,0.00|minivan_compact,,out,-15.90|box_lower_bound=-0.669|travel=0.00,3.20|--cam=-401.95,-333.44,58,0,65
+ROAD_BETWEEN|123|5192-5193|12/64|Northpoint|sedan_luxury,,in,0.00|suv_nineties,,lot,15.90|box_lower_bound=-0.243|travel=3.20,3.20|--cam=-1996.44,307.13,58,0,65
+ROAD_BETWEEN|123|5199-5200|18/64|Bramble Bay|sedan_modern,,out,-23.10|suv_ev,,out,-23.10|box_lower_bound=-0.320|travel=3.19,1.79|--cam=-405.97,-336.57,58,0,65
+ROAD_BETWEEN|123|5200-5201|9/64|Bramble Bay|sedan_modern,,out,-23.10|suv_ev,,out,-23.10|box_lower_bound=-1.066|travel=2.65,3.20|--cam=-405.25,-336.84,58,0,65
+ROAD_BETWEEN|123|5200-5201|40/64|Bramble Bay|sedan_modern,,out,-23.10|suv_ev,,out,-23.10|box_lower_bound=-0.899|travel=3.20,3.20|--cam=-403.81,-333.25,58,0,65
+ROAD_BETWEEN|123|5203-5204|6/64|Bramble Bay|suv_ev,,out,-8.70|suv_ev,,out,-23.10|box_lower_bound=-0.555|travel=3.20,3.20|--cam=-402.13,-328.31,58,0,65
+ROAD_BETWEEN|123|5206-5207|7/64|Bramble Bay|suv_ev,,out,-8.70|sedan_modern,,out,-23.10|box_lower_bound=-1.028|travel=3.20,3.20|--cam=-404.23,-333.89,58,0,65
+ROAD_BETWEEN|123|5221-5222|14/64|Bramble Bay|pickup_fullsize,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-1.156|travel=3.18,2.67|--cam=-407.40,-340.29,58,0,65
+ROAD_BETWEEN|123|5431-5432|24/64|Lumber Bay|sedan_nineties,,in,0.00|truck_step,,out,23.10|box_lower_bound=-1.048|travel=2.68,2.62|--cam=-399.02,1584.15,58,0,65
+ROAD_BETWEEN|123|5545-5546|6/64|Bramble Bay|sedan_exec,,out,23.10|suv_threerow,,out,15.90|box_lower_bound=-0.506|travel=0.35,3.20|--cam=-402.62,-331.35,58,0,65
+ROAD_BETWEEN|123|5547-5548|22/64|Bramble Bay|sedan_exec,,out,23.10|sedan_sport,,out,8.70|box_lower_bound=-0.894|travel=3.20,3.20|--cam=-404.11,-333.81,58,0,65
+ROAD_BETWEEN|123|5563-5564|14/64|Bramble Bay|sedan_sport,,out,-30.30|truck_reefer,,out,-23.10|box_lower_bound=-0.860|travel=0.00,2.65|--cam=-403.68,-333.03,58,0,65
+ROAD_BETWEEN|123|5565-5566|10/64|Bramble Bay|sedan_sport,,out,-30.30|truck_reefer,,out,-23.10|box_lower_bound=-0.957|travel=3.20,2.67|--cam=-402.96,-333.50,58,0,65
+ROAD_BETWEEN|123|5566-5567|40/64|Bramble Bay|suv_crossover,,out,-30.30|truck_reefer,,out,-23.10|box_lower_bound=-0.587|travel=2.89,2.67|--cam=-402.25,-330.13,58,0,65
+ROAD_BETWEEN|123|5574-5575|32/64|Bramble Bay|suv_ev,,out,-15.90|suv_crossover,,out,-30.30|box_lower_bound=-0.575|travel=3.20,3.20|--cam=-402.12,-329.58,58,0,65
+ROAD_BETWEEN|123|5575-5576|5/64|Bramble Bay|suv_ev,,out,-15.90|suv_crossover,,out,-30.30|box_lower_bound=-0.794|travel=3.20,3.20|--cam=-402.24,-329.43,58,0,65
+ROAD_BETWEEN|123|5585-5586|16/64|Bramble Bay|minivan_compact,,in,0.00|suv_crossover,,out,-23.10|box_lower_bound=-0.671|travel=3.20,0.00|--cam=-402.80,-335.25,58,0,65
+ROAD_BETWEEN|123|5613-5614|6/64|Bramble Bay|suv_crossover,,out,-30.30|sedan_luxury,,out,-8.70|box_lower_bound=-0.841|travel=3.20,3.20|--cam=-404.23,-333.97,58,0,65
+ROAD_BETWEEN|123|5619-5620|11/64|Bramble Bay|sedan_compact,,out,15.90|suv_crossover,,out,-30.30|box_lower_bound=-0.494|travel=1.83,3.20|--cam=-402.49,-330.66,58,0,65
+ROAD_BETWEEN|777|455-456|17/64|Orca Point|sedan_nineties,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-1.539|travel=3.20,1.46|--cam=950.01,1043.31,58,0,65
+ROAD_BETWEEN|777|479-480|2/64|Bramble Bay|suv_ev,,in,0.00|sedan_ev,,in,0.00|box_lower_bound=-0.703|travel=3.20,2.01|--cam=-286.59,1261.02,58,0,65
+ROAD_BETWEEN|777|554-555|14/64|Lumber Bay|van_camper,,out,0.00|truck_reefer,,out,0.00|box_lower_bound=-0.476|travel=3.20,2.67|--cam=-1771.15,-1363.90,58,0,65
+ROAD_BETWEEN|777|621-622|11/64|Lumber Bay|van_camper,,out,0.00|truck_tank,,out,0.00|box_lower_bound=-0.690|travel=3.20,2.67|--cam=-1771.03,-1363.64,58,0,65
+ROAD_BETWEEN|777|638-639|8/64|Orca Point|sedan_nineties,,in,0.00|sedan_exec,,in,0.00|box_lower_bound=-0.931|travel=3.20,3.20|--cam=949.78,1047.22,58,0,65
+ROAD_BETWEEN|777|646-647|36/64|Lumber Bay|suv_offroad,,out,0.00|van_camper,,out,0.00|box_lower_bound=-0.264|travel=3.17,2.88|--cam=-1740.21,-1410.50,58,0,65
+ROAD_BETWEEN|777|647-648|25/64|Lumber Bay|suv_offroad,,out,0.00|van_camper,,out,0.00|box_lower_bound=-0.148|travel=3.13,2.83|--cam=-1740.04,-1412.50,58,0,65
+ROAD_BETWEEN|777|701-702|22/64|Lumber Bay|minivan_boxy,,in,0.00|truck_reefer,,out,0.00|box_lower_bound=-1.906|travel=3.20,2.22|--cam=-2048.06,-1429.31,58,0,65
+ROAD_BETWEEN|777|708-709|20/64|Lumber Bay|minivan_boxy,,in,0.00|truck_step,,out,0.00|box_lower_bound=-0.848|travel=3.20,1.45|--cam=-2044.97,-1437.01,58,0,65
+ROAD_BETWEEN|777|718-719|18/64|Tern Island|sedan_exec,,in,0.00|sedan_exec,,in,0.00|box_lower_bound=-0.870|travel=3.20,3.20|--cam=1793.99,-680.12,58,0,65
+ROAD_BETWEEN|777|727-728|56/64|Madrona|van_cargo,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.370|travel=3.20,3.20|--cam=-1554.12,-316.09,58,0,65
+ROAD_BETWEEN|777|758-759|18/64|Lumber Bay|suv_threerow,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.739|travel=3.20,2.67|--cam=-2049.93,-1435.06,58,0,65
+ROAD_BETWEEN|777|760-761|16/64|Bramble Bay|minivan_modern,,out,0.00|sedan_boxy,,out,0.00|box_lower_bound=-0.619|travel=3.20,3.20|--cam=-118.16,1311.78,58,0,65
+ROAD_BETWEEN|777|767-768|15/64|Bramble Bay|sedan_compact,,out,0.00|sedan_ev,,out,0.00|box_lower_bound=-0.438|travel=3.20,3.20|--cam=-118.11,1311.69,58,0,65
+ROAD_BETWEEN|777|786-787|9/64|Lumber Bay|van_camper,,out,0.00|truck_tank,,out,0.00|box_lower_bound=-1.410|travel=3.19,2.66|--cam=-2064.41,-1458.44,58,0,65
+ROAD_BETWEEN|777|803-804|35/64|Lumber Bay|truck_reefer,,in,0.00|tractor_day,trailer_tank,out,0.00|box_lower_bound=-0.480|travel=2.53,2.67|--cam=-1899.03,-1558.57,58,0,65
+ROAD_BETWEEN|777|811-812|26/64|Lumber Bay|suv_threerow,,in,0.00|minivan_modern,,out,0.00|box_lower_bound=-0.557|travel=3.20,3.10|--cam=-2065.68,-1456.59,58,0,65
+ROAD_BETWEEN|777|834-835|4/64|Lumber Bay|pickup_fullsize,,out,0.00|tractor_classic,trailer_van,in,0.00|box_lower_bound=-1.585|travel=3.20,1.74|--cam=-1846.42,-1509.77,58,0,65
+ROAD_BETWEEN|777|859-860|18/64|Tern Island|suv_cherokee,,in,0.00|van_cargo,,in,0.00|box_lower_bound=-0.319|travel=3.20,3.20|--cam=1793.02,-679.88,58,0,65
+ROAD_BETWEEN|777|888-889|33/64|Lumber Bay|suv_nineties,,in,0.00|truck_reefer,,lot,-8.70|box_lower_bound=-0.890|travel=2.97,2.67|--cam=-1793.74,-1444.98,58,0,65
+ROAD_BETWEEN|777|895-896|23/64|Lumber Bay|sedan_compact,,out,0.00|suv_crossover,,out,0.00|box_lower_bound=-0.219|travel=3.14,2.78|--cam=-1739.83,-1412.04,58,0,65
+ROAD_BETWEEN|777|897-898|16/64|Lumber Bay|pickup_sport,,out,0.00|minivan_family,,out,0.00|box_lower_bound=-0.349|travel=3.19,3.20|--cam=-2065.68,-1457.77,58,0,65
+ROAD_BETWEEN|777|898-899|14/64|Lumber Bay|sedan_modern,,out,0.00|tractor_aero,trailer_flatbed,in,0.00|box_lower_bound=-0.530|travel=3.20,2.66|--cam=-1850.75,-1514.08,58,0,65
+ROAD_BETWEEN|777|899-900|9/64|Lumber Bay|suv_threerow,,out,0.00|tractor_aero,trailer_flatbed,in,0.00|box_lower_bound=-1.940|travel=3.20,1.92|--cam=-1846.18,-1510.01,58,0,65
+ROAD_BETWEEN|777|911-912|7/64|Lumber Bay|sedan_modern,,out,0.00|pickup_sport,,out,0.00|box_lower_bound=-0.580|travel=3.20,3.20|--cam=-2049.52,-1434.76,58,0,65
+ROAD_BETWEEN|777|956-957|26/64|Tern Island|pickup_midsize,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.411|travel=1.49,2.18|--cam=1794.69,-684.45,58,0,65
+ROAD_BETWEEN|777|964-965|58/64|Lumber Bay|suv_cherokee,,in,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.222|travel=2.13,3.20|--cam=-2064.12,-1453.64,58,0,65
+ROAD_BETWEEN|777|976-977|57/64|Lumber Bay|sedan_boxy,,out,0.00|tractor_aero,trailer_flatbed,in,0.00|box_lower_bound=-0.578|travel=3.20,2.44|--cam=-1786.30,-1454.02,58,0,65
+ROAD_BETWEEN|777|977-978|11/64|Lumber Bay|pickup_dually,,out,0.00|suv_crossover,,out,0.00|box_lower_bound=-0.737|travel=3.20,3.20|--cam=-1893.27,-1559.13,58,0,65
+ROAD_BETWEEN|777|1029-1030|22/64|Tern Island|truck_box,,in,0.00|truck_step,,in,0.00|box_lower_bound=-1.089|travel=2.67,2.67|--cam=1792.62,-680.47,58,0,65
+ROAD_BETWEEN|777|1071-1072|22/64|Tern Island|sedan_compact,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.769|travel=3.20,2.36|--cam=1793.72,-683.34,58,0,65
+ROAD_BETWEEN|777|1093-1094|34/64|Lumber Bay|pickup_midsize,,out,0.00|pickup_trail,,out,0.00|box_lower_bound=-0.322|travel=3.18,2.87|--cam=-1740.34,-1410.33,58,0,65
+ROAD_BETWEEN|777|1143-1144|18/64|Tern Island|sedan_compact,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.986|travel=3.20,3.20|--cam=1794.11,-680.22,58,0,65
+ROAD_BETWEEN|777|1149-1150|17/64|Lumber Bay|suv_crossover,,out,0.00|pickup_sport,,out,0.00|box_lower_bound=-0.483|travel=3.20,3.20|--cam=-2049.61,-1434.73,58,0,65
+ROAD_BETWEEN|777|1162-1163|20/64|Lumber Bay|sedan_boxy,,out,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.191|travel=3.20,2.67|--cam=-1771.90,-1364.08,58,0,65
+ROAD_BETWEEN|777|1186-1187|36/64|Lumber Bay|suv_luxury,,out,0.00|truck_tank,,out,0.00|box_lower_bound=-0.504|travel=0.00,1.76|--cam=-1740.01,-1333.09,58,0,65
+ROAD_BETWEEN|777|1187-1188|2/64|Lumber Bay|suv_luxury,,out,0.00|truck_tank,,out,0.00|box_lower_bound=-0.683|travel=0.00,2.67|--cam=-1740.39,-1333.28,58,0,65
+ROAD_BETWEEN|777|1188-1189|11/64|Lumber Bay|pickup_fullsize,,in,0.00|suv_cherokee,,in,0.00|box_lower_bound=-0.232|travel=2.26,2.79|--cam=-1795.80,-1450.47,58,0,65
+ROAD_BETWEEN|777|1211-1212|18/64|Lumber Bay|sedan_modern,,out,0.00|pickup_midsize,,out,0.00|box_lower_bound=-0.427|travel=3.20,2.67|--cam=-1771.74,-1363.83,58,0,65
+ROAD_BETWEEN|777|1212-1213|34/64|Lumber Bay|sedan_modern,,out,0.00|pickup_midsize,,out,0.00|box_lower_bound=-0.238|travel=2.67,2.67|--cam=-1772.58,-1366.67,58,0,65
+ROAD_BETWEEN|777|1233-1234|1/64|Lumber Bay|minivan_bold,,out,0.00|sedan_nineties,,out,0.00|box_lower_bound=-0.909|travel=3.20,3.20|--cam=-2049.02,-1434.58,58,0,65
+ROAD_BETWEEN|777|1245-1246|43/64|Lumber Bay|truck_tank,,out,0.00|sedan_nineties,,in,0.00|box_lower_bound=-0.513|travel=2.67,2.96|--cam=-1781.50,-1455.30,58,0,65
+ROAD_BETWEEN|777|1266-1267|13/64|Lumber Bay|pickup_compact,,out,0.00|pickup_midsize,,out,0.00|box_lower_bound=-0.310|travel=3.20,3.20|--cam=-1892.60,-1558.96,58,0,65
+ROAD_BETWEEN|777|1364-1365|12/64|Gull Rock|truck_reefer,,in,0.00|sedan_exec,,out,-15.90|box_lower_bound=-2.953|travel=1.95,3.20|--cam=27.46,-57.74,58,0,65
+ROAD_BETWEEN|777|1375-1376|11/64|Gull Rock|van_cargo,,out,8.70|suv_crossover,,in,0.00|box_lower_bound=-0.586|travel=3.15,2.97|--cam=22.77,-61.52,58,0,65
+ROAD_BETWEEN|777|1408-1409|13/64|Lumber Bay|minivan_ev,,in,0.00|truck_box,,lot,15.90|box_lower_bound=-0.936|travel=3.20,2.67|--cam=-1775.84,-1461.28,58,0,65
+ROAD_BETWEEN|777|1440-1441|12/64|Bramble Bay|pickup_fullsize,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.629|travel=3.20,2.67|--cam=-101.70,1312.84,58,0,65
+ROAD_BETWEEN|777|1595-1596|37/64|Lumber Bay|pickup_fullsize,,in,0.00|minivan_compact,,in,0.00|box_lower_bound=-0.259|travel=3.20,3.20|--cam=-1851.63,-1508.64,58,0,65
+ROAD_BETWEEN|777|1921-1922|26/64|Bramble Bay|sedan_sport,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.425|travel=3.20,2.66|--cam=-116.66,1318.19,58,0,65
+ROAD_BETWEEN|777|1933-1934|11/64|Bramble Bay|sedan_sport,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.493|travel=3.20,2.67|--cam=-110.59,1298.53,58,0,65
+ROAD_BETWEEN|777|2265-2266|14/64|Lumber Bay|minivan_family,,in,0.00|truck_box,,in,0.00|box_lower_bound=-1.231|travel=3.16,2.67|--cam=-2040.41,-1431.43,58,0,65
+ROAD_BETWEEN|777|2655-2656|11/64|Madrona|sedan_modern,,out,-30.30|sedan_modern,,out,-30.30|box_lower_bound=-0.819|travel=3.20,3.20|--cam=-1517.16,-243.05,58,0,65
+ROAD_BETWEEN|777|2759-2760|19/64|Madrona|sedan_modern,,out,-30.30|sedan_luxury,,out,-30.30|box_lower_bound=-0.407|travel=3.20,3.20|--cam=-1515.37,-142.36,58,0,65
+ROAD_BETWEEN|777|2774-2775|21/64|Tern Island|sedan_luxury,,out,-30.30|truck_reefer,,out,-30.30|box_lower_bound=-0.334|travel=3.17,2.67|--cam=1797.66,-676.99,58,0,65
+ROAD_BETWEEN|777|2879-2880|6/64|Tern Island|pickup_sport,,out,-37.50|truck_reefer,,out,-8.70|box_lower_bound=-0.719|travel=3.20,2.67|--cam=1777.48,-747.46,58,0,65
+ROAD_BETWEEN|777|2947-2948|37/64|Tern Island|pickup_sport,,out,-37.50|truck_step,,out,-37.50|box_lower_bound=-0.517|travel=3.20,2.67|--cam=1834.59,-591.25,58,0,65
+ROAD_BETWEEN|777|4406-4407|46/64|Gull Rock|sedan_exec,,out,8.70|sedan_modern,,in,0.00|box_lower_bound=-0.405|travel=3.20,1.69|--cam=25.40,-58.74,58,0,65
+ROAD_BETWEEN|777|4455-4456|44/64|Gull Rock|suv_threerow,,in,0.00|pickup_midsize,,out,-30.30|box_lower_bound=-0.324|travel=1.73,3.20|--cam=26.03,-58.48,58,0,65
+ROAD_BETWEEN|777|4526-4527|4/64|Gull Rock|suv_crossover,,out,23.10|sedan_compact,,out,23.10|box_lower_bound=-0.636|travel=3.20,3.20|--cam=102.29,150.62,58,0,65
+ROAD_BETWEEN|777|4919-4920|38/64|Madrona|minivan_boxy,,out,37.50|suv_luxury,,in,0.00|box_lower_bound=-0.493|travel=3.19,3.18|--cam=-1554.68,-320.95,58,0,65
+ROAD_BETWEEN|777|4973-4974|6/64|Madrona|pickup_compact,,in,0.00|suv_crossover,,out,15.90|box_lower_bound=-0.531|travel=2.68,1.66|--cam=-1549.80,-318.80,58,0,65
+ROAD_BETWEEN|777|5064-5065|16/64|Lumber Bay|truck_tank,,in,0.00|sedan_luxury,,out,15.90|box_lower_bound=-3.048|travel=2.47,3.20|--cam=-1856.20,-1511.60,58,0,65
+ROAD_BETWEEN|777|5064-5065|12/64|Lumber Bay|truck_tank,,in,0.00|suv_crossover,,out,-30.30|box_lower_bound=-0.545|travel=2.47,3.20|--cam=-1847.23,-1510.49,58,0,65
+ROAD_BETWEEN|777|5065-5066|13/64|Lumber Bay|sedan_compact,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.360|travel=3.20,2.67|--cam=-1793.62,-1450.88,58,0,65
+ROAD_BETWEEN|777|5087-5088|55/64|Lumber Bay|truck_box,,out,23.10|truck_tank,,in,0.00|box_lower_bound=-0.507|travel=2.67,2.65|--cam=-1807.11,-1470.74,58,0,65
+ROAD_BETWEEN|777|5340-5341|39/64|Madrona|truck_step,,out,-66.30|sedan_modern,,in,0.00|box_lower_bound=-0.328|travel=1.41,3.18|--cam=-1515.86,-236.97,58,0,65
+ROAD_BETWEEN|777|5345-5346|15/64|Madrona|pickup_princess,,out,-66.30|suv_threerow,,in,0.00|box_lower_bound=-0.774|travel=1.73,3.20|--cam=-1522.23,-241.94,58,0,65
+ROAD_BETWEEN|777|5375-5376|21/64|Madrona|pickup_princess,,out,-66.30|truck_step,,out,-66.30|box_lower_bound=-0.762|travel=3.20,2.66|--cam=-1550.96,-321.17,58,0,65
+ROAD_BETWEEN|777|5401-5402|4/64|Lumber Bay|truck_box,,in,0.00|truck_step,,out,-23.10|box_lower_bound=-0.996|travel=2.65,2.20|--cam=-2283.00,-1352.12,58,0,65
+ROAD_BETWEEN|777|5475-5476|1/64|Orca Point|tractor_midroof,trailer_reefer,in,0.00|truck_reefer,,out,-30.30|box_lower_bound=-3.028|travel=2.51,2.67|--cam=1096.62,1160.57,58,0,65
+ROAD_BETWEEN|777|5487-5488|25/64|Madrona|sedan_exec,,in,0.00|suv_threerow,,out,-59.10|box_lower_bound=-0.447|travel=2.66,3.20|--cam=-1555.19,-320.30,58,0,65
+ROAD_BETWEEN|777|5619-5620|26/64|Gull Rock|truck_box,,in,0.00|truck_reefer,,out,-8.70|box_lower_bound=-0.687|travel=2.67,2.49|--cam=111.70,-13.72,58,0,65
+ROAD_BETWEEN|777|5661-5662|19/64|Gull Rock|pickup_compact,,out,-23.10|truck_box,,in,0.00|box_lower_bound=-3.010|travel=3.20,1.04|--cam=26.71,-57.91,58,0,65
+ROAD_BETWEEN|777|5661-5662|32/64|Gull Rock|minivan_family,,out,-8.70|truck_box,,in,0.00|box_lower_bound=-0.906|travel=3.20,1.04|--cam=20.69,-67.44,58,0,65
+ROAD_BETWEEN|777|5662-5663|3/64|Gull Rock|pickup_compact,,out,-23.10|truck_box,,in,0.00|box_lower_bound=-0.851|travel=3.20,2.67|--cam=26.10,-56.90,58,0,65
+ROAD_BETWEEN|777|5718-5719|45/64|Tern Island|suv_crossover,,out,-37.50|van_shuttle,,out,-8.70|box_lower_bound=-0.552|travel=2.66,3.20|--cam=1787.73,-720.68,58,0,65
+ROAD_BETWEEN|777|5763-5764|13/64|Tern Island|sedan_luxury,,out,-8.70|sedan_luxury,,out,-30.30|box_lower_bound=-0.566|travel=3.20,3.20|--cam=1788.46,-719.48,58,0,65
+ROAD_BETWEEN|777|5860-5861|11/64|Orca Point|sedan_compact,,in,0.00|sedan_ev,,in,0.00|box_lower_bound=-0.806|travel=3.20,3.20|--cam=949.80,1047.28,58,0,65
+ROAD_BETWEEN|777|5882-5883|57/64|Orca Point|sedan_compact,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-0.297|travel=3.19,2.86|--cam=951.74,935.04,58,0,65
+ROAD_BETWEEN|777|5930-5931|37/64|Orca Point|sedan_compact,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-0.341|travel=2.69,1.56|--cam=949.82,1045.31,58,0,65
+ROAD_BETWEEN|4242|229-230|22/64|Northpoint|truck_tank,,in,0.00|pickup_trail,,in,0.00|box_lower_bound=-1.381|travel=2.67,3.20|--cam=-1727.16,1777.42,58,0,65
+ROAD_BETWEEN|4242|285-286|30/64|Cedar Island|sedan_luxury,,in,0.00|truck_reefer,,in,0.00|box_lower_bound=-0.398|travel=3.20,2.64|--cam=-837.23,641.60,58,0,65
+ROAD_BETWEEN|4242|426-427|9/64|Lumber Bay|tractor_longnose,trailer_logs,in,0.00|tractor_longnose,trailer_container,in,0.00|box_lower_bound=-0.679|travel=2.63,0.00|--cam=735.04,1837.68,58,0,65
+ROAD_BETWEEN|4242|490-491|5/64|Driftwood|suv_offroad,,in,0.00|sedan_sport,,in,0.00|box_lower_bound=-0.678|travel=1.89,3.20|--cam=423.32,-135.67,58,0,65
+ROAD_BETWEEN|4242|526-527|29/64|Seaglass Isle|suv_crossover,,in,0.00|pickup_squarebody,,in,0.00|box_lower_bound=-0.759|travel=3.20,3.20|--cam=799.46,-1724.12,58,0,65
+ROAD_BETWEEN|4242|620-621|31/64|Seaglass Isle|suv_crossover,,in,0.00|van_compact,,in,0.00|box_lower_bound=-0.411|travel=3.20,3.20|--cam=799.11,-1723.95,58,0,65
+ROAD_BETWEEN|4242|792-793|14/64|Seaglass Isle|minivan_nineties,,in,0.00|truck_reefer,,in,0.00|box_lower_bound=-0.529|travel=3.20,2.67|--cam=696.51,-1732.65,58,0,65
+ROAD_BETWEEN|4242|852-853|9/64|Lumber Bay|truck_step,,out,0.00|minivan_bold,,in,0.00|box_lower_bound=-0.704|travel=2.67,1.29|--cam=543.48,1823.78,58,0,65
+ROAD_BETWEEN|4242|853-854|24/64|Lumber Bay|suv_nineties,,out,0.00|truck_reefer,,out,0.00|box_lower_bound=-0.384|travel=3.16,2.67|--cam=549.59,1840.16,58,0,65
+ROAD_BETWEEN|4242|863-864|19/64|Lumber Bay|pickup_squarebody,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.613|travel=3.19,2.67|--cam=549.13,1840.65,58,0,65
+ROAD_BETWEEN|4242|880-881|3/64|Lumber Bay|tractor_day,trailer_dump,out,0.00|pickup_squarebody,,in,0.00|box_lower_bound=-0.593|travel=2.67,0.97|--cam=550.01,1839.75,58,0,65
+ROAD_BETWEEN|4242|885-886|6/64|Lumber Bay|truck_reefer,,out,0.00|pickup_squarebody,,in,0.00|box_lower_bound=-1.231|travel=2.66,0.48|--cam=543.16,1826.03,58,0,65
+ROAD_BETWEEN|4242|906-907|4/64|Lumber Bay|minivan_nineties,,in,0.00|suv_offroad,,out,0.00|box_lower_bound=-1.178|travel=3.20,2.68|--cam=555.21,1842.74,58,0,65
+ROAD_BETWEEN|4242|940-941|5/64|Driftwood|suv_offroad,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.690|travel=1.89,3.20|--cam=423.34,-135.65,58,0,65
+ROAD_BETWEEN|4242|1096-1097|11/64|Lumber Bay|suv_offroad,,out,0.00|suv_offroad,,out,0.00|box_lower_bound=-0.401|travel=2.98,2.79|--cam=1018.85,1955.18,58,0,65
+ROAD_BETWEEN|4242|1113-1114|49/64|Northpoint|sedan_exec,,in,0.00|suv_offroad,,in,0.00|box_lower_bound=-0.254|travel=3.20,3.20|--cam=-1728.46,1776.52,58,0,65
+ROAD_BETWEEN|4242|1130-1131|26/64|Lumber Bay|pickup_midsize,,out,0.00|truck_reefer,,out,0.00|box_lower_bound=-0.599|travel=3.20,2.67|--cam=1112.43,1992.20,58,0,65
+ROAD_BETWEEN|4242|1175-1176|5/64|Fox Island|sedan_luxury,,out,-30.30|tractor_aero,trailer_flatbed,in,0.00|box_lower_bound=-1.975|travel=3.20,0.18|--cam=-1408.27,-1513.33,58,0,65
+ROAD_BETWEEN|4242|1176-1177|14/64|Cedar Island|sedan_nineties,,in,0.00|truck_box,,lot,23.10|box_lower_bound=-0.854|travel=3.20,2.67|--cam=-806.68,662.26,58,0,65
+ROAD_BETWEEN|4242|1180-1181|31/64|Northpoint|pickup_midsize,,in,0.00|minivan_family,,in,0.00|box_lower_bound=-0.543|travel=1.65,2.66|--cam=-1727.88,1777.58,58,0,65
+ROAD_BETWEEN|4242|1269-1270|38/64|Northpoint|pickup_dually,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.659|travel=3.20,2.67|--cam=-1478.31,1866.13,58,0,65
+ROAD_BETWEEN|4242|1350-1351|57/64|Driftwood|suv_ev,,in,0.00|van_cargo,,out,37.50|box_lower_bound=-0.155|travel=2.37,2.65|--cam=427.35,-137.43,58,0,65
+ROAD_BETWEEN|4242|1362-1363|53/64|Driftwood|minivan_bold,,in,0.00|van_shuttle,,out,37.50|box_lower_bound=-0.580|travel=3.20,2.38|--cam=398.90,-219.21,58,0,65
+ROAD_BETWEEN|4242|1383-1384|17/64|Seaglass Isle|van_cargo,,in,0.00|minivan_compact,,out,15.90|box_lower_bound=-0.774|travel=1.79,3.20|--cam=797.94,-1719.08,58,0,65
+ROAD_BETWEEN|4242|1390-1391|18/64|Seaglass Isle|suv_offroad,,out,15.90|suv_luxury,,in,0.00|box_lower_bound=-1.265|travel=3.19,1.97|--cam=802.63,-1721.77,58,0,65
+ROAD_BETWEEN|4242|1395-1396|36/64|Northpoint|pickup_dually,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.792|travel=0.92,2.67|--cam=-1729.69,1773.73,58,0,65
+ROAD_BETWEEN|4242|1404-1405|14/64|Seaglass Isle|pickup_midsize,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-0.451|travel=3.20,3.20|--cam=694.73,-1733.48,58,0,65
+ROAD_BETWEEN|4242|1421-1422|9/64|Northpoint|sedan_nineties,,in,0.00|sedan_ev,,in,0.00|box_lower_bound=-0.455|travel=3.20,3.20|--cam=-1709.80,1728.36,58,0,65
+ROAD_BETWEEN|4242|1461-1462|22/64|Seaglass Isle|sedan_nineties,,in,0.00|suv_crossover,,out,37.50|box_lower_bound=-0.577|travel=1.56,3.20|--cam=830.08,-1854.65,58,0,65
+ROAD_BETWEEN|4242|1617-1618|14/64|Driftwood|suv_offroad,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-2.458|travel=1.83,1.72|--cam=424.44,-139.79,58,0,65
+ROAD_BETWEEN|4242|1669-1670|40/64|Tern Island|sedan_modern,,in,0.00|suv_threerow,,in,0.00|box_lower_bound=-0.348|travel=3.20,3.20|--cam=1953.57,-232.68,58,0,65
+ROAD_BETWEEN|4242|1690-1691|18/64|Lumber Bay|minivan_family,,in,0.00|van_retro,,in,0.00|box_lower_bound=-0.944|travel=3.20,3.19|--cam=546.94,1827.54,58,0,65
+ROAD_BETWEEN|4242|2105-2106|11/64|Driftwood|sedan_compact,,in,0.00|truck_box,,in,0.00|box_lower_bound=-2.164|travel=3.20,2.21|--cam=424.35,-140.27,58,0,65
+ROAD_BETWEEN|4242|2125-2126|13/64|Driftwood|sedan_compact,,in,0.00|truck_box,,lot,15.90|box_lower_bound=-0.771|travel=3.20,2.67|--cam=401.08,-112.90,58,0,65
+ROAD_BETWEEN|4242|2457-2458|16/64|Cedar Island|minivan_nineties,,out,-37.50|minivan_family,,out,-37.50|box_lower_bound=-0.473|travel=3.20,3.20|--cam=-974.72,539.79,58,0,65
+ROAD_BETWEEN|4242|2479-2480|16/64|Cedar Island|minivan_nineties,,out,-37.50|minivan_family,,out,-37.50|box_lower_bound=-0.331|travel=3.20,3.20|--cam=-940.53,501.65,58,0,65
+ROAD_BETWEEN|4242|2706-2707|22/64|Driftwood|sedan_nineties,,out,-37.50|suv_nineties,,out,-8.70|box_lower_bound=-0.363|travel=3.19,3.16|--cam=400.21,-333.96,58,0,65
+ROAD_BETWEEN|4242|2743-2744|31/64|Driftwood|sedan_compact,,out,-37.50|suv_threerow,,out,-15.90|box_lower_bound=-0.261|travel=3.20,2.27|--cam=244.08,-351.19,58,0,65
+ROAD_BETWEEN|4242|2744-2745|7/64|Driftwood|sedan_compact,,out,-37.50|suv_threerow,,out,-15.90|box_lower_bound=-1.500|travel=3.20,3.20|--cam=242.40,-352.20,58,0,65
+ROAD_BETWEEN|4242|3369-3370|10/64|Lumber Bay|suv_cherokee,,out,15.90|suv_crossover,,out,15.90|box_lower_bound=-0.757|travel=3.20,3.20|--cam=931.64,1969.56,58,0,65
+ROAD_BETWEEN|4242|3832-3833|20/64|Northpoint|sedan_modern,,in,0.00|minivan_family,,in,0.00|box_lower_bound=-0.434|travel=3.20,3.19|--cam=-1709.28,1728.18,58,0,65
+ROAD_BETWEEN|4242|4595-4596|34/64|Lumber Bay|truck_box,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.796|travel=2.67,3.20|--cam=552.06,1836.10,58,0,65
+ROAD_BETWEEN|4242|4601-4602|26/64|Lumber Bay|truck_box,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.598|travel=2.67,3.20|--cam=546.55,1826.78,58,0,65
+ROAD_BETWEEN|4242|4655-4656|35/64|Northpoint|sedan_ev,,in,0.00|truck_step,,lot,-15.90|box_lower_bound=-0.497|travel=3.20,2.67|--cam=-1678.31,1718.44,58,0,65
+ROAD_BETWEEN|4242|4841-4842|7/64|Northpoint|sedan_luxury,,in,0.00|pickup_sport,,in,0.00|box_lower_bound=-0.527|travel=3.20,3.20|--cam=-1709.90,1728.56,58,0,65
+ROAD_BETWEEN|4242|4845-4846|28/64|Cedar Island|suv_crossover,,out,-8.70|sedan_compact,,in,0.00|box_lower_bound=-0.558|travel=3.19,0.68|--cam=-832.01,639.68,58,0,65
+ROAD_BETWEEN|4242|4968-4969|3/64|Driftwood|pickup_midsize,,out,15.90|truck_step,,out,23.10|box_lower_bound=-0.567|travel=3.17,2.67|--cam=283.65,-370.82,58,0,65
+ROAD_BETWEEN|4242|4969-4970|2/64|Cedar Island|tractor_classic,trailer_tank,in,0.00|suv_crossover,,out,15.90|box_lower_bound=-2.281|travel=1.08,3.20|--cam=-812.90,614.35,58,0,65
+ROAD_BETWEEN|4242|5035-5036|20/64|Driftwood|sedan_luxury,,in,0.00|sedan_nineties,,out,8.70|box_lower_bound=-0.231|travel=1.40,3.20|--cam=396.83,-332.68,58,0,65
+ROAD_BETWEEN|4242|5036-5037|11/64|Driftwood|sedan_luxury,,in,0.00|sedan_nineties,,out,8.70|box_lower_bound=-0.386|travel=3.20,3.17|--cam=398.65,-333.76,58,0,65
+ROAD_BETWEEN|4242|5175-5176|11/64|Lumber Bay|pickup_fullsize,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.481|travel=3.20,2.67|--cam=564.92,1805.35,58,0,65
+ROAD_BETWEEN|4242|5565-5566|33/64|Driftwood|suv_crossover,,out,-15.90|truck_tank,,in,0.00|box_lower_bound=-0.909|travel=3.20,2.37|--cam=396.37,-124.44,58,0,65
+ROAD_BETWEEN|4242|5615-5616|2/64|Driftwood|sedan_nineties,,out,-15.90|truck_box,,out,-30.30|box_lower_bound=-1.270|travel=3.20,2.67|--cam=527.24,-308.45,58,0,65
+ROAD_BETWEEN|4242|5618-5619|21/64|Driftwood|suv_ev,,in,0.00|pickup_compact,,out,-37.50|box_lower_bound=-0.899|travel=3.20,2.66|--cam=399.05,-228.52,58,0,65
+ROAD_BETWEEN|4242|5629-5630|3/64|Driftwood|van_shuttle,,in,0.00|pickup_midsize,,out,-30.30|box_lower_bound=-1.321|travel=2.84,3.20|--cam=285.92,-368.15,58,0,65
+ROAD_BETWEEN|4242|5666-5667|14/64|Driftwood|suv_coupe,,in,0.00|truck_box,,in,0.00|box_lower_bound=-2.585|travel=3.20,1.68|--cam=424.50,-140.18,58,0,65
+ROAD_BETWEEN|4242|5891-5892|39/64|Driftwood|suv_crossover,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.638|travel=3.20,1.72|--cam=423.14,-139.46,58,0,65
+ROAD_BETWEEN|32395|269-270|36/64|Heron Key|sedan_compact,,in,0.00|suv_ev,,in,0.00|box_lower_bound=-0.367|travel=3.20,3.20|--cam=1472.46,1149.61,58,0,65
+ROAD_BETWEEN|32395|341-342|18/64|Westcove|sedan_modern,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.327|travel=3.20,2.67|--cam=264.18,-430.95,58,0,65
+ROAD_BETWEEN|32395|445-446|14/64|Heron Key|pickup_fullsize,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.338|travel=3.20,2.67|--cam=1366.41,1183.90,58,0,65
+ROAD_BETWEEN|32395|478-479|20/64|Fox Island|sedan_compact,,in,0.00|truck_box,,in,0.00|box_lower_bound=-2.648|travel=3.20,2.02|--cam=-144.50,1735.45,58,0,65
+ROAD_BETWEEN|32395|540-541|50/64|Fox Island|sedan_compact,,in,0.00|sedan_modern,,in,0.00|box_lower_bound=-0.263|travel=3.20,1.56|--cam=-71.67,1806.48,58,0,65
+ROAD_BETWEEN|32395|554-555|39/64|Westcove|sedan_ev,,in,0.00|van_retro,,lot,-8.70|box_lower_bound=-0.259|travel=2.63,3.20|--cam=145.12,-376.28,58,0,65
+ROAD_BETWEEN|32395|567-568|6/64|Heron Key|suv_offroad,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.585|travel=3.19,2.67|--cam=1606.59,882.71,58,0,65
+ROAD_BETWEEN|32395|568-569|33/64|Heron Key|suv_offroad,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.421|travel=3.08,2.67|--cam=1605.51,886.46,58,0,65
+ROAD_BETWEEN|32395|689-690|16/64|Heron Key|sedan_boxy,,out,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.761|travel=3.20,3.20|--cam=1420.78,1184.48,58,0,65
+ROAD_BETWEEN|32395|698-699|9/64|Westcove|suv_luxury,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.434|travel=3.20,2.67|--cam=150.55,-371.23,58,0,65
+ROAD_BETWEEN|32395|725-726|12/64|Heron Key|sedan_compact,,in,0.00|truck_box,,out,0.00|box_lower_bound=-1.129|travel=3.20,2.28|--cam=1523.00,1127.18,58,0,65
+ROAD_BETWEEN|32395|771-772|13/64|Heron Key|tractor_classic,trailer_flatbed,out,0.00|sedan_compact,,in,0.00|box_lower_bound=-0.501|travel=2.67,1.25|--cam=1389.69,1192.61,58,0,65
+ROAD_BETWEEN|32395|824-825|10/64|Heron Key|suv_cherokee,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.690|travel=3.20,2.67|--cam=1369.45,1177.82,58,0,65
+ROAD_BETWEEN|32395|897-898|3/64|Heron Key|sedan_modern,,out,0.00|sedan_nineties,,out,0.00|box_lower_bound=-0.601|travel=3.20,3.20|--cam=1420.86,1184.70,58,0,65
+ROAD_BETWEEN|32395|927-928|6/64|Heron Key|minivan_bold,,in,0.00|tractor_midroof,trailer_reefer,out,0.00|box_lower_bound=-0.912|travel=3.20,2.22|--cam=1609.96,881.23,58,0,65
+ROAD_BETWEEN|32395|947-948|22/64|Sunset Point|suv_offroad,,in,0.00|truck_reefer,,in,0.00|box_lower_bound=-1.690|travel=3.20,1.58|--cam=-921.83,-1525.11,58,0,65
+ROAD_BETWEEN|32395|950-951|53/64|Sunset Point|suv_luxury,,in,0.00|truck_reefer,,in,0.00|box_lower_bound=-0.254|travel=3.20,2.67|--cam=-918.59,-1525.28,58,0,65
+ROAD_BETWEEN|32395|963-964|2/64|Sunset Point|suv_offroad,,in,0.00|truck_reefer,,lot,8.70|box_lower_bound=-0.931|travel=3.20,2.67|--cam=-902.37,-1503.74,58,0,65
+ROAD_BETWEEN|32395|974-975|41/64|Heron Key|pickup_compact,,out,0.00|van_cargo,,out,0.00|box_lower_bound=-0.712|travel=3.20,2.65|--cam=1610.70,888.09,58,0,65
+ROAD_BETWEEN|32395|974-975|13/64|Heron Key|minivan_modern,,out,0.00|suv_offroad,,out,0.00|box_lower_bound=-0.975|travel=3.20,3.20|--cam=1420.58,1184.51,58,0,65
+ROAD_BETWEEN|32395|975-976|18/64|Heron Key|pickup_compact,,out,0.00|van_cargo,,out,0.00|box_lower_bound=-1.079|travel=3.20,3.20|--cam=1610.44,886.19,58,0,65
+ROAD_BETWEEN|32395|981-982|7/64|Heron Key|sedan_ev,,in,0.00|tractor_midroof,trailer_tank,out,0.00|box_lower_bound=-0.284|travel=3.20,2.34|--cam=1633.50,1069.19,58,0,65
+ROAD_BETWEEN|32395|981-982|16/64|Heron Key|suv_threerow,,out,0.00|suv_crossover,,out,0.00|box_lower_bound=-0.625|travel=3.20,3.20|--cam=1420.77,1184.78,58,0,65
+ROAD_BETWEEN|32395|989-990|30/64|Heron Key|minivan_bold,,in,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.279|travel=2.23,2.91|--cam=1635.86,1065.68,58,0,65
+ROAD_BETWEEN|32395|994-995|13/64|Heron Key|suv_cherokee,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.285|travel=3.20,2.67|--cam=1286.31,1186.90,58,0,65
+ROAD_BETWEEN|32395|1022-1023|25/64|Sunset Point|sedan_nineties,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-1.982|travel=3.20,1.91|--cam=-922.29,-1526.31,58,0,65
+ROAD_BETWEEN|32395|1038-1039|11/64|Sunset Point|sedan_nineties,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.743|travel=3.20,2.67|--cam=-907.56,-1505.60,58,0,65
+ROAD_BETWEEN|32395|1051-1052|38/64|Heron Key|sedan_compact,,out,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.709|travel=3.20,3.18|--cam=1610.41,885.77,58,0,65
+ROAD_BETWEEN|32395|1068-1069|32/64|Fox Island|pickup_fullsize,,in,0.00|suv_threerow,,in,0.00|box_lower_bound=-0.289|travel=3.03,3.20|--cam=-68.59,1804.25,58,0,65
+ROAD_BETWEEN|32395|1077-1078|22/64|Heron Key|sedan_nineties,,out,0.00|sedan_modern,,out,0.00|box_lower_bound=-0.359|travel=3.20,3.20|--cam=1286.56,1186.89,58,0,65
+ROAD_BETWEEN|32395|1086-1087|11/64|Westcove|sedan_compact,,in,0.00|truck_tank,,in,0.00|box_lower_bound=-0.472|travel=3.20,2.67|--cam=148.06,-376.17,58,0,65
+ROAD_BETWEEN|32395|1119-1120|20/64|Heron Key|suv_threerow,,out,0.00|suv_threerow,,out,0.00|box_lower_bound=-0.399|travel=3.20,3.20|--cam=1286.52,1186.80,58,0,65
+ROAD_BETWEEN|32395|1122-1123|20/64|Heron Key|sedan_luxury,,out,0.00|suv_threerow,,out,0.00|box_lower_bound=-0.569|travel=3.20,3.20|--cam=1286.47,1186.78,58,0,65
+ROAD_BETWEEN|32395|1140-1141|28/64|Heron Key|minivan_family,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.408|travel=3.19,2.67|--cam=1646.46,864.64,58,0,65
+ROAD_BETWEEN|32395|1233-1234|22/64|Heron Key|sedan_exec,,out,0.00|truck_step,,out,0.00|box_lower_bound=-0.430|travel=3.18,2.67|--cam=1646.33,865.03,58,0,65
+ROAD_BETWEEN|32395|1234-1235|9/64|Heron Key|sedan_exec,,out,0.00|minivan_family,,out,0.00|box_lower_bound=-0.870|travel=3.20,3.20|--cam=1545.06,692.68,58,0,65
+ROAD_BETWEEN|32395|1235-1236|18/64|Heron Key|pickup_dually,,out,0.00|suv_offroad,,out,0.00|box_lower_bound=-0.601|travel=3.20,3.20|--cam=1286.54,1186.49,58,0,65
+ROAD_BETWEEN|32395|1276-1277|18/64|Westcove|truck_tank,,out,15.90|suv_crossover,,in,0.00|box_lower_bound=-0.735|travel=2.61,3.20|--cam=267.87,-428.78,58,0,65
+ROAD_BETWEEN|32395|1276-1277|43/64|Westcove|suv_nineties,,in,0.00|truck_tank,,out,15.90|box_lower_bound=-0.982|travel=3.20,2.61|--cam=258.09,-427.61,58,0,65
+ROAD_BETWEEN|32395|1335-1336|13/64|Westcove|suv_nineties,,lot,-51.90|suv_crossover,,in,0.00|box_lower_bound=-0.245|travel=2.67,3.20|--cam=127.42,-411.43,58,0,65
+ROAD_BETWEEN|32395|1376-1377|17/64|Heron Key|minivan_nineties,,out,0.00|suv_coupe,,out,0.00|box_lower_bound=-0.442|travel=3.20,2.58|--cam=1439.92,972.48,58,0,65
+ROAD_BETWEEN|32395|1441-1442|40/64|Heron Key|sedan_modern,,out,0.00|pickup_midsize,,out,0.00|box_lower_bound=-0.426|travel=3.20,3.20|--cam=1545.36,692.79,58,0,65
+ROAD_BETWEEN|32395|1519-1520|34/64|Lumber Bay|sedan_nineties,,in,0.00|minivan_nineties,,in,0.00|box_lower_bound=-0.508|travel=0.00,2.04|--cam=-1410.07,1380.87,58,0,65
+ROAD_BETWEEN|32395|1523-1524|14/64|Lumber Bay|suv_offroad,,in,0.00|truck_step,,lot,8.70|box_lower_bound=-0.723|travel=3.20,2.67|--cam=-1373.35,1390.98,58,0,65
+ROAD_BETWEEN|32395|1524-1525|9/64|Lumber Bay|suv_offroad,,in,0.00|truck_step,,lot,8.70|box_lower_bound=-1.078|travel=3.20,2.67|--cam=-1371.61,1389.76,58,0,65
+ROAD_BETWEEN|32395|1530-1531|5/64|Westcove|suv_threerow,,out,-15.90|tractor_aero,trailer_flatbed,in,0.00|box_lower_bound=-1.005|travel=3.20,2.52|--cam=153.37,-367.75,58,0,65
+ROAD_BETWEEN|32395|1547-1548|3/64|Heron Key|suv_crossover,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-0.367|travel=3.16,0.00|--cam=1548.86,683.70,58,0,65
+ROAD_BETWEEN|32395|1712-1713|17/64|Northpoint|suv_cherokee,,in,0.00|sedan_sport,,in,0.00|box_lower_bound=-0.654|travel=3.20,3.19|--cam=19.77,-2008.92,58,0,65
+ROAD_BETWEEN|32395|1805-1806|19/64|Heron Key|sedan_boxy,,in,0.00|sedan_sport,,in,0.00|box_lower_bound=-0.439|travel=3.20,3.11|--cam=1392.03,1190.12,58,0,65
+ROAD_BETWEEN|32395|1833-1834|10/64|Heron Key|pickup_rock,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.840|travel=3.20,2.25|--cam=1471.46,1152.01,58,0,65
+ROAD_BETWEEN|32395|1854-1855|14/64|Heron Key|sedan_ev,,in,0.00|truck_box,,in,0.00|box_lower_bound=-0.589|travel=3.20,2.67|--cam=1366.85,1183.42,58,0,65
+ROAD_BETWEEN|32395|1974-1975|13/64|Heron Key|suv_threerow,,in,0.00|truck_step,,in,0.00|box_lower_bound=-0.361|travel=3.20,2.67|--cam=1369.25,1178.32,58,0,65
+ROAD_BETWEEN|32395|2927-2928|22/64|Westcove|sedan_ev,,out,-15.90|truck_step,,out,-15.90|box_lower_bound=-0.997|travel=3.20,0.32|--cam=393.97,-108.42,58,0,65
+ROAD_BETWEEN|32395|4165-4166|16/64|Northpoint|sedan_modern,,out,8.70|truck_tank,,out,8.70|box_lower_bound=-0.638|travel=3.19,2.67|--cam=25.43,-2007.59,58,0,65
+ROAD_BETWEEN|32395|4257-4258|37/64|Heron Key|sedan_boxy,,out,37.50|truck_step,,out,59.10|box_lower_bound=-0.570|travel=3.20,2.67|--cam=1500.55,1342.90,58,0,65
+ROAD_BETWEEN|32395|4274-4275|19/64|Heron Key|suv_threerow,,out,51.90|truck_step,,out,30.30|box_lower_bound=-0.570|travel=3.18,2.67|--cam=1636.88,1070.84,58,0,65
+ROAD_BETWEEN|32395|4440-4441|40/64|Heron Key|suv_threerow,,out,51.90|truck_step,,out,30.30|box_lower_bound=-0.467|travel=3.20,2.56|--cam=1539.70,719.42,58,0,65
+ROAD_BETWEEN|32395|5045-5046|35/64|Heron Key|truck_box,,in,0.00|sedan_compact,,in,0.00|box_lower_bound=-0.793|travel=2.67,3.20|--cam=1392.12,1190.48,58,0,65
+ROAD_BETWEEN|32395|5054-5055|8/64|Lumber Bay|sedan_compact,,in,0.00|truck_step,,in,0.00|box_lower_bound=-1.150|travel=3.20,2.67|--cam=-1408.91,1382.89,58,0,65
+ROAD_BETWEEN|32395|5141-5142|8/64|Heron Key|sedan_exec,,in,0.00|tractor_longnose,trailer_container,in,0.00|box_lower_bound=-0.418|travel=3.20,2.67|--cam=1472.39,1149.29,58,0,65
+ROAD_BETWEEN|32395|5227-5228|45/64|Heron Key|suv_offroad,,in,0.00|suv_crossover,,in,0.00|box_lower_bound=-0.366|travel=3.20,3.20|--cam=1642.14,861.72,58,0,65
+ROAD_BETWEEN|32395|5529-5530|16/64|Fox Island|minivan_suvish,,in,0.00|pickup_fullsize,,in,0.00|box_lower_bound=-0.260|travel=3.20,3.20|--cam=-29.44,1744.19,58,0,65
+ROAD_BETWEEN|32395|5688-5689|43/64|Westcove|sedan_ev,,out,-30.30|truck_tank,,out,-8.70|box_lower_bound=-0.650|travel=3.20,2.66|--cam=242.28,-341.27,58,0,65
+ROAD_BETWEEN|32395|5727-5728|9/64|Westcove|pickup_midsize,,out,-8.70|suv_threerow,,out,-8.70|box_lower_bound=-0.614|travel=3.20,3.20|--cam=315.94,-401.02,58,0,65
+ROAD_BETWEEN|32395|5804-5805|39/64|Fox Island|pickup_fullsize,,out,8.70|truck_box,,out,8.70|box_lower_bound=-0.665|travel=3.20,2.67|--cam=-391.04,1650.81,58,0,65
+ROAD_BETWEEN|32395|5826-5827|18/64|Fox Island|pickup_fullsize,,out,8.70|truck_box,,out,8.70|box_lower_bound=-0.886|travel=3.20,2.67|--cam=-369.71,1599.32,58,0,65
