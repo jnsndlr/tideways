@@ -14,6 +14,7 @@ class Fixture:
 
 
 func _initialize() -> void:
+	_check_active_arms()
 	_check_fork()
 	_check_freight_turn()
 	_check_future_road()
@@ -295,3 +296,47 @@ func _check_fork() -> void:
 		for patch in [Vector3(-.72, 0, -10.04), Vector3(18.86, 0, 7.46), Vector3(-7.08, 0, -12.20)]:
 			check((audit.classify(patch) == "road") == pilot, "Trailer clearance at %s" % patch)
 		check(audit.classify(arms[2] * 28.) == "gap", "Keep the planned street closed")
+
+
+func _check_active_arms() -> void:
+	var plan := StreetPlan.new()
+	var directions: Array[Vector3] = [Vector3.LEFT, Vector3.FORWARD, Vector3(1, 0, .3).normalized()]
+	var source := [Vector3.ZERO, directions, ["0_0", "1_0", "2_0"], []]
+	plan.nodes.append(Vector3.ZERO)
+	for d in directions:
+		plan.nodes.append(d * 40.)
+		var pts := PackedVector3Array([Vector3.ZERO, d * 40.])
+		plan.edges.append({a = 0, b = plan.nodes.size() - 1, pts = pts})
+		source[3].append([pts, false, RoadMesh.Style.DASHED])
+	var trial := Trial.new()
+	trial.fork = MapData.Town.Fork.new(plan, 0, 0)
+	var key := Vector2i.ZERO
+	var mouths := Street.mouths_for(plan, source, null, false)
+	trial.capture(key, mouths)
+	var crossing := MeshInstance3D.new()
+	crossing.mesh = _patch(0)
+	var entry := [crossing, [0, 1, 2]]
+	var stages := PackedInt32Array([2, -1, -1])
+	var support := preload("res://scripts/world/road_surface.gd").new()
+	var probe := directions[2] * 5.8
+	for i in [0, 1, 2]:
+		stages[i] = 0
+		trial.refresh(key, entry, stages)
+		var mesh := crossing.mesh
+		support.replace(1, mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		check(is_finite(support.height(probe)) == (i == 2), "Only open streets support traffic")
+		for stage in [1, 2]:
+			stages[i] = stage
+			trial.refresh(key, entry, stages)
+			check(
+				crossing.mesh.get_faces() == mesh.get_faces(), "Surfacing keeps the same footprint"
+			)
+			var previous := crossing.mesh
+			trial.refresh(key, entry, stages)
+			check(previous == crossing.mesh, "Ignore repeated refresh")
+	check(plan.edges.size() == 3 and plan.edges[2].b == 3, "Stable growth indices")
+	support.add(_patch(0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	support.replace(1, _patch(-10).surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	check(not is_finite(support.height(probe)), "Replaced road leaves no invisible support")
+	check(is_finite(support.height(Vector3.ZERO)), "Preserve the adjoining street")
+	crossing.free()

@@ -166,10 +166,12 @@ func fit_vessel(vessel: Vessel) -> VesselNightLights:
 ## custom x flag lighting the road ahead only for those actually driving.
 func _update_cars() -> void:
 	var camera := get_viewport().get_camera_3d()
-	var planes: Array[Plane] = camera.get_frustum() if camera else []
+	var planes: Array[Plane] = []
+	if camera:
+		planes = camera.get_frustum()
 	var groups := {}
 	for v: Vehicle in sim.traffic.get_children():
-		if not _lights_in_view(v.global_position, planes):
+		if v.pending_entry or not _lights_in_view(v.global_position, planes):
 			continue
 		if not groups.has(v.model):
 			groups[v.model] = []

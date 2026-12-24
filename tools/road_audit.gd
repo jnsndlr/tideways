@@ -11,8 +11,7 @@ const SurfaceAudit = preload("res://tools/road_audit_surface.gd")
 const Plan = preload("res://scripts/map/terminal_junction.gd")
 const Admissions = preload("res://scripts/sim/plaza_admissions.gd")
 const Drives = preload("res://scripts/sim/terminal_drives.gd")
-const WALK = RoadMesh.Style.CORE_WALK
-const ZONES = [WALK, WALK, RoadMesh.Style.DASHED, WALK]
+const Street = preload("res://scripts/world/street_view.gd")
 
 
 func _initialize() -> void:
@@ -43,7 +42,6 @@ func run() -> void:
 
 
 func audit(data: MapData, key: String, service: bool, baseline: SurfaceAudit) -> void:
-	var builder := WorldBuilder.new(data, null)
 	var docks := data.dock_towns()
 	for town: MapData.Town in data.towns:
 		if town.road_main_a.is_empty():
@@ -54,10 +52,11 @@ func audit(data: MapData, key: String, service: bool, baseline: SurfaceAudit) ->
 		if plan == null:
 			print("NO_PLAN|", name)
 		else:
-			var mesh := MeshBuilder.new()
-			var trims := builder._junctions(
-				mesh, plan, town.road_main_a, RoadMesh.Style.DASHED_EDGES, ZONES
+			var trims := {}
+			var arms := Street.junction_arms(
+				plan, town.road_main_a, RoadMesh.Style.DASHED_EDGES, Street.ZONE_STYLES
 			)
+			Street.plan_mouths(plan, arms, trims)
 			for mode: String in ["source", "joined"]:
 				var streets := town.street_plan if mode == "source" else plan
 				for i in disconnected(streets, town.road_main_a[-1]):

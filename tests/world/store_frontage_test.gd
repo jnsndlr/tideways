@@ -4,6 +4,7 @@ const Ground = preload("res://scripts/world/vehicle_grounding.gd")
 
 
 func _initialize() -> void:
+	_check_freight_drive()
 	var lot := MapData.TownLot.new()
 	lot.kind = MapData.TownLot.Kind.BIG_BOX
 	lot.model = "mega_mart"
@@ -94,3 +95,34 @@ func check_late_open(lot: MapData.TownLot, line: PackedVector3Array) -> void:
 		"Trailer shoulder is drawn and supports wheels"
 	)
 	node.free()
+
+
+func _check_freight_drive() -> void:
+	var town := MapData.Town.new()
+	var plan := StreetPlan.new()
+	plan.edges.append({a = 0, b = 1})
+	var lot := MapData.TownLot.new()
+	lot.kind = MapData.TownLot.Kind.BIG_BOX
+	lot.model = "tideline_builders_supply"
+	lot.street = 0
+	lot.store_drive = PackedVector3Array([Vector3.RIGHT, Vector3.ZERO, Vector3.BACK])
+	check(not Frontage.open_aisle(town, lot, false), "Default store remains unchanged")
+	town.street_fork = MapData.Town.Fork.new(plan, 0, 0)
+	check(not Frontage.open_aisle(town, lot, false), "Only completed shops generate traffic")
+	lot.completed = true
+	check(Frontage.open_aisle(town, lot, false), "Right entrance opens for freight")
+	var standard := BigBoxes.mesh_of(lot.model)
+	var opened := BigBoxes.mesh_of(lot.model, true)
+	check(standard[0] != opened[0] and standard[1].is_equal_approx(opened[1]), "Stable lot")
+	var scene := Node3D.new()
+	var surface := Ground.Surface.new()
+	var fit := Frontage.drive_verge(lot, surface, scene)
+	var row: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(18, 0, 33.4)]
+	fit.call(row)
+	check(is_equal_approx(row[3].z, TownFootprints.STORES[lot.model].end.y), "Flush lip")
+	var patch := Ground.Surface.new()
+	patch.add(scene.get_child(0).mesh.get_faces())
+	var tyre := Vector3(22.36, 0, 29.2)
+	check(is_equal_approx(surface.height(tyre), Frontage.DECK), "Supported outboard tyre")
+	check(is_equal_approx(patch.height(tyre), surface.height(tyre)), "Shoulder matches support")
+	scene.free()

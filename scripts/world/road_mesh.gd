@@ -48,7 +48,8 @@ static func strip(
 	graded_verge := false,
 	apron_side := false,
 	fork_width := 0.,
-	reverse := false
+	reverse := false,
+	fit_verge := Callable()
 ) -> void:
 	# Stations: metres along, centre, and the right-hand unit vector (mitred).
 	var along := PackedFloat32Array()
@@ -102,6 +103,9 @@ static func strip(
 				v1 -= plaza.truck_corner.shoulder(run - along[i + 1])
 			row0.append(centres[i] + rights[i] * v0 + Vector3(0, -drops[k], 0))
 			row1.append(centres[i + 1] + rights[i + 1] * v1 + Vector3(0, -drops[k], 0))
+		if fit_verge.is_valid():
+			fit_verge.call(row0)
+			fit_verge.call(row1)
 		var d0 := Vector2(show.call(along[i]), style)
 		var d1 := Vector2(show.call(along[i + 1]), style)
 		for k in 3:
@@ -275,7 +279,8 @@ static func junction(
 	pave_both_sides := false,
 	gravel := false,
 	freight_turn := Vector2i(-1, -1),
-	shoulder_widths := PackedFloat32Array()
+	shoulder_widths := PackedFloat32Array(),
+	round_edges := false
 ) -> void:
 	var n := mouths.size()
 	if n < 2:
@@ -336,7 +341,8 @@ static func junction(
 		# Long freight approaches need a swept inside corner. Round the
 		# other kerbs back to their streets, clear of the neighbouring plots.
 		var round_kerb := (
-			freight_turn.x >= 0
+			round_edges
+			or freight_turn.x >= 0
 			or street_bend
 			or right > 0.
 			or next < 0.
@@ -347,11 +353,22 @@ static func junction(
 				and maxf(mouths[i].distance_to(centre), mouths[j].distance_to(centre)) > 12.
 			)
 		)
+		var flare := not round_edges or right > 0. or next < 0.
 		var inner := _corner(
-			mouths[i] + ri * asphalt, tangents[i], mouths[j] - rj * asphalt, tangents[j], round_kerb
+			mouths[i] + ri * asphalt,
+			tangents[i],
+			mouths[j] - rj * asphalt,
+			tangents[j],
+			round_kerb,
+			flare
 		)
 		var outer := _corner(
-			mouths[i] + ri * HALF, tangents[i], mouths[j] - rj * HALF, tangents[j], round_kerb
+			mouths[i] + ri * HALF,
+			tangents[i],
+			mouths[j] - rj * HALF,
+			tangents[j],
+			round_kerb,
+			flare
 		)
 		if right > 0. or next < 0.:
 			_freight_shoulder(inner, outer, ri * right, rj * next)
@@ -381,7 +398,8 @@ static func junction(
 						start - tangents[i] * 3., end - tangents[j] * 3., end, f
 					)
 					edge[k] += (tangents[i] + tangents[j]).normalized() * 2. * pow(sin(PI * f), 2.)
-					edge[k].y += .6 * sin(PI * f)
+					if not round_edges:
+						edge[k].y += .6 * sin(PI * f)
 		var s := 0.0
 		# A pilot apron can also reach the opposite kerb. Do not leave
 		# isolated triangles of sidewalk in the turning area.
@@ -489,7 +507,7 @@ static func _walked(style: int) -> bool:
 ## out along `db`): a quadratic through where the two edges would meet, or straight
 ## across when they don't.
 static func _corner(
-	a: Vector3, da: Vector3, b: Vector3, db: Vector3, street_bend: bool
+	a: Vector3, da: Vector3, b: Vector3, db: Vector3, street_bend: bool, allow_flare := true
 ) -> PackedVector3Array:
 	# Solve a - da*t = b - db*u on the ground plane.
 	var den := -da.x * db.z + da.z * db.x
@@ -506,7 +524,7 @@ static func _corner(
 		if t > 0.0 and u > 0.0 and t < 40.0 and u < 40.0:
 			ctrl = a - da * t
 			ctrl.y = lerpf(a.y, b.y, t / (t + u) if street_bend else .5)
-			if street_bend and da.cross(db).y > 0.0:
+			if street_bend and allow_flare and da.cross(db).y > 0.0:
 				# Keep the same mouths and taper the outside shoulder back to
 				# both street edges. Limit the flare on short, shallow bends.
 				flare = (da + db).normalized() * minf(4.8, minf(t, u) * .36)

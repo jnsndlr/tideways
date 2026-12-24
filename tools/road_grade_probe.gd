@@ -4,6 +4,9 @@ extends SceneTree
 const Patches = preload("res://tools/tyre_samples.gd")
 const Surface = preload("res://scripts/world/road_surface.gd")
 const RADIUS := 7.0
+var sample_radius := RADIUS
+var full_approach := false
+var passed_fork := false
 var main: Node
 var frame := 0
 var layers := Layers.new()
@@ -118,10 +121,12 @@ func _process(_delta: float) -> bool:
 			return true
 	if frame < 5:
 		return false
-	if uphill:
+	if uphill or full_approach:
 		_check_contacts()
 	for car: Vehicle in main.sim.moving_vehicles:
 		var moving := car.is_leaving_terminal() if buried_site.is_empty() else car.entering_lot
+		if full_approach:
+			moving = car.is_leaving_terminal() or car.entering_lot
 		if uphill:
 			if not (car.is_leaving_terminal() or car.entering_lot):
 				continue
@@ -130,7 +135,7 @@ func _process(_delta: float) -> bool:
 				and (square * car.position).length() > 65
 			):
 				continue
-		elif not moving or car.position.distance_squared_to(focus) > 1600:
+		elif not moving or car.position.distance_squared_to(focus) > (sample_radius + 33.) ** 2:
 			continue
 		_sample(car, car.get_child(0), car.model)
 		if car.trailer:
@@ -141,7 +146,7 @@ func _process(_delta: float) -> bool:
 				car.trailer_model
 			)
 	if frame == 6000:
-		if uphill:
+		if uphill or full_approach:
 			var trips: Array[int] = []
 			for ferry: Ferry in main.sim.ferries:
 				trips.append(ferry.trips)
@@ -157,7 +162,13 @@ func _process(_delta: float) -> bool:
 				ledger.revenue_total
 			)
 			print("CONTACTS|", observations, "|", contacts)
-		_report("live-both" if uphill else "live-out" if buried_site.is_empty() else "live-in")
+		_report(
+			(
+				"live-both"
+				if uphill or full_approach
+				else "live-out" if buried_site.is_empty() else "live-in"
+			)
+		)
 		var tag := "GRADE_EXIT|" if buried_site.is_empty() else "BURIED_IN|"
 		print(tag, label, "|", seen.size(), "|", count, "|", missing, "|", worst)
 		quit(
@@ -165,7 +176,8 @@ func _process(_delta: float) -> bool:
 				(
 					count == 0
 					or missing_ground > 0
-					or (uphill and (contacts > 0 or observations == 0))
+					or ((uphill or full_approach) and (contacts > 0 or observations == 0))
+					or (full_approach and not passed_fork)
 					or ((uphill or check_grade) and not _supported())
 				)
 			)
@@ -191,10 +203,21 @@ func _select_site() -> bool:
 			not trial
 			or not trial.matched
 			or buried_site.is_empty()
-			or trial.centre.distance_to(focus) > trial.BLEND_END
+			or trial.centre.distance_to(focus) > trial.blend_radius
 		):
 			push_error("Expected the selected grade pilot at " + label)
 			return false
+	if "--full-approach" in args:
+		if (
+			buried_site.is_empty()
+			or uphill
+			or main.map.map_seed != 777
+			or label.get_slice("|", 1) != "Bramble Bay"
+		):
+			push_error("Full approach requires an inbound site")
+			return false
+		full_approach = true
+		sample_radius = 78.
 	if uphill and not _index_terminal():
 		push_error("Missing uphill terminal pavement for " + label)
 		return false
@@ -205,9 +228,23 @@ func _check_contacts() -> void:
 	const Samples = preload("res://tests/traffic/vehicle_contact_samples.gd")
 	var nearby: Array[Vehicle] = []
 	for car: Vehicle in main.sim.moving_vehicles:
-		if car.position.distance_to(focus) >= 47:
+		if car.position.distance_to(focus) >= (sample_radius + 33. if full_approach else 47.):
 			continue
 		observations += 1
+		# Require the outbound SUV beyond the old endpoint with freight still present.
+		if (
+			full_approach
+			and car.is_leaving_terminal()
+			and car.model == "suv_luxury"
+			and car.position.x < MapData.BRAMBLE_FORK.x - 10.
+		):
+			for truck: Vehicle in main.sim.moving_vehicles:
+				if (
+					truck.trailer
+					and truck.entering_lot
+					and truck.position.distance_to(car.position) < 8.
+				):
+					passed_fork = true
 		for other in nearby:
 			if Samples.surfaces_intersect(car, other):
 				contacts += 1
@@ -291,11 +328,13 @@ static func _matches(a: Color, b: Color) -> bool:
 
 ## The road trial cuts the rendered ground without changing the simulation height grid.
 ## Read the actual indexed triangles near the sample, including tile boundaries.
-static func index_ground(surface: Surface, tile: MeshInstance3D, at: Vector3) -> void:
+static func index_ground(
+	surface: Surface, tile: MeshInstance3D, at: Vector3, radius := RADIUS
+) -> void:
 	var box := tile.global_transform * tile.mesh.get_aabb()
 	if (
-		absf(at.x - box.get_center().x) > box.size.x * .5 + RADIUS
-		or absf(at.z - box.get_center().z) > box.size.z * .5 + RADIUS
+		absf(at.x - box.get_center().x) > box.size.x * .5 + radius
+		or absf(at.z - box.get_center().z) > box.size.z * .5 + radius
 	):
 		return
 	var points := PackedVector3Array()
@@ -304,10 +343,10 @@ static func index_ground(surface: Surface, tile: MeshInstance3D, at: Vector3) ->
 		var lo := faces[i].min(faces[i + 1]).min(faces[i + 2])
 		var hi := faces[i].max(faces[i + 1]).max(faces[i + 2])
 		if (
-			at.x + RADIUS < lo.x
-			or at.x - RADIUS > hi.x
-			or at.z + RADIUS < lo.z
-			or at.z - RADIUS > hi.z
+			at.x + radius < lo.x
+			or at.x - radius > hi.x
+			or at.z + radius < lo.z
+			or at.z - radius > hi.z
 		):
 			continue
 		points.append_array(faces.slice(i, i + 3))
@@ -324,8 +363,24 @@ func _index_roads() -> void:
 				if box.grow(150).has_point(focus):
 					visible_ground.add(node.global_transform * node.mesh.get_faces())
 			else:
-				index_ground(visible_ground, node, focus)
+				index_ground(visible_ground, node, focus, sample_radius)
 			continue
+		if full_approach and node.name.begins_with("BigBox_"):
+			var store := node.get_child(0) as MeshInstance3D
+			if store and store.mesh:
+				var faces := store.mesh.get_faces()
+				var pad := PackedVector3Array()
+				const DECK = preload("res://scripts/world/store_frontage.gd").DECK
+				for i in range(0, faces.size(), 3):
+					if (
+						absf(faces[i].y - DECK) < .001
+						and faces[i].y == faces[i + 1].y
+						and faces[i].y == faces[i + 2].y
+					):
+						pad.append_array(faces.slice(i, i + 3))
+				layers.add(store.global_transform * pad)
+		if full_approach and node.name == "DriveShoulder":
+			layers.add(node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 		var road: MeshInstance3D
 		if (
 			node.name == "Roads"
@@ -354,7 +409,7 @@ func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
 			)
 			if not feeder and world.distance_squared_to(focus) > 1225. and q.length() > 35.:
 				continue
-		elif world.distance_squared_to(focus) > RADIUS * RADIUS:
+		elif world.distance_squared_to(focus) > sample_radius * sample_radius:
 			continue
 		seen[car.get_instance_id()] = true
 		var ground := visible_ground.height(world)
@@ -362,6 +417,8 @@ func _sample(car: Vehicle, body: MeshInstance3D, model: String) -> void:
 			missing_ground += 1
 		var height := layers.sample(world, ground)
 		if not is_finite(height):
+			if missing < 5:
+				print("MISS|", world)
 			missing += 1
 			continue
 		count += 1

@@ -1519,11 +1519,12 @@ func _lumber_canopy(isl: MapData.Town) -> bool:
 
 ## The driveway pilot needs the occupied lots before choosing the visual grade.
 func _build_initial_roads() -> void:
-	if not store_grades:
+	if not Frontage.needs_lots(map, store_grades):
 		_build_roads()
 
 
 func _build_roads() -> void:
+	_streets.grade_trial = grade_trial
 	var road_mat := RoadMesh.material(map.towns.any(func(t): return t.plaza != null))
 	var mb := MeshBuilder.new()
 	var lamps := MeshBuilder.new()
@@ -1556,7 +1557,18 @@ func _build_roads() -> void:
 		)
 		var zone_style := StreetView.ZONE_STYLES
 		var trims := (
-			_junctions(mb, plan, isl.road_main_a, style, zone_style, isl.id, road_mat)
+			_streets.build_junctions(
+				mb,
+				plan,
+				isl,
+				style,
+				road_mat,
+				root,
+				junction_nodes,
+				grounding,
+				store_grades,
+				_gravel_pilot(isl)
+			)
 			if plan
 			else {}
 		)
@@ -1585,44 +1597,6 @@ func _build_roads() -> void:
 	_add_mesh(mb.commit(road_mat), "Roads", false)
 	_add_mesh(lamps.commit(), "StreetLamps", false)
 	_add_mesh(aprons.commit(), "TicketApproaches", false)
-
-
-## Join plan streets where two or more meet (see RoadMesh.junction).
-func _junctions(
-	mb: MeshBuilder,
-	plan: StreetPlan,
-	lot_road: PackedVector3Array,
-	lot_style: int,
-	zone_style: Array,
-	tid := -1,
-	mat: Material = null
-) -> Dictionary:
-	var at := StreetView.junction_arms(plan, lot_road, lot_style, zone_style)
-	var trims := {}
-	for n: int in at:
-		var arms: Array[Vector3] = at[n][1]
-		if arms.size() < 2 or (arms.size() == 2 and arms[0].dot(arms[1]) < -0.9):
-			for k: String in at[n][2]:
-				trims[k] = 0.0  # a dead end or a street running straight on
-			continue
-		var town: MapData.Town = map.towns[tid] if tid >= 0 else null
-		var gravel := town != null and _gravel_pilot(town)
-		var mouths := StreetView.mouths_for(plan, at[n], town, gravel)
-		var keys: Array = at[n][2]
-		if tid < 0 or keys.has("lot"):
-			mouths.build_square(mb, keys, trims, town)
-		else:
-			# Off the square, a junction shows (and paves) with the streets it joins.
-			var plaza = town.plaza
-			var id := Vector2i(tid, n)
-			var flush := grade_trial != null and grade_trial.matched and grade_trial.junction == id
-			var jmb := mouths.street_mesh(plan, keys, plaza, store_grades, flush, gravel)
-			if plaza or store_grades:
-				grounding.surface.add(jmb.verts)
-			StreetView.add_junction(root, junction_nodes, id, jmb.commit(mat), keys)
-		for i in arms.size():
-			trims[at[n][2][i]] = mouths.reach[i]
-	return trims
 
 
 func _build_towns() -> void:
@@ -1677,12 +1651,12 @@ func _build_towns() -> void:
 	await opening.prepare(map, catalog, _frames)
 	if _frames.cancelled:
 		return
-	if store_grades:
+	if Frontage.needs_lots(map, store_grades):
 		_build_roads()
 	for town in map.towns:
 		for lot in town.growth_lots:
 			if lot.kind == MapData.TownLot.Kind.BIG_BOX and lot.occupied:
-				root.add_child(BigBoxes.spawn(lot, store_grades and Frontage.accepts(lot)))
+				root.add_child(BigBoxes.spawn(lot, Frontage.open_aisle(town, lot, store_grades)))
 	for isl in map.towns:
 		refresh_streets(isl)
 	_add_mesh(yards.commit(), "Yards")

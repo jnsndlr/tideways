@@ -52,7 +52,22 @@ static func mesh_of(model: String, open_aisle := false) -> Array:
 	var store := mb.commit().get_aabb()
 	var park := ModelParts.baked(park_path).commit().get_aabb()
 	var at := Vector3(store.get_center().x, 0.02, store.end.z + 1.0 - park.position.z)
-	Models._append_part(mb, ModelParts.baked(park_path), Transform3D(Basis.IDENTITY, at))
+	var first := mb.verts.size()
+	var mirrored := open_aisle and model == "tideline_builders_supply"
+	var orientation := Basis.FLIP_X if mirrored else Basis.IDENTITY
+	Models._append_part(mb, ModelParts.baked(park_path), Transform3D(orientation, at))
+	if mirrored:
+		# Reverse only the copied parking triangles. The source mesh is shared.
+		for i in range(first, mb.verts.size(), 3):
+			var p := mb.verts[i]
+			var n := mb.normals[i]
+			var c := mb.colors[i]
+			mb.verts[i] = mb.verts[i + 1]
+			mb.normals[i] = mb.normals[i + 1]
+			mb.colors[i] = mb.colors[i + 1]
+			mb.verts[i + 1] = p
+			mb.normals[i + 1] = n
+			mb.colors[i + 1] = c
 	# The gap between the store's front and the car park: paved as a walk.
 	mb.box(
 		Vector3(at.x, 0.06, store.end.z + 0.5),

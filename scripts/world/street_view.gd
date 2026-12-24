@@ -9,6 +9,7 @@ const ZONE_STYLES := [
 	RoadMesh.Style.DASHED,
 	RoadMesh.Style.CORE_WALK
 ]
+var grade_trial: RefCounted
 var ticket_caps: Dictionary[int,float] = {}
 var exit_outline := PackedVector2Array()
 var _frontages: Dictionary[Vector2i, Frontage] = {}
@@ -120,6 +121,10 @@ func refresh(
 		isl.street_plan if gravel else null,
 		isl.trial_exit_fold
 	)
+	if grade_trial and grade_trial.fork and grade_trial.junction.x == isl.id:
+		for key: Vector2i in junction_nodes:
+			if grade_trial.is_fork(key):
+				grade_trial.refresh(key, junction_nodes[key], stages)
 
 
 ## Carry the verge between opposite open streets while a fourth street is unbuilt.
@@ -251,6 +256,12 @@ func build_lanes(
 			# concrete as the terminal for exposed sides along a raised feeder.
 			retain = func(a: Vector3, b: Vector3, out: Vector3) -> void:
 				preload("res://scripts/world/northpoint_plaza.gd").retaining_face(wall, a, b, out)
+		var fit := Callable()
+		if isl.street_fork and li == isl.street_fork.feed_edge:
+			for lot in isl.growth_lots:
+				if Frontage.fork_drive(isl, lot):
+					fit = Frontage.drive_verge(lot, grounding.surface, root)
+					break
 		RoadMesh.strip(
 			lane_mb,
 			line,
@@ -265,7 +276,8 @@ func build_lanes(
 			by_plan and plan.edges[li].get("graded_verge", false),
 			false,
 			plan.edges[li].get("fork_width", 0.) if by_plan else 0.,
-			plan.edges[li].get("fork_end", false) if by_plan else false
+			plan.edges[li].get("fork_end", false) if by_plan else false,
+			fit
 		)
 		if uphill:
 			lane_mb = _trim(lane_mb, isl.plaza, grounding.surface)
@@ -371,6 +383,62 @@ func _clip(
 	return result
 
 
+## Trim adjacent strips to the mouths generated for the same junction.
+func build_junctions(
+	mb: MeshBuilder,
+	plan: StreetPlan,
+	town: MapData.Town,
+	lot_style: int,
+	mat: Material,
+	root: Node3D,
+	junction_nodes: Dictionary,
+	grounding: RefCounted,
+	store_grades: bool,
+	gravel: bool
+) -> Dictionary:
+	var at := junction_arms(plan, town.road_main_a, lot_style, ZONE_STYLES)
+	var trims := {}
+	var shapes := plan_mouths(plan, at, trims, town, gravel)
+	for n: int in shapes:
+		var mouths: Mouths = shapes[n]
+		var keys: Array = at[n][2]
+		if keys.has("lot"):
+			mouths.build_square(mb, keys, trims, town)
+		else:
+			# Off the square, a junction shows (and paves) with the streets it joins.
+			var plaza := town.plaza
+			var id := Vector2i(town.id, n)
+			var flush: bool = (
+				grade_trial != null and grade_trial.matched and grade_trial.junction == id
+			)
+			var fork: bool = grade_trial != null and grade_trial.is_fork(id)
+			var jmb := mouths.street_mesh(plan, keys, plaza, store_grades, flush, gravel or fork)
+			if plaza or store_grades:
+				grounding.surface.add(jmb.verts)
+			add_junction(root, junction_nodes, id, jmb.commit(mat), keys)
+			if fork:
+				grade_trial.capture(id, mouths)
+	return trims
+
+
+## Use the same cut points for the geometry audit without creating scene nodes.
+static func plan_mouths(
+	plan: StreetPlan, at: Dictionary, trims: Dictionary, town: MapData.Town = null, gravel := false
+) -> Dictionary:
+	var shapes := {}
+	for n: int in at:
+		var arms: Array[Vector3] = at[n][1]
+		if arms.size() < 2 or (arms.size() == 2 and arms[0].dot(arms[1]) < -0.9):
+			for k: String in at[n][2]:
+				trims[k] = 0.0  # a dead end or a street running straight on
+			continue
+		var mouths := mouths_for(plan, at[n], town, gravel)
+		shapes[n] = mouths
+		for i in arms.size():
+			trims[at[n][2][i]] = mouths.reach[i]
+	return shapes
+
+
 static func junction_arms(
 	plan: StreetPlan, lot_road: PackedVector3Array, lot_style: int, zone_style: Array
 ) -> Dictionary:
@@ -441,7 +509,12 @@ static func junction_reach(
 
 
 static func needs_surface(town: MapData.Town) -> bool:
-	return town.exit_connector != null or town.trial_ticket_curve or town.trial_exit_fold
+	return (
+		town.street_fork != null
+		or town.exit_connector != null
+		or town.trial_ticket_curve
+		or town.trial_exit_fold
+	)
 
 
 static func mouths_for(plan: StreetPlan, entry: Array, town: MapData.Town, gravel: bool) -> Mouths:
