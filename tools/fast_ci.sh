@@ -31,11 +31,7 @@ check() {
   if python3 tools/run_ci_phase.py "$phase" "$engine" --headless --path . "$@" 2>&1 | tee "$log"; then
     awk -v phase="$phase" -v expected="$expected" -f tools/godot_result.awk "$log"
   else
-    local status=$?
-    if [[ $phase == frame-budget && -n ${GITHUB_OUTPUT:-} ]] && grep -Fq 'times the yardstick, over the budget of' "$log"; then
-      echo 'frame_budget_exceeded=true' >> "$GITHUB_OUTPUT"
-    fi
-    return "$status"
+    return "$?"
   fi
   echo "Passed $phase in $((SECONDS - start))s"
 }
