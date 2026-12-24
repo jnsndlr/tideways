@@ -177,11 +177,7 @@ func paths(
 				valid = false
 				print("EMPTY|", label, "|", direction, "|", index)
 				continue
-			car.position = route[0]
-			var path := PackedVector3Array([route[0]])
-			for p in car._round_corners(route):
-				if p.distance_to(path[-1]) > 0.001:
-					path.append(p)
+			var path := driven_path(car, route)
 			if surface:
 				surface.report("%s|%s|%d" % [label, direction, index], path)
 			if "--turns" in OS.get_cmdline_user_args():
@@ -197,6 +193,17 @@ func paths(
 			print("PATH|", label, "|", direction, "|", index, "|", crossing, "|", route[-1])
 	car.free()
 	return valid
+
+
+## Reuse the route the vehicle will drive, including its first segment.
+static func driven_path(car: Vehicle, route: PackedVector3Array) -> PackedVector3Array:
+	car.position = route[0]
+	car.drive(route)
+	var path := PackedVector3Array([car.position])
+	for point in car.path:
+		if point.distance_to(path[-1]) > 0.001:
+			path.append(point)
+	return path
 
 
 func first_crossing(path: PackedVector3Array) -> Vector3:
