@@ -37,8 +37,16 @@ static func build(fc: FerryClass) -> ArrayMesh:
 	return mb.commit()
 
 
+## The two Jumbo bows share one superstructure and the rescue boats.
+static func _parts(fc: FerryClass, glb: String, role: String) -> MeshBuilder:
+	if fc.jumbo:
+		var prefix := "wide" if fc.wide_jumbo else ""
+		return ModelParts.merge_named(glb, ["shared" + role, prefix + role])
+	return ModelParts.merge_named(glb, [role])
+
+
 static func shadow(fc: FerryClass) -> ArrayMesh:
-	var p := ModelParts.merge_named(FerryHullAssets.BY_SIZE[fc.size], ["thinshadow"])
+	var p := _parts(fc, FerryHullAssets.BY_SIZE[fc.size], "thinshadow")
 	var mb := MeshBuilder.new()
 	for i in p.verts.size():
 		mb.verts.append(p.verts[i] * FerryClass.MID_SCALE - Vector3(0, DROP[fc.size], 0))
@@ -53,7 +61,7 @@ static func _mid_ferry(fc: FerryClass, glb: String, drop_y: float, parts: Array)
 	var drop := Vector3(0, drop_y, 0)
 	var lens := ModelLights.lamp_glass(CAR_DECK_LIGHT)
 	for part: String in parts:
-		var p := ModelParts.merge_named(glb, [part])
+		var p := _parts(fc, glb, part)
 		if part == "thin":
 			mb.no_shadow.append(Vector2i(mb.verts.size(), mb.verts.size() + p.verts.size()))
 		for i in p.verts.size():

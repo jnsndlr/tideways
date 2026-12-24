@@ -60,8 +60,15 @@ def sample(stations, z):
     return a[1] + (b[1]-a[1])*t
 
 
-def beam(z):
-    return max(0.025, sample(OUTLINE, z))
+# The clearance pilot carries enough deck outside the two outer truck
+# lanes for a cab and its mirrors. Blend back into the bow at both ends.
+APRON = [(54,9.3), (56,9.1), (60,8.05), (64,6.45), (66.5,6.40),
+         (68,5.1), (69.3,3.4), (70.13,0)]
+
+
+def beam(z, wide=False):
+    width = max(0.025, sample(OUTLINE, z))
+    return max(width, sample(APRON, z)) if wide and abs(z) >= APRON[0][0] else width
 
 
 def stations(start, end, step=2):
@@ -78,10 +85,10 @@ def slice_ring(x0, x1, z, y0, y1):
     return [V(x0, y0, z), V(x1, y0, z), V(x1, y1, z), V(x0, y1, z)]
 
 
-def hull():
+def hull(wide=False):
     # The body narrows and draws up at each propeller. The guard follows the
     # full footprint of the car deck and leaves bare aprons beyond the gates.
-    rings = [outline(y, HALF_LENGTH, lambda z: beam(z)*width, length)
+    rings = [outline(y, HALF_LENGTH, lambda z: beam(z,wide)*width, length)
              for y, width, length in [(-5.5,.68,.74), (-3.8,.86,.84), (-1,.95,.94),
                                       (1.4,.985,.985), (2.05,1,1), (2.65,1,1), (MAIN,.99,.998)]]
     loft(rings, lambda i,j,c: ["hull","hull","hull","green","dark","guard"][i],
@@ -102,8 +109,8 @@ def hull():
             box(V(x/STRETCH,MAIN+.012,e*32),(0.10,.018,64),"yellow")
 
 
-def skin(s, z0, z1, bottom, top, color):
-    loft([slice_ring(s*(beam(z)-.32),s*(beam(z)-.10),z,bottom(z),top(z))
+def skin(s, z0, z1, bottom, top, color, wide=False):
+    loft([slice_ring(s*(beam(z,wide)-.32),s*(beam(z,wide)-.10),z,bottom(z),top(z))
           for z in stations(z0,z1)],color)
 
 
@@ -129,7 +136,7 @@ def car_port(s, left, right, sill, head):
 FORK_DEPTH = [(55.25,.30),(61.9,.30),(62.5,.40),(63.05,.62),(63.35,.69),(63.65,.69)]
 
 
-def sides():
+def sides(wide=False):
     # Two tiers of genuine openings. The solid shoulders sweep down to the
     # apron leaving a full-height, open-ended drive-through passage.
     for s in [-1,1]:
@@ -138,7 +145,7 @@ def sides():
                                    (5.39,6.22,61.9,"white"), (7.54,PAX-.30,61.9,"white")]:
             spans = [(-end, end)] if lo >= 5.39 else [(-end, bay-3.7), (bay+3.7, end)]
             for start, stop in spans:
-                skin(s,start,stop,lambda z:lo,lambda z:hi,color)
+                skin(s,start,stop,lambda z:lo,lambda z:hi,color,wide)
         for lo, hi, last, pitch, pier in [
             (4.30,5.39,43.6,4.0,.36),(6.22,7.54,53.6,4.0,.34)]:
             edges = [-last] + [i*pitch for i in range(-int(last/pitch),int(last/pitch)+1)] + [last]
@@ -152,12 +159,14 @@ def sides():
                     car_port(s,left,right,lo,hi)
             for e in [-1,1]:
                 a,b = sorted([e*last,e*61.9])
-                skin(s,a,b,lambda z:lo,lambda z:hi,"white")
+                skin(s,a,b,lambda z:lo,lambda z:hi,"white",wide)
         # A rescue-boat bay opens through the green belt on opposite quarters.
-        box(V(s*10.05,4.11,bay),(.12,2.53,7.4),"dkwall")
+        # Keep the bay walls below the descending ramp.
+        y,h = (3.80,1.90) if wide else (4.11,2.53)
+        box(V(s*10.05,y,bay),(.12,h,7.4),"dkwall")
         for z in (bay-3.7,bay+3.7):
             w = beam(z)-.24-10.05
-            box(V(s*(10.05+w/2),4.11,z),(w,2.53,.12),"white")
+            box(V(s*(10.05+w/2),y,z),(w,h,.12),"white")
         for z in (bay-1.35,bay+1.35):
             box(V(s*11.60,MAIN+.12,z),(1.65,.24,.22),"dark")
         # Curved cut-back seen in broadside at each end of the car deck.
@@ -169,33 +178,37 @@ def sides():
                    (8.44,63.29),(8.61,63.65)]
             def strip(y, tip):
                 zs = [61.9+(tip-61.9)*i/6 for i in range(7)]
-                return ([V(s*(beam(z)-.10),y,e*z) for z in zs] +
-                        [V(s*(beam(z)-.32),y,e*z) for z in reversed(zs)])
+                return ([V(s*(beam(z,wide)-.10),y,e*z) for z in zs] +
+                        [V(s*(beam(z,wide)-.32),y,e*z) for z in reversed(zs)])
             loft([strip(y,tip) for y,tip in rim],"white")
             # Close the shoulder against the sloping underside of the fork.
             shoulder = [(z,depth) for z,depth in FORK_DEPTH if 61.9 <= z <= 63.35]
             for (a,da),(b,db) in zip(shoulder,shoulder[1:]):
                 for inset in (.10,.32):
-                    q = [V(s*(beam(z)-inset),y,e*z) for z,y in
+                    q = [V(s*(beam(z,wide)-inset),y,e*z) for z,y in
                          [(a,8.61),(a,PAX-da),(b,PAX-db),(b,8.61)]]
                     face(q if (s*e > 0) == (inset == .10) else q[::-1],"white")
 
 
-def decks():
+def decks(wide=False):
     # Both ramp kerbs turn with the shell. The broad parking deck narrows
     # smoothly to a single lane before descending to the apron.
+    # Land before the hull tapers into the apron, with room for all
+    # four through lanes inside the rail (FerryClass._lay_out_jumbo).
+    foot, inner = (55.5,6.12) if wide else (59,4.45)
+
     def ramp_edges(z):
-        outer = beam(z)-.33
+        outer = beam(z,wide)-.33
         blend = min(1,max(0,(z-32.2)/14))
         blend = blend*blend*(3-2*blend)
-        width = (outer-(CASING_X-.95))*(1-blend) + (beam(59)-.33-4.45)*blend
+        width = (outer-(CASING_X-.95))*(1-blend) + (beam(foot,wide)-.33-inner)*blend
         return outer-width,outer
 
     for s in [-1,1]:
         for e in [-1,1]:
             road, rail = [], []
-            for z in sorted(set(stations(0,59,1) + [32.2,38.5])):
-                y = UPPER - (UPPER-MAIN)*max(0,z-38.5)/20.5
+            for z in sorted(set(stations(0,foot,1) + [32.2,38.5])):
+                y = UPPER - (UPPER-MAIN)*max(0,z-38.5)/(foot-38.5)
                 inside,outside = ramp_edges(z)
                 road.append(slice_ring(s*inside,s*outside,e*z,y-.16,y))
                 if z >= 38.5:
@@ -203,9 +216,12 @@ def decks():
             loft(road,"deckp")
             rail_loop(rail,.74,"steel",closed=False)
             # The stair/elevator casings split the through lanes from the wings.
-            box(V(s*CASING_X,(MAIN+PAX)/2,e*16.1),(1.6,PAX-MAIN,32.2),"ceiling")
+            # Recess the steps with the casing rather than burying them in it.
+            length = 29.8 if wide else 32.2
+            box(V(s*CASING_X,(MAIN+PAX)/2,e*length/2),(1.6,PAX-MAIN,length),"ceiling")
+            stair = length + 2.4
             for i in range(10):
-                box(V(s*CASING_X,MAIN+.15+i*.14,e*(34.6-i*.25)),(1.6,.3+i*.28,.27),"panel")
+                box(V(s*CASING_X,MAIN+.15+i*.14,e*(stair-i*.25)),(1.6,.3+i*.28,.27),"panel")
         for z in range(-30,31,10):
             for x,y in [(s*10.2,UPPER-.21),(s*10.2,PAX-.31),(s*2.0,PAX-.31)]:
                 box(V(x,y,z),(.22,.08,1.0),"lamp")
@@ -278,8 +294,7 @@ def solarium(e):
             hface(rect(x*2.04,SUN+2.78,e*(25.9+j*2.57),.94,1.185),"glass")
 
 
-def passenger_deck():
-    deck_plate(PAX,55.25,.10,.30)
+def lookout_wings(wide=False):
     for e in [-1,1]:
         rails = []
         # The lookout wings surround the notch above the vehicle entrance.
@@ -287,12 +302,16 @@ def passenger_deck():
             zs = sorted(set(stations(55.25,63.65) + [z for z,_ in FORK_DEPTH]))
             inner = lambda z: 3.85 + (z-55.25)*.08
             # The folded nose plate deepens over the last metre.
-            loft([slice_ring(s*inner(z),s*(beam(z)-.10),e*z,PAX-sample(FORK_DEPTH,z),PAX)
+            loft([slice_ring(s*inner(z),s*(beam(z,wide)-.10),e*z,PAX-sample(FORK_DEPTH,z),PAX)
                   for z in zs],"white",cap_key="white")
-            rail = [V(s*(beam(z)-.23),PAX,e*z) for z in zs]
+            rail = [V(s*(beam(z,wide)-.23),PAX,e*z) for z in zs]
             rail += [V(s*inner(z),PAX,e*z) for z in reversed(zs)]
             rails.append(rail)
         rail_loop(rails[0] + rails[1][::-1],1.0,"green",closed=False)
+
+
+def passenger_deck():
+    deck_plate(PAX,55.25,.10,.30)
     # Continuous passenger saloon following the hull taper, with end viewing decks.
     def width(z):
         return beam(z)-.39-max(0,abs(z)-50)*.28
@@ -569,7 +588,7 @@ def stowed_boats(parts):
         boat.location = (s*11.60,-s*40,3.41)
         boat.rotation_euler.z = math.pi if s == 1 else 0
         boat.scale = (.90, .90, .90)
-        parts["fixed"].append(boat)
+        parts["sharedfixed"].append(boat)
 
 
 def stretch(parts):
@@ -591,15 +610,24 @@ def build():
     # for Tideways' vertex-colour, night-light and shadow handling.
     bpy.ops.wm.read_factory_settings(use_empty=True)
     parts = {}
-    for name, draw in [("Hull and running gear", hull), ("Side shell", sides),
-                       ("Vehicle decks and ramps",decks), ("Passenger deck",passenger_deck),
-                       ("Solariums, bridges and funnel",upper_works)]:
+    # Keep the standard geometry in the original roles. Only the hull,
+    # deck, shoulders and lookouts have alternatives. The superstructure
+    # and rescue boats are shared, and the pilot is hidden in Blender.
+    def collect(name, draw, prefix):
         coll, mat = model_collection(name)
         draw()
         for ob in finish_meshes(name,coll,mat):
             role = ob.name.split(".")[0]
             ob.name = name + " - " + role
-            parts.setdefault(role,[]).append(ob)
+            parts.setdefault(prefix + role,[]).append(ob)
+
+    for name, draw in [("Hull and running gear", hull), ("Side shell", sides),
+                       ("Vehicle decks and ramps",decks), ("Lookout wings",lookout_wings)]:
+        collect(name, draw, "")
+        collect("Wide " + name, lambda: draw(True), "wide")
+    for name, draw in [("Passenger deck", passenger_deck),
+                       ("Solariums, bridges and funnel", upper_works)]:
+        collect(name, draw, "shared")
     stowed_boats(parts)
     stretch(parts)
     for screen in bpy.data.screens:
@@ -612,9 +640,11 @@ def build():
                 view.region_3d.view_location = (0,0,7)
                 view.region_3d.view_distance = 159
     bpy.context.preferences.filepaths.save_version = 0
-    for ob in parts["thinshadow"]:
-        ob.hide_set(True)
-        ob.hide_render = True
+    for role,objects in parts.items():
+        if role.startswith("wide") or role.endswith("thinshadow"):
+            for ob in objects:
+                ob.hide_set(True)
+                ob.hide_render = True
     bpy.ops.wm.save_as_mainfile(filepath=str(ART/"jumbo_mk_ii.blend"), compress=True)
     for role, objects in parts.items():
         bpy.ops.object.select_all(action="DESELECT")

@@ -451,6 +451,8 @@ static func ferry(fc: FerryClass) -> ArrayMesh:
 			if FerryNetModel.authored:
 				ModelMeshCache.store("ferry_net_mid_2", baked.net)
 	var key := "ferry_%d" if fc.authored_hull else "classic_ferry_%d"
+	if fc.wide_jumbo:
+		key = "wide_ferry_%d"
 	return ModelMeshCache.get_or_build(key % fc.size, func(): return FerryHullModel.build(fc))
 
 
@@ -473,7 +475,8 @@ static func ferry_thin_shadow(fc: FerryClass) -> ArrayMesh:
 	if not fc.authored_hull:
 		return null
 	return ModelMeshCache.get_or_build(
-		"ferry_thin_shadow_%d" % fc.size, func(): return FerryHullModel.shadow(fc)
+		("wide_shadow_%d" if fc.wide_jumbo else "ferry_thin_shadow_%d") % fc.size,
+		func(): return FerryHullModel.shadow(fc)
 	)
 
 
