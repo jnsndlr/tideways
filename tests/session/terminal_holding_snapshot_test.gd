@@ -161,6 +161,8 @@ func _check_two_arrivals() -> void:
 		for lane: TerminalLane in group:
 			while not lane.queue.is_empty():
 				instance_from_id(lane.take_front()).free()
+	# Both start at once here. inbound_merge_continue_test covers waiting for the street.
+	port.town.trial_street_entry = false
 	for i in 2:
 		port._spawn_car()
 	check(live.moving_vehicles.size() == 2, "Two road arrivals are in flight")

@@ -78,7 +78,7 @@ check slip-purchase test --fixed-fps 30 --script tests/traffic/slip_purchase_tes
 compare_service midnight-8x --day-end --speed=8
 if [[ $suite == traffic ]]; then
   compare_service busy-harbor-8x --busy-harbor --speed=8
-  compare_service paired-terminals-8x --busy-harbor --terminal-pair --speed=8
+  compare_service paired-terminals-8x --busy-harbor --old-right-of-way --terminal-pair --speed=8
   # Use the same roads as the contact scan, without its probe-only switches.
   pilot_flags=$(python3 -c 'from tools.check_road_traffic import PILOT_ROADS; print(*PILOT_ROADS)')
   read -r -a pilot_roads <<< "$pilot_flags"
@@ -93,7 +93,7 @@ if [[ $suite == traffic ]]; then
     tee "$logs/road-traffic.log"
   python3 tools/check_junction_sweeps.py default < "$logs/road-traffic.log"
   python3 tools/check_junction_contacts.py < "$logs/road-traffic.log"
-  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --deck-contacts --terminal-pair \
+  GODOT_BIN="$engine" python3 tools/check_road_traffic.py -- --seed=123 --frames=6000 --deck-contacts --old-right-of-way --terminal-pair \
     --junction-windows --junction-sweep --boarding-contacts --booth-contacts | tee "$logs/paired-traffic.log"
   python3 tools/check_junction_sweeps.py paired < "$logs/paired-traffic.log"
   grep -Fxq 'Junction frames 530, contacts 0' "$logs/paired-traffic.log"
@@ -130,6 +130,7 @@ if [[ $suite == traffic ]]; then
   check gull-gate-continue test --fixed-fps 30 --script tests/session/gull_gate_continue_test.gd
   check gull-bend-continue test --fixed-fps 30 --script tests/session/gull_bend_continue_test.gd
   check inbound-merge-continue test --script tests/session/inbound_merge_continue_test.gd
+  check old-right-of-way-continue test --fixed-fps 30 --script tests/session/old_right_of_way_continue_test.gd
   check plaza-exit-pavement test --fixed-fps 30 --script tests/traffic/plaza_exit_pavement_test.gd
   check tern-lots test --script tests/traffic/tern_lots_test.gd
   check tern-exit-continue test --fixed-fps 30 --script tests/session/tern_exit_continue_test.gd -- --seed=123 --tern-exit --tern-merge

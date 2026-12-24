@@ -20,7 +20,11 @@ func run() -> void:
 	await TownOpening.prepare_without_scenery(region, gen.terrain)
 	var found := false
 	var lumber := false
-	SessionLaunchOptions.new(["--lumber-merge", "--exit-bends"]).prepare_terminal_pilot(region)
+	(
+		SessionLaunchOptions
+		. new(["--old-right-of-way", "--lumber-merge", "--exit-bends"])
+		. prepare_terminal_pilot(region)
+	)
 	for t in region.dock_towns():
 		if t.name == "Lumber Bay":
 			lumber = true
@@ -49,11 +53,11 @@ func run() -> void:
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps)
 				exercise(t, arrivals[21], exits[2], "suv_threerow", reverse, fps, true)
 				exercise(t, arrivals[0], exits[7], "sedan_sport", reverse, fps)
-	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new(["--old-right-of-way"]).prepare_terminal_pilot(region)
 	_street_entry(region, "Lumber Bay", "--lumber-merge")
-	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new(["--old-right-of-way"]).prepare_terminal_pilot(region)
 	_street_entry(region, "Driftwood", "--driftwood-merge")
-	SessionLaunchOptions.new([]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new(["--old-right-of-way"]).prepare_terminal_pilot(region)
 	_street_entry(region, "Sunset Point", "--sunset-merge")
 	_northpoint(region)
 	check(found and lumber, "Bramble Bay and Lumber Bay exist")
@@ -334,7 +338,7 @@ func _street_entry(region: MapData, site: String, option: String) -> void:
 	var original := Admissions.new()
 	var old_exits: Array[PackedVector3Array] = []
 	original.refresh(town, old_exits)
-	SessionLaunchOptions.new([option]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new(["--old-right-of-way", option]).prepare_terminal_pilot(region)
 	for t in region.dock_towns():
 		check(t.trial_street_entry == (t == town), site + " only changes this entrance")
 	var pilot := Admissions.new()
@@ -396,14 +400,18 @@ func _sunset_entry(town: MapData.Town, arrivals: Admissions) -> void:
 
 
 func _northpoint(region: MapData) -> void:
-	SessionLaunchOptions.new(["--terminal-pair"]).prepare_terminal_pilot(region)
+	SessionLaunchOptions.new(["--old-right-of-way", "--terminal-pair"]).prepare_terminal_pilot(
+		region
+	)
 	for town in region.dock_towns():
 		if town.name != "Northpoint":
 			continue
 		_check_northpoint_turns(region, town)
 		check(not town.plaza.trial_bend_following, "Bend following requires opt-in")
-		SessionLaunchOptions.new(["--terminal-pair", "--northpoint-merge"]).prepare_terminal_pilot(
-			region
+		(
+			SessionLaunchOptions
+			. new(["--old-right-of-way", "--terminal-pair", "--northpoint-merge"])
+			. prepare_terminal_pilot(region)
 		)
 		var admissions := Admissions.new()
 		var exits: Array[PackedVector3Array] = []
@@ -565,8 +573,10 @@ func _check_northpoint_turns(region: MapData, town: MapData.Town) -> void:
 	var original := Admissions.new()
 	var old_exits: Array[PackedVector3Array] = []
 	original.refresh(town, old_exits)
-	SessionLaunchOptions.new(["--terminal-pair", "--northpoint-turns"]).prepare_terminal_pilot(
-		region
+	(
+		SessionLaunchOptions
+		. new(["--old-right-of-way", "--terminal-pair", "--northpoint-turns"])
+		. prepare_terminal_pilot(region)
 	)
 	var revised := Admissions.new()
 	var exits: Array[PackedVector3Array] = []

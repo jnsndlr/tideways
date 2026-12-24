@@ -14,7 +14,7 @@ case " $* " in
     exit 0 ;;
 esac
 pilot_roads=(
-  seed=123 terminal-pair uphill-roads northpoint-merge exit-bends northpoint-turns
+  seed=123 old-right-of-way terminal-pair uphill-roads northpoint-merge exit-bends northpoint-turns
   bramble-turns sunset-merge driftwood-merge lumber-merge tern-merge tern-exit freight-approach
 )
 if [[ " $* " == *" tests/session/uphill_continue_test.gd "* ]]; then
