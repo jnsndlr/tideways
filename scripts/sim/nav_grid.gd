@@ -309,14 +309,22 @@ func _sight(g: AStarGrid2D, a: Vector2, b: Vector2, max_weight := INF) -> bool:
 	var ca := cell(a)
 	var cb := cell(b)
 	var steps := ceili(a.distance_to(b) / (CELL * 0.4))
-	for k in range(1, steps):
-		var c := cell(a.lerp(b, float(k) / steps))
-		if (
-			c != ca
-			and c != cb
-			and (g.is_point_solid(c) or g.get_point_weight_scale(c) > max_weight)
-		):
-			return false
+	# Reject long blocked shortcuts early. Visit multiples of 32, then the
+	# missing midpoints (16, 48, ...), down to every odd sample. A clear
+	# line still checks every original index exactly once, including the tail.
+	var stride := 32 if steps >= 64 else 1
+	var first := stride
+	while first > 0:
+		for k in range(first, steps, stride):
+			var c := cell(a.lerp(b, float(k) / steps))
+			if (
+				c != ca
+				and c != cb
+				and (g.is_point_solid(c) or g.get_point_weight_scale(c) > max_weight)
+			):
+				return false
+		stride = first
+		first >>= 1
 	return true
 
 

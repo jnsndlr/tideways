@@ -274,6 +274,7 @@ check marine-clearance test --script tests/traffic/marine_clearance_test.gd
 check coast-guard-patrol test --script tests/traffic/coast_guard_patrol_test.gd
 check vessel-presentation test --script tests/world/vessel_presentation_test.gd
 check ferry-cargo-clearance test --script tests/traffic/ferry_cargo_clearance_test.gd
+check nav-visibility test --script tests/traffic/nav_visibility_test.gd
 check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
 check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
