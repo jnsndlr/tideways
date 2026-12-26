@@ -468,19 +468,97 @@ class Slip:
 		return maxi(SIZE_NAMES.find(text.to_lower()), 1)
 
 
-class Route:
+## One way through the water between two docks.
+class Line:
 	## Width in metres of each heading filter. Reserve this distance before the first turn.
 	const YAW_EASE_METRES := 16
 
 	var key := ""  # independent of the runtime array position
-	var id := 0
-	var a := 0  # town id
-	var b := 0
+	var id := 0  # no two lines on the map share one
 	var curve: Curve3D
 	var length := 0.0
+	var clearance := 150.0  # metres a captain must be content to pass off land
+	## Stretches too narrow for passing lanes (FerryLanes), or null until looked for.
+	var narrows: Variant = null
+
+	func reshape(to: Curve3D) -> void:
+		curve = to
+		length = to.get_baked_length()
+		narrows = null
+
+	## Point `s` along it, carried on straight past its ends (they run square out
+	## from the slips).
+	func point_at(s: float) -> Vector3:
+		if s >= 0.0 and s <= length:
+			return curve.sample_baked(s)
+		var end := 0.0 if s < 0.0 else length
+		var inner := clampf(end + (4.5 if s < 0.0 else -4.5), 0.0, length)
+		var p := curve.sample_baked(end)
+		var dir := p - curve.sample_baked(inner)
+		dir.y = 0.0
+		return p + dir.normalized() * absf(s - end)
+
+	## Its smoothed heading every metre (A → B), from `pad` metres before its A end to
+	## as far past its B end.
+	func headings(pad: float) -> PackedFloat32Array:
+		var n := int(ceil(length + 2.0 * pad)) + 1
+		var raw := PackedFloat32Array()
+		raw.resize(n)
+		var prev := 0.0
+		for i in n:
+			var s := i - pad
+			var d := point_at(s + 0.5) - point_at(s - 0.5)
+			var y := atan2(d.x, d.z) if Vector2(d.x, d.z).length_squared() > 1e-8 else prev
+			if i > 0:
+				y = prev + angle_difference(prev, y)
+			raw[i] = y
+			prev = y
+		return _box(_box(raw, YAW_EASE_METRES), YAW_EASE_METRES)
+
+	static func _box(a: PackedFloat32Array, w: int) -> PackedFloat32Array:
+		var n := a.size()
+		var h := floori(w / 2.0)
+		var out := PackedFloat32Array()
+		out.resize(n)
+		var sum := 0.0
+		for i in range(-h, h + 1):
+			sum += a[clampi(i, 0, n - 1)]
+		for i in n:
+			out[i] = sum / (2 * h + 1)
+			sum += a[clampi(i + h + 1, 0, n - 1)] - a[clampi(i - h, 0, n - 1)]
+		return out
+
+
+## A link between two docks. It is itself the ordinary line, which any captain sails.
+class Route:
+	extends Line
+
+	var a := 0  # town id
+	var b := 0
 	## Whether a schedule sails it. A scenario map also plans a route between every
 	## other pair of its terminals so a schedule can be edited onto it in play.
 	var in_service := true
+	## Shorter lines nearer land than the ordinary one (CloseLinePlanner).
+	var close_lines: Array[Line] = []
+	## Keys of the lines the boats on it take now, for the map to show. Empty: the
+	## ordinary one.
+	var sailed := PackedStringArray()
+
+	## The shortest line for a captain who will pass `nearest` metres off land.
+	func line_for(nearest: float) -> Line:
+		var best: Line = self
+		for line in close_lines:
+			if line.clearance >= nearest and line.length < best.length:
+				best = line
+		return best
+
+	func line_by_key(wanted: String) -> Line:
+		if wanted == key:
+			return self
+		for line in close_lines:
+			if line.key == wanted:
+				return line
+		return null
 
 
 var map_seed := 0

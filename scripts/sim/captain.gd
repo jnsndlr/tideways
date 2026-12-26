@@ -20,6 +20,9 @@ const BEST := 10
 const CROSSINGS_PER_LEVEL := 40
 const MAX_LEVEL := 10
 const RAISE_PER_LEVEL := 1.0  # $ an hour
+## How many metres off land a captain will pass, by the least seamanship it takes.
+const CLOSE_QUARTERS := [[9, 50.0], [7, 100.0]]
+const ORDINARY_CLEARANCE := 150.0
 
 static var _relief: Captain
 static var _unassigned: Captain
@@ -49,6 +52,13 @@ var harbour: float:
 var landing: float:
 	get:
 		return 0.5 + (stat(Stat.SEAMANSHIP) - AVERAGE) * 0.09
+## The nearest she is taken to land, in metres. Decides her line (MapData.Route.line_for).
+var shore_clearance: float:
+	get:
+		for tier: Array in CLOSE_QUARTERS:
+			if stat(Stat.SEAMANSHIP) >= tier[0]:
+				return tier[1]
+		return ORDINARY_CLEARANCE
 ## Times the time between cars and walk-ons sent on or off.
 var loading_gap: float:
 	get:

@@ -85,6 +85,7 @@ const MARINA_BERTHS := 4
 const MARINA_BERTH_SPACING := 9.0
 const MARINA_BERTH_U := 61.8  # moored hull centre (bow just off the float)
 const MARINA_BACKOUT_U := 87.0  # where a departing boat stops reversing
+const MARINA_REACH := 156.0  # how far off the shore its boats manoeuvre, and across
 const MARINA_APPROACH_U := 99.0  # where an arriving boat lines up for its berth
 # Fish quay frame, like a marina's. A jetty runs out to a wharf along v whose
 # seaward face (at QUAY_FACE_U) the boats lie alongside, bow to stern, pointing

@@ -108,6 +108,10 @@ if [[ $suite == traffic ]]; then
   done
   check shared-slip-continue test --fixed-fps 30 --script tests/ui/shared_slip_continue_test.gd
   check same-route-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- --scenario=shared_slip
+  check mixed-lines-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- \
+    --scenario=shared_slip --captains=haugland,tran
+  check narrow-line-pass test --fixed-fps 30 --script tests/traffic/same_route_pass_test.gd -- \
+    --scenario=two_boats --captains=pruitt,tran --ports=island-7,island-2
   check manual-move test --fixed-fps 30 --script tests/traffic/manual_move_test.gd -- --scenario=tie_up_pier
   check tie-up-reposition test --fixed-fps 30 --script tests/traffic/tie_up_reposition_test.gd -- --scenario=tie_up_pier
   check tie-up test --fixed-fps 30 --script tests/traffic/tie_up_test.gd -- --scenario=shared_slip
@@ -158,6 +162,8 @@ check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
 check captain-hiring test --script tests/simulation/captain_hiring_test.gd
 check ferry-corridor-run test --script tests/traffic/ferry_corridor_run_test.gd
+check close-lines test --script tests/world/close_lines_test.gd
+check close-line-snapshot test --script tests/session/close_line_snapshot_test.gd
 check region-voyage test --script tests/world/art_free_region_test.gd
 check silent-render-exit test --audio-driver Dummy --script tests/world/silent_render_exit_test.gd
 check opening-scenery test --script tests/world/opening_scenery_test.gd

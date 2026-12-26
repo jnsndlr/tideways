@@ -130,12 +130,14 @@ var lanes: ShippingLanes  # the cargo channels, if the map has any
 var fishing_boats: Array[FishingBoat] = []
 var destinations := MarineDestinations.new(rng)
 var pilotage: Pilotage
-var corridors := {}  # route id -> Array of the Corridors along it
+var shared_water := FerryCorridors.new(self)
+var corridors: Dictionary:  # line id -> Array of the Corridors along it
+	get:
+		return shared_water.corridors
 var coast_guard: Array[CoastGuardBoat] = []
 var tall_ship: TallShip  # the Lady Washington, if the map keeps her
 var harbour_manoeuvres := HarbourManoeuvres.new()
 var _grouped_berths := false
-var _shared := {}  # route id -> true if two or more boats sail it (each keeps to her own lane)
 var _neighborhood: VesselNeighborhood
 var _clearance := MarineClearance.new()
 var _wake_sources: Array[Vessel] = []
@@ -172,7 +174,7 @@ func setup(s: Simulation, charts: MarineCharts = null, frames: BuildFrameBudget 
 		_use_charts(charts)
 	elif nav == null:
 		prepare(s)
-	_find_corridors()
+	shared_water.find()
 	for f in s.ferries:
 		f.claim_corridors_at_start()
 	for f in s.ferries:
@@ -294,10 +296,10 @@ func remove(v: Vessel) -> void:
 
 
 ## Where two ferry routes run too close for both to be sailed at once:
-## `span[route id]` is the stretch of each (curve offsets from the route's A end)
+## `span[line id]` is the stretch of each (curve offsets from the route's A end)
 ## where a hull would be in the other route's way, `owner` the ferry that has the
 ## corridor reserved. One per pair of routes, however many places they meet.
-## `docked[route id]` says whether a ferry docked at that route's A end (x) or
+## `docked[line id]` says whether a ferry docked at that route's A end (x) or
 ## B end (y) is itself in the other route's way (the other route runs past the
 ## slip that close).
 class Corridor:
@@ -306,7 +308,7 @@ class Corridor:
 	var boats: Array[Ferry] = []  # every boat on its routes
 	var owner: Ferry = null
 	var key := ""  # the same for the corridor found afresh
-	var holding_point := Vector2.INF  # offshore queue for a shared slip approach
+	var holding_points: Array[Vector2] = []  # offshore queue for a shared slip approach
 
 
 ## Finds the corridors afresh, for the boats on the routes now (after one takes
@@ -317,72 +319,14 @@ func refresh_corridors() -> void:
 		for c: Corridor in corridors[id]:
 			if c.owner != null:
 				owners[c.key] = c.owner
-	_find_corridors()
+	shared_water.find()
 	for id in corridors:
 		for c: Corridor in corridors[id]:
 			var f: Ferry = owners.get(c.key)
-			if f != null and c.owner == null and f.route.id in c.span:
+			if f != null and c.owner == null and f.line.id in c.span:
 				c.owner = f
 	for f in sim.ferries:
 		f.reclaim_corridors()
-
-
-func _find_corridors() -> void:
-	corridors.clear()
-	_shared.clear()
-	var routes := sim.map.routes
-	for r in routes:
-		corridors[r.id] = []
-		if boats_on(r).size() > 1:
-			_shared[r.id] = true
-	for i in routes.size():
-		for j in range(i + 1, routes.size()):
-			var r1 := routes[i]
-			var r2 := routes[j]
-			var f1 := biggest_on(r1)
-			var f2 := biggest_on(r2)
-			if f1 == null or f2 == null:
-				continue  # no boat sails it (its schedule could not be run)
-			var w1 := _in_the_way(f1, r1, f2, r2)
-			var w2 := _in_the_way(f2, r2, f1, r1)
-			var span1: Vector2 = w1[0]
-			var span2: Vector2 = w2[0]
-			if span1.x > span1.y or span2.x > span2.y:
-				continue
-			var c := Corridor.new()
-			var route_keys := [r1.key, r2.key]
-			route_keys.sort()
-			c.key = JSON.stringify(["crossing", route_keys])
-			c.span[r1.id] = span1
-			c.span[r2.id] = span2
-			c.docked[r1.id] = w1[1]
-			c.docked[r2.id] = w2[1]
-			c.boats = boats_on(r1) + boats_on(r2)
-			corridors[r1.id].append(c)
-			corridors[r2.id].append(c)
-	# Two boats on one route pass on their own lanes, but come in and go out of
-	# each slip on the centreline: one at a time there, from the slip out to
-	# where she is on her lane.
-	for r in routes:
-		var boats := boats_on(r)
-		if boats.size() < 2:
-			continue
-		# Keep the opposite ferry clear until the departing hull's stern is on its lane.
-		var reach := minf(
-			Ferry.LANE_OUT + Ferry.lane_ease(r.length) + FerryHullDimensions.MAX_HALF_LENGTH,
-			r.length * 0.5
-		)
-		for end_a in [true, false]:
-			var c := Corridor.new()
-			var point := r.curve.sample_baked(reach if end_a else r.length - reach)
-			c.holding_point = Vector2(point.x, point.z)
-			c.key = JSON.stringify(["approach", r.key, sim.map.towns[r.a if end_a else r.b].key])
-			c.span[r.id] = (
-				Vector2(-60.0, reach) if end_a else Vector2(r.length - reach, r.length + 60.0)
-			)
-			c.docked[r.id] = Vector2i(1, 0) if end_a else Vector2i(0, 1)
-			c.boats = boats
-			corridors[r.id].append(c)
 
 
 ## A deep-draft patrol crossing a queue can trap the departing ferry behind it.
@@ -396,15 +340,14 @@ func ferry_holding_areas(patrol_half_length: float) -> Array[Vector3]:
 	)
 	for passages: Array in corridors.values():
 		for corridor: Corridor in passages:
-			var point := corridor.holding_point
-			if point != Vector2.INF:
+			for point in corridor.holding_points:
 				areas.append(Vector3(point.x, point.y, radius))
 	return areas
 
 
 ## Whether two or more boats sail `r`, each on her own lane.
 func shared(r: MapData.Route) -> bool:
-	return _shared.has(r.id)
+	return shared_water.shared.has(r.id)
 
 
 ## Every boat with `r` among her legs, or on it now (lying at a slip on the route
@@ -434,87 +377,6 @@ func ferry_on(r: MapData.Route) -> Ferry:
 		if f.assigned and r in f.legs:
 			return f
 	return null
-
-
-## [the stretch of `f`'s route (first to last curve offset, padded a little) over
-## which its hull comes within reach of `other`'s hull anywhere along its route
-## (empty, x > y, if none), whether `f` docked at its A / B end is (x / y)].
-func _in_the_way(f: Ferry, r: MapData.Route, other: Ferry, other_r: MapData.Route) -> Array:
-	var ta := PackedVector2Array()
-	var tb := PackedVector2Array()
-	for way in _ways(other_r):
-		var poses := _route_poses(other, other_r, way[0], way[1])
-		ta.append_array(poses[0])
-		tb.append_array(poses[1])
-	var theirs := [ta, tb]
-	var gap := f.hull_radius + other.hull_radius + CORRIDOR_CLEAR
-	# Their poses bucketed by where they are; two hulls that close are within a
-	# bucket of each other.
-	var cell := maxf(f.half_seg, other.half_seg) * 2.0 + gap
-	var buckets := {}
-	for j in theirs[0].size():
-		var m: Vector2 = (theirs[0][j] + theirs[1][j]) * 0.5
-		var key := Vector2i(floori(m.x / cell), floori(m.y / cell))
-		if not buckets.has(key):
-			buckets[key] = []
-		buckets[key].append(j)
-	var lo := INF
-	var hi := -INF
-	var ends := Vector2i.ZERO
-	var s0 := -f.dock_inset()
-	for way in _ways(r):
-		var mine := _route_poses(f, r, way[0], way[1])
-		var last: int = mine[0].size() - 1
-		for k in mine[0].size():
-			var a: Vector2 = mine[0][k]
-			var b: Vector2 = mine[1][k]
-			var mid := (a + b) * 0.5
-			var near := []
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					near.append_array(
-						buckets.get(
-							Vector2i(floori(mid.x / cell) + dx, floori(mid.y / cell) + dy), []
-						)
-					)
-			for j in near:
-				if _seg_dist(a, b, theirs[0][j], theirs[1][j]) < gap:
-					lo = minf(lo, s0 + k * POSE_STEP)
-					hi = maxf(hi, s0 + k * POSE_STEP)
-					if k == 0:
-						ends.x = 1
-					if k == last:
-						ends.y = 1
-					break
-	if lo > hi:
-		return [Vector2(1, 0), ends]
-	return [Vector2(maxf(lo - 12.0, s0), minf(hi + 12.0, r.length - s0)), ends]
-
-
-## A ferry's hull every POSE_STEP along its crossing, dock to dock, `k` out on
-## her lane A → B (`toward_b`) or B → A, as [ends a, ends b].
-## The ways a hull goes along `r`, as [toward B, how far out on her lane]: the
-## centreline, and on a shared route each lane (and the centreline, for a boat
-## still moving over).
-func _ways(r: MapData.Route) -> Array:
-	if not shared(r):
-		return [[true, 0.0]]
-	return [[true, 0.0], [true, 1.0], [false, 1.0]]
-
-
-func _route_poses(f: Ferry, r: MapData.Route, toward_b: bool, k: float) -> Array:
-	var ea := PackedVector2Array()
-	var eb := PackedVector2Array()
-	var half := f.half_seg
-	var s := -f.dock_inset()
-	var end := r.length + f.dock_inset()
-	while s <= end + 0.03:
-		var p := f.lane_pose_on(r, s, toward_b, k)
-		var t2 := Vector2(sin(p.w), cos(p.w)) * half
-		ea.append(Vector2(p.x, p.z) - t2)
-		eb.append(Vector2(p.x, p.z) + t2)
-		s += POSE_STEP
-	return [ea, eb]
 
 
 # --- Sailboats ----------------------------------------------------------------------
