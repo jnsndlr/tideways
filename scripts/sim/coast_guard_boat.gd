@@ -101,6 +101,7 @@ func _dock() -> void:
 	docked = true
 	_phase = ""
 	speed = 0.0
+	lean = 0.0
 	wake.clear()
 	_yaw_now = berth_yaw
 	position = Vector3(berth.x, 0.0, berth.y)
@@ -181,11 +182,15 @@ func advance_marine(delta: float) -> void:
 	var target := cruise if path_left() > ease else maxf(0.8, cruise * path_left() / ease)
 	speed = move_toward(speed, target, (spec.accel if target > speed else spec.decel) * delta)
 	speed = minf(speed, yielding.safe_speed())
+	var previous_s := s
+	var previous_dodge := dodge
+	var previous_lean := lean
 	s += speed * delta
 	# Never sidestep on the lane into the berth.
 	if path_left() < spec.half_length * 2.0 + LANE_PAD + 20.0:
 		dodge_want = 0.0
 	step_dodge(delta)
+	keep_hull_clear(previous_s, previous_dodge, previous_lean)
 	if s >= path.length:
 		_take_berth(_next_berth)
 		_dock()
@@ -229,10 +234,10 @@ func _pivot(delta: float) -> void:
 		_phase = ""
 
 
-func _place(_delta := 0.0) -> void:
-	var pose := rail_pose(path, s, spec.half_length * 0.4)
-	var p: Vector2 = pose[0]
-	var h: Vector2 = pose[1]
+func _place() -> void:
+	var pose := pose_at(s, dodge, lean)
+	var p := pose[0]
+	var h := pose[1]
 	position = Vector3(p.x, sin(_bob * 0.6) * 0.15, p.y)
 	var yaw := atan2(h.x, h.y)
 	_yaw_now = yaw

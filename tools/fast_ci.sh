@@ -272,6 +272,7 @@ check vessel-presentation test --script tests/world/vessel_presentation_test.gd
 check ferry-cargo-clearance test --script tests/traffic/ferry_cargo_clearance_test.gd
 check nav-visibility test --script tests/traffic/nav_visibility_test.gd
 check head-on-sidestep test --script tests/traffic/head_on_sidestep_test.gd
+check rail-hull-swing test --script tests/traffic/rail_hull_swing_test.gd
 check town-street-surface test --script tests/rules/town_street_surface_test.gd
 check town-growth test --fixed-fps 30 --script tests/simulation/town_growth_test.gd
 check town-survey-cancel test --script tests/world/town_survey_cancellation_test.gd

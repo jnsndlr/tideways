@@ -11,15 +11,12 @@ const DIVE_RUN := 520.0  # and is under after this far
 const DIVE_DEPTH := 36.0
 const ART_SCALE := 1.7  # the glbs are life-size; the world is drawn a bit larger
 
-var traffic: MarineTraffic
-var path: NavPath
-var s := 0.0
 var lead: NavalVessel  # null for the lead
 var offset := Vector2.ZERO  # (across to starboard, back) from the lead's track
 var _bob := 0.0
 var _drift := Vector3.ZERO  # phases of its slow wander about its station
+var _wander := 0.0  # its clock, held while drifting on would close on another hull
 var _formation_blocker: Vessel
-var _yaw := INF  # its heading, easing after the track's (flankers lag a little in turns)
 var _waterline := PackedFloat32Array()
 
 
@@ -76,6 +73,7 @@ func setup(
 	s = start
 	speed = cruise
 	_bob = t.rng.randf() * TAU
+	_wander = _bob
 	_drift = Vector3(t.rng.randf(), t.rng.randf(), t.rng.randf()) * TAU
 	_place()
 
@@ -113,7 +111,11 @@ func advance_marine(delta: float) -> void:
 	if lead != null:
 		# Never quite in step: dropping back a few metres and catching up again,
 		# easing in and out across the track.
-		var lag := 3.5 * sin(_bob * 0.06 + _drift.x) + 1.5 * sin(_bob * 0.17 + _drift.y)
+		_wander += delta
+		var course := lead.heading2()
+		if not _hull_clear(self, lead.pos2() + station_offset(course), course):
+			_wander -= delta
+		var lag := 3.5 * sin(_wander * 0.06 + _drift.x) + 1.5 * sin(_wander * 0.17 + _drift.y)
 		var s_new := lead.s - offset.y - lag
 		speed = maxf(0.0, (s_new - s) / delta) if delta > 0.0 else lead.speed
 		s = s_new
@@ -133,14 +135,18 @@ func advance_marine(delta: float) -> void:
 			if cap < speed:
 				speed = cap
 				_formation_blocker = obstacle
+		var previous_s := s
+		var previous_dodge := dodge
+		var previous_lean := lean
 		s += speed * delta
 		step_dodge(delta)
+		keep_hull_clear(previous_s, previous_dodge, previous_lean)
 	# Out at the end of its path (and never run past it: pinned there, its wake would
 	# keep counting distance and smear into a streak).
 	if s >= path.length:
 		_leave()
 		return
-	_place(delta)
+	_place()
 	var h := heading2()
 	var under := _dive()
 	visible = under < 1.0
@@ -179,31 +185,37 @@ func _leave() -> void:
 	queue_free()
 
 
-func _place(delta := 0.0) -> void:
-	var p := path.sample(s)
-	var t := path.tangent(s, spec.half_length * 0.4)
-	p += starboard(t) * dodge
+func _place() -> void:
+	var pose := pose_at(s, dodge, lean)
+	var p := pose[0]
+	var t := pose[1]
 	if lead != null:
 		t = lead.heading2()
-		p = lead.pos2() + _station(t)
+		p = lead.pos2() + station_offset(t)
 	var under := _dive()
 	position = Vector3(
 		p.x, sin(_bob * 0.6) * 0.2 * (1.0 - under) - DIVE_DEPTH * smoothstep(0.0, 1.0, under), p.y
 	)
 	var yaw := atan2(t.x, t.y)
-	if lead == null:
-		var h: Vector2 = rail_pose(path, s, spec.half_length * 0.4)[1]
-		yaw = atan2(h.x, h.y)
-	# Keep the long hull's turn continuous when a sidestep begins at low speed.
-	if lead == null and _yaw != INF:
-		yaw = rotate_toward(_yaw, yaw, 0.04 * delta)
-	_yaw = yaw
 	# Nose down as it goes under, levelling off once it's down.
 	basis = (
 		Basis(Vector3.UP, yaw)
 		* Basis(Vector3.RIGHT, 0.07 * sin(PI * under))
 		* Basis(Vector3.BACK, sin(_bob * 0.45) * 0.01)
 	)
+
+
+## The flankers turn and slide with the lead, so its way must be clear for them too.
+func _pose_clear(at: float, off: float, turned: float) -> bool:
+	if not super(at, off, turned):
+		return false
+	var pose := pose_at(at, off, turned)
+	for escort in traffic.convoy:
+		if escort.lead != self:
+			continue
+		if not _hull_clear(escort, pose[0] + escort.station_offset(pose[1]), pose[1]):
+			return false
+	return true
 
 
 func wants_to_move() -> bool:
@@ -225,13 +237,18 @@ func ahead(d: float) -> Vector2:
 		var direction := (lead.ahead(d + 4.0) - point).normalized()
 		if direction.is_zero_approx():
 			direction = lead.heading2()
-		return point + _station(direction)
+		return point + station_offset(direction)
 	return rail_ahead(path, s, d, spec.half_length * 0.4)
 
 
-func _station(direction: Vector2) -> Vector2:
-	var across := offset.x + 2.0 * sin(_bob * 0.045 + _drift.z) + 0.8 * sin(_bob * 0.13 + _drift.x)
-	var lag := offset.y + 3.5 * sin(_bob * 0.06 + _drift.x) + 1.5 * sin(_bob * 0.17 + _drift.y)
+## Where a flanker keeps from the lead's centre, with the lead heading `direction`.
+func station_offset(direction: Vector2) -> Vector2:
+	var across := (
+		offset.x + 2.0 * sin(_wander * 0.045 + _drift.z) + 0.8 * sin(_wander * 0.13 + _drift.x)
+	)
+	var lag := (
+		offset.y + 3.5 * sin(_wander * 0.06 + _drift.x) + 1.5 * sin(_wander * 0.17 + _drift.y)
+	)
 	return starboard(direction) * across - direction * lag
 
 

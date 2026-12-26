@@ -17,9 +17,6 @@ const BOARD_SPEED := 7.8  # with the pilot boat alongside
 const INSIDE := 210.0  # the boarding and landing grounds lie this far inside the map
 const SLOW_FOR := 120.0  # Maximum seconds spent slowing for an approaching pilot.
 
-var traffic: MarineTraffic
-var path: NavPath
-var s := 0.0
 var pilot_aboard := false
 var pilot_boat: PilotBoat  # the pilot boat bound for it, or alongside
 var escort: Tug  # its escort, if it is a tanker
@@ -64,6 +61,7 @@ func advance_marine(delta: float) -> void:
 	speed = minf(speed, yielding.safe_speed())
 	var previous_s := s
 	var previous_dodge := dodge
+	var previous_lean := lean
 	s += speed * delta
 	# Thrusters move the hull sideways from a standstill. Swinging the bow
 	# toward that motion opens a false gap for the approaching ferry.
@@ -78,11 +76,7 @@ func advance_marine(delta: float) -> void:
 		traffic.remove(self)
 		queue_free()
 		return
-	# Forward clearance alone cannot see the stern sliding into a neighbour.
-	if _crabbing and not _crab_clear():
-		s = previous_s
-		dodge = previous_dodge
-		speed = 0.0
+	keep_hull_clear(previous_s, previous_dodge, previous_lean)
 	_place()
 	var h := heading2()
 	wake.update(
@@ -95,17 +89,10 @@ func crabbing() -> bool:
 	return _crabbing
 
 
-func _crab_clear() -> bool:
-	var h := path.tangent(s, spec.half_length * 0.4)
-	var p := path.sample(s) + starboard(h) * dodge
-	var gap := traffic.hull_gap(self, p, h)
-	return gap >= 0.9 or gap >= traffic.hull_gap(self, pos2(), heading2())
-
-
 func _place() -> void:
-	var pose := rail_pose(path, s, spec.half_length * 0.4)
-	var p: Vector2 = pose[0]
-	var t: Vector2 = path.tangent(s, spec.half_length * 0.4) if _crabbing else pose[1]
+	var pose := pose_at(s, dodge, lean)
+	var p := pose[0]
+	var t := pose[1]
 	position = Vector3(p.x, sin(_bob * 0.6) * 0.24, p.y)
 	basis = Basis(Vector3.UP, atan2(t.x, t.y)) * Basis(Vector3.BACK, sin(_bob * 0.45) * 0.012)
 
@@ -142,6 +129,9 @@ func _check_stuck(delta: float, previous_dodge: float) -> void:
 	main.append(path.pts[path.pts.size() - 1])
 	path = NavPath.new(main)
 	s = 0.0
+	# The new way may lead off in any direction: it turns onto it from the
+	# heading it has.
+	lean = path.tangent(0.0, spec.half_length * 0.4).angle_to(heading2())
 	dodge = 0.0
 	dodge_want = 0.0
 	_crabbing = false
