@@ -58,6 +58,7 @@ const LANE_EVERY := 64.0
 const LANE_MAX := 140.0
 const MarinaSites := preload("res://scripts/map/marina_sites.gd")
 const RouteSampleGrid := preload("res://scripts/map/route_sample_grid.gd")
+const CloseLinePlanner := preload("res://scripts/map/close_line_planner.gd")
 const DOCK_MIN_ANGLE := deg_to_rad(35.0)  # no two docks face within this of each other
 const ISLAND_GAP := 360.0
 # Island relief rises with stamp size at this scale.
@@ -240,6 +241,10 @@ func _build(layout: MapLayout, plan: RegionPlan) -> void:
 	marinas.confirm()
 	_roll_wildlife_appeal(map_seed)
 	_place_haul_outs(map_seed)
+	if _plan != null or _locked:
+		CloseLinePlanner.new(self, _memo).plan()
+		if not is_cancelled():
+			_memo.save()
 	_route_samples.clear()
 	_shore_routes = null
 
@@ -976,7 +981,7 @@ func _route_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id :
 		% [pa.x, pa.z, na.x, na.z, pb.x, pb.z, nb.x, nb.z, route_id]
 	)
 	if _memo.routes.has(key):
-		return _curve_of(_memo.routes[key])
+		return RouteCurves.from_points(_memo.routes[key])
 	if _plan == null and not _locked:
 		# A generated network (Sandbox) keeps to direct routes, as before.
 		return _direct_curve(pa, na, pb, nb, route_id, 0.0)
@@ -995,62 +1000,25 @@ func _route_curve(pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id :
 		c = _direct_curve(pa, na, pb, nb, route_id, 0.0)
 	if is_cancelled():
 		return null
-	# Its own points (not the baked ones), thinned to within 10 cm and rounded to
-	# 1 cm so the saved routes stay small; the curve is rebuilt from them either
-	# way, so a planned and a loaded route are the same.
-	var flat: Array = []
-	if c != null:
-		var pts := PackedVector2Array()
-		for i in c.point_count:
-			var p := c.get_point_position(i)
-			pts.append(Vector2(p.x, p.z))
-		for p in _thin(pts, 0.1):
-			flat.append(snappedf(p.x, 0.01))
-			flat.append(snappedf(p.y, 0.01))
+	var flat := RouteCurves.points_of(c)
 	_memo.remember(key, flat)
-	return _curve_of(flat) if c != null else null
+	return RouteCurves.from_points(flat) if c != null else null
 
 
-## `pts` with the points dropped that lie within `tolerance` of the line through
-## their neighbours (Ramer–Douglas–Peucker). The ends are kept.
-static func _thin(pts: PackedVector2Array, tolerance: float) -> PackedVector2Array:
-	if pts.size() < 3:
-		return pts
-	var keep := PackedByteArray()
-	keep.resize(pts.size())
-	keep[0] = 1
-	keep[pts.size() - 1] = 1
-	var stack: Array[Vector2i] = [Vector2i(0, pts.size() - 1)]
-	while not stack.is_empty():
-		var span: Vector2i = stack.pop_back()
-		var worst := -1
-		var worst_d := tolerance
-		for i in range(span.x + 1, span.y):
-			var d := pts[i].distance_to(
-				Geometry2D.get_closest_point_to_segment(pts[i], pts[span.x], pts[span.y])
-			)
-			if d > worst_d:
-				worst_d = d
-				worst = i
-		if worst >= 0:
-			keep[worst] = 1
-			stack.append(Vector2i(span.x, worst))
-			stack.append(Vector2i(worst, span.y))
-	var out := PackedVector2Array()
-	for i in pts.size():
-		if keep[i]:
-			out.append(pts[i])
-	return out
+## Marks `structures` as land for the lines planned from here on.
+func chart_structures(structures: PackedVector2Array) -> void:
+	_planner = RoutePlanner.new(terrain, map.half_size, is_cancelled, structures)
 
 
-func _curve_of(flat: Array) -> Curve3D:
-	if flat.is_empty():
-		return null
-	var c := Curve3D.new()
-	c.bake_interval = 3.0
-	for i in range(0, flat.size(), 2):
-		c.add_point(Vector3(flat[i], 0.0, flat[i + 1]))
-	return c
+## The direct line and the one round the land (null if there is none) between the
+## docks of `route_id`, `fraction` of LAND_CLEARANCE off land.
+func lines_between(
+	pa: Vector3, na: Vector3, pb: Vector3, nb: Vector3, route_id: int, fraction: float
+) -> Array[Curve3D]:
+	return [
+		_direct_curve(pa, na, pb, nb, route_id, fraction),
+		_round_land_curve(pa, na, pb, nb, route_id, fraction),
+	]
 
 
 ## True if `c` keeps `fraction` of LAND_CLEARANCE off land (tapering in at its ends).
@@ -1111,7 +1079,7 @@ func _round_land_curve(
 		headings.append(h1)
 		var pts := PackedVector2Array()
 		for i in corners.size() - 1:
-			var paths := _turn_paths(
+			var paths := RouteCurves.turn_paths(
 				corners[i], headings[i], corners[i + 1], headings[i + 1], TURN_RADIUS
 			)
 			if paths.is_empty():
@@ -1121,7 +1089,7 @@ func _round_land_curve(
 			pts.append_array(paths[0][1])
 		if pts.is_empty():
 			continue
-		var c := _curve_from(pa, pts, pb, run)
+		var c := RouteCurves.join(pa, pts, pb, run)
 		if (
 			_route_clear(c)
 			and (_locked or _route_sensible(c))
@@ -1157,13 +1125,13 @@ func _direct_curve(
 	]:
 		var p0 := Vector2(pa.x, pa.z) + h0 * option.x
 		var p1 := Vector2(pb.x, pb.z) - h1 * option.x
-		for path in _turn_paths(p0, h0, p1, h1, option.y):
+		for path in RouteCurves.turn_paths(p0, h0, p1, h1, option.y):
 			candidates.append([path[0] + option.z, path[1], option.x])
 	candidates.sort_custom(func(x, y): return x[0] < y[0])
 	for cand in candidates:
 		if is_cancelled():
 			return null
-		var c := _curve_from(pa, cand[1], pb, cand[2])
+		var c := RouteCurves.join(pa, cand[1], pb, cand[2])
 		# Not one that strays too far or turns too much (a long run-in can, where
 		# the slips face away from each other): a shorter run-in will do instead.
 		if (
@@ -1184,82 +1152,16 @@ func _direct_curve(
 				for radius: float in [TIGHT_RADIUS, TURN_RADIUS, WIDE_RADIUS, 180.0]:
 					var p0 := Vector2(pa.x, pa.z) + h0 * ra
 					var p1 := Vector2(pb.x, pb.z) - h1 * rb
-					for path in _turn_paths(p0, h0, p1, h1, radius):
+					for path in RouteCurves.turn_paths(p0, h0, p1, h1, radius):
 						more.append([path[0] + ra + rb, path[1], ra, rb])
 		more.sort_custom(func(x, y): return x[0] < y[0])
 		for cand in more:
 			if is_cancelled():
 				return null
-			var c := _curve_from(pa, cand[1], pb, cand[2], cand[3])
+			var c := RouteCurves.join(pa, cand[1], pb, cand[2], cand[3])
 			if _route_clear(c) and _clear_of_slips(c, route_id):
 				return c
 	return null
-
-
-static func _left(v: Vector2) -> Vector2:
-	return Vector2(-v.y, v.x)
-
-
-## The four turn–straight–turn paths from pose (p0, h0) to (p1, h1) at the given
-## turn radius, as [length, PackedVector2Array of points every ~6 m].
-static func _turn_paths(p0: Vector2, h0: Vector2, p1: Vector2, h1: Vector2, radius: float) -> Array:
-	var out := []
-	for s0: float in [1.0, -1.0]:
-		for s1: float in [1.0, -1.0]:
-			# A point turning with sign s about centre c has position c - s·R·left(h).
-			var c0 := p0 + _left(h0) * s0 * radius
-			var c1 := p1 + _left(h1) * s1 * radius
-			var d := c1 - c0
-			var k := (s1 - s0) * radius
-			var dl2 := d.length_squared() - k * k
-			if dl2 < 1e-4:
-				continue
-			var straight := sqrt(dl2)
-			var t := d.rotated(-atan2(k, straight)).normalized()
-			var a0 := fposmod(s0 * (t.angle() - h0.angle()), TAU)
-			var a1 := fposmod(s1 * (h1.angle() - t.angle()), TAU)
-			var pts := PackedVector2Array()
-			_arc(pts, c0, h0, s0, radius, a0)
-			var q0 := c0 - _left(t) * s0 * radius
-			var q1 := c1 - _left(t) * s1 * radius
-			var steps := maxi(1, ceili(straight / 6.0))
-			for i in steps:
-				pts.append(q0.lerp(q1, float(i) / steps))
-			_arc(pts, c1, t, s1, radius, a1)
-			pts.append(p1)
-			out.append([radius * (a0 + a1) + straight, pts])
-	return out
-
-
-static func _arc(
-	pts: PackedVector2Array, c: Vector2, h: Vector2, sgn: float, radius: float, angle: float
-) -> void:
-	var steps := ceili(radius * angle / 6.0)
-	for i in steps:
-		var hh := h.rotated(sgn * angle * i / steps)
-		pts.append(c - _left(hh) * sgn * radius)
-
-
-## Straight out of `pa` for `run_in`, along `mid`, and straight into `pb` for
-## `run_out` (the same as `run_in` if not given).
-func _curve_from(
-	pa: Vector3, mid: PackedVector2Array, pb: Vector3, run_in: float, run_out := -1.0
-) -> Curve3D:
-	var c := Curve3D.new()
-	c.bake_interval = 3.0
-	var a2 := Vector2(pa.x, pa.z)
-	var b2 := Vector2(pb.x, pb.z)
-	var steps := ceili(run_in / 6.0)
-	for i in steps:
-		var q := a2.lerp(mid[0], float(i) / steps)
-		c.add_point(Vector3(q.x, 0.0, q.y))
-	for q in mid:
-		c.add_point(Vector3(q.x, 0.0, q.y))
-	steps = ceili((run_in if run_out < 0.0 else run_out) / 6.0)
-	for i in range(1, steps + 1):
-		var q := mid[mid.size() - 1].lerp(b2, float(i) / steps)
-		c.add_point(Vector3(q.x, 0.0, q.y))
-	return c
 
 
 func _route_clear(c: Curve3D) -> bool:

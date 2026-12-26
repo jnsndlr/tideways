@@ -2294,33 +2294,10 @@ func _build_quays() -> void:
 
 
 func _build_route_overlay() -> void:
-	route_overlay = _add_mesh(_route_overlay_mesh(), "RouteOverlay", false)
+	route_overlay = _add_mesh(RouteOverlay.mesh(map), "RouteOverlay", false)
 
 
 ## Redraws the dashes after a schedule change, for the routes now in service.
 func rebuild_route_overlay() -> void:
 	if route_overlay:
-		route_overlay.mesh = _route_overlay_mesh()
-
-
-func _route_overlay_mesh() -> Mesh:
-	var mb := MeshBuilder.new()
-	var col := Color(0.92, 0.96, 1.0, 0.1)
-	for r in map.routes:
-		if not r.in_service:
-			continue
-		var s := 42.0
-		while s < r.length - 48.0:
-			var a := r.curve.sample_baked(s)
-			var b := r.curve.sample_baked(s + 7.2)
-			var lat := (b - a).normalized().cross(Vector3.UP) * 0.75
-			# High enough to clear the swell so waves don't swallow dashes.
-			a.y = 2.4
-			b.y = 2.4
-			mb.quad(a - lat, a + lat, b + lat, b - lat, col, Vector3.UP)
-			s += 16.5
-	# Water is also transparent and both meshes sit centred on the origin, so depth
-	# sorting between them flips with the camera. Force the overlay to draw after it.
-	var mat := Models.unshaded_material()
-	mat.render_priority = 5
-	return mb.commit(mat)
+		route_overlay.mesh = RouteOverlay.mesh(map)

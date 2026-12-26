@@ -9,26 +9,33 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 30 \
 ##     --script tests/traffic/same_route_pass_test.gd -- --scenario=shared_slip
 ##
+## `--captains=haugland,tran` picks who sails them (by default neither goes close in),
+## so the two may take different lines of the route: they pass MEETING_GAP or more
+## apart then, and neither may touch bottom. `--ports=island-7,island-2` picks the route.
+##
 ## Without --headless, `--shots=<dir>` saves a picture of each pass there.
 
 const PASSES := 3
 const LANE_GAP := 50.0
-const STUCK := 90.0          # game minutes holding still under way (not for a boat at the slip) counts as stuck
-const JAM := 5.0             # game minutes both still under way, each held up by the other
+const MEETING_GAP := 5.0  # on different lines, or one boat waiting for a narrow stretch
+const STUCK := 90.0  # game minutes holding still under way (but not for a boat at the slip)
+const JAM := 5.0  # game minutes both still under way, each held up by the other
 
 var main: Node
 var frames := 0
 var passes := 0
-var under_way := 0           # passes with both boats making way
+var under_way := 0  # passes with both boats making way
 var min_gap := INF
 var _cutter_under_way := false
-var _ahead := 0              # sign of (Hiyu's s - Rhododendron's s) while passing
-var _still := {}             # ferry -> game minutes stopped under way
+var _ahead := 0  # sign of (Hiyu's s - Rhododendron's s) while passing
+var _still := {}  # ferry -> game minutes stopped under way
 var _jam := 0.0
 var _switched := false
 var _shots := ""
+var _captains := PackedStringArray(["haugland", "babich"])
+var _ports := PackedStringArray(["island-1", "island-2"])
 var _cam: Camera3D
-var _meeting := 0             # meetings under way so far (for the shots' names)
+var _meeting := 0  # meetings under way so far (for the shots' names)
 var _shot_stage := -1
 
 
@@ -36,6 +43,10 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots = a.trim_prefix("--shots=")
+		if a.begins_with("--captains="):
+			_captains = a.trim_prefix("--captains=").split(",")
+		if a.begins_with("--ports="):
+			_ports = a.trim_prefix("--ports=").split(",")
 	main = load("res://scenes/main_map.tscn").instantiate()
 	root.add_child(main)
 
@@ -57,7 +68,11 @@ func _term(sim: Simulation, key: String) -> Terminal:
 static func _gap(a: Vessel, b: Vessel) -> float:
 	var ha := a.heading2() * a.half_seg
 	var hb := b.heading2() * b.half_seg
-	return MarineTraffic._seg_dist(a.pos2() - ha, a.pos2() + ha, b.pos2() - hb, b.pos2() + hb) - a.hull_radius - b.hull_radius
+	return (
+		MarineTraffic._seg_dist(a.pos2() - ha, a.pos2() + ha, b.pos2() - hb, b.pos2() + hb)
+		- a.hull_radius
+		- b.hull_radius
+	)
 
 
 func _process(delta: float) -> bool:
@@ -72,10 +87,16 @@ func _process(delta: float) -> bool:
 			_cutter_under_way = _cutter_under_way or not boat.docked
 			if minf(_gap(boat, hiyu), _gap(boat, rhodo)) < 0.0:
 				return _fail("The patrolling cutter overlapped a ferry in the shared approach")
-	var rosario := _term(sim, "island-1")
-	var madrona := _term(sim, "island-2")
+	var rosario := _term(sim, _ports[0])
+	var madrona := _term(sim, _ports[1])
+	var route := sim.route_between(rosario.town.id, madrona.town.id)
 	if frames == 5:
 		Engine.time_scale = 6.0
+		for pair: Array in [[hiyu, _captains[0]], [rhodo, _captains[1]]]:
+			var captain := sim.captains.by_id(pair[1])
+			if captain not in sim.captains.hired:
+				sim.captains.hired.append(captain)
+			sim.captains.command(pair[0], captain)
 		hiyu.set_pace(FerryPace.FULL_AHEAD)
 		rhodo.set_pace(FerryPace.ECONOMY)
 		var ids: Array[int] = [rosario.town.id, madrona.town.id]
@@ -84,8 +105,8 @@ func _process(delta: float) -> bool:
 		var beat := maxf(hiyu.plan_offsets(ids)[-1], rhodo.plan_offsets(ids)[-1]) + 20.0
 		var n := floori(Timetable.DAY / beat)
 		var period := Timetable.DAY / n
-		var cross_h := hiyu.leg_minutes(hiyu.route)
-		var cross_r := rhodo.leg_minutes(hiyu.route)
+		var cross_h := hiyu.leg_minutes(route)
+		var cross_r := rhodo.leg_minutes(route)
 		var lag := posmod(int(hiyu.plan_offsets(ids)[1] + (cross_h - cross_r) * 0.5), period)
 		var hiyu_times: Array[int] = []
 		var rhodo_times: Array[int] = []
@@ -110,15 +131,30 @@ func _process(delta: float) -> bool:
 		)
 		print(
 			(
-				"Lane %.1f m off the centreline; Rhododendron takes Port Rosario – Madrona at her next call"
+				"Lane %.1f m off the centreline; Rhododendron joins the route at her next call"
 				% Ferry.lane_width(sim.launch_settings.hulls)
 			)
 		)
-	var route := hiyu.route
-	if not _switched and rhodo.next_stops.is_empty() and rhodo.route == route:
+	if (
+		not _switched
+		and rhodo.next_stops.is_empty()
+		and rhodo.route == route
+		and hiyu.route == route
+	):
 		_switched = true
-		print("Day %d %s: Rhododendron on Hiyu's route (%.0f m). Corridors: %s" % [sim.day, sim.clock_text(), route.length,
-			sim.marine.corridors[route.id].map(func(c): return "%s %s" % [c.key, c.span[route.id]])])
+		for line in sim.marine.shared_water.lines_on(route):
+			print(
+				(
+					"Day %d %s: both on the route. %s, %.0f m, corridors: %s"
+					% [
+						sim.day,
+						sim.clock_text(),
+						line.key,
+						line.length,
+						sim.marine.corridors[line.id].map(func(c): return c.span[line.id])
+					]
+				)
+			)
 	# Never two at one slip.
 	for term: Terminal in sim.terminals.values():
 		var at := sim.ferries.filter(
@@ -130,8 +166,17 @@ func _process(delta: float) -> bool:
 				)
 		)
 		if at.size() > 1:
-			return _fail("%s and %s both at %s's slip" % [at[0].ferry_name, at[1].ferry_name, term.town.name])
+			return _fail(
+				"%s and %s both at %s's slip" % [at[0].ferry_name, at[1].ferry_name, term.town.name]
+			)
 	# Never stuck.
+	for f: Ferry in sim.ferries:
+		if f.state != FerryVoyage.State.SAILING or minf(f.traveled, f.path_left()) < 150.0:
+			continue
+		for end: float in [-1.0, 0.0, 1.0]:
+			var at := f.pos2() + f.heading2() * end * (f.half_seg + f.hull_radius)
+			if sim.terrain.height_at(at.x, at.y) > -3.0:
+				return _fail("%s touched bottom %.0f m out" % [f.ferry_name, f.path_left()])
 	var minutes := Units.game_minutes(delta)
 	var held := func(f: Ferry, by: Ferry) -> bool:
 		return (
@@ -142,7 +187,9 @@ func _process(delta: float) -> bool:
 	if held.call(hiyu, rhodo) and held.call(rhodo, hiyu):
 		_jam += minutes
 		if _jam > JAM:
-			return _fail("Jammed: Hiyu %s, Rhododendron %s" % [hiyu.status_text(), rhodo.status_text()])
+			return _fail(
+				"Jammed: Hiyu %s, Rhododendron %s" % [hiyu.status_text(), rhodo.status_text()]
+			)
 	else:
 		_jam = 0.0
 	for f: Ferry in sim.ferries:
@@ -179,8 +226,15 @@ func _process(delta: float) -> bool:
 					)
 				for id in sim.marine.corridors:
 					for c in sim.marine.corridors[id]:
-						print("  corridor %s on %d %s owner %s" % [c.key, id, c.span[id], c.owner.ferry_name if c.owner else "-"])
-				return _fail("%s stuck %.0f m out: %s" % [f.ferry_name, f.path_left(), f.status_text()])
+						print(
+							(
+								"  corridor %s on %d %s owner %s"
+								% [c.key, id, c.span[id], c.owner.ferry_name if c.owner else "-"]
+							)
+						)
+				return _fail(
+					"%s stuck %.0f m out: %s" % [f.ferry_name, f.path_left(), f.status_text()]
+				)
 		else:
 			_still[f] = 0.0
 	if not _switched:
@@ -190,12 +244,19 @@ func _process(delta: float) -> bool:
 		hiyu.state == FerryVoyage.State.SAILING
 		and rhodo.state == FerryVoyage.State.SAILING
 		and rhodo.route == route
+		and hiyu.route == route
 	)
 	if sailing and hiyu.at_a != rhodo.at_a:
 		var gap := _gap(hiyu, rhodo)
 		min_gap = minf(min_gap, gap)
-		if gap < LANE_GAP:
-			return _fail("Passing only %.1f m apart (Hiyu %.0f m out, Rhododendron %.0f m out)" % [gap, hiyu.path_left(), rhodo.path_left()])
+		var one_line: bool = hiyu.line == rhodo.line and hiyu.line.narrows.is_empty()
+		if gap < (LANE_GAP if one_line else MEETING_GAP):
+			return _fail(
+				(
+					"Passing only %.1f m apart (Hiyu %.0f m out, Rhododendron %.0f m out)"
+					% [gap, hiyu.path_left(), rhodo.path_left()]
+				)
+			)
 		var d := hiyu._route_s(hiyu.traveled) - rhodo._route_s(rhodo.traveled)
 		var side := signi(int(signf(d)))
 		if _ahead == 0:
@@ -205,8 +266,23 @@ func _process(delta: float) -> bool:
 			passes += 1
 			if hiyu.speed > hiyu.cruise * 0.5 and rhodo.speed > rhodo.cruise * 0.5:
 				under_way += 1
-			print("Day %d %s: pass %d, %.1f m apart. Hiyu %.0f m from %s, %s; Rhododendron %.0f m from %s, %s" % [sim.day, sim.clock_text(), passes, gap,
-				hiyu.path_left(), hiyu.destination().town.name, hiyu.status_text(), rhodo.path_left(), rhodo.destination().town.name, rhodo.status_text()])
+			print(
+				(
+					"Day %d %s: pass %d, %.1f m apart. Hiyu %.0f m from %s, %s; Rhododendron %.0f m from %s, %s"
+					% [
+						sim.day,
+						sim.clock_text(),
+						passes,
+						gap,
+						hiyu.path_left(),
+						hiyu.destination().town.name,
+						hiyu.status_text(),
+						rhodo.path_left(),
+						rhodo.destination().town.name,
+						rhodo.status_text()
+					]
+				)
+			)
 		_ahead = side
 		if _shots != "":
 			_film(hiyu, rhodo, d)
@@ -214,15 +290,29 @@ func _process(delta: float) -> bool:
 		_ahead = 0
 		if _shots != "" and _cam:
 			Engine.time_scale = 6.0
-	if passes >= PASSES and under_way > 0:
-		if not _cutter_under_way:
+	# Where one has to wait for the other, a pass need not have both making way.
+	var lanes_all_along: bool = (
+		hiyu.line == rhodo.line and (hiyu.line.narrows == null or hiyu.line.narrows.is_empty())
+	)
+	if passes >= PASSES and (under_way > 0 or not lanes_all_along):
+		if not _cutter_under_way and _ports[0] == "island-1":
 			return _fail("The ferry passes completed without the cutter ever leaving port")
-		print("Closest pass %.1f m hull to hull; %d of %d passes with both under way" % [min_gap, under_way, passes])
+		print(
+			(
+				"Closest pass %.1f m hull to hull; %d of %d passes with both under way"
+				% [min_gap, under_way, passes]
+			)
+		)
 		print("TEST PASSED")
 		quit(0)
 		return true
 	if frames > 12000:
-		return _fail("Only %d passes (switched %s): Hiyu %s, Rhododendron %s" % [passes, _switched, hiyu.status_text(), rhodo.status_text()])
+		return _fail(
+			(
+				"Only %d passes (switched %s): Hiyu %s, Rhododendron %s"
+				% [passes, _switched, hiyu.status_text(), rhodo.status_text()]
+			)
+		)
 	return false
 
 
@@ -247,7 +337,11 @@ func _film(a: Ferry, b: Ferry, d: float) -> void:
 	_cam.global_position = mid + abeam * 420.0 - along * 160.0 + Vector3.UP * 360.0
 	_cam.look_at(mid, Vector3.UP)
 	# Closing, abeam, then drawing apart: one shot each, once per meeting.
-	var stage := 0 if absf(d) > 40.0 and _shot_stage == -1 else (1 if _shot_stage <= 0 and absf(d) <= 40.0 else 2)
+	var stage := (
+		0
+		if absf(d) > 40.0 and _shot_stage == -1
+		else (1 if _shot_stage <= 0 and absf(d) <= 40.0 else 2)
+	)
 	if stage == 2 and (_shot_stage != 1 or absf(d) < 400.0):
 		return
 	if stage == 0 and absf(d) > 500.0:

@@ -3,7 +3,9 @@ extends RefCounted
 ## Compose verified company records over a freshly rebuilt network. The caller
 ## supplies a private simulation with its own map and terrain. Only a completely
 ## restored simulation is returned. No current game or save slot is replaced.
-const VERSION := 10
+const VERSION := 11
+## Earlier companies sailed only the ordinary line of each route.
+const FIRST_LINES_VERSION := 11
 
 
 static func capture(sim: Simulation) -> Dictionary:
@@ -146,6 +148,8 @@ static func _install(data: Dictionary, sim: Simulation, make_vehicle: Callable) 
 	for voyage in data.voyages.values():
 		if not voyage is Dictionary or (voyage.has("circuit") and data.version < 9):
 			return false
+		if voyage.has("line") and data.version < FIRST_LINES_VERSION:
+			return false
 	if not CaptainPoolSnapshot.restore(data.captains, sim.captains):
 		return false
 	if not PurchasedFleetSnapshot.rebuild(
@@ -235,10 +239,12 @@ static func _install_fleet(
 				return false
 		ferry.ferry_name = hull.display_name
 		ferry.vessel_name = hull.display_name
-	return (
-		_unique_berths(sim)
-		and CaptainPoolSnapshot.fleet_matches(sim.captains)
-		and _install_reservations(data.reservations, sim, ferries)
+	if not _unique_berths(sim) or not CaptainPoolSnapshot.fleet_matches(sim.captains):
+		return false
+	for ferry in sim.ferries:
+		ferry.follow_captain()
+	return _install_reservations(
+		data.reservations, sim, ferries, data.version < FIRST_LINES_VERSION
 	)
 
 
@@ -296,17 +302,22 @@ static func _corridors(sim: Simulation) -> Dictionary:
 
 
 static func _install_reservations(
-	records: Dictionary, sim: Simulation, ferries: Dictionary
+	records: Dictionary, sim: Simulation, ferries: Dictionary, older: bool
 ) -> bool:
 	var corridors := _corridors(sim)
 	for corridor: MarineTraffic.Corridor in corridors.values():
 		corridor.owner = null
 	for key in records:
 		var corridor: MarineTraffic.Corridor = corridors.get(key)
+		if older and corridor == null:
+			continue  # water of a line her captain no longer takes
 		var owner: Ferry = ferries.get(records[key])
 		if owner == null or corridor == null or owner not in corridor.boats:
 			return false
 		corridor.owner = owner
+	if older:
+		for ferry: Ferry in ferries.values():
+			ferry.reclaim_corridors()
 	return true
 
 

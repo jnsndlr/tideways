@@ -143,8 +143,8 @@ func buy_ferry(size: int) -> Ferry:
 	sim._spawn_ferry(key, route, display_name, size)
 	var f := sim.ferries[-1]
 	f.purchased = true
+	f.start_delivery(term, slip)  # (first: until then she counts as sailing the route)
 	f.assign_captain(Captain.unassigned())
-	f.start_delivery(term, slip)
 	var pts := DeliveryTow.plan(sim, f.global_position, term.town.dock_dir, f.fc.half_beam)
 	if pts.size() < 2:
 		sim.ferries.pop_back()

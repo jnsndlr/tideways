@@ -21,13 +21,13 @@ var passages: Array[Passage] = []
 
 
 static func for_route(
-	route: MapData.Route, at_a: bool, inset: float, corridors: Array
+	line: MapData.Line, at_a: bool, inset: float, corridors: Array
 ) -> Array[FerryCorridorRun]:
 	var ordered: Array[Passage] = []
 	for corridor: MarineTraffic.Corridor in corridors:
-		var span: Vector2 = corridor.span[route.id]
-		var first := span.x + inset if at_a else route.length + inset - span.y
-		var last := span.y + inset if at_a else route.length + inset - span.x
+		var span: Vector2 = corridor.span[line.id]
+		var first := span.x + inset if at_a else line.length + inset - span.y
+		var last := span.y + inset if at_a else line.length + inset - span.x
 		ordered.append(Passage.new(first, last, corridor))
 	ordered.sort_custom(func(a: Passage, b: Passage): return a.entry < b.entry)
 	var runs: Array[FerryCorridorRun] = []
@@ -70,9 +70,9 @@ func release_before(boat: Ferry, at: float) -> void:
 			passage.corridor.owner = null
 
 
-func blocks_dock(route_id: int, end_a: bool) -> bool:
+func blocks_dock(line_id: int, end_a: bool) -> bool:
 	for passage in passages:
-		var docked: Vector2i = passage.corridor.docked[route_id]
+		var docked: Vector2i = passage.corridor.docked[line_id]
 		if (docked.x if end_a else docked.y) == 1:
 			return true
 	return false

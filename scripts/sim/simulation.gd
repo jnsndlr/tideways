@@ -510,6 +510,12 @@ func stops_changed(_f: Ferry) -> void:
 	town_growth.refresh_metrics()
 
 
+## A boat may take another line of her route (a new captain, or a better one).
+func lines_changed() -> void:
+	if marine and marine.shared_water.refresh_lines():
+		_mark_routes_in_service()
+
+
 ## Routes a boat sails, or will once she takes her planned stops, are in service.
 func _mark_routes_in_service() -> void:
 	for r in map.routes:
@@ -519,6 +525,9 @@ func _mark_routes_in_service() -> void:
 			continue
 		for r in f.legs + f.itinerary.pending.legs:
 			r.in_service = true
+	if marine:
+		for r in map.routes:
+			r.sailed = marine.shared_water.lines_on(r).map(func(way): return way.key)
 	routes_changed.emit()
 
 

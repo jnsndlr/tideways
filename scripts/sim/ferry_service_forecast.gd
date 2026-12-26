@@ -31,12 +31,17 @@ func _init(
 	dwell = timing
 
 
+## Dock to dock on the line this captain takes.
+func _run(route: MapData.Route) -> float:
+	return route.line_for(captain.shore_clearance).length + 2.0 * inset
+
+
 func leg_minutes(route: MapData.Route) -> float:
-	return captain.crossing_minutes(route.length + 2.0 * inset, cruise)
+	return captain.crossing_minutes(_run(route), cruise)
 
 
 func leg_fuel(route: MapData.Route) -> float:
-	var burn := captain.crossing_burn(route.length + 2.0 * inset, cruise)
+	var burn := captain.crossing_burn(_run(route), cruise)
 	return costs.forecast_fuel(hull, burn) * captain.fuel
 
 

@@ -139,7 +139,11 @@ var sim: Simulation
 var free_sail := false
 var dwell: FerryDwell
 var fc: FerryClass
-var route: MapData.Route
+var route: MapData.Route:
+	set(value):
+		route = value
+		line = value
+var line: MapData.Line  # the way through the water her captain takes on it
 var fleet_key := ""  # follows the hull through renames and route changes
 var schedule: Scenario.Schedule  # the stops she runs (null when restored from a save)
 var late_by := 0.0  # minutes late she left her last stop
@@ -220,7 +224,7 @@ var tie_up: int:
 		return lay_up.tie_up
 var _operating_costs: FerryOperatingCosts
 var _offsets: Array[float] = []  # plan_offsets(stops), cached
-var _yaw_cache := {}  # route id -> _yaws for it
+var _yaw_cache := {}  # line id -> _yaws for it
 var _right_of_way := FerryRightOfWay.new(self)
 var _pace := FerryPace.new()
 var _forecasts := {}  # Captain.handling_key -> unhindered crossing minutes on this route
@@ -247,7 +251,7 @@ var _waiting_for: Ferry = null  # holding off a corridor this ferry has reserved
 var _giving_way := false  # (holding in at the dock for _waiting_for to come in)
 var _base_xf := Transform3D.IDENTITY
 var _lie_fit := FerryLanding.GuideFit.new()
-var _runs := {}  # "route id|at_a" -> _corridor_runs() for that direction
+var _runs := {}  # "line id|at_a" -> _corridor_runs() for that direction
 # Route curves run between where a 90 m hull's centre lies docked
 # (Layout.DOCK_U); a shorter one docks this much further in at both ends, a
 # longer one further out (negative).
@@ -430,7 +434,7 @@ func place_at_working_slip() -> void:
 
 
 func _dock_s() -> float:
-	return -_inset if at_a else route.length + _inset
+	return -_inset if at_a else line.length + _inset
 
 
 func calls_at(term: Terminal) -> bool:
@@ -453,13 +457,35 @@ func select_leg(leg: MapData.Route) -> void:
 	route = leg
 	term_a = sim.terminals[leg.a]
 	term_b = sim.terminals[leg.b]
+	sail_on(leg.line_for(captain.shore_clearance))
+
+
+## Puts her on one of the lines of her route. Only for a boat that is alongside, or
+## one whose place on the line is set afterwards.
+func sail_on(way: MapData.Line) -> void:
+	line = way
 	_build_yaws()
+
+
+## Alongside: onto the line her captain takes from here. A boat under way finishes on
+## the line she left on, whoever is given her meanwhile.
+func follow_captain() -> void:
+	var way := route.line_for(captain.shore_clearance)
+	if way != line and not free_sail and state != FerryVoyage.State.SAILING:
+		if sim.marine:
+			release_corridors()
+		sail_on(way)
+		traveled = minf(traveled, run_length())
+		if berth == FerryLayUp.Berth.WORKING:
+			place_at_working_slip()
+	sim.lines_changed()
 
 
 ## Onto the route of the leg she is about to sail, keeping her hull as it lies.
 func _take_leg() -> void:
 	var next: MapData.Route = legs[call]
 	if next == route:
+		follow_captain()
 		return
 	var term := here()
 	var minus := voyage.minus_end_at_port()
@@ -481,7 +507,7 @@ func _take_leg() -> void:
 		sim.marine.refresh_corridors()
 	# And she holds the new route's water round it, as she would have docking.
 	for run in _corridor_runs():
-		if run.entry <= 3.0 and run.blocks_dock(route.id, at_a):
+		if run.entry <= 3.0 and run.blocks_dock(line.id, at_a):
 			run.claim_available_from(self, -INF)
 
 
@@ -520,32 +546,19 @@ func dock_inset() -> float:
 
 ## How far the hull's centre runs from dock to dock.
 func run_length() -> float:
-	return route.length + 2.0 * _inset
+	return line.length + 2.0 * _inset
 
 
 ## Where on the route curve the hull's centre is, `t` into this crossing (beyond
 ## its ends, for a short ferry docking further in).
 func _route_s(t: float) -> float:
-	return t - _inset if at_a else route.length + _inset - t
+	return t - _inset if at_a else line.length + _inset - t
 
 
 ## Point `s` along the route curve, carried on straight past its ends (they run
 ## square out from the slips).
 func route_point(s: float) -> Vector3:
-	return _route_point_on(route, s)
-
-
-## As route_point, on route `r` (one of her legs).
-func _route_point_on(r: MapData.Route, s: float) -> Vector3:
-	var length := r.length
-	if s >= 0.0 and s <= length:
-		return r.curve.sample_baked(s)
-	var end := 0.0 if s < 0.0 else length
-	var inner := clampf(end + (4.5 if s < 0.0 else -4.5), 0.0, length)
-	var p := r.curve.sample_baked(end)
-	var dir := p - r.curve.sample_baked(inner)
-	dir.y = 0.0
-	return p + dir.normalized() * absf(s - end)
+	return line.point_at(s)
 
 
 func _slot_local(i: int) -> Vector3:
@@ -1140,6 +1153,7 @@ func _tick_sailing(delta: float) -> void:
 			_tie_up_held()
 		else:
 			_begin_unloading()
+		follow_captain()
 
 
 ## The corridors this crossing passes through, in order, grouped into runs where
@@ -1165,10 +1179,10 @@ func _corridor_runs() -> Array[FerryCorridorRun]:
 
 
 func _route_runs() -> Array[FerryCorridorRun]:
-	var key := "%d|%s" % [route.id, at_a]
+	var key := "%d|%s" % [line.id, at_a]
 	if _runs.has(key):
 		return _runs[key]
-	var runs := FerryCorridorRun.for_route(route, at_a, _inset, sim.marine.corridors[route.id])
+	var runs := FerryCorridorRun.for_route(line, at_a, _inset, sim.marine.corridors[line.id])
 	_runs[key] = runs
 	return runs
 
@@ -1213,7 +1227,7 @@ func claim_corridors_at_start() -> void:
 		if at < run.entry or at > run.exit:
 			continue
 		# Docked where it is in nobody's way: it takes the run when it leaves.
-		if state != FerryVoyage.State.SAILING and not run.blocks_dock(route.id, at_a):
+		if state != FerryVoyage.State.SAILING and not run.blocks_dock(line.id, at_a):
 			return
 		if run.reserve(self, at) == null:
 			return
@@ -1251,7 +1265,7 @@ func reclaim_corridors() -> void:
 		if state != FerryVoyage.State.SAILING:
 			if (
 				run.entry <= 3.0
-				and run.blocks_dock(route.id, at_a)
+				and run.blocks_dock(line.id, at_a)
 				and run.holder(self, 0.0) == null
 			):
 				run.claim_available_from(self, -INF)
@@ -1262,7 +1276,7 @@ func reclaim_corridors() -> void:
 ## Whether `run` reaches the slip she is sailing to and, lying there, she will be
 ## in another route's way: she keeps it from coming in until she leaves again.
 func _kept_docked(run: FerryCorridorRun) -> bool:
-	return run.exit >= run_length() - 3.0 and run.blocks_dock(route.id, not at_a)
+	return run.exit >= run_length() - 3.0 and run.blocks_dock(line.id, not at_a)
 
 
 ## Docking: if another route runs so close past this slip that the docked ferry
@@ -1302,9 +1316,9 @@ func ahead(d: float) -> Vector2:
 	if state != FerryVoyage.State.SAILING:
 		return pos2()
 	var s := _route_s(minf(traveled + d, run_length()))
-	var p := _route_point_on(route, s)
+	var p := line.point_at(s)
 	if voyage.lane_fraction > 0.0:
-		var o := (_lane_offset_on(route, s) * voyage.lane_fraction).x * (1.0 if at_a else -1.0)
+		var o := (_lane_offset_on(line, s) * voyage.lane_fraction).x * (1.0 if at_a else -1.0)
 		if o != 0.0:
 			var theta := _yaw_in(_yaws, s)
 			p += Vector3(-cos(theta), 0.0, sin(theta)) * o
@@ -1330,7 +1344,7 @@ func place_underway() -> void:
 func _place(s: float) -> void:
 	if state != FerryVoyage.State.SAILING and sim and sim.marine:
 		voyage.lane_fraction = 1.0 if sim.marine.shared(route) else 0.0
-	var p := lane_pose_on(route, s, at_a, voyage.lane_fraction)
+	var p := lane_pose_on(line, s, at_a, voyage.lane_fraction)
 	if voyage.end_slips[0] >= 0 or voyage.end_slips[1] >= 0:
 		# Eased across to the slip she uses: off the route's line, and turned to follow.
 		var shift := route_end_offset(s)
@@ -1690,7 +1704,7 @@ func _flex_reach() -> float:
 
 
 func _flex_blend() -> float:
-	return clampf(route.length - Terminal.REAIM_HOLD - 200.0, 60.0, Terminal.REAIM_BLEND)
+	return clampf(line.length - Terminal.REAIM_HOLD - 200.0, 60.0, Terminal.REAIM_BLEND)
 
 
 ## How far her track lies off the route's at `s` (along it from A), at either end
@@ -1705,7 +1719,7 @@ func route_end_offset(s: float) -> Vector3:
 			t.town.slip_offset(voyage.end_slips[e])
 			- t.town.slip_offset(t.town.slip_index(route.id))
 		)
-		var d := s if e == 0 else route.length - s
+		var d := s if e == 0 else line.length - s
 		out += (
 			t.town.lateral()
 			* dv
@@ -1739,9 +1753,13 @@ func _choose_slip() -> void:
 ## where its new length puts her.
 func route_reshaped(r: MapData.Route) -> void:
 	_yaw_cache.erase(r.id)
+	for way in r.close_lines:
+		_yaw_cache.erase(way.id)
 	_forecasts.clear()
 	_runs.clear()
 	if route == r:
+		if line != r and line not in r.close_lines:
+			line = r.line_for(captain.shore_clearance)
 		_build_yaws()
 		if state != FerryVoyage.State.SAILING and berth == FerryLayUp.Berth.WORKING:
 			place_at_working_slip()
@@ -1752,42 +1770,14 @@ func route_reshaped(r: MapData.Route) -> void:
 ## filter over the (unwrapped) chord headings give a turn rate that ramps up,
 ## holds steady round the arc and ramps down again, as under helm.
 func _build_yaws() -> void:
-	_yaws = _yaws_of(route)
+	_yaws = _yaws_of(line)
 
 
-## Her smoothed heading every metre along route `r` (A → B), cached per route.
-func _yaws_of(r: MapData.Route) -> PackedFloat32Array:
-	if _yaw_cache.has(r.id):
-		return _yaw_cache[r.id]
-	var n := int(ceil(r.length + 2.0 * YAW_PAD)) + 1
-	var raw := PackedFloat32Array()
-	raw.resize(n)
-	var prev := 0.0
-	for i in n:
-		var s := i - YAW_PAD
-		var d := _route_point_on(r, s + 0.5) - _route_point_on(r, s - 0.5)
-		var y := atan2(d.x, d.z) if Vector2(d.x, d.z).length_squared() > 1e-8 else prev
-		if i > 0:
-			y = prev + angle_difference(prev, y)
-		raw[i] = y
-		prev = y
-	var ys := _box(_box(raw, MapData.Route.YAW_EASE_METRES), MapData.Route.YAW_EASE_METRES)
-	_yaw_cache[r.id] = ys
-	return ys
-
-
-static func _box(a: PackedFloat32Array, w: int) -> PackedFloat32Array:
-	var n := a.size()
-	var h := w / 2
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var sum := 0.0
-	for i in range(-h, h + 1):
-		sum += a[clampi(i, 0, n - 1)]
-	for i in n:
-		out[i] = sum / (2 * h + 1)
-		sum += a[clampi(i + h + 1, 0, n - 1)] - a[clampi(i - h, 0, n - 1)]
-	return out
+## Her smoothed heading every metre along line `r` (A → B), cached per line.
+func _yaws_of(r: MapData.Line) -> PackedFloat32Array:
+	if not _yaw_cache.has(r.id):
+		_yaw_cache[r.id] = r.headings(YAW_PAD)
+	return _yaw_cache[r.id]
 
 
 func _yaw_at(s: float) -> float:
@@ -1800,19 +1790,13 @@ static func _yaw_in(ys: PackedFloat32Array, s: float) -> float:
 	return lerpf(ys[i], ys[i + 1], f - i)
 
 
-## The width of her lane off the route's centreline, at `s` along route `r`, as
+## The width of her lane off the route's centreline, at `s` along line `r`, as
 ## (offset to starboard sailing A → B, its rate per metre of s). Nothing for
 ## LANE_OUT out of each slip, then she eases over (smoothstep) across lane_ease()
-## onto her lane, LANE_WIDTH off the centreline, and back again coming in.
-func _lane_offset_on(r: MapData.Route, s: float) -> Vector2:
-	var ease := lane_ease(r.length)
-	if ease < 1.0:
-		return Vector2.ZERO
-	var w := minf(lane_width(sim.launch_settings.hulls), ease * 0.3)
-	var u := minf(s, r.length - s)
-	var x := clampf((u - LANE_OUT) / ease, 0.0, 1.0)
-	var slope := w * 6.0 * x * (1.0 - x) / ease
-	return Vector2(w * x * x * (3.0 - 2.0 * x), slope if s < r.length * 0.5 else -slope)
+## onto her lane, lane_width() off the centreline, and back again coming in or where
+## the water is too narrow (FerryLanes).
+func _lane_offset_on(r: MapData.Line, s: float) -> Vector2:
+	return FerryLanes.offset(r, s, lane_width(sim.launch_settings.hulls))
 
 
 ## How far she takes to ease over onto her lane on a route `length` long (less on
@@ -1829,21 +1813,21 @@ static func lane_width(hulls: FerryHullCatalog) -> float:
 
 ## How much further she goes on her lane than along the centreline, about `s`.
 func _lane_stretch(s: float) -> float:
-	if _lane_offset_on(route, s).x * voyage.lane_fraction < 0.5:
+	if _lane_offset_on(line, s).x * voyage.lane_fraction < 0.5:
 		return 1.0
-	var a := lane_pose_on(route, s - 3.0, at_a, voyage.lane_fraction)
-	var b := lane_pose_on(route, s + 3.0, at_a, voyage.lane_fraction)
+	var a := lane_pose_on(line, s - 3.0, at_a, voyage.lane_fraction)
+	var b := lane_pose_on(line, s + 3.0, at_a, voyage.lane_fraction)
 	return clampf(Vector2(b.x - a.x, b.z - a.z).length() / 6.0, 0.5, 2.0)
 
 
-## Where her hull's centre lies at `s` along route `r` on the lane for sailing
+## Where her hull's centre lies at `s` along line `r` on the lane for sailing
 ## A → B (`toward_b`) or B → A, and her heading there (yaw, facing A → B). Only
 ## on a route two boats share: alone, she sails the centreline.
 ## `k`: how far out on it (0 the centreline, 1 her lane).
-func lane_pose_on(r: MapData.Route, s: float, toward_b: bool, k := 1.0) -> Vector4:
-	var ys := _yaws if r == route else _yaws_of(r)
+func lane_pose_on(r: MapData.Line, s: float, toward_b: bool, k := 1.0) -> Vector4:
+	var ys := _yaws if r == line else _yaws_of(r)
 	var theta := _yaw_in(ys, s)
-	var c := _route_point_on(r, s)
+	var c := r.point_at(s)
 	if k <= 0.0:
 		return Vector4(c.x, c.y, c.z, theta)
 	var lo := _lane_offset_on(r, s) * k
@@ -1953,13 +1937,26 @@ func assign_captain(c: Captain) -> void:
 	_offsets.clear()
 	if state != FerryVoyage.State.SAILING:
 		cruise = captain.cruise(paced_cruise())
+	if route:
+		follow_captain()
 
 
 ## Unhindered crossing time of this route under `c`, in game minutes.
 func forecast_minutes(c: Captain) -> float:
 	if not _forecasts.has(c.handling_key):
-		_forecasts[c.handling_key] = c.crossing_minutes(run_length(), paced_cruise())
+		_forecasts[c.handling_key] = _minutes_on(route.line_for(c.shore_clearance), c)
 	return _forecasts[c.handling_key]
+
+
+func _minutes_on(way: MapData.Line, c: Captain) -> float:
+	return c.crossing_minutes(way.length + 2.0 * _inset, paced_cruise())
+
+
+## Game minutes `c` saves on this route by passing nearer land than others would.
+func minutes_saved_close_in(c: Captain) -> float:
+	if route.line_for(c.shore_clearance) == route:
+		return 0.0
+	return _minutes_on(route, c) - forecast_minutes(c)
 
 
 func minutes_until_departure_from(term: Terminal) -> float:
@@ -2519,6 +2516,7 @@ func _rejoin_route() -> void:
 	free_sail = false
 	berth = FerryLayUp.Berth.WORKING
 	select_leg(r)
+	sail_on(r)  # (where she joins was found on the ordinary line)
 	at_a = r.a == from_id
 	voyage.reversed = at_a != voyage.minus_end_at_port()
 	voyage.end_slips = [-1, -1]
@@ -2802,7 +2800,7 @@ func _tick_berth(delta: float) -> void:
 				lay_up.leave_tie_up()
 				# Keeps whatever water round her slip a docked ferry would hold.
 				for run in _corridor_runs():
-					if run.entry <= 3.0 and run.blocks_dock(route.id, at_a):
+					if run.entry <= 3.0 and run.blocks_dock(line.id, at_a):
 						run.claim_available_from(self, -INF)
 				begin_slip_shift(slip_position(slip_at(here())))
 			return

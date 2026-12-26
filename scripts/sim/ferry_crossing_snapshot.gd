@@ -89,6 +89,8 @@ static func capture(ferry: Ferry) -> Dictionary:
 		"passengers": _capture_passengers(ferry.passengers_aboard, ferry),
 		"homeward_walkers": FerryWalkOnSnapshot.capture_walkers(ferry.unloading.walkers),
 	}
+	if ferry.line != ferry.route:
+		record.line = ferry.line.key
 	ferry.expenses.write_record(record)
 	ferry.captain_assignment.write_crossing_history(record)
 	if not lay_up.is_empty():
@@ -196,6 +198,12 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 		return false
 	if not record is Dictionary:
 		return false
+	# A company saved before captains had their own lines was on the ordinary one.
+	var saved_line: Variant = record.get("line", ferry.route.key)
+	var line := ferry.route.line_by_key(saved_line) if saved_line is String else null
+	if line == null:
+		return false
+	ferry.sail_on(line)
 	record = FerryLayUpSnapshot.normalize_opening_call(record, ferry)
 	if not _valid_state(record, ferry):
 		return false
@@ -432,9 +440,9 @@ static func _valid_sailing_pose(record: Dictionary, ferry: Ferry) -> bool:
 	var distance: float = (
 		record.distance - ferry.dock_inset()
 		if at_a
-		else ferry.route.length + ferry.dock_inset() - record.distance
+		else ferry.line.length + ferry.dock_inset() - record.distance
 	)
-	var lane := ferry.lane_pose_on(ferry.route, distance, at_a, record.lane_fraction)
+	var lane := ferry.lane_pose_on(ferry.line, distance, at_a, record.lane_fraction)
 	var shift := ferry.route_end_offset(distance)
 	return (
 		is_zero_approx(forward.y)

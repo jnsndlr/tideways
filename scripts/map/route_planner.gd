@@ -26,7 +26,10 @@ var _near: Array[Vector2i] = []
 var _near_reach := 0.0
 
 
-func _init(t: Terrain, half_size: float, should_stop := Callable()) -> void:
+## `structures`: points no route may pass over, counted as land.
+func _init(
+	t: Terrain, half_size: float, should_stop := Callable(), structures := PackedVector2Array()
+) -> void:
 	terrain = t
 	ext = half_size + 330.0
 	n = ceili(ext * 2.0 / CELL)
@@ -43,6 +46,9 @@ func _init(t: Terrain, half_size: float, should_stop := Callable()) -> void:
 			]:
 				h = maxf(h, terrain.height_at(c.x + o.x, c.y + o.y))
 			land[j * n + i] = 1 if h > LAND_DEPTH else 0
+	for p in structures:
+		var c := cell(p)
+		land[c.y * n + c.x] = 1
 	dist = LandDistanceField.compute(land, n, CELL, should_stop)
 	if dist.is_empty():
 		return

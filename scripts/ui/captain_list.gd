@@ -35,7 +35,9 @@ func refresh(boat: Ferry) -> void:
 	var pool := boat.sim.captains
 	var everyone := pool.available()
 	var quickest := pool.quickest(boat)
-	var key := "%d|%d" % [boat.get_instance_id(), pool.next_offers_day - boat.sim.day]
+	var key := (
+		"%d|%d|%d" % [boat.get_instance_id(), boat.route.id, pool.next_offers_day - boat.sim.day]
+	)
 	for c in everyone:
 		var other := pool.boat_of(c)
 		key += (
@@ -100,6 +102,8 @@ func _card(boat: Ferry, c: Captain, quickest: Captain) -> void:
 		facts += " · quickest"
 	if c.level > 0:
 		facts += " · level %d" % c.level
+	if c.shore_clearance < Captain.ORDINARY_CLEARANCE:
+		facts += "\n" + _close_in(boat, c)
 	var other := pool.boat_of(c)
 	if other and not current:
 		facts += "\nCommands %s" % other.ferry_name
@@ -127,6 +131,15 @@ func _card(boat: Ferry, c: Captain, quickest: Captain) -> void:
 		release.name = "LetGo"
 		release.pressed.connect(_confirm_release.bind(release, c))
 		buttons.add_child(release)
+
+
+## How near land the captain goes, and what that is worth on this boat's route.
+static func _close_in(boat: Ferry, c: Captain) -> String:
+	var text := "Sails within %d m of shore" % roundi(c.shore_clearance)
+	var saved := roundi(boat.minutes_saved_close_in(c))
+	if saved > 0:
+		return text + ": shortcut saves %d min" % saved
+	return text + ": no shortcut on this route"
 
 
 func _stats(c: Captain) -> Control:

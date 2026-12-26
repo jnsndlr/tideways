@@ -150,8 +150,11 @@ func apply_when_clear() -> void:
 		var curves := {}
 		for rid in moving:
 			var to: int = _pending[rid]
+			var route := sim.map.routes[rid]
 			var c := _reaimed_curve(
-				sim.map.routes[rid], town.slip_offset(to) - town.slip_offset(town.slip_index(rid))
+				route,
+				town.slip_offset(to) - town.slip_offset(town.slip_index(rid)),
+				route.a == town.id
 			)
 			if c == null:
 				push_warning(
@@ -172,15 +175,15 @@ func apply_when_clear() -> void:
 		sim.routes_changed.emit()
 
 
-## Route `r`'s curve with its end here moved `dv` across the slips: straight out of
-## the new slip for Terminal.REAIM_HOLD, then easing back onto the old line. Null if that
-## would take it over land or the route is too short to ease back.
-func _reaimed_curve(r: MapData.Route, dv: float) -> Curve3D:
+## Line `r`'s curve with its end here (its A end if `from_here`) moved `dv` across the
+## slips: straight out of the new slip for Terminal.REAIM_HOLD, then easing back onto
+## the old line. Null if that would take it over land or the route is too short to
+## ease back.
+func _reaimed_curve(r: MapData.Line, dv: float, from_here: bool) -> Curve3D:
 	var blend := minf(Terminal.REAIM_BLEND, r.length - Terminal.REAIM_HOLD - 200.0)
 	if blend < 120.0:
 		return null
 	var pts := r.curve.get_baked_points()
-	var from_here := r.a == town.id
 	if not from_here:
 		pts.reverse()
 	var shift := town.lateral() * dv
@@ -212,7 +215,10 @@ func move_now(rid: int, to: int) -> bool:
 	var from := town.slip_index(rid)
 	if from == to:
 		return true
-	var c := _reaimed_curve(sim.map.routes[rid], town.slip_offset(to) - town.slip_offset(from))
+	var route := sim.map.routes[rid]
+	var c := _reaimed_curve(
+		route, town.slip_offset(to) - town.slip_offset(from), route.a == town.id
+	)
 	if c == null:
 		return false
 	_apply(rid, to, c)
@@ -230,8 +236,16 @@ func _apply(rid: int, to: int, curve: Curve3D) -> void:
 	else:
 		terminal.ramps.erase(rid)
 	var route := sim.map.routes[rid]
-	route.curve = curve
-	route.length = curve.get_baked_length()
+	var dv := town.slip_offset(to) - town.slip_offset(from)
+	var kept: Array[MapData.Line] = []
+	for line in route.close_lines:
+		# A close line that can't be brought round to the new slip is given up.
+		var moved := _reaimed_curve(line, dv, route.a == town.id)
+		if moved:
+			line.reshape(moved)
+			kept.append(line)
+	route.close_lines = kept
+	route.reshape(curve)
 	sim.working_slips.moved(town, route, from, to)
 	for ferry in sim.ferries:
 		ferry.route_reshaped(route)
