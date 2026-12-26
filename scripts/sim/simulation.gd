@@ -66,6 +66,7 @@ var ferries: Array[Ferry] = []
 ## Tugs delivering boats bought, or taking sold ones away (DeliveryTow).
 var tows: Array[DeliveryTow] = []
 var fleet_market := FleetMarket.new(self)
+var captains := CaptainPool.new(self)
 ## How the company started; its schedules are the only links between terminals.
 var scenario: Scenario
 var road_traffic := RoadTraffic.new()
@@ -182,6 +183,7 @@ func _start(
 		for hull in network.fleet:
 			_spawn_ferry(hull.key, hull.route, hull.display_name, hull.size)
 			ferries[-1].purchased = hull.purchased
+	captains.staff(ferries, day)
 	if not await frames.can_continue():
 		return
 	_build_lanes()
@@ -639,6 +641,7 @@ func advance_service(delta: float) -> void:
 		ledger.start_day()
 		for ferry in ferries:
 			ferry.start_day()
+		captains.start_day(day)
 		for term: Terminal in terminals.values():
 			term.admissions.left_today = 0
 			term.served_today = 0

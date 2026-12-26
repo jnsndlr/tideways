@@ -1,6 +1,7 @@
 extends "res://tests/support/ui_test_driver.gd"
 ## Player-slot fixture written by the normal opening Save on 496e79c.
-## Reference receipts come from continuing that same company without reopening.
+## The first bill carries the pay and fuel already owed in the file, then the rest of
+## the crossing at the wage and economy of the captain who takes over from the old one.
 
 const FIXTURE := "res://tests/fixtures/company/opening-496e79c.json"
 var _checkpoint: Dictionary
@@ -55,10 +56,14 @@ func _before_first_tick(session: WorldSession) -> void:
 	)
 	var voyage: Dictionary = live.voyages["hull-0"]
 	var saved: Dictionary = _checkpoint.voyages["hull-0"]
+	# The file predates the hiring pool: its captain comes back under a new name.
+	var service: Dictionary = saved.service.duplicate()
+	for key in ["captain", "next_captain"]:
+		service[key] = CaptainPoolSnapshot.RENAMED.get(service[key], service[key])
 	_matched = (
 		live.ledger == _checkpoint.ledger
 		and live.clock == _checkpoint.clock
-		and voyage.service == saved.service
+		and voyage.service == service
 		and voyage.distance == saved.distance
 		and voyage.vehicles == saved.vehicles
 		and voyage.passengers == saved.passengers
@@ -74,8 +79,8 @@ func _receipts(sim: Simulation) -> bool:
 		var ledger := sim.ledger
 		if not first and ledger.today != original.today:
 			if (
-				roundi((ledger.today.crew - original.today.crew) * 100) != 3991
-				or roundi((ledger.today.fuel - original.today.fuel) * 100) != 7183
+				roundi((ledger.today.crew - original.today.crew) * 100) != 4421
+				or roundi((ledger.today.fuel - original.today.fuel) * 100) != 7516
 			):
 				return false
 			first = true

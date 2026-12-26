@@ -156,6 +156,7 @@ check launch-seed-return test --fixed-fps 30 --script tests/session/launch_menu_
 check session-launch-options test --script tests/session/session_launch_options_test.gd
 check persistence test --script tests/session/persistence_test.gd
 check ferry-assignment test --script tests/simulation/fast_ferry_test.gd
+check captain-hiring test --script tests/simulation/captain_hiring_test.gd
 check ferry-corridor-run test --script tests/traffic/ferry_corridor_run_test.gd
 check region-voyage test --script tests/world/art_free_region_test.gd
 check silent-render-exit test --audio-driver Dummy --script tests/world/silent_render_exit_test.gd

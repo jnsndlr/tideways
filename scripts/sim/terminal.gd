@@ -1240,17 +1240,17 @@ func capacity() -> int:
 
 
 func satisfaction() -> float:
-	var fare_effect := 0.0
+	var service_effect := sim.captains.welcome_at(self) if sim else 0.0
 	if sim != null:
 		var v_ratio := sim.avg_vehicle_fare_at(town) / CompanyLedger.DEFAULT_VEHICLE_FARE
 		var p_ratio := sim.avg_passenger_fare_at(town) / CompanyLedger.DEFAULT_PASSENGER_FARE
 		var avg_ratio := (v_ratio + p_ratio) * 0.5
 		if avg_ratio > 1.1:
-			fare_effect = -(avg_ratio - 1.1) * 14.0
+			service_effect -= (avg_ratio - 1.1) * 14.0
 		elif avg_ratio < 1.0:
-			fare_effect = (1.0 - avg_ratio) * 5.0
+			service_effect += (1.0 - avg_ratio) * 5.0
 	return clampf(
-		96.0 - maxf(avg_wait - 18.0, 0.0) * 0.9 - turned_recent * 2.0 + fare_effect, 15.0, 99.0
+		96.0 - maxf(avg_wait - 18.0, 0.0) * 0.9 - turned_recent * 2.0 + service_effect, 15.0, 99.0
 	)
 
 

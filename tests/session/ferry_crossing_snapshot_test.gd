@@ -324,7 +324,7 @@ func _world() -> Simulation:
 	var scenario := Scenario.from_network(region.map, ["Snapshot ferry"], [3])
 	sim.setup(region.map, region.terrain, scenario)
 	sim.ferries[0].set_pace(FerryPace.ECONOMY)
-	sim.ferries[0].assign_captain(Captain.roster()[1])
+	sim.captains.command(sim.ferries[0], sim.captains.offers[0])
 	for terminal: Terminal in sim.terminals.values():
 		terminal.passenger_queue.clear()
 		for lanes: Array in terminal.lanes.values():

@@ -7,6 +7,7 @@ extends PanelContainer
 signal follow_toggled
 signal pace_changed(pace: int)
 signal captain_chosen(captain: Captain)
+signal captain_dismissed(captain: Captain)
 signal service_toggled
 signal sell_requested
 signal move_requested(town_id: int, slip: int)
@@ -49,7 +50,7 @@ var _follow_button: Button
 
 # Crew tab
 var _crew_why: Label
-var _captain_buttons: Array[Button] = []
+var _captain_list: CaptainList
 var _crew_note: Label
 var _crew_summary: Label
 
@@ -72,6 +73,7 @@ var _move_targets: Array = []  # [town id, slip] per item of _move_pick
 var _style_tab_idle: StyleBoxFlat
 var _style_tab_active: StyleBoxFlat
 var _style_pill_btn: StyleBoxFlat
+var _style_in_command: StyleBoxFlat
 var _style_emerald_btn: StyleBoxFlat
 var _style_emerald_hover: StyleBoxFlat
 
@@ -116,6 +118,7 @@ func _build_styles() -> void:
 	_style_tab_idle = _box(BG_CARD, BORDER_CARD, 10, 1, 10, 7)
 	_style_tab_active = _box(EMERALD, Color(0.68, 0.92, 0.74, 0.85), 10, 1, 10, 7)
 	_style_pill_btn = _box(BG_PILL, BORDER_CARD, 8, 1, 10, 7)
+	_style_in_command = _box(BG_PILL, HudStyle.ACCENT, 8, 2, 10, 7)
 	_style_emerald_btn = _box(EMERALD, Color(0.70, 0.92, 0.76, 0.8), 10, 1, 12, 9)
 	_style_emerald_hover = _box(EMERALD_HOVER, Color(0.82, 0.96, 0.85, 0.95), 10, 1, 12, 9)
 
@@ -261,9 +264,9 @@ func _build_overview_tab() -> Control:
 	_ov_captain_name = _make_label.call("-", 13, CREAM_TEXT, true)
 	_ov_captain_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var swap := Button.new()
-	swap.text = "Swap"
+	swap.text = "Change"
 	swap.focus_mode = Control.FOCUS_NONE
-	swap.custom_minimum_size = Vector2(54, 28)
+	swap.custom_minimum_size = Vector2(64, 28)
 	swap.add_theme_font_size_override("font_size", 11)
 	swap.add_theme_stylebox_override("normal", _style_pill_btn)
 	swap.pressed.connect(_select_tab.bind(Tab.CREW))
@@ -312,25 +315,21 @@ func _build_crew_tab() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	var cap_card := _card(col)
-	cap_card.add_child(_make_label.call("CAPTAIN ROSTER", 11, SEAFOAM_MUTED, true))
+	cap_card.add_child(_make_label.call("CAPTAIN", 11, SEAFOAM_MUTED, true))
 	_crew_why = _make_label.call("", 12, CREAM_TEXT, false)
 	_crew_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap_card.add_child(_crew_why)
-	for c in Captain.roster():
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.toggle_mode = true
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 52
-		b.add_theme_font_size_override("font_size", 12)
-		b.add_theme_stylebox_override("normal", _style_pill_btn)
-		b.add_theme_stylebox_override("pressed", _style_emerald_btn)
-		b.pressed.connect(captain_chosen.emit.bind(c))
-		cap_card.add_child(b)
-		_captain_buttons.append(b)
 	_crew_note = _make_label.call("", 11, SEAFOAM_MUTED, false)
 	_crew_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cap_card.add_child(_crew_note)
+	_captain_list = CaptainList.new()
+	_captain_list.name = "CaptainList"
+	_captain_list.setup(
+		_make_label, _style_pill_btn, _style_in_command, _style_tab_idle, _style_emerald_btn
+	)
+	_captain_list.chosen.connect(captain_chosen.emit)
+	_captain_list.dismissed.connect(captain_dismissed.emit)
+	cap_card.add_child(_captain_list)
 
 	var crew_card := _card(col)
 	crew_card.add_child(_make_label.call("DECK & ENGINE CREW", 11, SEAFOAM_MUTED, true))
@@ -464,44 +463,17 @@ func refresh(
 	_follow_button.text = "Stop Following" if is_following else "Follow Vessel"
 
 	# Crew
-	var roster := Captain.roster()
-	var best := f.best_captain()
-	var slowest := 0.0
-	for c in roster:
-		slowest = maxf(slowest, f.forecast_minutes(c))
-	var saved := roundi(slowest - f.forecast_minutes(best))
-	if saved < 1:
-		_crew_why.text = "A %s crossing: either captain makes it in about the same time." % km
-	elif best.sea > 1.0:
-		_crew_why.text = (
-			"A %s crossing is mostly open water. %s saves about %d min a sailing."
-			% [km, best.surname(), saved]
-		)
+	if f.next_captain.vacant:
+		_crew_why.text = "%s has no captain. She can't sail until you give her one." % f.ferry_name
 	else:
-		_crew_why.text = (
-			"A %s crossing is mostly harbour work. %s saves about %d min a sailing."
-			% [km, best.surname(), saved]
-		)
-	for i in roster.size():
-		var c := roster[i]
-		var b := _captain_buttons[i]
-		b.text = (
-			"%s%s  ·  ~%d min\n%s"
-			% [
-				"★ " if c == best and saved >= 1 else "",
-				c.name,
-				roundi(f.forecast_minutes(c)),
-				c.strength
-			]
-		)
-		b.set_pressed_no_signal(c == f.next_captain)
+		_crew_why.text = "%s crossing on this route. Each captain commands one boat." % km
 	if f.next_captain != f.captain:
-		_crew_note.text = (
-			"%s finishes this crossing. %s takes the helm next sailing."
-			% [f.captain.surname(), f.next_captain.surname()]
-		)
-	else:
-		_crew_note.text = "Tap a captain to put them in command from the next sailing."
+		var relief := "She waits for a captain after that."
+		if not f.next_captain.vacant:
+			relief = "%s takes the helm next sailing." % f.next_captain.surname()
+		_crew_note.text = "%s finishes this crossing. %s" % [f.captain.surname(), relief]
+	_crew_note.visible = f.next_captain != f.captain
+	_captain_list.refresh(f)
 	_crew_summary.text = (
 		"%d crew  ·  %s / hr  ·  %s paid today"
 		% [f.fc.crew, HudStyle.fmt_money(f.crew_per_hour()), HudStyle.fmt_money(f.crew_today)]

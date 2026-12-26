@@ -11,6 +11,8 @@ func _run() -> void:
 	var starter := sim.ferries[0]
 	var older := _save(sim)
 	older.version = 3
+	older.erase("captains")
+	older.erase("sold_opening")
 	older.erase("sale_tows")
 	var legacy := CompanySnapshot.restore(older, _world, VehicleFactory.from_parts)
 	check(
@@ -24,6 +26,7 @@ func _run() -> void:
 		sim.free()
 		finish()
 		return
+	sim.captains.command(bought, sim.captains.offers[0])
 	check(
 		not CompanySnapshot.capture(sim).is_empty(), "A purchased inbound ferry can be checkpointed"
 	)
@@ -79,6 +82,8 @@ func _run() -> void:
 		)
 		damaged = checkpoint.duplicate(true)
 		damaged.version = 3
+		damaged.erase("captains")
+		damaged.erase("sold_opening")
 		damaged.erase("sale_tows")
 		check(
 			CompanySnapshot.restore(damaged, _world, VehicleFactory.from_parts) == null,

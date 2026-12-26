@@ -134,6 +134,7 @@ func _process(_delta: float) -> bool:
 			gullrock.town.slips.pop_back()
 			if selected != alternate:
 				return _fail("Arriving ferry would use the berth occupied by a delivered boat")
+			sim.captains.command(boat, sim.captains.offers[0])
 			var stops: Array[int] = [rosario.town.id, madrona.town.id]
 			var why := sim.stops_problem(boat, stops)
 			if why != "" or not sim.reschedule(boat, stops):
@@ -199,6 +200,7 @@ func _process(_delta: float) -> bool:
 				var other_id := second.route.b if second.route.a == gullrock.town.id else second.route.a
 				var stops: Array[int] = [gullrock.town.id, other_id]
 				_return_position = second.global_position
+				sim.captains.command(second, sim.captains.offers[0])
 				if not sim.reschedule(second, stops):
 					return _fail("Couldn't start service from the occupied working slip")
 				_mark = frames

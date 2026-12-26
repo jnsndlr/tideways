@@ -41,15 +41,15 @@ func _process(_delta: float) -> bool:
 		print("Unhindered crossing forecasts (game minutes):")
 		for g in sim.ferries:
 			var line := "  %-16s %s <-> %s, %4.0f m:" % [g.ferry_name, g.term_a.town.name, g.term_b.town.name, g.run_length()]
-			for c in Captain.roster():
+			for c in sim.captains.hired.slice(0, 2):
 				line += "  %s %.1f" % [c.surname(), g.forecast_minutes(c)]
-			print(line + "  -> suits " + g.best_captain().surname())
+			print(line + "  -> suits " + sim.captains.quickest(g).surname())
 		for r in rounds:
-			for c in Captain.roster():
+			for c in sim.captains.hired.slice(0, 2):
 				_plan.append(c)
 				_plan.append(c)
 		print("Sailing %s under each captain:" % f.ferry_name)
-		f.assign_captain(_plan[0])
+		sim.captains.command(f, _plan[0])
 		_seen_trips = f.trips
 		return false
 	if f.state == FerryVoyage.State.SAILING and f.captain == _plan[0] and f.traveled < 2.0:
@@ -73,7 +73,7 @@ func _process(_delta: float) -> bool:
 			f.forecast_minutes(c), "  held up by traffic" if _held else ""])
 	_held = false
 	if _plan.is_empty():
-		for c in Captain.roster():
+		for c in sim.captains.hired.slice(0, 2):
 			var clean := 0.0
 			var n := 0
 			for r in _results[c.id]:
@@ -84,5 +84,5 @@ func _process(_delta: float) -> bool:
 		print("TEST PASSED")
 		quit(0)
 		return true
-	f.assign_captain(_plan[0])
+	sim.captains.command(f, _plan[0])
 	return false
