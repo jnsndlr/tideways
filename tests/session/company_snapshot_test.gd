@@ -11,7 +11,7 @@ func _run() -> void:
 	_empty_queues(live)
 	var ferry := live.ferries[0]
 	ferry.ferry_name = "Renamed after purchase"
-	ferry.assign_captain(Captain.roster()[1])
+	ferry.sim.captains.command(ferry, ferry.sim.captains.offers[0])
 	ferry.set_pace(FerryPace.ECONOMY)
 	var port := ferry.here()
 	var destination := ferry.destination()
@@ -26,7 +26,7 @@ func _run() -> void:
 		ferry.state == FerryVoyage.State.SAILING and ferry.aboard.size() == 1,
 		"Save an actual paid crossing"
 	)
-	ferry.assign_captain(Captain.roster()[0])
+	ferry.sim.captains.command(ferry, ferry.sim.captains.hired[0])
 	ferry.set_timetable([420, 780])
 	live.rng.randi()
 	var saved := _save(live)
@@ -132,6 +132,8 @@ func _check_failures(saved: Dictionary, live: Simulation) -> void:
 			rejected.free()
 	var older := saved.duplicate(true)
 	older.version = 1
+	older.erase("captains")
+	older.erase("sold_opening")
 	older.erase("sale_tows")
 	older.erase("outbound")
 	older.erase("progression")

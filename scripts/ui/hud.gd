@@ -128,6 +128,7 @@ func setup(session: WorldSession, offers_dock_sites := false) -> void:
 	_ferry_panel.follow_toggled.connect(_on_info_button)
 	_ferry_panel.pace_changed.connect(_set_pace)
 	_ferry_panel.captain_chosen.connect(_on_captain_chosen)
+	_ferry_panel.captain_dismissed.connect(_on_captain_dismissed)
 	_ferry_panel.service_toggled.connect(_toggle_service)
 	_ferry_panel.sell_requested.connect(_sell_selected)
 	_ferry_panel.move_requested.connect(_move_selected)
@@ -817,8 +818,13 @@ func _set_pace(i: int) -> void:
 
 func _on_captain_chosen(c: Captain) -> void:
 	if selected_ferry:
-		selected_ferry.assign_captain(c)
+		sim.captains.command(selected_ferry, c)
 		_refresh_panels()
+
+
+func _on_captain_dismissed(c: Captain) -> void:
+	sim.captains.dismiss(c)
+	_refresh_panels()
 
 
 ## "As loading allows", or her sailings from her first stop, with any she can't
@@ -974,19 +980,8 @@ func _refresh_panels() -> void:
 			f, rig.follow == f, _timetable_text(f), _slip_clash_text(f), HudStyle.hours_text
 		)
 		if f.trips != _crossings_seen:
-			if (
-				_crossings_seen >= 0
-				and f.last_crossing >= 0.0
-				and f.last_crossing_captain == f.captain
-			):
-				var body := (
-					"%d min under Captain %s." % [roundi(f.last_crossing), f.captain.surname()]
-				)
-				if f.previous_crossing >= 0.0 and f.previous_crossing_captain != f.captain:
-					body += (
-						"\nThe crossing before took %d min under Captain %s."
-						% [roundi(f.previous_crossing), f.previous_crossing_captain.surname()]
-					)
+			var body := f.captain_assignment.crossing_note()
+			if _crossings_seen >= 0 and body != "":
 				show_toast(
 					"%s DOCKED AT %s" % [f.ferry_name.to_upper(), f.here().town.name.to_upper()],
 					body,

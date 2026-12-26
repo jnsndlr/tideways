@@ -3,7 +3,7 @@ extends RefCounted
 ## Compose verified company records over a freshly rebuilt network. The caller
 ## supplies a private simulation with its own map and terrain. Only a completely
 ## restored simulation is returned. No current game or save slot is replaced.
-const VERSION := 9
+const VERSION := 10
 
 
 static func capture(sim: Simulation) -> Dictionary:
@@ -53,7 +53,7 @@ static func capture(sim: Simulation) -> Dictionary:
 		if corridor.owner != null:
 			reservations[corridor.key] = corridor.owner.fleet_key
 	var record := {
-		"version": 6,
+		"version": VERSION,
 		"network": CompanyNetwork.record(sim),
 		"clock": CompanyClockSnapshot.capture(sim),
 		"ledger": ledger,
@@ -64,19 +64,11 @@ static func capture(sim: Simulation) -> Dictionary:
 		"outbound": outbound,
 		"sale_tows": sales,
 		"progression": TownGrowthSnapshot.capture(sim),
+		"captains": CaptainPoolSnapshot.capture(sim.captains),
+		"sold_opening": sim.fleet_market.sold_opening.duplicate(),
 	}
 	if not sim.working_slips.moves.is_empty():
-		record.version = 7
 		record.working_slips = sim.working_slips.capture(sim.map)
-	if voyages.values().any(func(v: Dictionary): return v.has("circuit")):
-		record.version = VERSION
-	elif (
-		not sim.fleet_market.sold_opening.is_empty()
-		or sales.any(func(sale: Dictionary): return sale.has("pickup"))
-	):
-		record.version = 8
-	if record.version >= 8:
-		record.sold_opening = sim.fleet_market.sold_opening.duplicate()
 	return record
 
 
@@ -104,7 +96,7 @@ static func restore(
 	var sim := make_private_world.call() as Simulation
 	if sim == null:
 		return null
-	if not _install(data, sim, make_vehicle):
+	if not _install(CaptainPoolSnapshot.upgrade(data), sim, make_vehicle):
 		sim.free()
 		return null
 	sim.reset_physics_interpolation()
@@ -113,6 +105,8 @@ static func restore(
 
 static func supports(data: Variant) -> bool:
 	if not data is Dictionary or not _integer_in(data.get("version"), 1, VERSION):
+		return false
+	if data.has("captains") != (data.version >= CaptainPoolSnapshot.FIRST_COMPANY_VERSION):
 		return false
 	if data.has("sold_opening") != (data.version >= 8):
 		return false
@@ -152,6 +146,8 @@ static func _install(data: Dictionary, sim: Simulation, make_vehicle: Callable) 
 	for voyage in data.voyages.values():
 		if not voyage is Dictionary or (voyage.has("circuit") and data.version < 9):
 			return false
+	if not CaptainPoolSnapshot.restore(data.captains, sim.captains):
+		return false
 	if not PurchasedFleetSnapshot.rebuild(
 		network.fleet, data.voyages, sim, int(data.version), data.get("sold_opening", {})
 	):
@@ -176,7 +172,11 @@ static func _install(data: Dictionary, sim: Simulation, make_vehicle: Callable) 
 	if data.has("progression") and not TownGrowthSnapshot.restore(data.progression, sim):
 		return false
 	# Initial demand and regenerated background traffic may use random draws.
-	return CompanyClockSnapshot.restore(data.clock, sim)
+	if not CompanyClockSnapshot.restore(data.clock, sim):
+		return false
+	if sim.captains.next_offers_day == 0:
+		sim.captains.start_day(sim.day)
+	return true
 
 
 static func _install_berths(records: Dictionary, sim: Simulation, moves: Dictionary) -> bool:
@@ -235,7 +235,11 @@ static func _install_fleet(
 				return false
 		ferry.ferry_name = hull.display_name
 		ferry.vessel_name = hull.display_name
-	return _unique_berths(sim) and _install_reservations(data.reservations, sim, ferries)
+	return (
+		_unique_berths(sim)
+		and CaptainPoolSnapshot.fleet_matches(sim.captains)
+		and _install_reservations(data.reservations, sim, ferries)
+	)
 
 
 ## The tie-up remains booked during either shift and throughout inbound delivery.
@@ -266,7 +270,7 @@ static func _restore_service(service: Variant, ferry: Ferry) -> bool:
 			return false
 		departures.append(int(minute))
 	if not ferry.captain_assignment.restore_assignment(
-		service.get("captain"), service.get("next_captain")
+		service.get("captain"), service.get("next_captain"), ferry.sim.captains
 	):
 		return false
 	ferry.set_pace(int(pace))

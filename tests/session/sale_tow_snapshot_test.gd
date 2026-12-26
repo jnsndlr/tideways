@@ -215,6 +215,8 @@ func _check_invalid(saved: Dictionary, slot: SaveGame, sim: Simulation) -> void:
 				row.committed = not row.committed
 			"format":
 				damaged.version = 5
+				damaged.erase("captains")
+				damaged.erase("sold_opening")
 		check(
 			CompanySnapshot.restore(damaged, _world, VehicleFactory.from_parts) == null,
 			"Reject damaged outbound " + field

@@ -98,7 +98,7 @@ var deck: FerryDeck
 var purchased := false
 # Her master sets how she is handled (Captain.speed_limit). A new one takes the
 # helm when she next casts off, so a crossing is made under one captain.
-var captain_assignment := CaptainAssignment.new(Captain.roster()[0])
+var captain_assignment := CaptainAssignment.new(Captain.relief())
 ## The island ids she calls at in turn, round and round, and the route of each
 ## leg: legs[i] runs from stops[i] to the next stop. A shuttle has two of each.
 var itinerary := FerryItinerary.new()
@@ -223,7 +223,7 @@ var _offsets: Array[float] = []  # plan_offsets(stops), cached
 var _yaw_cache := {}  # route id -> _yaws for it
 var _right_of_way := FerryRightOfWay.new(self)
 var _pace := FerryPace.new()
-var _forecasts := {}  # captain id -> unhindered crossing minutes on this route
+var _forecasts := {}  # Captain.handling_key -> unhindered crossing minutes on this route
 var _occupied_slip_blocker: Ferry
 var _turn_t: float:
 	get:
@@ -271,7 +271,6 @@ func setup(s: Simulation, r: MapData.Route, nm: String, size: int) -> void:
 	ferry_name = nm
 	vessel_name = nm
 	name = nm
-	captain_assignment.assign(Captain.roster()[r.id % Captain.roster().size()], false)
 	cruise = captain.cruise(paced_cruise())
 	yield_decel = YIELD_DECEL
 	_inset = Layout.FERRY_HALF - fc.half_length
@@ -736,7 +735,7 @@ func _tick_unloading(delta: float) -> void:
 	unloading.dispatch_timer -= delta
 	if not unloading.passengers.is_empty() and unloading.dispatch_timer <= 0.0:
 		# Every walk-on steps off; this is paced by time alone, so it always finishes.
-		unloading.dispatch_timer = PAX_DISPATCH_GAP
+		unloading.dispatch_timer = PAX_DISPATCH_GAP * captain.loading_gap
 		for k in mini(unloading.per_tick, unloading.passengers.size()):
 			var pax: Dictionary = unloading.passengers.pop_front()
 			_walk_off(int(pax["variant"]), (k % 3 - 1) * 0.7)
@@ -805,7 +804,7 @@ func _last_vehicle_clear_of_lot() -> bool:
 ## Seconds before the next car may follow `car`: long enough for it to pull its own
 ## length (and a gap) clear. Each car then follows the one before it.
 func _gap_after(car: Vehicle) -> float:
-	return maxf(dwell.minimum_dispatch_gap, (car.length + Vehicle.FOLLOW_GAP) / car.speed)
+	return captain.car_gap(dwell.minimum_dispatch_gap, car.length + Vehicle.FOLLOW_GAP, car.speed)
 
 
 func _drive_off(car: Vehicle) -> void:
@@ -921,6 +920,10 @@ func _begin_loading() -> void:
 func _tick_loading(delta: float) -> void:
 	if manual_orders.manual and manual_orders.landed:
 		return  # (lying where she was sent until Return to service)
+	if next_captain.vacant:
+		_state_time = 0.0  # (no one boards until she has a captain)
+		dock_service.loading_since = sim.abs_minutes()
+		return
 	dock_service.vehicle_dispatch -= delta
 	walk_ons.dispatch_timer -= delta
 	var term := here()
@@ -969,7 +972,7 @@ func _tick_loading(delta: float) -> void:
 							{"dest": pax["dest"], "variant": pax["variant"], "fare_paid": paid}
 						)
 						_walk_on(pax, term)
-					walk_ons.dispatch_timer = PAX_DISPATCH_GAP
+					walk_ons.dispatch_timer = PAX_DISPATCH_GAP * captain.loading_gap
 			FerryWalkOnBoarding.Phase.VEHICLES:
 				if dock_service.vehicle_dispatch <= 0.0 and not boarding.forecourt_busy(term):
 					var car := term.board_next(serves, fits, boarding.can_enter.bind(self))
@@ -1007,6 +1010,8 @@ func _tick_loading(delta: float) -> void:
 			)
 		)
 	)
+	if sim.captains.still_out(self) != null:
+		return
 	if dock_service.casting_off or (boarding.count == 0 and loaded):
 		# Apron up before she goes.
 		dock_service.casting_off = true
@@ -1128,6 +1133,7 @@ func _tick_sailing(delta: float) -> void:
 		position.y = 0.0
 		voyage.arrive()
 		captain_assignment.arrive()
+		_offsets.clear()
 		expenses.last_crossing_fuel = expenses.pending_fuel
 		post_costs(true)
 		if here().town.slips[slip_at(here())].tie_up:
@@ -1452,7 +1458,7 @@ func _choose_landing(g: SlipGuides) -> void:
 	if rough_landings or landing_rng.randf() > captain.landing:
 		landing.approach_angle = (landing_rng.randf_range(0.3, 1.0) * WALL_GIVE - straight) / per
 		if (
-			landing_rng.randf() < BOTCH_CHANCE * (1.0 - captain.landing)
+			landing_rng.randf() < BOTCH_CHANCE * captain.knocks * (1.0 - captain.landing)
 			or (rough_landings and landing_rng.randf() < 0.5)
 		):
 			# Botched: far enough round to strike the dolphins.
@@ -1513,7 +1519,7 @@ func _wear(metres: float) -> void:
 	if metres <= 0.0 or fc.cruise <= 0.0:
 		return
 	var effort := speed / fc.cruise
-	_take_damage(metres * WEAR_PER_M * maxf(0.25, effort * effort))
+	_take_damage(metres * WEAR_PER_M * captain.wear * maxf(0.25, effort * effort))
 
 
 func _take_damage(amount: float) -> void:
@@ -1941,6 +1947,8 @@ func eta_minutes() -> float:
 ## Puts `c` in command from her next sailing (at once if she is alongside; a
 ## crossing under way is finished by the captain who began it).
 func assign_captain(c: Captain) -> void:
+	if next_captain.vacant and not manual_orders.manual:
+		set_timetable(timetable)  # (from the next round due, not those she missed)
 	captain_assignment.assign(c, state == FerryVoyage.State.SAILING)
 	_offsets.clear()
 	if state != FerryVoyage.State.SAILING:
@@ -1949,18 +1957,9 @@ func assign_captain(c: Captain) -> void:
 
 ## Unhindered crossing time of this route under `c`, in game minutes.
 func forecast_minutes(c: Captain) -> float:
-	if not _forecasts.has(c.id):
-		_forecasts[c.id] = c.crossing_minutes(run_length(), paced_cruise())
-	return _forecasts[c.id]
-
-
-## The captain of the roster who suits this crossing: the quickest across it.
-func best_captain() -> Captain:
-	var best := Captain.roster()[0]
-	for c in Captain.roster():
-		if forecast_minutes(c) < forecast_minutes(best):
-			best = c
-	return best
+	if not _forecasts.has(c.handling_key):
+		_forecasts[c.handling_key] = c.crossing_minutes(run_length(), paced_cruise())
+	return _forecasts[c.handling_key]
 
 
 func minutes_until_departure_from(term: Terminal) -> float:
@@ -1969,7 +1968,7 @@ func minutes_until_departure_from(term: Terminal) -> float:
 	if between_sailings() and not lay_up_requested:
 		var m := maxf(lay_up.gap_due - sim.abs_minutes(), 0.0)
 		return m if here() == term else m + crossing + turnaround
-	if berth != FerryLayUp.Berth.WORKING or lay_up_requested:
+	if berth != FerryLayUp.Berth.WORKING or lay_up_requested or next_captain.vacant:
 		return INF
 	match state:
 		FerryVoyage.State.LOADING:
@@ -2174,16 +2173,16 @@ func burn_at(v: float) -> float:
 func _burn(metres: float) -> void:
 	if metres <= 0.0:
 		return
-	expenses.pending_fuel += _operating_costs.fuel_cost(fc, metres, speed)
+	expenses.pending_fuel += _operating_costs.fuel_cost(fc, metres, speed) * captain.fuel
 
 
 ## What a crossing's fuel comes to at her pace (cruising the whole way).
 func crossing_fuel_estimate() -> float:
-	return _operating_costs.fuel_cost(fc, run_length(), cruise_speed())
+	return _operating_costs.fuel_cost(fc, run_length(), cruise_speed()) * next_captain.fuel
 
 
 func crew_per_hour() -> float:
-	return _operating_costs.crew_per_hour(fc)
+	return _operating_costs.crew_per_hour(fc, captain.wage)
 
 
 ## Crew are on the clock all day while she is in service, stood down while she
@@ -2798,7 +2797,8 @@ func _tick_berth(delta: float) -> void:
 				lay_up.check_return_time(
 					sim.abs_minutes(), dwell.maximum_loading, shift_minutes(_shift_length(tie_up))
 				)
-			if return_requested and (tie_up == slip_at(here()) or not _shift_blocked(true)):
+			var returning := return_requested and not next_captain.vacant
+			if returning and (tie_up == slip_at(here()) or not _shift_blocked(true)):
 				lay_up.leave_tie_up()
 				# Keeps whatever water round her slip a docked ferry would hold.
 				for run in _corridor_runs():

@@ -298,7 +298,29 @@ Each boat has scores for Reliability, Morale, Safety, Service and engineering. I
 
 Each boat has one named captain, with five stats: Seamanship, Leadership, Efficiency, Hospitality and Safety. Personalities such as Old Salt, Mentor or Strict add character. Worse captains can wear a boat faster.
 
-**Shore clearance (planned, noted 2026-11-21).** 150 m off land is the clearance every route tries for. A skilled captain may take a boat closer, down to 100 m or even 50 m, which opens shorter lines through narrow channels. A less confident captain keeps the full 150 m and takes the longer way round where a channel is tight. For example, Ines Halloran can go within 50 m of shore, while Bo Tran keeps 150 m. On a route with plenty of sea room it makes no difference who is in command. On a route that threads close to land, Halloran's crossing is shorter and Bo is better kept on routes with open water. The player sees this in the crossing forecast when choosing a captain. Not built yet: today every route uses the one map-wide clearance.
+**Hiring (built 2026-12-25, TID-574).** Agreed with Jon:
+
+- The company picks from an authored cast of 12 (`CaptainCast`). Three at a time are looking for work, and the three change weekly. A place left by a hire fills the next morning.
+- Each captain commands one boat. Picking one who already has a boat swaps the two. A captain replaced from the pool stays with the company ashore, unpaid, until given a boat or let go.
+- Boats the company starts with have captains. A boat bought in play has none, and waits at the dock until she gets one. So does a boat whose captain is let go.
+- A captain under way finishes that crossing first. A boat promised that captain can load, but not sail, until they are in.
+- Captains cost an hourly wage in place of one ordinary crew wage. There is no signing fee.
+
+| Stat | What it does now (5 is average) |
+|---|---|
+| Seamanship | Quicker into the slip, and fewer landings off centre |
+| Leadership | Shorter gaps between cars and walk-ons. A stand-in until crew morale exists |
+| Efficiency | Less fuel, 3% a point |
+| Hospitality | Satisfaction at the terminals served, 1.2 points each, averaged over the boats calling |
+| Safety | Less wear, 6% a point, and fewer rough landings that strike the dolphins |
+
+Personality sets speed in open water, from Lead Foot (12% over the boat's cruise) to Penny Pincher (8% under).
+
+**Experience.** Every 40 crossings raise a captain one level, up to 10. A level adds a point to one stat, strongest first, and $1 an hour to the wage. No stat passes 10.
+
+With 12 captains, a company can run at most 12 boats at once. The cast needs to grow before fleets do.
+
+**Shore clearance (planned, noted 2026-11-21).** 150 m off land is the clearance every route tries for. A skilled captain may take a boat closer, down to 100 m or even 50 m, which opens shorter lines through narrow channels. A less confident captain keeps the full 150 m and takes the longer way round where a channel is tight. For example, one captain can go within 50 m of shore, while another keeps 150 m. On a route with plenty of sea room it makes no difference who is in command. On a route that threads close to land, the first captain's crossing is shorter and the other is better kept on routes with open water. Which captains can do this is still to be decided for the current cast. The player sees this in the crossing forecast when choosing a captain. Not built yet: today every route uses the one map-wide clearance.
 
 ### Pay and Events
 

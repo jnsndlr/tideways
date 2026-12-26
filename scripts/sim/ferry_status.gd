@@ -38,7 +38,9 @@ enum Reason {
 	BOARDING_VEHICLES,
 	OFF_SHIFT,
 	EARLY,
-	EN_ROUTE
+	EN_ROUTE,
+	NO_CAPTAIN,
+	CAPTAIN_STILL_OUT
 }
 enum LayUp { NONE, REQUESTED, NEXT_TIE_UP }
 
@@ -62,6 +64,8 @@ func _init(why: Reason, location := "", obstruction: Vessel = null) -> void:
 
 
 static func observe(f: Ferry) -> FerryStatus:
+	if _wants_captain(f):
+		return FerryStatus.new(Reason.NO_CAPTAIN, f.here().town.name)
 	var order := f.manual_orders.status()
 	if order:
 		return order
@@ -86,6 +90,17 @@ static func observe(f: Ferry) -> FerryStatus:
 	if f.lay_up_requested and f.state != FerryVoyage.State.UNLOADING:
 		service.lay_up = LayUp.NEXT_TIE_UP if f.can_lay_up() else LayUp.REQUESTED
 	return service
+
+
+## Ready to go but for a captain. Laid up, or without stops, she needs none yet.
+static func _wants_captain(f: Ferry) -> bool:
+	if not f.next_captain.vacant or not f.assigned or f.free_sail:
+		return false
+	if f.manual and f.manual_orders.landed:
+		return false
+	if f.berth == FerryLayUp.Berth.TIED_UP:
+		return f.return_requested or f.between_sailings()
+	return f.berth == FerryLayUp.Berth.WORKING and f.state == FerryVoyage.State.LOADING
 
 
 static func _tied_up(f: Ferry) -> FerryStatus:
@@ -141,6 +156,9 @@ static func _loading(f: Ferry) -> FerryStatus:
 		else Reason.BOARDING_PASSENGERS
 	)
 	var report := FerryStatus.new(why, f.here().town.name)
+	var other := f.sim.captains.still_out(f)
+	if other:
+		return FerryStatus.new(Reason.CAPTAIN_STILL_OUT, f.here().town.name, other)
 	report.due = f.due()
 	if report.due >= 0.0:
 		if f.off_shift():

@@ -122,6 +122,8 @@ func _run() -> void:
 	_check_street_migration(saved, town)
 	var older := saved.duplicate(true)
 	older.version = 2
+	older.erase("captains")
+	older.erase("sold_opening")
 	older.erase("sale_tows")
 	older.erase("progression")
 	var legacy := CompanySnapshot.restore(older, _with_lots, VehicleFactory.from_parts)

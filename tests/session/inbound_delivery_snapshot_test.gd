@@ -12,6 +12,8 @@ func _run() -> void:
 	slot.remember_region(sim)
 	var old := _save(sim)
 	old.version = 4
+	old.erase("captains")
+	old.erase("sold_opening")
 	old.erase("sale_tows")
 	var older := _restore(old)
 	if older:
@@ -213,6 +215,8 @@ func _check_corruption(saved: Dictionary, ferry: Ferry) -> void:
 	)
 	var older := saved.duplicate(true)
 	older.version = 4
+	older.erase("captains")
+	older.erase("sold_opening")
 	older.erase("sale_tows")
 	check(
 		CompanySnapshot.restore(older, _world, VehicleFactory.from_parts) == null,

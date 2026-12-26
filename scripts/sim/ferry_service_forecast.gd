@@ -37,7 +37,7 @@ func leg_minutes(route: MapData.Route) -> float:
 
 func leg_fuel(route: MapData.Route) -> float:
 	var burn := captain.crossing_burn(route.length + 2.0 * inset, cruise)
-	return costs.forecast_fuel(hull, burn)
+	return costs.forecast_fuel(hull, burn) * captain.fuel
 
 
 func round_fuel(legs: Array[MapData.Route]) -> float:
@@ -78,7 +78,7 @@ func shift_fuel(distance: float) -> float:
 		var top := minf(speed * fraction, sqrt(acceleration * leg))
 		var ramps := top * top / acceleration
 		fuel += costs.fuel_cost(hull, leg - 0.5 * ramps, top)
-	return fuel
+	return fuel * captain.fuel
 
 
 ## Minutes from the last scheduled departure until the crew finish unloading at home.
@@ -107,7 +107,7 @@ func daily_cost(
 	var span := departure_span + dwell.crew_call + tail
 	span += night + morning
 	var hours := minf(span, Timetable.DAY) / 60.0
-	var wages := costs.crew_per_hour(hull)
+	var wages := costs.crew_per_hour(hull, captain.wage)
 	return {
 		"fuel": round_fuel(legs) * times.size() + 2.0 * move_fuel,
 		"morning_fuel": move_fuel,

@@ -265,7 +265,7 @@ static func restore(record: Variant, ferry: Ferry, build_vehicle: Callable) -> b
 	ferry.late_by = record.late_by
 	ferry.itinerary.clock.last_departure = record.last_departure
 	ferry.itinerary.clock.round_start = record.round_start
-	ferry.captain_assignment.restore_crossing_history(record)
+	ferry.captain_assignment.restore_crossing_history(record, ferry.sim.captains)
 	ferry.landing.bob_time = record.bob
 	ferry.voyage.lane_fraction = record.lane_fraction
 	ferry.landing.lie = record.lie
@@ -367,7 +367,7 @@ static func _valid_state(r: Dictionary, ferry: Ferry) -> bool:
 	if r.has("sailing_pose") and not _valid_sailing_pose(r, ferry):
 		return false
 	for key in ["last_captain", "previous_captain"]:
-		if not r.get(key) is String or (r[key] != "" and Captain.by_id(r[key]) == null):
+		if not r.get(key) is String or (r[key] != "" and ferry.sim.captains.by_id(r[key]) == null):
 			return false
 	return (
 		r.distance >= 0

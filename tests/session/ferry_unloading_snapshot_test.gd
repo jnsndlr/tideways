@@ -85,7 +85,7 @@ func _crossing(reverse: bool) -> void:
 				copy.ledger.cars_total == 4 and copy.ledger.passengers_total == 5,
 				"Next boarding credits one new fare"
 			)
-			var expected := _save(copy)
+			var expected := _next_loading(copy)
 			check(
 				not expected.is_empty(), "Next loading checkpoint accounts for every active actor"
 			)
@@ -101,8 +101,15 @@ func _crossing(reverse: bool) -> void:
 			if sim.ledger.cars_total == 4:
 				break
 			_advance(ferry)
-		check(_save(sim) == next_boarding, "Uninterrupted and restored next boarding match")
+		check(_next_loading(sim) == next_boarding, "Uninterrupted and restored next boarding match")
 	sim.free()
+
+
+## Each company adds up its own frames, so their clocks differ by float dust.
+func _next_loading(sim: Simulation) -> Dictionary:
+	var record := _save(sim)
+	record.clock.minutes = snappedf(record.clock.minutes, 0.000001)
+	return record
 
 
 func _deck_poses(ferry: Ferry) -> Array:

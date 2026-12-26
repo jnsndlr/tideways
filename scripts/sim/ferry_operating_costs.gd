@@ -34,5 +34,8 @@ func forecast_fuel(fc: FerryClass, integrated_speed_squared: float) -> float:
 	)
 
 
-func crew_per_hour(fc: FerryClass) -> float:
-	return fc.crew * _wage_per_crew_hour
+## One of the crew is her captain. With no `captain_wage` they earn what the others do.
+func crew_per_hour(fc: FerryClass, captain_wage := -1.0) -> float:
+	if captain_wage < 0.0:
+		return fc.crew * _wage_per_crew_hour
+	return (fc.crew - 1) * _wage_per_crew_hour + captain_wage

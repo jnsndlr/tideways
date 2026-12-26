@@ -75,6 +75,13 @@ static func _line(s: FerryStatus) -> String:
 			)
 			var schedule := " · sails %s" % Timetable.text(s.due) if s.due >= 0 else ""
 			return "%s at %s%s" % [phase, s.town, schedule]
+		REASON.NO_CAPTAIN:
+			return "Waiting at %s for a captain" % s.town
+		REASON.CAPTAIN_STILL_OUT:
+			return (
+				"Loading at %s · her captain is still bringing in %s"
+				% [s.town, (s.blocker as Ferry).ferry_name]
+			)
 		REASON.EN_ROUTE:
 			var text := "En route to %s (%d min)" % [s.town, s.minutes]
 			if s.empty_positioning:

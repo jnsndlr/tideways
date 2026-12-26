@@ -43,7 +43,8 @@ func _initialize() -> void:
 	check(is_equal_approx(voyage.sailing_speed(1.0, 21.45, 20.0, 20.0, INF, INF), 5.25), "Reverse thrust slows the final approach")
 
 	# Both captains retain their distinct handling through the extracted voyage owner.
-	for captain in Captain.roster():
+	var company := CaptainPool.new()
+	for captain in company.cast:
 		for distance in [470.0, 2050.0]:
 			var trip := FerryVoyage.new()
 			trip.depart()
@@ -75,8 +76,8 @@ func _initialize() -> void:
 			),
 			"Captain cannot bypass a corridor hold"
 		)
-	var first := Captain.roster()[0]
-	var relief := Captain.roster()[1]
+	var first := company.cast[0]
+	var relief := company.cast[1]
 	var command := CaptainAssignment.new(first)
 	command.advance(5.0)
 	command.arrive()
@@ -87,8 +88,12 @@ func _initialize() -> void:
 	command.advance(9.0)
 	command.arrive()
 	check(command.last_crossing == 20.0 and command.last_crossing_captain == first, "The departing captain receives credit despite an underway reassignment")
+	check(command.current == relief, "The scheduled captain takes command once she is in")
+	check(
+		first.crossings == 1 and relief.crossings == 0,
+		"The captain who sailed gains the experience"
+	)
 	command.depart()
-	check(command.current == relief, "The scheduled captain takes command at departure")
 	command.advance(16.0)
 	command.arrive()
 	check(command.last_crossing == 16.0 and command.last_crossing_captain == relief, "The relief captain receives the next crossing")
@@ -99,12 +104,18 @@ func _initialize() -> void:
 	var saved := {}
 	command.write_crossing_history(saved)
 	var reopened := CaptainAssignment.new(first)
-	check(reopened.restore_assignment(relief.id, first.id), "Restore the underway captain handoff")
 	check(
-		not reopened.restore_assignment(first.id, "missing") and reopened.current == relief,
+		reopened.restore_assignment(relief.id, first.id, company),
+		"Restore the underway captain handoff"
+	)
+	check(
+		(
+			not reopened.restore_assignment(first.id, "missing", company)
+			and reopened.current == relief
+		),
 		"An unknown relief captain leaves the assignment intact"
 	)
-	reopened.restore_crossing_history(saved)
+	reopened.restore_crossing_history(saved, company)
 	reopened.advance(1.75)
 	reopened.arrive()
 	check(
@@ -119,15 +130,18 @@ func _initialize() -> void:
 	check(reopened.current == first, "The scheduled captain takes over on the next departure")
 	var ferry := Ferry.new()
 	ferry.fc = FerryClass.new(3, true)
-	ferry.assign_captain(Captain.roster()[0])
+	ferry.assign_captain(company.cast[0])
 	ferry.state = FerryVoyage.State.SAILING
 	var underway_cruise := ferry.cruise
-	ferry.assign_captain(Captain.roster()[1])
-	check(ferry.captain == Captain.roster()[0] and ferry.cruise == underway_cruise, "Changing captain underway preserves current handling")
-	check(ferry.next_captain == Captain.roster()[1], "Changing captain schedules the next sailing")
+	ferry.assign_captain(company.cast[1])
+	check(
+		ferry.captain == company.cast[0] and ferry.cruise == underway_cruise,
+		"Changing captain underway preserves current handling"
+	)
+	check(ferry.next_captain == company.cast[1], "Changing captain schedules the next sailing")
 	ferry.state = FerryVoyage.State.LOADING
-	ferry.assign_captain(Captain.roster()[1])
-	check(ferry.captain == Captain.roster()[1], "Alongside assignment takes effect immediately")
+	ferry.assign_captain(company.cast[1])
+	check(ferry.captain == company.cast[1], "Alongside assignment takes effect immediately")
 	ferry.free()
 
 	# A held crossing resumes and completes in both directions with one trip each.

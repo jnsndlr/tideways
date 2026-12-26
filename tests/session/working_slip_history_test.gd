@@ -48,8 +48,15 @@ func _run() -> void:
 	terminal._refit.advance(1e6, true)
 	var original := route.curve.get_baked_points()
 	var saved := _save(sim)
-	var legacy := CompanySnapshot.restore(saved, _ports, VehicleFactory.from_parts)
-	check(legacy != null and saved.version == 6, "Read the pre-reassignment company format")
+	var before_moves := saved.duplicate(true)
+	before_moves.version = 6
+	before_moves.erase("captains")
+	before_moves.erase("sold_opening")
+	var legacy := CompanySnapshot.restore(before_moves, _ports, VehicleFactory.from_parts)
+	check(
+		legacy != null and not saved.has("working_slips"),
+		"Read the pre-reassignment company format"
+	)
 	if legacy:
 		legacy.free()
 	if not terminal.move_route_now(route.id, 1):
@@ -135,7 +142,7 @@ func _run() -> void:
 func _compare(saved: Dictionary, sim: Simulation, keep := false) -> Simulation:
 	var loaded := CompanySnapshot.restore(saved, _ports, VehicleFactory.from_parts)
 	check(
-		loaded != null and saved.get("version") == 7, "Restore versioned working slip assignments"
+		loaded != null and saved.has("working_slips"), "Restore versioned working slip assignments"
 	)
 	if not loaded:
 		return null
